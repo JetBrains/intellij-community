@@ -445,6 +445,62 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
     return file to runReadActionBlocking { (0 until uses).map { file.findTopLevelAttribute("v$it")!! } }
   }
 
+  /**
+   * What a user feels while typing is not the cold highlighting but the one after each keystroke. An edit inside one
+   * function body invalidates the type contexts of the file, and the next pass re-infers what it had. The gate holds
+   * the ratio of the two, not the absolute work, so it does not depend on the machine or on the size of the stubs.
+   */
+  @Test
+  @TestFor(issues = ["PY-83189"])
+  fun `a highlighting after a one-character edit re-infers less than a cold highlighting`() {
+    val file = configureGenericCalls(EDIT_FUNCTIONS)
+    val inspection = PyTypeCheckerInspection()
+    myFixture.enableInspections(inspection)
+    try {
+      val cold = perf.probe.work { perf.probe.highlight() }.counters[Counter.GET_TYPE_EVALUATIONS]
+      val offset = runReadActionBlocking {
+        file.findTopLevelFunction("f0")!!.statementList.statements.first().textRange.endOffset
+      }
+      // No cold() here: the edit has to meet the caches that the first highlighting filled.
+      val edit = perf.probe.work(setup = {}) {
+        perf.probe.type(offset, " ")
+        perf.probe.highlight()
+      }.counters[Counter.GET_TYPE_EVALUATIONS]
+      // What the issue asks for. It fails today, and it holds once the type contexts survive an edit outside the scope
+      // they hold. A tighter bound would not be a gate: the ratio itself is not stable between runs of the same code,
+      // 0.79, 0.94 and 0.76 on three runs of this file, so only a bound far from all of them says anything.
+      assertExpectation("edit_vs_cold/getType evaluations",
+                        "an edit re-infers at most half of a cold highlighting: cold=$cold edit=$edit",
+                        edit * 2 <= cold, PyKnownDefect("PY-83189"))
+    }
+    finally {
+      myFixture.disableInspections(inspection)
+    }
+  }
+
+  /** `N` functions that each build and read back a generic value, so a cold highlighting infers all of them. */
+  private fun configureGenericCalls(functions: Int): PyFile {
+    val code = buildString {
+      appendLine("""
+        class Box[T]:
+            def __init__(self, value: T): ...
+            def get(self) -> T: ...
+
+        def make[T](value: T) -> Box[T]: ...
+      """.trimIndent())
+      for (i in 0 until functions) {
+        appendLine("""
+          def f$i(x: int, y: str):
+              b = make(x)
+              c = make(y)
+              d = make(b.get())
+              return d.get(), c.get(), b.get()
+        """.trimIndent())
+      }
+    }
+    return myFixture.configureByText("generic_calls_$functions.py", code) as PyFile
+  }
+
   @PerformanceUnitTest
   @Test
   fun `overload resolution benchmark`() {
@@ -946,6 +1002,7 @@ class PyCodeInsightScalingPerformanceTest : PyCodeInsightTestCase() {
     val MEMBER_SIZES = listOf(100, 200, 400)
     val STATEMENT_SIZES = listOf(500, 1000, 2000)
     const val SITES = 20
+    const val EDIT_FUNCTIONS = 40
     const val SITES_UNION = 50
 
     val FLOW_INSPECTIONS: List<Pair<String, LocalInspectionTool>> = listOf(
