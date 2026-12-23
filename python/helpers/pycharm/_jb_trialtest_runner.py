@@ -13,7 +13,7 @@ if __name__ == '__main__':
 
     path, targets, additional_args = jb_start_tests()
 
-    sys.path.append(PROJECT_DIR)  # Current dir must be in sys.path according to trial docs
+    sys.path.insert(0, PROJECT_DIR)  # Like "python -m twisted.trial": the current dir comes before PYTHONPATH
 
     sys.argv.append("--reporter=teamcity")
     sys.argv += additional_args
