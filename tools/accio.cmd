@@ -16,12 +16,15 @@ GOTO :CMDSCRIPT
 # ACCIO_WRAPPER_ACTIVE stops a loop when that accio is this wrapper.
 #
 # To bump the pin:
-#   1. gh release download v<version> -R JetBrains/accio, then shasum -a 256 -c each .sha256 asset.
-#   2. UnifiedIdeMinimaPublish (ijplatform_master_UnifiedIdeMinimaPublish) mirrors the six archives automatically
-#      on each v* tag to accio/<version>-<short sha>/ in intellij-build-dependencies and GCS.
-#      <short sha> is the commit of the tag v<version>.
-#      If the mirror is missing (for example, for an older tag), run the build manually on refs/tags/v<version>
-#      with minima.publish=false, accio.publish=true, and minima.bump=false.
+#   1. gh release download v<version> -R JetBrains/accio -p 'accio-*', then shasum -a 256 -c each .sha256 asset.
+#   2. Make sure that the mirror has the six archives in accio/<version>-<short sha>/ of intellij-build-dependencies.
+#      <short sha> is the first 7 characters of the commit of the tag v<version>. A HEAD request to each TOOL_URL_* gives 200.
+#      UnifiedIdeMinimaPublish (ijplatform_master_UnifiedIdeMinimaPublish) mirrors them to Space and GCS on each v* tag.
+#      It waits 2 hours for the release assets and then fails. A later release has no mirror.
+#      If the mirror is missing, wait until the release has its assets, then mirror only accio:
+#        teamcity run start ijplatform_master_UnifiedIdeMinimaPublish --branch refs/tags/v<version> \
+#          -P minima.publish=false -P accio.publish=true -P minima.bump=false --watch
+#      This run does not publish minima and does not change minimaVersion.
 #   3. Change TOOL_VERSION, ACCIO_ARCHIVE_VERSION and the checksums in both sections. The .sha256 assets hold them.
 #   4. Copy the body of skill/SKILL.md of the tag v<version> into community/.agents/skills/accio/SKILL.md.
 #      Keep the description, the line on the accio.cmd path and the section "In this repository" there.
@@ -29,8 +32,9 @@ GOTO :CMDSCRIPT
 #      plugins/air/tests/tools/accio/accio.MODULE.bazel, the pin of the ui-light lane of the Air UI tests.
 #
 # IMPORTANT: After updating TOOL_VERSION or checksums, you MUST run:
-#   TOOL_VERIFY_ALL_PLATFORMS=1 ./community/tools/accio.cmd
+#   ACCIO_WRAPPER_ACTIVE=1 TOOL_VERIFY_ALL_PLATFORMS=1 ./community/tools/accio.cmd
 # to verify all platform checksums before committing.
+# Without ACCIO_WRAPPER_ACTIVE=1, a newer or (source) accio on the PATH runs instead, and nothing is verified.
 
 set -eu
 
