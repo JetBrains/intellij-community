@@ -43,7 +43,6 @@ import com.intellij.psi.impl.source.PostprocessReformattingAspect;
 import com.intellij.psi.impl.source.resolve.JavaResolveUtil;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiUtil;
-import com.intellij.psi.util.TypeConversionUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.siyeh.ig.psiutils.JavaDeprecationUtils;
 import org.jetbrains.annotations.ApiStatus;
@@ -58,7 +57,6 @@ import java.util.Set;
 @NotNullByDefault
 final class VariableCompletionItem extends PsiUpdateCompletionItem<PsiVariable> {
   private final @Nullable MemberLookupHelper myHelper;
-  private final boolean myNegatable;
   @NlsSafe private final @Nullable String myTailText;
   private final PsiSubstitutor mySubstitutor;
   private final @Nullable PsiClass myQualifierClass;
@@ -97,7 +95,6 @@ final class VariableCompletionItem extends PsiUpdateCompletionItem<PsiVariable> 
     myHelper = helper;
     myPriority = priority;
     myTailText = tailText == null ? VariableLookupItem.getInitializerText(var) : tailText;
-    myNegatable = TypeConversionUtil.isBooleanType(var.getType());
     mySubstitutor = substitutor;
     myQualifierClass = qualifierClass;
     mySimpleInsertion = simpleInsertion;
@@ -269,7 +266,7 @@ final class VariableCompletionItem extends PsiUpdateCompletionItem<PsiVariable> 
     //else if (completionChar == '.') {
     //  AutoPopupController.getInstance(context.getProject()).scheduleAutoPopup(context.getEditor());
     //}
-    //else if (completionChar == '!' && myNegatable) {
+    //else if (completionChar == '!' && TypeConversionUtil.isBooleanType(variable.getType())) {
     //  //context.setAddCompletionChar(false);
     //  if (ref != null) {
     //    FeatureUsageTracker.getInstance().triggerFeatureUsed(CodeCompletionFeatures.EXCLAMATION_FINISH);

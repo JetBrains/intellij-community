@@ -39,7 +39,6 @@ import com.intellij.psi.PsiReferenceParameterList;
 import com.intellij.psi.PsiResolveHelper;
 import com.intellij.psi.PsiSubstitutor;
 import com.intellij.psi.PsiType;
-import com.intellij.psi.PsiTypes;
 import com.intellij.psi.codeStyle.CommonCodeStyleSettings;
 import com.intellij.psi.codeStyle.JavaCodeStyleManager;
 import com.intellij.psi.util.PsiFormatUtil;
@@ -60,7 +59,6 @@ public final class MethodCallCompletionItem extends PsiUpdateCompletionItem<PsiM
   private final @Nullable PsiClass myContainingClass;
   private final PsiMethod myMethod;
   private final @Nullable MemberLookupHelper myHelper;
-  private final boolean myNegatable;
   private final PsiSubstitutor myQualifierSubstitutor;
   private final PsiSubstitutor myInferenceSubstitutor;
   private final boolean myNeedExplicitTypeParameters;
@@ -83,8 +81,6 @@ public final class MethodCallCompletionItem extends PsiUpdateCompletionItem<PsiM
     myMethod = method;
     myContainingClass = method.getContainingClass();
     myHelper = helper;
-    PsiType type = method.getReturnType();
-    myNegatable = type != null && PsiTypes.booleanType().isAssignableFrom(type);
     myAdditionalLookup = additionalLookup;
     myQualifierSubstitutor = qualifierSubstitutor;
     myInferenceSubstitutor = inferenceSubstitutor;
