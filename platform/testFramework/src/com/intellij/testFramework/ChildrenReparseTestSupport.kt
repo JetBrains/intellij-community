@@ -31,6 +31,7 @@ import org.jetbrains.jetCheck.PropertyChecker
  * Before the commit of a change, the support asks the platform which reparse it takes, see [reparseKind].
  * After the commit, it compares the tree with a new parse of the text, checks the file structure,
  * and checks that the tree change event of the commit gives the old text, see [TreeChangeEventChecker].
+ * [dumpStep] gives the events of a step as text for a gold file.
  * [bruteForce] makes each one-char insertion and deletion of a char set in a few samples, and collects the wrong trees.
  * [randomReplacements] makes random scenarios of replacements of many chars and commits, and shrinks the first failing one.
  *
@@ -150,6 +151,23 @@ class ChildrenReparseTestSupport(
       }
     }
     return kind
+  }
+
+  /**
+   * Applies [change] to the document of [file] and commits it with the checks of [checkStep].
+   * Returns the dump of the step for a gold file: [name], the new text, the reparse kind, and the events of the commit, see [ReparseEventDump].
+   */
+  fun dumpStep(file: PsiFile, name: String, change: (Document) -> Unit): String {
+    val dump = ReparseEventDump(file)
+    val disposable = Disposer.newDisposable("ChildrenReparseTestSupport.dumpStep")
+    val kind = try {
+      dump.listen(disposable)
+      checkStep(file, name, change)
+    }
+    finally {
+      Disposer.dispose(disposable)
+    }
+    return "--- $name\n${file.text}\nreparse: $kind\n${dump.text()}"
   }
 
   /**
