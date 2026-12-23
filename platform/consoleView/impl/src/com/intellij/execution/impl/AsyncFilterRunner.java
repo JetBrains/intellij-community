@@ -142,7 +142,9 @@ final class AsyncFilterRunner {
   }
 
   private void highlightAvailableResults() {
-    for (FilterResult result : takeAvailableResults()) {
+    var results = takeAvailableResults();
+    if (myEditor.isDisposed()) return;
+    for (FilterResult result : results) {
       result.applyHighlights();
     }
   }
