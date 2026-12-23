@@ -169,18 +169,40 @@ value class PyInterpreterOwnerDir private constructor(private val value: String)
 val Project.interpreterOwnerProjectDir: Path? get() = basePath?.let { Path.of(it) }
 
 /**
- * Replaces the interpreter entry of these dependencies with [name], or removes it for a `null` [name]. Any other
- * dependency keeps its place. A new entry goes last, after the sources of the module and its other dependencies.
+ * The name of the entry of a module whose SDK reference the migration could not resolve: the module is migrated, and it
+ * has no interpreter. It is no [PyInterpreterLibraryName], so no reader takes it for an interpreter, and the migration
+ * does not try the reference again on each pass (PY-95160).
+ */
+@ApiStatus.Internal
+const val PY_INTERPRETER_MISSING_LIBRARY_NAME: String = "Python:"
+
+/**
+ * Replaces the interpreter entry of these dependencies with [name], or removes it for a `null` [name]. The entry of a
+ * missing interpreter, see [PY_INTERPRETER_MISSING_LIBRARY_NAME], goes too. Any other dependency keeps its place. A new
+ * entry goes last, after the sources of the module and its other dependencies.
  */
 @ApiStatus.Internal
 fun MutableList<ModuleDependencyItem>.setPyInterpreterDependency(name: PyInterpreterLibraryName?) {
-  val current = pyInterpreterDependency
-  val wanted = name?.let { LibraryDependency(LibraryId(it.toString(), LibraryTableId.ProjectLibraryTableId), false, DependencyScope.COMPILE) }
+  replacePyInterpreterDependency(name?.let { libraryDependencyOf(it.toString()) })
+}
+
+/** Gives these dependencies the entry of a missing interpreter, see [PY_INTERPRETER_MISSING_LIBRARY_NAME]. */
+@ApiStatus.Internal
+fun MutableList<ModuleDependencyItem>.setMissingPyInterpreterDependency() {
+  replacePyInterpreterDependency(libraryDependencyOf(PY_INTERPRETER_MISSING_LIBRARY_NAME))
+}
+
+private fun MutableList<ModuleDependencyItem>.replacePyInterpreterDependency(wanted: LibraryDependency?) {
+  val current = pyInterpreterDependency ?: missingPyInterpreterDependency
   if (current == wanted) return
   val index = current?.let(::indexOf) ?: -1
   if (index >= 0) removeAt(index)
-  if (wanted != null) add(if (index >= 0) index else size, wanted)
+  missingPyInterpreterDependency?.let(::remove)
+  if (wanted != null) add(if (index in 0..size) index else size, wanted)
 }
+
+private fun libraryDependencyOf(name: String): LibraryDependency =
+  LibraryDependency(LibraryId(name, LibraryTableId.ProjectLibraryTableId), false, DependencyScope.COMPILE)
 
 /** The interpreter entry among these dependencies: the first project library whose name parses, or `null`. */
 @get:ApiStatus.Internal
@@ -188,3 +210,17 @@ val Iterable<ModuleDependencyItem>.pyInterpreterDependency: LibraryDependency?
   get() = firstNotNullOfOrNull { item ->
     (item as? LibraryDependency)?.takeIf { it.library.tableId == LibraryTableId.ProjectLibraryTableId && PyInterpreterLibraryName.parse(it.library.name) != null }
   }
+
+/** The entry of a missing interpreter among these dependencies, see [PY_INTERPRETER_MISSING_LIBRARY_NAME], or `null`. */
+private val Iterable<ModuleDependencyItem>.missingPyInterpreterDependency: LibraryDependency?
+  get() = firstNotNullOfOrNull { item ->
+    (item as? LibraryDependency)?.takeIf { it.library.tableId == LibraryTableId.ProjectLibraryTableId && it.library.name == PY_INTERPRETER_MISSING_LIBRARY_NAME }
+  }
+
+/**
+ * Whether these dependencies have an interpreter entry or the entry of a missing interpreter. The migration skips a module
+ * that has either, see [PY_INTERPRETER_MISSING_LIBRARY_NAME].
+ */
+@get:ApiStatus.Internal
+val Iterable<ModuleDependencyItem>.hasPyInterpreterEntry: Boolean
+  get() = pyInterpreterDependency != null || missingPyInterpreterDependency != null

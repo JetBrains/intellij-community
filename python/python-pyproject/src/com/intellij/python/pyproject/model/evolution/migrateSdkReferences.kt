@@ -15,106 +15,128 @@ import com.intellij.platform.workspace.jps.entities.SdkDependency
 import com.intellij.platform.workspace.jps.entities.modifyModuleEntity
 import com.intellij.platform.workspace.jps.entities.modifyProjectSettingsEntity
 import com.intellij.platform.workspace.storage.EntityStorage
+import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.entities
 import com.intellij.python.pyproject.model.internal.pyProject.baseDirOfRoots
+import com.intellij.python.sdk.backend.PY_INTERPRETER_MISSING_LIBRARY_NAME
+import com.intellij.python.sdk.backend.PyInterpreterLibraryName
 import com.intellij.python.sdk.backend.PythonInterpreter
+import com.intellij.python.sdk.backend.PythonInterpreterKey
 import com.intellij.python.sdk.backend.PythonInterpreterRegistry
+import com.intellij.python.sdk.backend.hasPyInterpreterEntry
+import com.intellij.python.sdk.backend.interpreterOwnerProjectDir
+import com.intellij.python.sdk.backend.isInterpreterMigrationCleanupEnabled
+import com.intellij.python.sdk.backend.setMissingPyInterpreterDependency
+import com.intellij.python.sdk.backend.setPyInterpreterDependency
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.sdk.internal.PYTHON_FACET_ID
 import com.jetbrains.python.sdk.legacy.importAssociatedTableSdks
 import com.jetbrains.python.sdk.legacy.importTableSdk
 import com.jetbrains.python.sdk.legacy.transferredPathsOfTableSdk
 import java.nio.file.Path
-import com.intellij.python.sdk.backend.PyInterpreterLibraryName
-import com.intellij.python.sdk.backend.PythonInterpreterKey
-import com.intellij.python.sdk.backend.interpreterOwnerProjectDir
-import com.intellij.python.sdk.backend.setPyInterpreterDependency
 
 private val logger = fileLogger()
 
 /**
- * Replaces the Python SDK reference of each module of [project], see [ownSdkReferenceOf], with an interpreter library
- * entry, see [PyInterpreterLibraryName]. An older build and the facet of a module of another type store such a
- * reference: the Python SDK of a module, and the SDK name of a Python facet. The entry then names the interpreter, so a
- * module of another type, such as a Java module with its own Python SDK, is a Python project.
+ * Gives each module of [project] that names a Python SDK, see [ownSdkReferenceOf], an interpreter library entry, see
+ * [PyInterpreterLibraryName]. An older build and the facet of a module of another type store such a reference: the
+ * Python SDK of a module, and the SDK name of a Python facet. The entry then names the interpreter, so a module of
+ * another type, such as a Java module with its own Python SDK, is a Python project.
  *
  * An older build also stores a Python project SDK, which a module inherits. A module does not inherit its interpreter in
- * this flow, so a module that inherits the project SDK gets the entry of that SDK, and the project SDK goes.
- * A project SDK of another type, such as a JDK, stays.
+ * this flow, so a module that inherits the project SDK gets the entry of that SDK.
  *
- * Call it only after the synchronization with the JPS model, so the SDK table is complete. A module that has an entry
- * keeps it. A module without one gets the entry of the SDK, which the registry imports from the SDK table into its
- * store, owned by the PyProject of the module, see [importTableSdk]. Then the reference goes in each case, also when the table has no such SDK, so the entry is the only thing
- * that names the interpreter, and a removed entry does not come back. An SDK whose environment is gone gives an entry,
- * and its interpreter appears when the environment comes back.
+ * Call it only after the synchronization with the JPS model, so the SDK table is complete. A module that has an entry is
+ * migrated, and the pass skips it. A module without one gets the entry of the SDK, which the registry imports from the
+ * SDK table into its store, owned by the PyProject of the module, see [importTableSdk]. When the table has no such SDK,
+ * the module gets the entry of a missing interpreter, see [PY_INTERPRETER_MISSING_LIBRARY_NAME], so no later pass tries
+ * the reference again. An SDK whose environment is gone gives an entry, and its interpreter appears when the environment
+ * comes back.
  *
- * An older build also listed the other SDKs associated with the project, so a pass that migrates a reference imports
- * them too, see [importAssociatedTableSdks]. Only a project of an older build has such a reference, and the pass removes
- * it, so the import runs once: an interpreter that the user removes later does not come back from the table. These two
- * imports are the only reads of the table.
+ * An older build also listed the other SDKs associated with the project, so the migration of a module imports those of
+ * its directory too, see [importAssociatedTableSdks]. A migrated module is skipped, so each directory imports them once:
+ * an interpreter that the user removes later does not come back from the table. These imports are the only reads of the
+ * table.
  *
- * The Python facet is a legacy carrier of a Python module. Each module with a content root loses it, see
- * [hasLegacyPythonFacet]. A facet that names an SDK goes with the migration of its module, also when the SDK table has no
- * such SDK. The Python module type stays: it still makes a module a Python project, see
- * [com.intellij.python.pyproject.model.internal.pyProject.baseDirOf].
+ * The references stay, see [isInterpreterMigrationCleanupEnabled]: the `.iml` keeps what an older build reads, so one
+ * `.iml` serves both builds during an upgrade (PY-95160). This flow ignores them, see `isIgnoredInterpreterEntry`: the
+ * platform still indexes the roots of a Python SDK that a module keeps, and the Python searches leave out the files that
+ * only such an SDK brings. With the cleanup on, the references go: the Python SDK of each
+ * module, the Python project SDK, the source roots that the older build transferred from the SDK, and the Python facet
+ * of each module with a content root, see [hasLegacyPythonFacet]. The Python module type stays: it still makes a module
+ * a Python project, see [com.intellij.python.pyproject.model.internal.pyProject.baseDirOf].
  *
  * [PySdkReferenceMigration] calls this function on each change of the modules, so a module that an older build gives an
  * SDK later is migrated too.
  */
 internal suspend fun migrateSdkReferences(project: Project) {
   val projectDir = project.interpreterOwnerProjectDir ?: return
+  val cleanup = isInterpreterMigrationCleanupEnabled()
   val storage = project.workspaceModel.currentSnapshot
   val projectSdkName = pythonProjectSdkNameOf(storage)
   val references = storage.entities<ModuleEntity>().mapNotNull { module ->
     val sdkName = ownSdkReferenceOf(module) ?: projectSdkName?.takeIf { inheritsProjectSdk(module) }
     sdkName?.let { module to it }
   }.toList()
-  if (references.isEmpty() && projectSdkName == null && storage.entities<ModuleEntity>().none { it.hasLegacyPythonFacet() }) return
+  val unmigrated = references.filter { (module, _) -> !module.dependencies.hasPyInterpreterEntry }
+  val cleanupNeeded = cleanup &&
+                      (references.isNotEmpty() || projectSdkName != null || storage.entities<ModuleEntity>().any { it.hasLegacyPythonFacet() })
+  if (unmigrated.isEmpty() && !cleanupNeeded) return
 
   val registry = PythonInterpreterRegistry.getInstance(project)
-  val lost = mutableListOf<MigratedModule>()
-  val migrations = references.map { (module, sdkName) ->
-    val hasEntry = interpreterLibraryOf(module) != null
-    val entry = if (hasEntry) null else entryOf(module, sdkName, projectDir, registry)
-    MigratedModule(module.symbolicId, sdkName, entry, registry.transferredPathsOfTableSdk(sdkName))
-      .also { if (!hasEntry && entry == null) lost += it }
-  }
-  logger.info("Replace the Python SDK references of ${migrations.size} modules and the project SDK $projectSdkName: $migrations")
+  val migrations = unmigrated.map { (module, sdkName) -> MigratedModule(module.symbolicId, sdkName, entryOf(module, sdkName, projectDir, registry)) }
+  logger.info("Give ${migrations.size} modules the entries of their Python SDK references, cleanup $cleanup: $migrations")
+  val lost = migrations.filter { it.entry == null }
   if (lost.isNotEmpty()) {
-    logger.warn("The SDK table has no Python SDK for ${lost.size} modules, so they lose their interpreter: $lost")
+    logger.warn("The SDK table has no Python SDK for ${lost.size} modules, so they get the entry of a missing interpreter: $lost")
   }
-  if (references.isNotEmpty() || projectSdkName != null) {
-    val ownerDirs = storage.entities<ModuleEntity>().mapNotNullTo(HashSet()) { baseDirOfRoots(it) }
+  if (unmigrated.isNotEmpty()) {
+    val ownerDirs = unmigrated.mapNotNullTo(HashSet()) { (module, _) -> baseDirOfRoots(module) }
     val imported = registry.importAssociatedTableSdks(ownerDirs)
     logger.info("Import the Python SDKs of the SDK table associated with $ownerDirs: $imported")
   }
+  val transferredUrls = if (cleanup) references.associate { (module, sdkName) -> module.symbolicId to registry.transferredPathsOfTableSdk(sdkName) } else emptyMap()
 
-  project.workspaceModel.update("Replace the Python SDK references of the modules") { mutable ->
-    for ((moduleId, _, entry, transferredUrls) in migrations) {
-      val module = mutable.resolve(moduleId) ?: continue
+  project.workspaceModel.update("Give the modules the interpreter library entries of their Python SDK references") { mutable ->
+    for (migration in migrations) {
+      val module = mutable.resolve(migration.moduleId) ?: continue
       mutable.modifyModuleEntity(module) {
         // Another writer can have given the module an entry since the read, and that entry wins.
-        if (entry != null && interpreterLibraryOf(module) == null) dependencies.setPyInterpreterDependency(entry)
-        dependencies.removeAll { it is SdkDependency && it.sdk.type == PyNames.PYTHON_SDK_ID_NAME }
+        if (dependencies.hasPyInterpreterEntry) return@modifyModuleEntity
+        if (migration.entry != null) dependencies.setPyInterpreterDependency(migration.entry) else dependencies.setMissingPyInterpreterDependency()
       }
-      // The legacy flow wrote the in-project paths of the SDK to the `.iml` as source roots. This flow derives them, see
-      // PyInterpreterLibrarySync, so the stored ones go.
-      val transferred = module.contentRoots.flatMap { it.sourceRoots }
-        .filter { it.url.url in transferredUrls && it.entitySource != PyInterpreterLibraryEntitySource }
-      transferred.forEach(mutable::removeEntity)
     }
-    val migrated = migrations.mapTo(HashSet()) { it.moduleId }
-    for (module in mutable.entities<ModuleEntity>().filter { it.hasLegacyPythonFacet() }.toList()) {
-      // Another writer can have given the module a facet with an SDK since the read. That facet waits for the next pass.
-      val facets = module.facets.filter { it.isPythonFacet() }
-        .filter { it.facetSdkName() == null || module.symbolicId in migrated || interpreterLibraryOf(module) != null }
-      facets.forEach(mutable::removeEntity)
+    if (cleanup) removeReferences(mutable, transferredUrls)
+  }
+}
+
+/**
+ * Removes the references of an older build that [migrateSdkReferences] keeps without the cleanup: the Python SDK of each
+ * module in [transferredUrls], the source roots that the legacy flow transferred to it from the SDK, the Python facet of
+ * each module with a content root, and the Python project SDK.
+ */
+private fun removeReferences(mutable: MutableEntityStorage, transferredUrls: Map<ModuleId, Set<String>>) {
+  for ((moduleId, urls) in transferredUrls) {
+    val module = mutable.resolve(moduleId) ?: continue
+    mutable.modifyModuleEntity(module) {
+      dependencies.removeAll { it is SdkDependency && it.sdk.type == PyNames.PYTHON_SDK_ID_NAME }
     }
-    // Another writer can have changed the project SDK since the read.
-    val settings = mutable.entities<ProjectSettingsEntity>().firstOrNull()
-    if (settings != null && pythonProjectSdkNameOf(mutable) != null) {
-      mutable.modifyProjectSettingsEntity(settings) { projectSdk = null }
-    }
+    // The legacy flow wrote the in-project paths of the SDK to the `.iml` as source roots. This flow derives them, see
+    // PyInterpreterLibrarySync, so the stored ones go.
+    val transferred = module.contentRoots.flatMap { it.sourceRoots }
+      .filter { it.url.url in urls && it.entitySource != PyInterpreterLibraryEntitySource }
+    transferred.forEach(mutable::removeEntity)
+  }
+  for (module in mutable.entities<ModuleEntity>().filter { it.hasLegacyPythonFacet() }.toList()) {
+    // Another writer can have given the module a facet with an SDK since the read. That facet waits for the next pass.
+    val facets = module.facets.filter { it.isPythonFacet() }
+      .filter { it.facetSdkName() == null || module.symbolicId in transferredUrls || module.dependencies.hasPyInterpreterEntry }
+    facets.forEach(mutable::removeEntity)
+  }
+  // Another writer can have changed the project SDK since the read.
+  val settings = mutable.entities<ProjectSettingsEntity>().firstOrNull()
+  if (settings != null && pythonProjectSdkNameOf(mutable) != null) {
+    mutable.modifyProjectSettingsEntity(settings) { projectSdk = null }
   }
 }
 
@@ -142,15 +164,13 @@ private fun entryOf(module: ModuleEntity, sdkName: String, projectDir: Path, reg
 }
 
 /**
- * A module whose reference to the SDK named [sdkName] [migrateSdkReferences] removes. [entry] is the interpreter library
- * it gets, or `null` when it keeps its own entry or the SDK table has no such SDK. [transferredUrls] are the source
- * roots that the legacy flow transferred to it from its SDK.
+ * A module that [migrateSdkReferences] gives the entry of the SDK named [sdkName]. [entry] is that entry, or `null` when
+ * the SDK table has no such SDK, and the module gets the entry of a missing interpreter.
  */
 private data class MigratedModule(
   val moduleId: ModuleId,
   val sdkName: String,
   val entry: PyInterpreterLibraryName?,
-  val transferredUrls: Set<String>,
 )
 
 /** The name of the library of [interpreter] in the project at [projectDir]. */

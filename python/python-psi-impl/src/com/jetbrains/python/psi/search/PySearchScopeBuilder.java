@@ -4,6 +4,9 @@ package com.jetbrains.python.psi.search;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.roots.LibraryOrSdkOrderEntry;
+import com.intellij.openapi.roots.OrderEntry;
+import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.search.GlobalSearchScope;
@@ -14,6 +17,8 @@ import com.intellij.util.containers.ContainerUtil;
 import com.jetbrains.python.PyNames;
 import com.jetbrains.python.project.PyProject;
 import com.jetbrains.python.project.PyProjectRootsKt;
+import com.intellij.python.sdk.backend.PyInterpreterLibraryFlowKt;
+import com.intellij.python.sdk.backend.PyInterpreterLibraryKt;
 import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.intellij.python.sdk.backend.PythonInterpreterExtKt;
 import com.jetbrains.python.psi.resolve.MainPythonSdkKt;
@@ -130,6 +135,9 @@ public final class PySearchScopeBuilder {
     else {
       scope = GlobalSearchScope.allScope(project);
     }
+    if (PyInterpreterLibraryFlowKt.isInterpreterLibraryFlowEnabled()) {
+      scope = scope.intersectWith(GlobalSearchScope.notScope(new IgnoredInterpreterEntryScope(project)));
+    }
     if (myExcludeStdlibTests) {
       scope = scope.intersectWith(GlobalSearchScope.notScope(buildStdlibTestsScope()));
     }
@@ -181,5 +189,42 @@ public final class PySearchScopeBuilder {
     }
     PythonInterpreter mainInterpreter = MainPythonSdkKt.mainPythonInterpreter(moduleOrProject.getProject());
     return mainInterpreter != null ? List.of(mainInterpreter) : List.of();
+  }
+
+  /**
+   * The library files that only an ignored interpreter entry of a module brings, see
+   * {@link PyInterpreterLibraryKt#isIgnoredInterpreterEntry}: the files of a Python SDK that an `.iml` keeps for an older
+   * build. The platform indexes them, but no interpreter of this flow has them, so a search does not offer them. A file
+   * that the interpreter library of a module also brings stays (PY-95160).
+   */
+  private static final class IgnoredInterpreterEntryScope extends GlobalSearchScope {
+    private final ProjectFileIndex myFileIndex;
+
+    private IgnoredInterpreterEntryScope(@NotNull Project project) {
+      super(project);
+      myFileIndex = ProjectFileIndex.getInstance(project);
+    }
+
+    @Override
+    public boolean contains(@NotNull VirtualFile file) {
+      if (!myFileIndex.isInLibrary(file) || myFileIndex.isInContent(file)) return false;
+      boolean ignored = false;
+      for (OrderEntry entry : myFileIndex.getOrderEntriesForFile(file)) {
+        if (!(entry instanceof LibraryOrSdkOrderEntry)) continue;
+        if (!PyInterpreterLibraryKt.isIgnoredInterpreterEntry(entry)) return false;
+        ignored = true;
+      }
+      return ignored;
+    }
+
+    @Override
+    public boolean isSearchInModuleContent(@NotNull Module aModule) {
+      return false;
+    }
+
+    @Override
+    public boolean isSearchInLibraries() {
+      return true;
+    }
   }
 }

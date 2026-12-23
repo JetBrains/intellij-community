@@ -123,6 +123,10 @@
                  defaultValue="true"
                  restartRequired="true"
                  description="A module names its Python interpreter by an interpreter library entry, and the IDE reads only that entry. When it is off, a module names its interpreter by its Python SDK, as older builds do."/>
+    <registryKey key="python.interpreter.library.migration.cleanup"
+                 defaultValue="false"
+                 restartRequired="false"
+                 description="The migration to interpreter library entries also removes the Python SDK, the Python facet and the Python project SDK that older builds store. When it is off, it keeps them, so older builds still read the project."/>
     <registryKey key="python.activate.env.reader.timeout.ms"
                  defaultValue="60000"
                  restartRequired="false"
