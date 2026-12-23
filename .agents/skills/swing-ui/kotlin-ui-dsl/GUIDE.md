@@ -1,5 +1,4 @@
 ---
-name: kotlin-ui-dsl
 description: Write IntelliJ dialogs and settings with Kotlin UI DSL v2 panels.
 ---
 
@@ -9,7 +8,7 @@ Use Kotlin UI DSL (`com.intellij.ui.dsl.builder`, "version 2") for new IntelliJ 
 
 Version 1 (the `com.intellij.ui.layout` builder: `LayoutBuilder`, `CellBuilder`, `PropertyBinding`, `noteRow`, `titledRow`, ...) is removed. Never write against it. `ComponentPredicate` and `ValidationInfoBuilder` in the same package are v2 support code.
 
-For component architecture (state flow, EDT, lifecycle) apply the [Swing component architecture skill](../kotlin-ui-swing-component-architecture/SKILL.md); for accessibility review apply the [UI accessibility skill](../ui-accessibility/SKILL.md).
+For component architecture (state flow, EDT, lifecycle) apply the [Swing component architecture skill](../kotlin-ui-swing-component-architecture/GUIDE.md); for accessibility review apply the [UI accessibility skill](../ui-accessibility/GUIDE.md).
 
 ## Sources and live examples
 

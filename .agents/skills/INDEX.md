@@ -20,11 +20,8 @@ A row `skill / guide` is a guide of that skill. `GUIDE.md` holds its instruction
 | [driver-ui-tests](driver-ui-tests/SKILL.md) | Write UI tests with Starter or UI Driver; run one off-screen to check a change. |
 | [duplicate-and-dead-code](duplicate-and-dead-code/SKILL.md) | Find semantic copies and dead code before a plan or a review. |
 | [eel](eel/SKILL.md) | Use IntelliJ EEL APIs for process execution, paths, WSL, or Docker. |
-| [icons](icons/SKILL.md) | Add or review SVG icons, dark variants, Icons classes, icon-robots. |
 | [jewel](jewel/SKILL.md) | Jewel UI: build, audit, Markdown, Swing interop, PRs and releases. |
 | [jna](jna/SKILL.md) | Implement or debug JNA bindings and ABI layouts in Kotlin or Java. |
-| [kotlin-ui-dsl](kotlin-ui-dsl/SKILL.md) | Write IntelliJ dialogs and settings with Kotlin UI DSL v2 panels. |
-| [kotlin-ui-swing-component-architecture](kotlin-ui-swing-component-architecture/SKILL.md) | Design IntelliJ Swing UI components, state flow, and EDT work. |
 | [markdown-library-update](markdown-library-update/SKILL.md) | Update markdown-jvm and regenerate Bazel/Fleet metadata. Explicit invocation only. |
 | [migrate-settings-to-compose-swing](migrate-settings-to-compose-swing/SKILL.md) | Move a Swing settings page to Compose Swing, with previews and tests. Explicit invocation only. |
 | [modcommand-migration](modcommand-migration/SKILL.md) | Convert LocalQuickFix or IntentionAction to the ModCommand API. |
@@ -43,9 +40,13 @@ A row `skill / guide` is a guide of that skill. `GUIDE.md` holds its instruction
 | [safe-push](safe-push/SKILL.md) | Push IntelliJ repository changes through Safe Push. |
 | [settings-v2-migration](settings-v2-migration/SKILL.md) | Move PSC to settings v2. Explicit invocation only. |
 | [ssr](ssr/SKILL.md) | Create or modify IntelliJ Structural Search and Replace patterns. |
+| [swing-ui](swing-ui/SKILL.md) | IntelliJ Swing UI in Kotlin: settings pages and dialogs with UI DSL, component structure, state flow, accessibility, SVG icons. |
+| [swing-ui / icons](swing-ui/icons/GUIDE.md) | Add or review SVG icons, dark variants, Icons classes, icon-robots. |
+| [swing-ui / kotlin-ui-dsl](swing-ui/kotlin-ui-dsl/GUIDE.md) | Write IntelliJ dialogs and settings with Kotlin UI DSL v2 panels. |
+| [swing-ui / kotlin-ui-swing-component-architecture](swing-ui/kotlin-ui-swing-component-architecture/GUIDE.md) | Design IntelliJ Swing UI components, state flow, and EDT work. |
+| [swing-ui / ui-accessibility](swing-ui/ui-accessibility/GUIDE.md) | Review IntelliJ UI accessibility for keyboard, focus, and labels. |
 | [symbols-api](symbols-api/SKILL.md) | Use IntelliJ Symbol API for declarations, references, and rename. |
 | [testing](testing/SKILL.md) | Run, write or troubleshoot IntelliJ tests: `bt.cmd`, `tests.cmd`, JUnit 5 fixtures and EDT, migration of module tests to Bazel. |
 | [testing / bazel-test-migration](testing/bazel-test-migration/GUIDE.md) | Migrate IntelliJ JPS module tests to Bazel; debug Bazel-only failures. |
 | [testing / writing-tests](testing/writing-tests/GUIDE.md) | Write IntelliJ JUnit 5 tests with fixtures, lifecycle, and EDT. |
-| [ui-accessibility](ui-accessibility/SKILL.md) | Review IntelliJ UI accessibility for keyboard, focus, and labels. |
 | [youtrack-community](youtrack-community/SKILL.md) | YouTrack CLI for a community checkout; the monorepo uses `youtrack`. |

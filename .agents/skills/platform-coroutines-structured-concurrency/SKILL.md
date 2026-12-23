@@ -203,7 +203,7 @@ It also covers a `Disposer` lifetime that cancels a coroutine job, and a job who
   code must not access PSI, VFS, the project model or indexes, and it must not show a modal
   dialog. `withModalProgress` fails under `any()`.
   [Modality context](../../../platform/core-api/src/com/intellij/openapi/application/modality.kt)
-  and [Swing and EDT guidance](../kotlin-ui-swing-component-architecture/SKILL.md)
+  and [Swing and EDT guidance](../swing-ui/kotlin-ui-swing-component-architecture/GUIDE.md)
 
 ## Cleanup
 

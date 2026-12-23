@@ -1,7 +1,7 @@
 # Accessibility Semantics Triage
 
 Use this reference for the small accessibility-semantics checks that belong in a Jewel UI audit because they affect
-visible/interaction design decisions. It does **not** replace the `ui-accessibility` skill; use that for full
+visible/interaction design decisions. It does **not** replace the `ui-accessibility` guide of the `swing-ui` skill; use that for full
 accessible-name/role/state, focus order, screen-reader, contrast, and keyboard audits.
 
 ## Recon trigger

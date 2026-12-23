@@ -1,18 +1,17 @@
 ---
-name: icons
 description: Add or review SVG icons, dark variants, Icons classes, icon-robots.
 ---
 
 # IntelliJ Platform New UI Icons
 
 This skill tells how to draw New UI SVG icons and their theme variants.
-To generate the `*Icons` classes, to change an `icon-robots.txt` rule, or to update the API dumps after an icon change, read [icon-resources.md](./icon-resources.md).
+To generate the `*Icons` classes, to change an `icon-robots.txt` rule, or to update the API dumps after an icon change, read [icon-resources.md](icon-resources.md).
 
 ## Golden rules
 
 1. **Always ship two SVGs** — one for the light theme (e.g. `addFile.svg`) and one for the dark theme with the `_dark` suffix (`addFile_dark.svg`). Geometry must be identical between them; only the palette swaps.
    - **Tool-window icons ship as a quartet.** When a tool window has both a 16×16 base (`name.svg` / `name_dark.svg`) and a 20×20 New-UI stripe variant (`name@20x20.svg` / `name@20x20_dark.svg`), they must share the same metaphor. Always update all four files together. The same applies to plugin-local icons like `toolWindowChat.svg` + `toolWindowChat@20x20.svg`. The 16×16 base also appears in Search Everywhere, Find Action, context menus, the Services tool window, recent locations, and the View ▸ Tool Windows menu.
-2. **Only use colors from the canonical palette.** See [palette.md](./palette.md). Picking a one-off color breaks theming and contrast.
+2. **Only use colors from the canonical palette.** See [palette.md](palette.md). Picking a one-off color breaks theming and contrast.
 3. **One canvas size per icon role.** See [Icon roles](#icon-roles). Do not invent new sizes or pad with empty space — IntelliJ scales the canvas as a single unit.
 4. **No raster, no gradients, no filters, no embedded fonts.** Path geometry only (`<path>`, `<rect>`, `<circle>`, `<line>`, `<polyline>`, `<polygon>`). Text must be converted to outlines.
 5. **Use `fill="none"` on the root `<svg>`** and set `fill` / `stroke` explicitly per shape — never rely on CSS or `currentColor`.
@@ -88,10 +87,10 @@ Key = path relative to the `expui/` root (the New UI file). Value = the Classic 
 
 1. **Pick the role and canvas size** from the table above. Find at least two visually similar siblings under `community/platform/icons/src/expui/<role>/` and read their SVG sources. Mirror their stroke/fill mix.
 2. **Lay out geometry on the pixel grid** (whole-pixel fills, half-pixel stroke centers). Optical-center the glyph.
-3. **Apply the canonical light palette** from [palette.md](./palette.md). Never invent colors.
+3. **Apply the canonical light palette** from [palette.md](palette.md). Never invent colors.
 4. **Save the light SVG** with the Apache 2.0 header, `width`/`height`/`viewBox` matching the role, and `fill="none"` on `<svg>`.
 5. **Duplicate to the `_dark` filename** and swap each color for its dark-theme partner from the palette mapping. Keep paths byte-identical otherwise.
-6. **Place and wire the file** as [Where the SVGs live](#where-the-svgs-live) says. Then generate the icon class again as [icon-resources.md](./icon-resources.md) says.
+6. **Place and wire the file** as [Where the SVGs live](#where-the-svgs-live) says. Then generate the icon class again as [icon-resources.md](icon-resources.md) says.
 7. **Verify visually** in both themes in the IDE image preview, or run the IDE with and without the Classic UI plugin (`com.intellij.classic.ui`) to compare. Check selection states for stripe icons.
 
 ## Common mistakes
@@ -101,6 +100,6 @@ Key = path relative to the `expui/` root (the New UI file). Value = the Classic 
 
 ## References
 
-- [icon-resources.md](./icon-resources.md) — generated `*Icons` classes, `icon-robots.txt` rules, and API dumps.
-- [examples.md](./examples.md) — annotated SVG snippets for the common icon roles, copied from the live icon set.
+- [icon-resources.md](icon-resources.md) — generated `*Icons` classes, `icon-robots.txt` rules, and API dumps.
+- [examples.md](examples.md) — annotated SVG snippets for the common icon roles, copied from the live icon set.
 - Canonical example tree: `community/platform/icons/src/expui/` — when reviewing, diff your new icon against a sibling there.

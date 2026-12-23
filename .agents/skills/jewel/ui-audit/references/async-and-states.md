@@ -59,7 +59,7 @@ disk caching when needed.
 
 ## Affordance labeling for state toggles (overlaps accessibility)
 
-This overlaps the `ui-accessibility` skill; raise it here when reviewing the visual/UX affordance, and defer deeper a11y
+This overlaps the `ui-accessibility` guide of the `swing-ui` skill; raise it here when reviewing the visual/UX affordance, and defer deeper a11y
 review there.
 
 - An icon-only toggle (e.g., an expand/collapse chevron) needs a `contentDescription` that (a) names the action/target,

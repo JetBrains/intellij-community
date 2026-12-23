@@ -1,5 +1,4 @@
 ---
-name: ui-accessibility
 description: Review IntelliJ UI accessibility for keyboard, focus, and labels.
 ---
 

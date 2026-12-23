@@ -91,7 +91,7 @@ or plugin), and the question is whether the visuals and interactions are themeab
 
 Defer, or hand off, when the primary concern is:
 
-- Use the `ui-accessibility` skill to audit screen readers, keyboard operability, focus order, and accessible names or
+- Use the `ui-accessibility` guide of the `swing-ui` skill to audit screen readers, keyboard operability, focus order, and accessible names or
   roles (this skill references `ui-accessibility` without replacing it).
 - Use the [audit](../../compose-ui/audit/GUIDE.md) guide of the `compose-ui` skill to review Compose composition, state, and effect architecture, recomposition,
   lazy-list keys, and runtime performance.
@@ -302,7 +302,7 @@ Flag:
   (alt text or broken-image state), not a silent permanent gap or vanishing into nothing.
 - Flag network-fetched media on a screen whose other content is bundled offline when it lacks an offline fallback and
   only logs failures. Route remote media through the standard image-loading path rather than ad-hoc fetching.
-- Accessibility-semantics triage overlaps with the `ui-accessibility` skill when checking for `contentDescription = ""`,
+- Accessibility-semantics triage overlaps with the `ui-accessibility` guide of the `swing-ui` skill when checking for `contentDescription = ""`,
   noisy duplicate image descriptions, or icon-only controls and toggles that lack concise action or state descriptions.
   Reviewers must apply `references/accessibility-semantics.md` for triage while routing full semantics verification to
   `ui-accessibility`.

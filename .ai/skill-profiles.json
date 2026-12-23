@@ -25,13 +25,7 @@
     "python": ["compare-python-typecheckers", "pycharm-dev-workflow"],
     "remote-dev": ["remote-dev"],
     "toolbox": ["tbx-update-jetbrainsd"],
-    "ui": [
-      "compose-ui",
-      "icons",
-      "kotlin-ui-dsl",
-      "kotlin-ui-swing-component-architecture",
-      "ui-accessibility"
-    ],
+    "ui": ["compose-ui", "swing-ui"],
     "visuals": ["miro-boards", "notebook-for-experiment"]
   },
   "profiles": {

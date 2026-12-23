@@ -4,7 +4,7 @@ Before you change the grid implementation, read [impl/README.md](impl/README.md)
 
 ## Structure of UI components
 
-These rules apply to the grid views and their tables, for example the main and the pinned table of [TableResultView](impl/src/run/ui/table/TableResultView.java). For other Swing code, follow the [kotlin-ui-swing-component-architecture](../.agents/skills/kotlin-ui-swing-component-architecture/SKILL.md) skill.
+These rules apply to the grid views and their tables, for example the main and the pinned table of [TableResultView](impl/src/run/ui/table/TableResultView.java). For other Swing code, follow the [kotlin-ui-swing-component-architecture](../.agents/skills/swing-ui/kotlin-ui-swing-component-architecture/GUIDE.md) guide.
 
 - Dependencies point one way: the owner, its controllers and helpers, its components, the models. A part does not depend on the concrete type of its owner. A model never holds a view or a table.
 - The owner installs the listeners, actions, client properties and popups that connect its parts. A part does not ask its owner to install them.
