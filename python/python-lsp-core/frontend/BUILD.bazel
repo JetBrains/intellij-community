@@ -43,7 +43,7 @@ jvm_library(
         "//platform/platform-impl:ide-impl",
         "//platform/progress/shared:ide-progress",
         "//platform/project/shared:project",
-        "//platform/kernel/rpc",
+        "//platform/kernel/rpc.lite",
         "//python/python-lsp-core/common",
         "//python/python-pytools/common",
         "//python/python-pytools/frontend",

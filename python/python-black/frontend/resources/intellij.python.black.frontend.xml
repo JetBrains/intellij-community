@@ -11,7 +11,7 @@
     <module name="intellij.platform.lang.impl"/>
     <module name="intellij.platform.project"/>
     <module name="intellij.platform.projectModel"/>
-    <module name="intellij.platform.rpc"/>
+    <module name="intellij.platform.rpc.lite"/>
     <module name="intellij.platform.util.ui"/>
     <module name="intellij.python.black.common"/>
     <module name="intellij.python.pytools.common"/>

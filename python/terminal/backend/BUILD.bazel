@@ -29,7 +29,6 @@ jvm_library(
     runtime_deps = ["//platform/project/shared:project"],
     deps = [
         # do not sort,
-        "//platform/kernel/rpc.backend",
         "//python:python-community-impl",
         "//python/common",
         "//plugins/terminal",

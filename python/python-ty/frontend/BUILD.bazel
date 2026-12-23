@@ -43,7 +43,7 @@ jvm_library(
         "//platform/core-api:core",
         "//platform/core-ui",
         "//platform/platform-api:ide",
-        "//platform/kernel/rpc",
+        "//platform/kernel/rpc.lite",
         "//python/python-pytools/common",
         "//python/python-pytools/frontend",
         "//python/python-ty/common",

@@ -12,7 +12,6 @@
     <module name="intellij.platform.lang"/>
     <module name="intellij.platform.project"/>
     <module name="intellij.platform.projectModel"/>
-    <module name="intellij.platform.rpc.backend"/>
     <module name="intellij.platform.workspace.jps"/>
     <module name="intellij.platform.workspace.storage"/>
     <module name="intellij.python.community.common"/>

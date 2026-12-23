@@ -37,7 +37,7 @@ jvm_library(
     ],
     deps = [
         # do not sort,
-        "//platform/kernel/rpc",
+        "//platform/kernel/rpc.lite",
         "//libraries/kotlinx/serialization/core",
         "//platform/remote-topics/shared:rpc-topics",
         "@lib//:kotlin-stdlib",
