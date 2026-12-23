@@ -2397,7 +2397,8 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
     validateSize();
     int startLine = offsetToLogicalLine(e.getOffset());
     int endLine = offsetToLogicalLine(e.getOffset() + e.getNewLength());
-    if (startLine != endLine || StringUtil.indexOf(e.getOldFragment(), '\n') != -1) {
+    int oldFragmentLineFeeds = countLineFeeds(e.getOldFragment());
+    if (startLine != endLine || oldFragmentLineFeeds > 0) {
       myGutterComponent.clearLineToGutterRenderersCache();
     }
     if (myRangeToRepaintStart < document.getLineStartOffset(startLine)) {
@@ -2406,7 +2407,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
     if (myRangeToRepaintEnd > document.getLineEndOffset(endLine)) {
       endLine = document.getLineNumber(Math.min(myRangeToRepaintEnd, document.getTextLength()));
     }
-    if (countLineFeeds(e.getOldFragment()) != countLineFeeds(e.getNewFragment())) {
+    if (oldFragmentLineFeeds != countLineFeeds(e.getNewFragment())) {
       // Lines removed. Need to repaint till the end of the screen
       repaintToScreenBottom(startLine);
     }
