@@ -155,6 +155,13 @@ class PyRerunFailedTestsAction(componentContainer: ComponentContainer) : Abstrac
       return testLocations
     }
 
+    override fun addTestSpecsAsParameters(
+      testScriptExecution: PythonScriptExecution,
+      testSpecs: List<TargetEnvironmentFunction<String>>,
+    ) {
+      state.addTestSpecsAsParameters(testScriptExecution, testSpecs)
+    }
+
     override fun addAfterParameters(cmd: GeneralCommandLine) {
       state.addAfterParameters(cmd)
     }

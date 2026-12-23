@@ -180,6 +180,20 @@ enum class PredefinedPyEnvironments(val spec: PyEnvironmentSpec<*>) {
     }
   }),
 
+  /**
+   * Python 3.12 with tox for the tox runner tests
+   * ID: py312_tox
+   * Tags: python3.12, tox
+   * Packages: virtualenv, tox
+   */
+  VENV_3_12_TOX(venvEnvironment {
+    pythonVersion = pythonVersion("3.12")
+    libraries {
+      +"virtualenv"
+      +"tox"
+    }
+  }),
+
   VANILLA_3_13(pythonEnvironment {
     pythonVersion = pythonVersion("3.13")
   }),

@@ -6,6 +6,9 @@ import com.intellij.execution.Location;
 import com.intellij.execution.configurations.ParamsGroup;
 import com.intellij.execution.configurations.RunProfileState;
 import com.intellij.execution.runners.ExecutionEnvironment;
+import com.intellij.execution.target.TargetEnvironment;
+import com.intellij.execution.target.TargetEnvironmentRequest;
+import com.intellij.execution.target.value.TargetEnvironmentFunctions;
 import com.intellij.execution.testframework.AbstractTestProxy;
 import com.intellij.openapi.options.SettingsEditor;
 import com.intellij.openapi.project.Project;
@@ -28,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * @author Ilya.Kazakevich
@@ -112,6 +116,14 @@ public final class PyToxConfiguration extends AbstractPythonTestRunConfiguration
       test = test.getParent();
     }
     return null;
+  }
+
+  @Override
+  public @Nullable Function<TargetEnvironment, String> getTestSpec(final @NotNull TargetEnvironmentRequest request,
+                                                                   final @NotNull Location<?> location,
+                                                                   final @NotNull AbstractTestProxy failedTest) {
+    final String environmentName = getTestSpec(location, failedTest);
+    return environmentName != null ? TargetEnvironmentFunctions.constant(environmentName) : null;
   }
 
   @Override

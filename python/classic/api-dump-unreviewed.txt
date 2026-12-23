@@ -336,6 +336,7 @@ f:com.jetbrains.python.testing.tox.PyToxConfiguration
 - addTestSpecsAsParameters(com.intellij.execution.configurations.ParamsGroup,java.util.List):V
 - getState(com.intellij.execution.Executor,com.intellij.execution.runners.ExecutionEnvironment):com.intellij.execution.configurations.RunProfileState
 - getTestSpec(com.intellij.execution.Location,com.intellij.execution.testframework.AbstractTestProxy):java.lang.String
+- getTestSpec(com.intellij.execution.target.TargetEnvironmentRequest,com.intellij.execution.Location,com.intellij.execution.testframework.AbstractTestProxy):java.util.function.Function
 - isIdTestBased():Z
 - readExternal(org.jdom.Element):V
 - setArguments(java.lang.String[]):V
