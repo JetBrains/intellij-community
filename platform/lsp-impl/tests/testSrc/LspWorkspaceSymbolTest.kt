@@ -1,10 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.lsp
 
+import com.intellij.ide.projectView.PresentationData
 import com.intellij.ide.util.gotoByName.ChooseByNamePopup
 import com.intellij.ide.util.gotoByName.GotoClassModel2
 import com.intellij.ide.util.gotoByName.GotoSymbolModel2
 import com.intellij.navigation.ChooseByNameContributor
+import com.intellij.navigation.ChooseByNameContributorEx
+import com.intellij.navigation.GotoClassContributor
+import com.intellij.navigation.ItemPresentation
 import com.intellij.navigation.NavigationItem
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileEditor.FileEditorManager
@@ -16,6 +20,8 @@ import com.intellij.platform.lsp.impl.features.workspaceSymbol.LspWorkspaceSymbo
 import com.intellij.platform.lsp.testFramework.awaitFileOpenedByLspServer
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
 import com.intellij.psi.PsiElement
+import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.testFramework.awaitPendingNavigationAndEditorOpen
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntilAssertSucceeds
 import com.intellij.testFramework.junit5.RegistryKey
@@ -23,7 +29,9 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.util.Processor
 import com.intellij.util.indexing.FindSymbolParameters
+import com.intellij.util.indexing.IdFilter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.eclipse.lsp4j.ConfigurationItem
@@ -139,6 +147,70 @@ internal class LspWorkspaceSymbolTest {
   @Nested
   inner class GotoSymbol {
     private val fakeLspIntegration by workspaceSymbolIntegrationFixture()
+
+    @Test
+    fun `Go to Symbol finds copied method references`() = checkCopiedMethodReferences()
+
+    @Test
+    @RegistryKey(key = "search.everywhere.streamed.contributors", value = "false")
+    fun `Go to Symbol finds copied method references without streaming`() = checkCopiedMethodReferences()
+
+    private fun checkCopiedMethodReferences() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("copied_reference_trigger.txt", "").virtualFile
+      val targetFile = codeInsightFixture.addFileToProject("copied_reference_target.txt", "method\n").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(targetFile)
+
+      for ((query, symbolName) in listOf(
+        "demo.A.B#work" to "demo.A.B.work",
+        "demo.KA.KB#kwork" to "demo.KA.KB.kwork",
+        "demo.A.B#work(int)" to "demo.A.B.work",
+        "B#work" to "demo.A.B.work",
+        "demo.A.B.work" to "demo.A.B.work",
+        "demo.KA.KB.kwork" to "demo.KA.KB.kwork",
+      )) {
+        serverSession.expectRequest(serverSession.WORKSPACE_SYMBOL, { it.query == query }) { params ->
+          val symbol = WorkspaceSymbol().apply {
+            name = symbolName
+            kind = SymbolKind.Method
+            location = Either.forLeft(Location(fileUri, Range(Position(0, 0), Position(0, 6))))
+          }
+          val token = checkNotNull(params.partialResultToken)
+          serverSession.sendNotification(serverSession.PROGRESS) {
+            ProgressParams(token, Either.forRight(listOf(symbol)))
+          }
+          Either.forRight(emptyList())
+        }
+
+        val results = calcGotoSymbolElements(query)
+
+        assertEquals(listOf(symbolName), results.map { (it as NavigationItem).name }, query)
+        serverSession.awaitExpected()
+        withContext(Dispatchers.EDT) {
+          (results.single() as NavigationItem).navigate(true)
+        }
+        project.awaitPendingNavigationAndEditorOpen()
+        checkNavigation(targetFile, 0)
+      }
+    }
+
+    /**
+     * `LspGoToSymbolContributor` gives `#` to every Go to Symbol model, of any project, so the separator must not cost a
+     * contributor of another language its own `#`: a name can have one, e.g. a Kotlin name in backticks or a temp table
+     * of SQL Server. The qualified form that the separator is for must work for such a contributor too.
+     */
+    @Test
+    fun `the hash separator keeps the symbols of another contributor`() = timeoutRunBlocking {
+      val contributor = HashNameSymbolContributor(mapOf("read#Value" to "pkg.Box.read#Value", "work" to "pkg.Box.work"))
+      ChooseByNameContributor.SYMBOL_EP_NAME.point.registerExtension(contributor, codeInsightFixture.testRootDisposable)
+
+      val separators = GotoSymbolModel2(project, codeInsightFixture.testRootDisposable).separators.toList()
+      assertTrue("#" in separators, "Go to Symbol must read `#` as a separator, got ${'$'}separators")
+
+      assertEquals(listOf("read#Value"), calcGotoSymbolElements("read#Value").map { (it as NavigationItem).name })
+      assertEquals(listOf("work"), calcGotoSymbolElements("Box#work").map { (it as NavigationItem).name })
+      assertEquals(listOf("work"), calcGotoSymbolElements("pkg.Box#work").map { (it as NavigationItem).name })
+    }
 
     @Test
     fun `LSP server returns SymbolInformation`() = timeoutRunBlocking {
@@ -869,4 +941,32 @@ internal class LspWorkspaceSymbolTest {
                  "Expected no workspaceSymbol/resolve when the server does not support it")
     }
   }
+}
+
+/** Gives each name of [qualifiedNames], its qualified name, and one item per name. A name can have `#`. */
+private class HashNameSymbolContributor(
+  private val qualifiedNames: Map<String, String>,
+) : ChooseByNameContributorEx, GotoClassContributor {
+  private val items = qualifiedNames.keys.associateWith { FakeSymbolItem(it) }
+
+  override fun getQualifiedName(item: NavigationItem): String? = item.name?.let(qualifiedNames::get)
+
+  override fun getQualifiedNameSeparator(): String = "."
+
+  override fun processNames(processor: Processor<in String>, scope: GlobalSearchScope, filter: IdFilter?) {
+    qualifiedNames.keys.all(processor::process)
+  }
+
+  override fun processElementsWithName(name: String, processor: Processor<in NavigationItem>, parameters: FindSymbolParameters) {
+    items[name]?.let(processor::process)
+  }
+}
+
+/** A navigation item without PSI, as a contributor of a language without an index gives. */
+private class FakeSymbolItem(private val itemName: String) : NavigationItem {
+  override fun getName(): String = itemName
+  override fun getPresentation(): ItemPresentation = PresentationData(itemName, null, null, null)
+  override fun navigate(requestFocus: Boolean) {}
+  override fun canNavigate(): Boolean = false
+  override fun canNavigateToSource(): Boolean = false
 }
