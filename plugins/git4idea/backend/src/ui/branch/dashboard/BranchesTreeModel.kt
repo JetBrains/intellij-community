@@ -235,9 +235,11 @@ abstract class BranchesTreeModelBase : BranchesTreeModel {
 @VisibleForTesting
 internal object NodeDescriptorsModel {
   /**
-   * Builds the top-level rows of the tree. With [projectGroups], each group gets a [BranchNodeDescriptor.Project] row
-   * that holds the refs of the repositories of the group only, see [restrictTo]. [groupingConfig] applies to the rows
-   * below each project row, and it does not change the project rows.
+   * Builds the top-level rows of the tree. With [projectGroups] and [GroupingKey.GROUPING_BY_REPOSITORY], each group gets
+   * a [BranchNodeDescriptor.Project] row that holds the refs of the repositories of the group only, see [restrictTo]. A
+   * project row groups its refs by repository only when its group has more than one repository.
+   *
+   * Without [GroupingKey.GROUPING_BY_REPOSITORY], the tree shows the refs of all projects together.
    */
   fun buildTreeNodes(
     project: Project,
@@ -246,13 +248,17 @@ internal object NodeDescriptorsModel {
     groupingConfig: Map<GroupingKey, Boolean>,
     projectGroups: List<BranchesProjectGroup>? = null,
   ): List<BranchNodeDescriptor> {
-    if (projectGroups == null) return buildRefNodes(project, refs, filter, groupingConfig, BranchNodeDescriptor.Head()) { it }
+    if (projectGroups == null || groupingConfig[GroupingKey.GROUPING_BY_REPOSITORY] != true) {
+      return buildRefNodes(project, refs, filter, groupingConfig, BranchNodeDescriptor.Head()) { it }
+    }
 
     val branchManager = project.service<GitBranchManager>()
     val incomingOutgoingManager = GitBranchIncomingOutgoingManager.getInstance(project)
     return projectGroups.map { group ->
       val repositories = group.repositories.toSet()
-      val children = buildRefNodes(project, refs, filter, groupingConfig, BranchNodeDescriptor.Head(group.repositories)) { refInfo ->
+      val projectGroupingConfig =
+        if (repositories.size > 1) groupingConfig else groupingConfig + (GroupingKey.GROUPING_BY_REPOSITORY to false)
+      val children = buildRefNodes(project, refs, filter, projectGroupingConfig, BranchNodeDescriptor.Head(group.repositories)) { refInfo ->
         refInfo.restrictTo(repositories, branchManager, incomingOutgoingManager)
       }
       BranchNodeDescriptor.Project(group, children)

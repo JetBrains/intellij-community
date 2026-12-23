@@ -4,7 +4,6 @@ package com.intellij.vcs.git.actions
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.project.DumbAwareToggleAction
-import com.intellij.vcs.git.branch.GitGroupBranchDataKeys
 import git4idea.config.GitVcsSettings
 
 /**
@@ -17,16 +16,15 @@ import git4idea.config.GitVcsSettings
 internal class GitBranchesTreeShowTagsAction : DumbAwareToggleAction() {
   override fun update(e: AnActionEvent) {
     super.update(e)
-    e.presentation.isEnabledAndVisible = GitGroupBranchDataKeys.getSettingsProject(e) != null
+    e.presentation.isEnabledAndVisible = e.project != null
   }
 
   override fun getActionUpdateThread() = ActionUpdateThread.BGT
 
-  override fun isSelected(e: AnActionEvent): Boolean =
-    GitGroupBranchDataKeys.getSettingsProject(e)?.let(GitVcsSettings::getInstance)?.showTags() ?: true
+  override fun isSelected(e: AnActionEvent): Boolean = e.project?.let(GitVcsSettings::getInstance)?.showTags() ?: true
 
   override fun setSelected(e: AnActionEvent, state: Boolean) {
-    val project = GitGroupBranchDataKeys.getSettingsProject(e) ?: return
+    val project = e.project ?: return
     GitVcsSettings.getInstance(project).setShowTags(state)
   }
 }

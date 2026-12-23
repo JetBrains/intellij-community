@@ -30,7 +30,7 @@ internal class GitBackendBranchesWidgetUiDataRule : UiDataRule {
 
     when {
       hasShared && !hasBackend -> convertSharedToBackend(project, sink, sharedSelectedRepository, sharedAffectedRepositories)
-      hasBackend && !hasShared -> convertBackendToShared(sink, backendSelectedRepository, backendAffectedRepositories)
+      hasBackend && !hasShared -> convertBackendToShared(project, sink, backendSelectedRepository, backendAffectedRepositories)
     }
   }
 
@@ -46,12 +46,11 @@ internal class GitBackendBranchesWidgetUiDataRule : UiDataRule {
   }
 
   private fun convertBackendToShared(
+    project: Project,
     sink: DataSink,
     backendSelectedRepository: GitRepository?,
     backendAffectedRepositories: List<GitRepository>?,
   ) {
-    // In a frame of several projects, the project of the context can differ from the project of the repositories.
-    val project = (backendSelectedRepository ?: backendAffectedRepositories?.firstOrNull())?.project ?: return
     val repositoriesHolder = GitRepositoriesHolder.getInstance(project)
     if (!repositoriesHolder.initialized) return
     sink[SharedDataKeys.SELECTED_REPOSITORY] = backendSelectedRepository?.repositoryId()?.let(repositoriesHolder::get)

@@ -2,23 +2,17 @@
 package git4idea.ui.branch.dashboard
 
 import com.intellij.dvcs.DvcsUtil
-import com.intellij.ide.projectView.ProjectView
-import com.intellij.ide.projectView.ProjectViewNode
-import com.intellij.ide.projectView.impl.ProjectViewPane
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.openapi.wm.ToolWindowId
-import com.intellij.openapi.wm.ToolWindowManager
+import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.openapi.workspace.workspaceOrNull
 import com.intellij.ui.treeStructure.Tree
 import com.intellij.util.concurrency.annotations.RequiresEdt
-import com.intellij.util.ui.tree.TreeUtil
 import git4idea.repo.GitRepository
 import org.jetbrains.annotations.VisibleForTesting
-import javax.swing.JTree
 import javax.swing.tree.TreePath
 
 /**
@@ -119,89 +113,41 @@ internal object BranchesProjectGroups {
     return members.filter { lengths[it] == longest }
   }
 
-  /**
-   * The ids of [groups] whose project rows the tree expands at the start. The tree expands the row of one group, and
-   * otherwise the rows of the projects whose rows the Workspace tree expands, see [expandedInWorkspace]. The result is
-   * `null` while [expandedInWorkspace] is `null`. Then the project rows keep their state.
-   */
-  @VisibleForTesting
-  fun initiallyExpanded(groups: List<BranchesProjectGroup>, expandedInWorkspace: Collection<String>?): Set<String>? {
-    if (groups.size == 1) return setOf(groups.single().id)
-    if (expandedInWorkspace == null) return null
-    return groups.filter { group -> expandedInWorkspace.any { FileUtil.pathsEqual(it, group.id) } }.mapTo(HashSet()) { it.id }
-  }
+  /** Whether [tree] shows project rows, see [BranchNodeDescriptor.Project]. */
+  @RequiresEdt
+  fun hasProjectRows(tree: Tree): Boolean = projectRows(tree).isNotEmpty()
 
   /**
-   * Expands the project rows of [tree] that [initiallyExpanded] gives, and collapses the other ones. As for a collapse by
-   * the user, the advanced setting `ide.tree.collapse.recursively` tells whether the rows below collapse too.
-   *
-   * A project row that holds the selection stays expanded. A collapse moves the selection to the project row, and the
-   * selection can set the branch filter of the log.
+   * Expands the row of the active project of the frame of [project], and keeps the other rows of [tree]. The result is
+   * `false` when [tree] has no such row: the active project still opens, or it has no repository.
    */
   @RequiresEdt
-  fun expandProjectRows(tree: Tree, expandedInWorkspace: Collection<String>?) {
-    val model = tree.model ?: return
-    val root = model.root ?: return
-    val projectRows = (0 until model.getChildCount(root)).mapNotNull { index ->
+  fun expandActiveProjectRow(project: Project, tree: Tree): Boolean = expandProjectRow(tree, idOf(IdeFrameGuests.activeProjectOf(project)))
+
+  /** Expands the project row of the group with [id], see [BranchesProjectGroup.id]. The result is `false` without such a row. */
+  @VisibleForTesting
+  @RequiresEdt
+  fun expandProjectRow(tree: Tree, id: String): Boolean {
+    val path = projectRows(tree).firstOrNull { (_, group) -> group.id == id }?.first ?: return false
+    tree.expandPath(path)
+    return true
+  }
+
+  private fun projectRows(tree: Tree): List<Pair<TreePath, BranchesProjectGroup>> {
+    val model = tree.model ?: return emptyList()
+    val root = model.root ?: return emptyList()
+    return (0 until model.getChildCount(root)).mapNotNull { index ->
       val child = model.getChild(root, index) as? BranchTreeNode ?: return@mapNotNull null
       val descriptor = child.getNodeDescriptor() as? BranchNodeDescriptor.Project ?: return@mapNotNull null
       TreePath(arrayOf(root, child)) to descriptor.group
     }
-    if (projectRows.isEmpty()) return
-
-    val expanded = initiallyExpanded(projectRows.map { it.second }, expandedInWorkspace) ?: return
-    val selection = tree.selectionPaths.orEmpty()
-    projectRows.forEach { (path, group) ->
-      val holdsSelection = selection.any { it != path && path.isDescendant(it) }
-      if (group.id in expanded || holdsSelection) tree.expandPath(path) else tree.collapsePath(path)
-    }
   }
-
-  /**
-   * The folders of the projects whose rows the Workspace tree of [project] expands, or `null` while that tree shows no
-   * project row: it does not exist yet, or it has not loaded its rows.
-   *
-   * The Workspace tree of JetBrains Light keeps the id of the Project View pane, and it shows a row of the folder of
-   * each project at its top level.
-   */
-  @RequiresEdt
-  fun expandedInWorkspace(project: Project): Set<String>? {
-    val tree = workspaceTree(project) ?: return null
-    val model = tree.model ?: return null
-    val root = model.root ?: return null
-    val rootPath = TreePath(root)
-    var hasProjectRows = false
-    val expanded = HashSet<String>()
-    for (index in 0 until model.getChildCount(root)) {
-      val child = model.getChild(root, index)
-      val folder = TreeUtil.getUserObject(ProjectViewNode::class.java, child)?.virtualFile ?: continue
-      if (!folder.isDirectory) continue
-      hasProjectRows = true
-      if (tree.isExpanded(rootPath.pathByAddingChild(child))) expanded += folder.path
-    }
-    return expanded.takeIf { hasProjectRows }
-  }
-
-  /**
-   * The Workspace tree of [project], or `null` before the Project View creates it. The Workspace tree of JetBrains Light
-   * keeps the id of the Project View pane.
-   */
-  @RequiresEdt
-  fun workspaceTree(project: Project): JTree? = ProjectView.getInstance(project).getProjectViewPaneById(ProjectViewPane.ID)?.tree
 
   /**
    * Whether [project] is the host of a workspace of member projects, see [membersOfHost]. Its tree can show project rows
    * at once or after more members open.
    */
   fun isHost(project: Project): Boolean = project.workspaceOrNull?.let { project !in it.projects } ?: false
-
-  /**
-   * Whether the tool window of the Workspace tree of [project] is hidden. It is not hidden before the IDE registers the
-   * tool window.
-   */
-  @RequiresEdt
-  fun isWorkspaceHidden(project: Project): Boolean =
-    ToolWindowManager.getInstance(project).getToolWindow(ToolWindowId.PROJECT_VIEW)?.isVisible == false
 
   /** Whether the workspace of [project] holds several projects, so the tree may show project rows, see [compute]. */
   fun hasSeveralProjects(project: Project): Boolean = members(project) != null
@@ -223,10 +169,13 @@ internal object BranchesProjectGroups {
     return workspaceProjects.filter { !it.isDisposed }.takeIf { it.size >= 2 }
   }
 
+  /** The id of the group of [project], see [BranchesProjectGroup.id]. */
+  private fun idOf(project: Project): String = project.basePath ?: project.locationHash
+
   private fun toMember(project: Project): BranchesProjectMember {
     val basePath = project.basePath
     val roots = ProjectLevelVcsManager.getInstance(project).getAllVcsRoots().mapTo(HashSet()) { it.path }
-    return BranchesProjectMember(basePath ?: project.locationHash, project.name,
+    return BranchesProjectMember(idOf(project), project.name,
                                  basePath?.let(FileUtil::getLocationRelativeToUserHome), roots, basePath)
   }
 }

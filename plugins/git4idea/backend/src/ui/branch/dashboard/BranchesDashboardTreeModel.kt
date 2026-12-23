@@ -248,7 +248,7 @@ abstract class BranchesDashboardTreeModelBase(
 
   protected abstract fun refreshTree()
 
-  /** The projects of the workspace with their repositories, or `null` while the tree shows no project rows. */
+  /** The projects of the workspace with their repositories, or `null` while it holds one project. */
   @RequiresEdt
   internal fun projectGroups(): List<BranchesProjectGroup>? = BranchesProjectGroups.compute(project, shownRepositories())
 

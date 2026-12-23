@@ -213,7 +213,6 @@ internal class BranchesVcsLogUi(
       }.let { panel ->
         UiDataProvider.wrapComponent(panel) { sink ->
           sink[GitGroupBranchDataKeys.MULTIPLE_REPOSITORIES] = roots.size > 1
-          sink[GitGroupBranchDataKeys.SETTINGS_PROJECT] = logData.project
           sink[VcsLogInternalDataKeys.LOG_UI_PROPERTIES] = properties
           sink[QuickActionProvider.KEY] = object : QuickActionProvider {
             override fun getName(): @NlsActions.ActionText String? = null

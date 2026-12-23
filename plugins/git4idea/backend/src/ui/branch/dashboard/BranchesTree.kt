@@ -8,8 +8,6 @@ import com.intellij.dvcs.ui.VcsRepositoryIconsProvider
 import com.intellij.icons.AllIcons
 import com.intellij.ide.dnd.TransferableList
 import com.intellij.ide.dnd.aware.DnDAwareTree
-import com.intellij.ide.projectView.impl.AbstractProjectViewPane
-import com.intellij.ide.projectView.impl.ProjectViewListener
 import com.intellij.ide.util.treeView.TreeState
 import com.intellij.idea.AppMode
 import com.intellij.openapi.Disposable
@@ -164,7 +162,7 @@ internal class BranchesTreeComponent(project: Project) : DnDAwareTree() {
 
       if (refInfo != null) {
         val repositoryGrouping = settings.branchSettings.isGroupingEnabled(GroupingKey.GROUPING_BY_REPOSITORY)
-        if (!repositoryGrouping && refInfo.repositories.size < repositoriesInScope(value)) {
+        if (!repositoryGrouping && refInfo.repositories.size < repositoryManager.repositories.size) {
           append(" (${DvcsUtil.getShortNames(refInfo.repositories)})", SimpleTextAttributes.GRAYED_ATTRIBUTES)
         }
       }
@@ -208,20 +206,6 @@ internal class BranchesTreeComponent(project: Project) : DnDAwareTree() {
       ipad = Insets(defaultIpad.top + topInset, 0, defaultIpad.bottom, defaultIpad.right)
       // The scale can change after the renderer was made.
       iconTextGap = JBUI.scale(SECTION_TREE_ICON_TEXT_GAP)
-    }
-
-    /**
-     * The number of the repositories a ref row of [node] can be in: the repositories of its project row, see
-     * [BranchNodeDescriptor.Project], or each repository of the tree.
-     */
-    private fun repositoriesInScope(node: BranchTreeNode): Int {
-      var parent = node.parent
-      while (parent != null) {
-        val descriptor = parent.getNodeDescriptor()
-        if (descriptor is BranchNodeDescriptor.Project) return descriptor.group.repositories.size
-        parent = parent.parent
-      }
-      return repositoryManager.repositories.size
     }
 
     override fun calcFocusedState() = super.calcFocusedState() || searchField?.textEditor?.hasFocus() ?: false
@@ -344,25 +328,6 @@ internal class FilteringBranchesTree(
   private var isApplyingTreeState = false
   private var restoreInitialTreeState = true
 
-  /**
-   * Whether the project rows take the expanded project rows of the Workspace tree, see [expandProjectRowsAsInWorkspace].
-   * It holds in the host of a workspace until the user expands or collapses a row of this tree. It does not hold when the
-   * Workspace tool window is hidden at the start, so this tree keeps its rows when the user shows that window later.
-   */
-  private var followWorkspaceTree = BranchesProjectGroups.isHost(project)
-
-  /** Whether the Workspace tree has restored its expanded rows, see [BranchesWorkspaceTreeRestore]. */
-  private var workspaceTreeRestored = false
-
-  /**
-   * The folders of the expanded project rows of the Workspace tree after it restored its state, or `null` before that.
-   * A later change of the Workspace tree does not change this tree.
-   */
-  private var restoredWorkspaceRows: Set<String>? = null
-
-  /** Stops to hear the Workspace tree, see [watchWorkspaceTree]. */
-  private var stopWatchingWorkspaceTree: () -> Unit = {}
-
   private val treeStateProvider = BranchesTreeStateProvider(this, disposable)
 
   private val treeStateHolder: BranchesTreeStateHolder
@@ -411,7 +376,6 @@ internal class FilteringBranchesTree(
       override fun treeExpanded(event: TreeExpansionEvent) {
         if (!isApplyingTreeState) {
           restoreInitialTreeState = false
-          stopFollowingWorkspaceTree()
         }
         treeStateHolder.setStateProvider(treeStateProvider)
       }
@@ -419,12 +383,10 @@ internal class FilteringBranchesTree(
       override fun treeCollapsed(event: TreeExpansionEvent) {
         if (!isApplyingTreeState) {
           restoreInitialTreeState = false
-          stopFollowingWorkspaceTree()
         }
         treeStateHolder.setStateProvider(treeStateProvider)
       }
     })
-    watchWorkspaceTree()
     component.addTreeSelectionListener {
       if (!isApplyingTreeState) {
         restoreInitialTreeState = false
@@ -440,11 +402,17 @@ internal class FilteringBranchesTree(
     }
   }
 
+  /**
+   * Keeps the expanded rows and the selection over [runnable]. A rebuild that adds or removes the project rows gives a
+   * new layout, and the tree then starts from its default rows: [TreeState] finds a missing row by its index, so the
+   * state of one layout selects unrelated refs in the other one.
+   */
   private fun runPreservingTreeState(runnable: () -> Unit) {
+    val hadProjectRows = BranchesProjectGroups.hasProjectRows(tree)
     if (Registry.`is`("git.branches.panel.persist.tree.state")) {
       val treeState = if (restoreInitialTreeState) treeStateHolder.getInitialTreeState() else TreeState.createOn(tree, root)
       runnable()
-      if (treeState != null) {
+      if (treeState != null && !isNewLayout(hadProjectRows)) {
         applyTreeState(treeState)
       }
       else {
@@ -453,86 +421,15 @@ internal class FilteringBranchesTree(
     }
     else {
       runnable()
-      if (restoreInitialTreeState) {
+      if (restoreInitialTreeState || isNewLayout(hadProjectRows)) {
         initDefaultTreeExpandState()
       }
     }
-    expandProjectRowsAsInWorkspace()
   }
 
-  /**
-   * Hears the Workspace tree while it restores its expanded rows, see [followWorkspaceTree]. It restores them after this
-   * tree may show its rows: the Project View applies its saved state as the rows load, and the member projects open one
-   * by one. So this tree takes each expansion of a project row there until the Project View tells that it restored its
-   * state. The Project View creates the Workspace tree when it shows the pane, so this tree finds it then.
-   */
-  private fun watchWorkspaceTree() {
-    if (!followWorkspaceTree) return
-    workspaceTreeRestored = BranchesWorkspaceTreeRestore.getInstance(project).isRestored
-    if (workspaceTreeRestored) return
-
-    val listener = object : TreeExpansionListener {
-      override fun treeExpanded(event: TreeExpansionEvent) = onWorkspaceRowToggled(event.path)
-      override fun treeCollapsed(event: TreeExpansionEvent) = onWorkspaceRowToggled(event.path)
-    }
-    var workspaceTree: JTree? = null
-    fun attach() {
-      if (project.isDisposed || !followWorkspaceTree) return
-      val found = BranchesProjectGroups.workspaceTree(project) ?: return
-      if (found === workspaceTree) return
-      workspaceTree?.removeTreeExpansionListener(listener)
-      workspaceTree = found
-      found.addTreeExpansionListener(listener)
-      onWorkspaceRowToggled(null)
-    }
-    val connection = project.messageBus.connect(disposable)
-    stopWatchingWorkspaceTree = {
-      connection.disconnect()
-      workspaceTree?.removeTreeExpansionListener(listener)
-      workspaceTree = null
-    }
-    connection.subscribe(ProjectViewListener.TOPIC, object : ProjectViewListener {
-      override fun paneShown(current: AbstractProjectViewPane, previous: AbstractProjectViewPane?) = runInEdt { attach() }
-      override fun initCompleted() = runInEdt {
-        workspaceTreeRestored = true
-        attach()
-        onWorkspaceRowToggled(null)
-      }
-    })
-    Disposer.register(disposable) { stopWatchingWorkspaceTree() }
-    attach()
-  }
-
-  /** A row at [path] of the Workspace tree expanded or collapsed, or `null` for any row. */
-  private fun onWorkspaceRowToggled(path: TreePath?) {
-    // Only a project row is a child of the root.
-    if (path != null && path.pathCount != 2) return
-    expandProjectRowsAsInWorkspace()
-  }
-
-  /** Stops to take the expanded rows of the Workspace tree, see [followWorkspaceTree]. */
-  private fun stopFollowingWorkspaceTree() {
-    followWorkspaceTree = false
-    stopWatchingWorkspaceTree()
-  }
-
-  /**
-   * Expands the project rows as the Workspace tree does while [followWorkspaceTree] holds, see
-   * [BranchesProjectGroups.expandProjectRows]. It runs after each rebuild, because a rebuild applies the saved state of
-   * this tree.
-   */
-  private fun expandProjectRowsAsInWorkspace() {
-    if (!followWorkspaceTree) return
-    val expandedInWorkspace = restoredWorkspaceRows ?: BranchesProjectGroups.expandedInWorkspace(project)
-    applyingTreeState { BranchesProjectGroups.expandProjectRows(tree, expandedInWorkspace) }
-    if (expandedInWorkspace == null) {
-      if (BranchesProjectGroups.isWorkspaceHidden(project)) stopFollowingWorkspaceTree()
-    }
-    else if (workspaceTreeRestored && restoredWorkspaceRows == null) {
-      restoredWorkspaceRows = expandedInWorkspace
-      stopWatchingWorkspaceTree()
-    }
-  }
+  /** The first rows of the tree are no new layout, so they take the saved state. */
+  private fun isNewLayout(hadProjectRows: Boolean): Boolean =
+    !restoreInitialTreeState && hadProjectRows != BranchesProjectGroups.hasProjectRows(tree)
 
   private fun applyTreeState(treeState: TreeState) {
     applyingTreeState {
@@ -552,9 +449,26 @@ internal class FilteringBranchesTree(
     }
   }
 
+  /**
+   * Expands the rows of a tree with no saved state: each row, or only the row of the active project when the tree shows
+   * project rows.
+   *
+   * The projects of a workspace open one by one, so the first rebuilds can lack the row of the active project. The host
+   * then keeps [restoreInitialTreeState], and a later rebuild expands that row.
+   */
   private fun initDefaultTreeExpandState() {
-    // While the tree follows the Workspace tree, the default expansion must not look like an action of the user.
-    if (followWorkspaceTree) applyingTreeState { expandByDefault() } else expandByDefault()
+    if (!BranchesProjectGroups.isHost(project)) {
+      expandByDefault()
+      return
+    }
+    applyingTreeState {
+      if (!BranchesProjectGroups.hasProjectRows(tree)) {
+        expandByDefault()
+      }
+      else if (BranchesProjectGroups.expandActiveProjectRow(project, tree)) {
+        restoreInitialTreeState = false
+      }
+    }
   }
 
   private fun expandByDefault() {

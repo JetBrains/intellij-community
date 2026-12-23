@@ -2,10 +2,8 @@
 package git4idea.actions.branch
 
 import com.intellij.openapi.actionSystem.AnActionEvent
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.util.containers.tail
-import com.intellij.vcs.git.branch.GitGroupBranchDataKeys
 import git4idea.GitBranch
 import git4idea.actions.branch.GitBranchActionsUtil.getAffectedRepositories
 import git4idea.branch.GitBranchUtil
@@ -55,7 +53,7 @@ object GitBranchActionsUtil {
       if (selectedRepository != null) return listOf(selectedRepository)
     }
 
-    return getAffectedRepositories(e, project)
+    return getAffectedRepositories(e)
   }
 
   /**
@@ -65,11 +63,8 @@ object GitBranchActionsUtil {
    */
   @JvmStatic
   fun getAffectedRepositories(e: AnActionEvent): List<GitRepository> {
-    val project = GitGroupBranchDataKeys.getSettingsProject(e) ?: return emptyList()
-    return getAffectedRepositories(e, project)
-  }
+    val project = e.project ?: return emptyList()
 
-  private fun getAffectedRepositories(e: AnActionEvent, project: Project): List<GitRepository> {
     val repositoriesInContext = e.getData(GitBranchActionsDataKeys.AFFECTED_REPOSITORIES).orEmpty()
 
     if (repositoriesInContext.isNotEmpty()) {

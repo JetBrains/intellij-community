@@ -9,7 +9,6 @@ import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.vcs.git.actions.GitSingleRefActions
 import com.intellij.vcs.git.actions.branch.GitBranchActionToBeWrapped
-import com.intellij.vcs.git.branch.GitGroupBranchDataKeys
 import com.intellij.vcs.git.branch.popup.GitBranchesPopupKeys
 import com.intellij.vcs.git.icons.GitIcons
 import git4idea.GitBranch
@@ -31,7 +30,7 @@ internal class GitCreateWorkingTreeAction : GitBranchActionToBeWrapped, DumbAwar
   override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
   override fun update(e: AnActionEvent) {
-    val project = GitGroupBranchDataKeys.getSettingsProject(e)
+    val project = e.project
     val status = GitWorkingTreesService.getWorktreeSupportStatus(project)
     if (status is GitWorktreeSupportStatus.Unsupported) {
       e.presentation.isEnabledAndVisible = false
@@ -83,7 +82,7 @@ internal class GitCreateWorkingTreeAction : GitBranchActionToBeWrapped, DumbAwar
   }
 
   override fun actionPerformed(e: AnActionEvent) {
-    val project = GitGroupBranchDataKeys.getSettingsProject(e) ?: return
+    val project = e.project ?: return
     val status = GitWorkingTreesService.getWorktreeSupportStatus(project)
     val contextRepository = resolveContextRepository(e, status)
     if (contextRepository != null && contextRepository.isFresh) return

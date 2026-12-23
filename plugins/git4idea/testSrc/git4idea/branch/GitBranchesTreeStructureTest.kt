@@ -7,6 +7,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.ui.tree.TreeTestUtil
 import git4idea.GitLocalBranch
 import git4idea.GitStandardRemoteBranch
 import git4idea.GitTag
@@ -206,7 +207,7 @@ class GitBranchesTreeStructureTest {
   }
 
   @Test
-  fun `test refs grouped by the projects of a workspace`() = branchesTreeTest(project, groupByDirectories = false) {
+  fun `test refs grouped by the projects of a workspace`() = branchesTreeTest(project, groupByDirectories = false, groupByRepos = true) {
     projectGroups = listOf(
       BranchesProjectGroup("/a", "a", "~/a", listOf(repo1)),
       BranchesProjectGroup("/b", "b", "~/b", listOf(repo2)),
@@ -267,7 +268,7 @@ class GitBranchesTreeStructureTest {
   }
 
   @Test
-  fun `test each project groups refs by repos`() = branchesTreeTest(project, groupByDirectories = false, groupByRepos = true) {
+  fun `test only a project of several repos groups refs by repos`() = branchesTreeTest(project, groupByDirectories = false, groupByRepos = true) {
     projectGroups = listOf(
       BranchesProjectGroup("/a", "a", "~/a", listOf(repo1, repo2)),
       BranchesProjectGroup("/b", "b", "~/b", listOf(repo2)),
@@ -294,13 +295,12 @@ class GitBranchesTreeStructureTest {
       | -PROJECT:/b
       |  HEAD
       |  -LOCAL
-      |   -REPO:$repo2Name
-      |    BRANCH:main
+      |   BRANCH:main
     """.trimMargin())
   }
 
   @Test
-  fun `test directories and tags are grouped inside each project`() = branchesTreeTest(project, groupByDirectories = true) {
+  fun `test directories and tags are grouped inside each project`() = branchesTreeTest(project, groupByDirectories = true, groupByRepos = true) {
     projectGroups = listOf(
       BranchesProjectGroup("/a", "a", "~/a", listOf(repo1)),
       BranchesProjectGroup("/b", "b", "~/b", listOf(repo2)),
@@ -392,60 +392,38 @@ class GitBranchesTreeStructureTest {
   }
 
   @Test
-  fun `test project rows expanded at the start follow the workspace`() {
-    val a = BranchesProjectGroup("/ws/a", "a", "~/ws/a", listOf(repo1))
-    val b = BranchesProjectGroup("/ws/b", "b", "~/ws/b", listOf(repo2))
+  fun `test without grouping by repos the refs of all projects are together`() = branchesTreeTest(project, groupByDirectories = false) {
+    showTwoProjects()
+    TreeTestUtil(tree).expandAll()
 
-    assertEquals(setOf("/ws/a"), BranchesProjectGroups.initiallyExpanded(listOf(a), emptySet()),
-                 "The row of the one project is expanded, also while the Workspace tree collapses it")
-    assertEquals(setOf("/ws/b"), BranchesProjectGroups.initiallyExpanded(listOf(a, b), setOf("/ws/b", "/ws/other")),
-                 "Only the rows of the projects that the Workspace tree expands are expanded")
-    assertEquals(emptySet<String>(), BranchesProjectGroups.initiallyExpanded(listOf(a, b), emptySet()))
-    assertEquals(null, BranchesProjectGroups.initiallyExpanded(listOf(a, b), null),
-                 "Without the Workspace tree, the rows keep their state")
+    assertTree("""
+      |-ROOT
+      | HEAD
+      | -LOCAL
+      |  BRANCH:main
+      |  BRANCH:other
+    """.trimMargin())
+    assertEquals(false, BranchesProjectGroups.hasProjectRows(tree))
   }
 
   @Test
-  fun `test project rows take the expanded rows of the workspace`() = branchesTreeTest(project, groupByDirectories = false) {
+  fun `test only the row of one project is expanded at the start`() = branchesTreeTest(project, groupByDirectories = false, groupByRepos = true) {
     showTwoProjects()
 
-    BranchesProjectGroups.expandProjectRows(tree, setOf("/b"))
+    assertEquals(false, BranchesProjectGroups.expandProjectRow(tree, "/still-opens"))
+    assertTree("""
+      |-ROOT
+      | +PROJECT:/a
+      | +PROJECT:/b
+    """.trimMargin())
 
+    assertEquals(true, BranchesProjectGroups.expandProjectRow(tree, "/b"))
     assertTree("""
       |-ROOT
       | +PROJECT:/a
       | -PROJECT:/b
       |  HEAD
-      |  -LOCAL
-      |   BRANCH:other
-    """.trimMargin())
-  }
-
-  @Test
-  fun `test project rows keep their state while the workspace shows no project`() = branchesTreeTest(project, groupByDirectories = false) {
-    showTwoProjects()
-    BranchesProjectGroups.expandProjectRows(tree, setOf("/b"))
-    val before = printTree()
-
-    BranchesProjectGroups.expandProjectRows(tree, null)
-
-    assertTree(before)
-  }
-
-  @Test
-  fun `test a project row that holds the selection stays expanded`() = branchesTreeTest(project, groupByDirectories = false) {
-    showTwoProjects()
-    selectBranch("main")
-
-    BranchesProjectGroups.expandProjectRows(tree, emptySet())
-
-    assertTree("""
-      |-ROOT
-      | -PROJECT:/a
-      |  HEAD
-      |  -LOCAL
-      |   [BRANCH:main]
-      | +PROJECT:/b
+      |  +LOCAL
     """.trimMargin())
   }
 
@@ -460,7 +438,6 @@ class GitBranchesTreeStructureTest {
         branchInfo(GitLocalBranch("other"), repositories = listOf(repo2)),
       ),
       remoteBranches = emptyList(),
-      expanded = true,
     )
   }
 

@@ -46,13 +46,10 @@ internal class BranchesDashboardTreeController(
   fun updateLogBranchFilter() {
     val treeSelection = tree.getSelection()
     val selectedFilters = treeSelection.selectedBranchFilters
-    // A ref of a project row stands for the repositories of its project only, as a ref of a repository row does. So refs
-    // of one project filter the log by the roots of the project too, see [DefaultBranchDashboardFilteringLogic].
-    // The log filter cannot pair a ref with the repositories of its project, it shows each selected ref in each filtered
-    // root. So refs of several projects filter the log by their names only, as refs of the flat tree do.
-    val inOneProject = treeSelection.selectedProjectGroups.size == 1
+    // A ref of a project row stands for the repositories of its project only, as a ref of a repository row does. So it
+    // filters the log by the roots of the project too, see [DefaultBranchDashboardFilteringLogic].
     val repositories =
-      if (repositoryGroupingEnabled() || inOneProject) treeSelection.repositoriesOfSelectedBranches + treeSelection.selectedHeadRepositories
+      if (repositoryGroupingEnabled()) treeSelection.repositoriesOfSelectedBranches + treeSelection.selectedHeadRepositories
       else emptySet()
 
     selectionHandler.filterBy(selectedFilters, repositories)

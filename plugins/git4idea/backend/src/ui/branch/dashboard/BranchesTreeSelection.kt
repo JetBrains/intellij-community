@@ -28,10 +28,6 @@ internal class BranchesTreeSelection(selectionPaths: Array<TreePath>?) {
   val selectedHeadRepositories: Set<GitRepository>
     get() = selectedNodeDescriptors.flatMapTo(mutableSetOf()) { (it as? BranchNodeDescriptor.Head)?.repositories.orEmpty() }
 
-  /** The project rows that hold the selected rows, see [BranchNodeDescriptor.Project]. */
-  val selectedProjectGroups: Set<BranchesProjectGroup>
-    get() = selectedNodes.mapNotNullTo(mutableSetOf()) { node -> projectGroupOf(node) }
-
   val selectedRemotes: Set<RemoteInfo>
     get() = selectedNodes.mapNotNullTo(mutableSetOf()) { node ->
       val descriptor = node.getNodeDescriptor() as? BranchNodeDescriptor.RemoteGroup ?: return@mapNotNullTo null
