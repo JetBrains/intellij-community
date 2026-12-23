@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.actions;
 
 import com.intellij.codeInsight.CodeInsightUtilCore;
@@ -35,6 +35,7 @@ import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiMethodCallExpression;
+import com.intellij.psi.PsiNameHelper;
 import com.intellij.psi.PsiNewExpression;
 import com.intellij.psi.PsiPackage;
 import com.intellij.psi.PsiReference;
@@ -121,15 +122,18 @@ public final class JavaQualifiedNameProvider implements QualifiedNameProvider {
     if (psiPackage != null) {
       return psiPackage;
     }
-    PsiClass aClass = JavaPsiFacade.getInstance(project).findClass(fqn, GlobalSearchScope.allScope(project));
-    if (aClass != null) {
-      return aClass;
+    // In dumb mode, a lookup of a name that is not a class name, such as 'java.util.List#add', parses all classes of the package
+    if (PsiNameHelper.getInstance(project).isQualifiedName(fqn)) {
+      PsiClass aClass = JavaPsiFacade.getInstance(project).findClass(fqn, GlobalSearchScope.allScope(project));
+      if (aClass != null) {
+        return aClass;
+      }
     }
     final int endIndex = fqn.indexOf('#');
     if (endIndex != -1) {
       String className = fqn.substring(0, endIndex);
       int paramIndex = fqn.indexOf('(', endIndex);
-      aClass = JavaPsiFacade.getInstance(project).findClass(className, GlobalSearchScope.allScope(project));
+      PsiClass aClass = JavaPsiFacade.getInstance(project).findClass(className, GlobalSearchScope.allScope(project));
       if (aClass != null) {
         String memberName = fqn.substring(endIndex + 1, paramIndex < 0 ? fqn.length() : paramIndex);
         PsiField field = aClass.findFieldByName(memberName, false);

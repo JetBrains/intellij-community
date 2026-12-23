@@ -1,14 +1,24 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.codeInsight;
 
 import com.intellij.JavaTestUtil;
 import com.intellij.codeInsight.CodeInsightSettings;
 import com.intellij.ide.actions.CopyReferenceAction;
+import com.intellij.ide.actions.JavaQualifiedNameProvider;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
 import com.intellij.openapi.ide.CopyPasteManager;
+import com.intellij.openapi.project.DumbAware;
+import com.intellij.openapi.project.DumbService;
+import com.intellij.openapi.project.Project;
+import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiElementFinder;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiPackage;
+import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.testFramework.DumbModeTestUtils;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.JavaLightProjectDescriptors;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
@@ -16,9 +26,14 @@ import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jdom.Element;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
@@ -236,6 +251,63 @@ public class CopyReferenceActionTest {
     myFixture.configureByText("module-info.java", "module M16 { requires M16<caret>; }");
     performCopy();
     assertEquals("M16", CopyPasteManager.getInstance().getContents(CopyReferenceAction.ourFlavor));
+  }
+
+  @Test
+  public void testResolveMethodReferenceInDumbModeDoesNotLoadPackageClasses() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    PsiClass fooClass = myFixture.addClass("package foo; public class Foo { public void bar(int value) {} }");
+    myFixture.addClass("package foo; public class Other {}");
+    PsiElement method = EdtTestUtil.runInEdtAndGet(() -> fooClass.getMethods()[0]);
+
+    assertResolvedInDumbModeWithoutPackageClasses("foo.Foo#bar", method);
+    assertResolvedInDumbModeWithoutPackageClasses("foo.Foo#bar(int)", method);
+  }
+
+  @Test
+  public void testResolveFilePathInDumbModeDoesNotLoadPackageClasses() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.addClass("public class InDefaultPackage {}");
+    PsiFile file = myFixture.addFileToProject("x/x.txt", "");
+
+    assertResolvedInDumbModeWithoutPackageClasses("x/x.txt", file);
+  }
+
+  private void assertResolvedInDumbModeWithoutPackageClasses(@NotNull String reference, @NotNull PsiElement expected) {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    Project project = myFixture.getProject();
+    PackageClassesRecorder recorder = new PackageClassesRecorder();
+    PsiElementFinder.EP.getPoint(project).registerExtension(recorder, myFixture.getTestRootDisposable());
+
+    EdtTestUtil.runInEdtAndWait(() -> DumbModeTestUtils.runInDumbModeSynchronously(project, () -> {
+      DumbService.getInstance(project).runWithAlternativeResolveEnabled(() -> {
+        assertEquals(expected, new JavaQualifiedNameProvider().qualifiedNameToElement(reference, project));
+      });
+    }));
+    assertEquals(List.of(), recorder.packageNames);
+  }
+
+  /**
+   * Records the packages for which all classes are requested.
+   */
+  private static final class PackageClassesRecorder extends PsiElementFinder implements DumbAware {
+    private final List<String> packageNames = new ArrayList<>();
+
+    @Override
+    public @Nullable PsiClass findClass(@NotNull String qualifiedName, @NotNull GlobalSearchScope scope) {
+      return null;
+    }
+
+    @Override
+    public PsiClass @NotNull [] findClasses(@NotNull String qualifiedName, @NotNull GlobalSearchScope scope) {
+      return PsiClass.EMPTY_ARRAY;
+    }
+
+    @Override
+    public PsiClass @NotNull [] getClasses(@NotNull PsiPackage psiPackage, @NotNull GlobalSearchScope scope) {
+      packageNames.add(psiPackage.getQualifiedName());
+      return PsiClass.EMPTY_ARRAY;
+    }
   }
 
   private void doTest() {
