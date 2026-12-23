@@ -66,13 +66,14 @@ directory, a class and a module resolve. A product joins bt through `bt.json` al
 `--lane <name> --affected [--base <rev>]` and `<pattern|dir>... --affected [--base <rev>]` run only the test targets
 that a change can break. `crates/bt-core/src/affected_targets.rs` holds the rules. The change is each path that differs
 from the merge base of HEAD and `master`, or of HEAD and `<rev>`: the commits after the merge base, the index, the work
-tree and each untracked file that git does not ignore. A `git diff` of the two trees gives the commits, and one
-`git status` gives the local changes. The status runs in the mode of `status.showUntrackedFiles`, because git keeps the
-untracked cache of the index only for that mode. In the normal mode, `git ls-files --others` then lists the files of
-each untracked directory. The status writes no index. `brd lease get` hands out a lease whose index holds a current
-fsmonitor token and untracked cache, so the status takes about 1.4 s in the monorepo. For non-lane runs, the resolved
-labels form the query universe and `wildcard_guards` supplies tag exclusions. `--affected` rejects class selectors,
-`--module`, and `--filter`.
+tree and each untracked file that git does not ignore. A `git diff` of the two trees gives the commits, and one `git
+status` gives the local changes. When `master` was rebased, `git merge-base --fork-point` finds its earlier tip that
+HEAD started from in the reflog, so the unpublished commits of `master` are not a part of the change. The status runs in
+the mode of `status.showUntrackedFiles`, because git keeps the untracked cache of the index only for that mode. In the
+normal mode, `git ls-files --others` then lists the files of each untracked directory. The status writes no index. `brd
+lease get` hands out a lease whose index holds a current fsmonitor token and untracked cache, so the status takes about
+1.4 s in the monorepo. For non-lane runs, the resolved labels form the query universe and `wildcard_guards` supplies tag
+exclusions. `--affected` rejects class selectors, `--module`, and `--filter`.
 
 A path joins the selection by the first rule that answers:
 

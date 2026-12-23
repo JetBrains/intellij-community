@@ -411,6 +411,39 @@ fn the_changed_paths_hold_the_commits_and_the_local_changes() {
     host.merge_base("no-such-branch").expect_err("the checkout holds no such branch");
 }
 
+/// A rebase of the base branch rewrites the commits that `HEAD` started from. They stay outside the change of `HEAD`.
+#[test]
+fn a_rebase_of_the_base_branch_keeps_its_commits_outside_the_change() {
+    let Some(dir) = repository_dir() else {
+        return;
+    };
+    let repo = dir.path().join("main");
+    write_in(&repo, "a/Base.kt", "first\n");
+    commit_everything(&repo);
+    let root = git_in(&repo, &["rev-parse", "HEAD"]);
+    git_in(&repo, &["checkout", "-q", "-b", "shared"]);
+    write_in(&repo, "a/Neighbor.kt", "neighbor\n");
+    commit_everything(&repo);
+    let start = git_in(&repo, &["rev-parse", "HEAD"]);
+    git_in(&repo, &["checkout", "-q", "-b", "lease"]);
+    write_in(&repo, "a/Own.kt", "own\n");
+    commit_everything(&repo);
+
+    git_in(&repo, &["checkout", "-q", "shared"]);
+    git_in(&repo, &["reset", "-q", "--hard", &root]);
+    write_in(&repo, "a/Upstream.kt", "upstream\n");
+    write_in(&repo, "a/Neighbor.kt", "neighbor\n");
+    commit_everything(&repo);
+    git_in(&repo, &["checkout", "-q", "lease"]);
+    assert_eq!(git_in(&repo, &["merge-base", "HEAD", "shared"]), root);
+
+    let host = OsRuntime::builder(&repo).build();
+    let merge_base = host.merge_base("shared").expect("the branch meets HEAD");
+    assert_eq!(merge_base, start);
+    assert_eq!(host.changed_paths(&merge_base).expect("git lists the paths"), ["a/Own.kt"]);
+    assert_eq!(host.merge_base(&root).expect("a commit has no reflog"), root);
+}
+
 /// The local changes are the paths that `git add -A` would stage: a changed file, a new file, the files of a new
 /// directory, a deleted file, and no ignored file. A nested checkout is left out, both under a tracked directory and
 /// under a new directory. The answer is the same in each mode of `status.showUntrackedFiles`. The index of the work

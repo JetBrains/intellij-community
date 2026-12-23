@@ -793,7 +793,12 @@ impl Runtime for OsRuntime {
         Ok(None)
     }
 
+    /// `--fork-point` reads the reflog of `revision`. It answers nothing when the reflog does not hold the fork point,
+    /// or when `revision` is a commit and not a branch.
     fn merge_base(&self, revision: &str) -> io::Result<String> {
+        if let Ok(fork_point) = self.git(&["merge-base", "--fork-point", revision, "HEAD"]) {
+            return Ok(fork_point.trim().to_owned());
+        }
         Ok(self.git(&["merge-base", "HEAD", revision])?.trim().to_owned())
     }
 

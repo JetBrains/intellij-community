@@ -85,8 +85,10 @@ pub trait Runtime: Sync {
     /// An error is a revision that the checkout does not hold, or a checkout that the version control cannot read.
     fn revision_text(&self, revision: &str, path: &str) -> io::Result<Option<String>>;
 
-    /// The commit where `HEAD` meets `revision`, as `git merge-base HEAD <revision>` gives it. An error is a revision
-    /// that the checkout does not hold, or two histories without a common commit.
+    /// The commit where `HEAD` left `revision`. A rebase of `revision` does not move it: when an earlier tip of the
+    /// branch is an ancestor of `HEAD`, the commits up to that tip are not a change of `HEAD`. Otherwise it is the
+    /// answer of `git merge-base HEAD <revision>`. An error is a revision that the checkout does not hold, or two
+    /// histories without a common commit.
     fn merge_base(&self, revision: &str) -> io::Result<String>;
 
     /// Every repo-relative path, with `/`, whose file differs between `commit` and the work tree: the commits after
