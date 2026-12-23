@@ -14,7 +14,6 @@ A row `skill / guide` is a guide of that skill. `GUIDE.md` holds its instruction
 | [compare-python-typecheckers](compare-python-typecheckers/SKILL.md) | Compare Python type inference with ty, pyrefly, and basedpyright. |
 | [compose-ui](compose-ui/SKILL.md) | Write or audit Compose Desktop UI state, effects, and boundaries. |
 | [conda-env-tests](conda-env-tests/SKILL.md) | Bump the Miniconda version of the Python conda env tests. Explicit invocation only. |
-| [content-module](content-module/SKILL.md) | Create, convert or extract an IntelliJ plugin content module. |
 | [debugging](debugging/SKILL.md) | Debug IntelliJ IDE failures: logs, exceptions, a frozen running IDE and its blocked threads, project leaks reported by TeamCity. |
 | [debugging / fix-project-leak-from-tc-report](debugging/fix-project-leak-from-tc-report/GUIDE.md) | Fix TeamCity project-leak test failures. |
 | [debugging / ide-diagnostics-mcp](debugging/ide-diagnostics-mcp/GUIDE.md) | Inspect a running IntelliJ IDE for freezes or blocked threads via MCP. |
@@ -29,13 +28,15 @@ A row `skill / guide` is a guide of that skill. `GUIDE.md` holds its instruction
 | [markdown-library-update](markdown-library-update/SKILL.md) | Update markdown-jvm and regenerate Bazel/Fleet metadata. Explicit invocation only. |
 | [migrate-settings-to-compose-swing](migrate-settings-to-compose-swing/SKILL.md) | Move a Swing settings page to Compose Swing, with previews and tests. Explicit invocation only. |
 | [modcommand-migration](modcommand-migration/SKILL.md) | Convert LocalQuickFix or IntentionAction to the ModCommand API. |
-| [module-dependencies](module-dependencies/SKILL.md) | Add or modify IntelliJ module dependencies in `.iml` files. |
 | [module-set-pluginization](module-set-pluginization/SKILL.md) | Convert Product DSL module sets into bundled wrapper plugins. Explicit invocation only. |
 | [notebook-for-experiment](notebook-for-experiment/SKILL.md) | Create reproducible Jupyter notebooks for performance experiments. Explicit invocation only. |
 | [platform-coroutines-structured-concurrency](platform-coroutines-structured-concurrency/SKILL.md) | Coroutine scopes, cancellation, failures, promises, EDT, modality, Disposer. |
-| [plugin-model-analyzer](plugin-model-analyzer/SKILL.md) | Query IntelliJ Product DSL modules, products, and plugin graphs. |
+| [plugin-modules](plugin-modules/SKILL.md) | IntelliJ modules: `.iml` dependencies, plugin content modules, plugin and product model queries, pseudo-KMP expect/actual. |
+| [plugin-modules / content-module](plugin-modules/content-module/GUIDE.md) | Create, convert or extract an IntelliJ plugin content module. |
+| [plugin-modules / module-dependencies](plugin-modules/module-dependencies/GUIDE.md) | Add or modify IntelliJ module dependencies in `.iml` files. |
+| [plugin-modules / plugin-model-analyzer](plugin-modules/plugin-model-analyzer/GUIDE.md) | Query IntelliJ Product DSL modules, products, and plugin graphs. |
+| [plugin-modules / pseudo-kmp](plugin-modules/pseudo-kmp/GUIDE.md) | Create or modify IntelliJ pseudo-KMP expect/actual modules. |
 | [poly-symbols](poly-symbols/SKILL.md) | PolySymbols completion, references, rename, and PolyContext gating. |
-| [pseudo-kmp](pseudo-kmp/SKILL.md) | Create or modify IntelliJ pseudo-KMP expect/actual modules. |
 | [py-code-insight-counters](py-code-insight-counters/SKILL.md) | Count Python code insight work in tests with PyCodeInsightCounters. |
 | [registry](registry/SKILL.md) | Use the IntelliJ Registry API for registry keys and feature flags. |
 | [run-dev-ide](run-dev-ide/SKILL.md) | Launch an IDE from sources with bazel run, open a project, read logs, debug. |

@@ -17,7 +17,7 @@ During migration, run the Bazel target directly if `bt` refuses a module that is
 
 ## Configure the Target
 
-Follow the [module dependencies skill](../../module-dependencies/SKILL.md) for registration and generation.
+Follow the [module dependencies skill](../../plugin-modules/module-dependencies/GUIDE.md) for registration and generation.
 
 - Use `scope="RUNTIME"` for plugins needed only for runtime loading, descriptors, extensions, or resources. Do not add them as `TEST` merely because tests need them.
 - Keep APIs required to compile test sources in the appropriate compile or `TEST` scope.

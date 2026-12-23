@@ -291,7 +291,7 @@ populated from the content modules registered in `plugin.xml`.
 
 The `TestModuleProperties` component of the test module `.iml` is the input. The generator writes the
 production module into the `associates` attribute, which gives the test access to the `internal`
-declarations. The `module-dependencies` skill holds the rule for a module author.
+declarations. The `module-dependencies` guide of the `plugin-modules` skill holds the rule for a module author.
 
 ```python
 jvm_library(

@@ -30,7 +30,7 @@ Look for a feature that already uses the keys, and read how it does each step.
    locality, storage, sync category, or "not a setting". Show the table to the user, and wait for the answer before
    you write code.
 3. **Keys.** Declare the keys in the feature module, and promote them with a `settings.v2.keyPromoter`. Add the
-   module dependency on `intellij.platform.settings.v2` with the `module-dependencies` skill.
+   module dependency on `intellij.platform.settings.v2` with the `module-dependencies` guide of the `plugin-modules` skill.
 4. **Reads.** Each consumer reads the keys, not the state of the component.
 5. **Writes.** Each writer writes the keys. See [Writes](#writes).
 6. **Reactions.** Each consumer that must react to a change follows the keys. See [Reactive, not copied](#reactive-not-copied).

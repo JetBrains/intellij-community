@@ -309,7 +309,7 @@ Plain `--json` emits the complete model and is usually too large for routine inv
 {"filter":"validation","check":"embedded_dependency_closure","pluginSourceOnly":true}
 ```
 
-See the `plugin-model-analyzer` skill for the full agent-facing request catalog.
+See the `plugin-model-analyzer` guide of the `plugin-modules` skill for the full agent-facing request catalog.
 
 ### Output Structure
 

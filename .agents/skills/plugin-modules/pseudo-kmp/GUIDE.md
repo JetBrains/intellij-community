@@ -1,5 +1,4 @@
 ---
-name: pseudo-kmp
 description: Create or modify IntelliJ pseudo-KMP expect/actual modules.
 ---
 
@@ -9,9 +8,9 @@ The monorepo is a JPS-based project, and JPS does not support Kotlin Multiplatfo
 
 ## Documentation
 
-- [Multiplatform Migration Guide](../../../../docs/IntelliJ-Platform/4_man/Mutliplatform-Migration.md) — step-by-step migration instructions
-- [Multiplatform Support README](../../../platform/multiplatformSupport/README.md) — compiler plugin usage
-- [ExpectInMultiplatform.kt](../../../platform/multiplatformSupport/src/fleet/util/multiplatform/ExpectInMultiplatform.kt) — `linkToActual()` and `@Actual` API docs
+- [Multiplatform Migration Guide](../../../../../docs/IntelliJ-Platform/4_man/Mutliplatform-Migration.md) — step-by-step migration instructions
+- [Multiplatform Support README](../../../../platform/multiplatformSupport/README.md) — compiler plugin usage
+- [ExpectInMultiplatform.kt](../../../../platform/multiplatformSupport/src/fleet/util/multiplatform/ExpectInMultiplatform.kt) — `linkToActual()` and `@Actual` API docs
 
 ## Module Configuration Checklist
 

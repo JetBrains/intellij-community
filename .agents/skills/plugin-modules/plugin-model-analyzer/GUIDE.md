@@ -1,5 +1,4 @@
 ---
-name: plugin-model-analyzer
 description: Query IntelliJ Product DSL modules, products, and plugin graphs.
 ---
 

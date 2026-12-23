@@ -1,5 +1,4 @@
 ---
-name: content-module
 description: Create, convert or extract an IntelliJ plugin content module.
 ---
 
@@ -12,19 +11,19 @@ Use this skill for one of three tasks:
 - [Extract an optional dependency](#extract-an-optional-dependency) of a module into a new content module.
 
 This skill does not apply to a module in the core plugin (`com.intellij`).
-The core plugin registers its content modules in a module set. See the [Product DSL](../../../platform/build-scripts/product-dsl/README.md).
+The core plugin registers its content modules in a module set. See the [Product DSL](../../../../platform/build-scripts/product-dsl/README.md).
 
 The rules live in the docs. Read them, and do not restate them in code or in other skills:
 
-- [Creating a plugin content module](../../../../docs/IntelliJ-Platform/4_man/Plugin-Model/Creating-content-module.md): the descriptor, the visibility, the registration and the compatibility.
-- [Modules in project sources](../../../../docs/IntelliJ-Platform/4_man/Modularization/1_Modules-in-project-sources.md): the source roots and the package prefix.
-- [Plugin Model v1 and v2](../../../../docs/IntelliJ-Platform/4_man/Plugin-Model/Plugin-Model-v1-v2.md#plugin-content-module): the loading rules.
-- [Plugin directory structure](../../../../docs/IntelliJ-Platform/4_man/Remote-Development/Modular%20Plugin%20Architecture/1_Plugin-Directory-Structure.md): the layout of a split mode plugin.
+- [Creating a plugin content module](../../../../../docs/IntelliJ-Platform/4_man/Plugin-Model/Creating-content-module.md): the descriptor, the visibility, the registration and the compatibility.
+- [Modules in project sources](../../../../../docs/IntelliJ-Platform/4_man/Modularization/1_Modules-in-project-sources.md): the source roots and the package prefix.
+- [Plugin Model v1 and v2](../../../../../docs/IntelliJ-Platform/4_man/Plugin-Model/Plugin-Model-v1-v2.md#plugin-content-module): the loading rules.
+- [Plugin directory structure](../../../../../docs/IntelliJ-Platform/4_man/Remote-Development/Modular%20Plugin%20Architecture/1_Plugin-Directory-Structure.md): the layout of a split mode plugin.
 
 Other skills cover nearby tasks:
 
-- To change `.iml` dependencies, use the `module-dependencies` skill.
-- To query which plugins and products include a module, use the `plugin-model-analyzer` skill.
+- To change `.iml` dependencies, use the `module-dependencies` guide of the `plugin-modules` skill.
+- To query which plugins and products include a module, use the `plugin-model-analyzer` guide of the `plugin-modules` skill.
 - To split a plugin for split mode, use the `remote-dev` skill.
 
 ## Create a new content module
@@ -52,7 +51,7 @@ Rules for the arguments:
 - An `empty` module gets no loading rule, so it is `optional`. Add `loading="required"` to its entry when the plugin needs it.
 
 The templates declare `kotlin-stdlib` and the `.shared` module with `scope="RUNTIME"`.
-When the code of the module uses them at compile time, change the scope with the `module-dependencies` skill.
+When the code of the module uses them at compile time, change the scope with the `module-dependencies` guide of the `plugin-modules` skill.
 Without `kotlin-stdlib` at compile time, Kotlin fails with `Cannot access built-in declaration 'kotlin.Any'` on almost every line.
 
 Then do the [common steps](#common-steps).
@@ -122,7 +121,7 @@ The host module works when the new module is absent, and behaves the same when i
 
 [Create the module](#create-a-new-content-module) with `bun build/jps-module.mjs create <module-dir>/<module-name>.iml --plugin <plugin.xml>`.
 The kind is usually `empty`, which makes it `optional`.
-Add its dependencies with the `module-dependencies` skill: the host module and X.
+Add its dependencies with the `module-dependencies` guide of the `plugin-modules` skill: the host module and X.
 
 ### 2. Move the code
 
@@ -219,7 +218,7 @@ Do not add a second `<dependencies>` tag. `AllProductsPackagingTest#suiteValidat
 When another plugin uses a moved class, do these steps for that plugin:
 
 1. Add `<module name="intellij.new.module"/>` to its descriptor.
-2. Add the module to its `.iml` with the `module-dependencies` skill.
+2. Add the module to its `.iml` with the `module-dependencies` guide of the `plugin-modules` skill.
 3. Set the visibility of the new module. The docs say which level to use.
 
 Kotlin classes are `final` by default. When another module subclasses a moved class or its inner class, mark both classes `open`.
