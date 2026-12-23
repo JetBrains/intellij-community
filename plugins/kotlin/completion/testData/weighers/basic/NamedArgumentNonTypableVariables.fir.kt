@@ -9,6 +9,6 @@ fun test() {
     foo(para<caret>)
 }
 
-// ORDER: "param ="
 // ORDER: paramLocalInt
 // ORDER: paramLocalString
+// ORDER: "param ="

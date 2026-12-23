@@ -10,6 +10,7 @@ fun test() {
 }
 
 // ORDER: paramVariable
+// ORDER: paramVariableNullable
 // ORDER: param =
 // ORDER: param = false
 // ORDER: param = true
@@ -17,4 +18,3 @@ fun test() {
 // ORDER: paramNullable = false
 // ORDER: paramNullable = null
 // ORDER: paramNullable = true
-// ORDER: paramVariableNullable
