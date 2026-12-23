@@ -29,6 +29,7 @@ import com.intellij.platform.searchEverywhere.SeSession
 import com.intellij.platform.searchEverywhere.SeSessionImpl
 import com.intellij.platform.searchEverywhere.frontend.ml.SeMlService
 import com.intellij.platform.searchEverywhere.frontend.resultsProcessing.DataContextWithRpcId
+import com.intellij.platform.searchEverywhere.frontend.resultsProcessing.dataContextId
 import com.intellij.platform.searchEverywhere.frontend.tabs.SeAdaptedTab
 import com.intellij.platform.searchEverywhere.frontend.tabs.SeAdaptedTabFilterEditor
 import com.intellij.platform.searchEverywhere.frontend.tabs.actions.SeActionsTab
@@ -192,7 +193,7 @@ class SeFrontendService(val project: Project?, private val coroutineScope: Corou
                 DataContextWithRpcId(dataContext, dataContextId)
               }
 
-              val initEvent = initEvent.withDataContext(dataContextWithRpcId)
+              val tabsInitEvent = initEvent.withDataContext(dataContextWithRpcId)
               val providersHolder = SeProvidersHolder.initialize(initEvent, project, session, "Frontend", false)
               sessionProvidersHolder = providersHolder
               localProvidersHolder = providersHolder
@@ -206,7 +207,7 @@ class SeFrontendService(val project: Project?, private val coroutineScope: Corou
                                         initialTabs,
                                         tabId,
                                         initialSearchText,
-                                        initEvent,
+                                        tabsInitEvent,
                                         popupScope,
                                         session,
                                         providersHolder,
@@ -393,7 +394,7 @@ class SeFrontendService(val project: Project?, private val coroutineScope: Corou
     session: SeSession
   ) : SuspendLazyProperty<List<SeTab>> = initAsync(popupScope) {
     val (fetchedRemoteLegacyContributors, orphanedRemoteAdaptedTabInfos) = initAsync(popupScope) {
-      val dataContextId = readAction { initEvent.dataContext.rpcId() }
+      val dataContextId = initEvent.dataContextId()
       val availableRemoteProviders = when {
         project == null -> null
         else -> SeRemoteApi.tryGetInstance()?.getAvailableProviderIds(project.projectId(), session, dataContextId)

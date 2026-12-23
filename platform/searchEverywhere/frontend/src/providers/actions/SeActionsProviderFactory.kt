@@ -10,7 +10,6 @@ import com.intellij.platform.searchEverywhere.SeItemsProvider
 import com.intellij.platform.searchEverywhere.SeItemsProviderFactory
 import com.intellij.platform.searchEverywhere.SeProviderIdUtils
 import com.intellij.platform.searchEverywhere.frontend.SeFrontendOnlyItemsProviderFactory
-import com.intellij.platform.searchEverywhere.frontend.resultsProcessing.DataContextWithRpcId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus.Internal
@@ -40,12 +39,10 @@ suspend fun createActionsProvider(
   dataContext: DataContext,
   withDataContext: Boolean,
 ): SeActionsProvider {
-  // The action updater runs all updates on EDT when the data context is not async. DataContextWithRpcId is not async.
-  val actionDataContext = (dataContext as? DataContextWithRpcId)?.dataContext ?: dataContext
   return withContext(Dispatchers.EDT) {
     SeActionsProvider(project,
-                      actionDataContext.getData(PlatformCoreDataKeys.CONTEXT_COMPONENT),
-                      actionDataContext.getData(CommonDataKeys.EDITOR),
-                      actionDataContext.takeIf { withDataContext })
+                      dataContext.getData(PlatformCoreDataKeys.CONTEXT_COMPONENT),
+                      dataContext.getData(CommonDataKeys.EDITOR),
+                      dataContext.takeIf { withDataContext })
   }
 }

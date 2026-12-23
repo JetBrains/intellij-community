@@ -526,7 +526,11 @@ class SeTabDelegate(
   }
 }
 
-private suspend fun AnActionEvent.dataContextId(): DataContextId =
+/**
+ * Returns the id that [DataContextWithRpcId] holds.
+ * For another data context, the function makes a new id and logs a warning.
+ */
+internal suspend fun AnActionEvent.dataContextId(): DataContextId =
   (dataContext as? DataContextWithRpcId)?.dataContextId
   ?: run {
     SeLog.warn("DataContextWithRpcId is expected in the action event to get the data context id immediately. Using rpcId instead.")
@@ -535,6 +539,12 @@ private suspend fun AnActionEvent.dataContextId(): DataContextId =
     }
   }
 
+/**
+ * The data context of the event that opens the popup, together with its [dataContextId]. The popup makes the id once.
+ *
+ * Only the tabs get this data context. The providers get the original [dataContext].
+ * The platform does not accept this class as a data context, for example when a provider starts a run configuration.
+ */
 @ApiStatus.Internal
 class DataContextWithRpcId(val dataContext: DataContext, val dataContextId: DataContextId): DataContext {
   @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
