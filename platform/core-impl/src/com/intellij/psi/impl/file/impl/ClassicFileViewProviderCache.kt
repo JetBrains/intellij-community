@@ -8,7 +8,8 @@ import com.intellij.codeInsight.multiverse.defaultContext
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.AbstractFileViewProvider
 import com.intellij.psi.FileViewProvider
-import com.intellij.psi.impl.source.tree.mvcc.ConcurrentWeakVersionedValueHashMap
+import com.intellij.psi.impl.source.tree.mvcc.ConcurrentVersionedValueHashMap
+import com.intellij.psi.impl.source.tree.mvcc.ConcurrentVersionedValueHashMap.ValueStrength
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.util.AtomicMapCache
 import java.util.function.Consumer
@@ -23,7 +24,7 @@ internal class ClassicFileViewProviderCache(
 ) : FileViewProviderCache {
 
   private val cache = AtomicMapCache<VirtualFile, FileViewProvider> {
-    ConcurrentWeakVersionedValueHashMap()
+    ConcurrentVersionedValueHashMap(ValueStrength.WEAK)
   }
 
   private val myTempProviderStorage = createTemporaryProviderStorage()

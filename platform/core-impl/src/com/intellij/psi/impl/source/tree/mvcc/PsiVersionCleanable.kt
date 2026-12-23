@@ -6,7 +6,7 @@ import org.jetbrains.annotations.ApiStatus
 /**
  * An interface for objects that need to react to changes in the set of live PSI versions.
  *
- * An example is an object that keeps track of several references (e.g. [VersionedPsiReference] or [ConcurrentWeakVersionedValueHashMap]).
+ * An example is an object that keeps track of several references (e.g. [VersionedPsiReference] or [ConcurrentVersionedValueHashMap]).
  * Such an object likely needs to remove obsolete versions to improve memory usage.
  *
  * An implementation registers a successful change through [InternalPsiVersioning.recordVersionedChange] when this object is modified.

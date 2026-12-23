@@ -14,7 +14,8 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.AbstractFileViewProvider
 import com.intellij.psi.FileViewProvider
 import com.intellij.psi.impl.smartPointers.SmartPointerManagerEx
-import com.intellij.psi.impl.source.tree.mvcc.ConcurrentWeakVersionedValueHashMap
+import com.intellij.psi.impl.source.tree.mvcc.ConcurrentVersionedValueHashMap
+import com.intellij.psi.impl.source.tree.mvcc.ConcurrentVersionedValueHashMap.ValueStrength
 import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.util.AtomicMapCache
@@ -43,7 +44,7 @@ internal class MultiverseFileViewProviderCache(
 
   // todo IJPL-339 don't store map for a single item
   private val cache = AtomicMapCache<VirtualFile, FileProviderMap> {
-    ConcurrentWeakVersionedValueHashMap()
+    ConcurrentVersionedValueHashMap(ValueStrength.WEAK)
   }
 
   // todo IJPL-339 do clear only under write lock

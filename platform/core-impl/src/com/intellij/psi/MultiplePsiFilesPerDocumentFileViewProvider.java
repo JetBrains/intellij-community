@@ -16,6 +16,7 @@ import com.intellij.psi.impl.PsiDocumentManagerBase;
 import com.intellij.psi.impl.SharedPsiElementImplUtil;
 import com.intellij.psi.impl.source.PsiFileImpl;
 import com.intellij.psi.impl.source.tree.mvcc.ConcurrentVersionedValueHashMap;
+import com.intellij.psi.impl.source.tree.mvcc.ConcurrentVersionedValueHashMap.ValueStrength;
 import com.intellij.psi.templateLanguages.OuterLanguageElement;
 import com.intellij.util.ConcurrencyUtil;
 import com.intellij.util.ReflectionUtil;
@@ -34,7 +35,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentMap;
 
 public abstract class MultiplePsiFilesPerDocumentFileViewProvider extends AbstractFileViewProvider {
-  protected final ConcurrentMap<Language, PsiFileImpl> myRoots = new ConcurrentVersionedValueHashMap<>(1, 0.75f, 1);
+  protected final ConcurrentMap<Language, PsiFileImpl> myRoots = new ConcurrentVersionedValueHashMap<>(ValueStrength.STRONG, 1, 0.75f, 1);
   private MultiplePsiFilesPerDocumentFileViewProvider myOriginal;
 
   public MultiplePsiFilesPerDocumentFileViewProvider(@NotNull PsiManager manager, @NotNull VirtualFile virtualFile, boolean eventSystemEnabled) {

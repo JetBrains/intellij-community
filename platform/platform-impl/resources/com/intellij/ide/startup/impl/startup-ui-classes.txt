@@ -10222,12 +10222,13 @@ com.intellij.ui.FileColorManager
 com.intellij.openapi.fileTypes.FileTypeEditorHighlighterProviders$1
 com.intellij.psi.impl.file.impl.FileProviderMapImpl
 com.intellij.psi.impl.file.impl.FileProviderMapKt
-com.intellij.psi.impl.source.tree.mvcc.ConcurrentWeakVersionedValueHashMap
+com.intellij.psi.impl.source.tree.mvcc.ConcurrentVersionedValueHashMap
+com.intellij.psi.impl.source.tree.mvcc.ConcurrentVersionedValueHashMap$ValueStrength
 com.intellij.ui.tabs.FileColorsModel
 com.intellij.openapi.fileTypes.SingleLazyInstanceSyntaxHighlighterFactory
 com.intellij.psi.impl.file.impl.ContextMap
 com.intellij.psi.impl.file.impl.EmptyMap
-com.intellij.psi.impl.source.tree.mvcc.ConcurrentWeakVersionedValueHashMap$WeakValueReference
+com.intellij.psi.impl.source.tree.mvcc.ConcurrentVersionedValueHashMap$WeakValueReference
 com.intellij.lexer.DelegateLexer
 com.intellij.platform.syntax.SyntaxElementType
 com.intellij.psi.impl.file.PsiDirectoryFactory

@@ -5,17 +5,26 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.backgroundWriteAction
 import com.intellij.openapi.application.ex.ApplicationManagerEx
 import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.components.service
+import com.intellij.openapi.util.Ref
 import com.intellij.psi.impl.source.tree.mvcc.ConcurrentVersionedValueHashMap
+import com.intellij.psi.impl.source.tree.mvcc.ConcurrentVersionedValueHashMap.ValueStrength
 import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning
 import com.intellij.psi.impl.source.tree.mvcc.InternalPsiVersioning.PsiVersioningLockingListener
+import com.intellij.psi.impl.source.tree.mvcc.PsiVersioningGarbageCollector
 import com.intellij.psi.util.PsiVersioningService
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.util.application
+import com.intellij.util.ref.GCWatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.future.asCompletableFuture
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
+import java.lang.ref.Reference
 import java.util.function.BiConsumer
 import kotlin.concurrent.thread
 import kotlin.test.assertEquals
@@ -27,13 +36,15 @@ import kotlin.test.assertTrue
 @TestApplication
 internal class ConcurrentVersionedValueHashMapTest {
 
-  @Test
+  @ParameterizedTest
+  @EnumSource
   fun `removed mapping stays reachable while psi version is frozen`(
+    valueStrength: ValueStrength,
     @TestDisposable disposable: Disposable,
   ): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
     installVersioningListeners(disposable)
 
-    val map = ConcurrentVersionedValueHashMap<String, Payload>()
+    val map = ConcurrentVersionedValueHashMap<String, Payload>(valueStrength)
     val initialPayload = Payload("initial")
 
     runWriteAction {
@@ -55,13 +66,15 @@ internal class ConcurrentVersionedValueHashMapTest {
     assertNoKeyMapping(map, initialPayload)
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource
   fun `reinserted key keeps old value for frozen psi version`(
+    valueStrength: ValueStrength,
     @TestDisposable disposable: Disposable,
   ): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
     installVersioningListeners(disposable)
 
-    val map = ConcurrentVersionedValueHashMap<String, Payload>()
+    val map = ConcurrentVersionedValueHashMap<String, Payload>(valueStrength)
     val initialPayload = Payload("initial")
     val replacementPayload = Payload("replacement")
 
@@ -90,13 +103,15 @@ internal class ConcurrentVersionedValueHashMapTest {
     assertSingleKeyMapping(map, replacementPayload)
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource
   fun `clear keeps mappings reachable while psi version is frozen`(
+    valueStrength: ValueStrength,
     @TestDisposable disposable: Disposable,
   ): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
     installVersioningListeners(disposable)
 
-    val map = ConcurrentVersionedValueHashMap<String, Payload>()
+    val map = ConcurrentVersionedValueHashMap<String, Payload>(valueStrength)
     val firstPayload = Payload("first")
     val secondPayload = Payload("second")
 
@@ -124,13 +139,15 @@ internal class ConcurrentVersionedValueHashMapTest {
     assertTrue(map.entries.isEmpty())
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource
   fun `forked timeline writes stay isolated from main timeline`(
+    valueStrength: ValueStrength,
     @TestDisposable disposable: Disposable,
   ): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
     installVersioningListeners(disposable)
 
-    val map = ConcurrentVersionedValueHashMap<String, Payload>()
+    val map = ConcurrentVersionedValueHashMap<String, Payload>(valueStrength)
     val mainPayload = Payload("main")
     val forkedPayload = Payload("forked")
     val forkedOnlyPayload = Payload("forkedOnly")
@@ -162,12 +179,41 @@ internal class ConcurrentVersionedValueHashMapTest {
   }
 
   @Test
-  fun `entry iterator remove updates current version without affecting frozen snapshot`(
+  fun `value written only in forked timeline is released after timeline ends`(
     @TestDisposable disposable: Disposable,
   ): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
     installVersioningListeners(disposable)
 
-    val map = ConcurrentVersionedValueHashMap<String, Payload>()
+    // only a strong map shows whether the entry is still there, because a weak map does not retain its values
+    val map = ConcurrentVersionedValueHashMap<String, Payload>(ValueStrength.STRONG)
+    val timeline = PsiVersioningService.forkTimeline()
+    val watcher = try {
+      PsiVersioningService.executeWithTimeline(timeline) {
+        storeCollectableValue(map)
+      }
+    }
+    finally {
+      PsiVersioningService.forgetForkedTimeline(timeline)
+    }
+
+    // the main timeline must advance past the forked version, and no other write must touch the map
+    backgroundWriteAction { }
+    application.service<PsiVersioningGarbageCollector>().awaitCleanup()
+
+    watcher.ensureCollected()
+    // the map must stay reachable, otherwise the value is collected together with it
+    Reference.reachabilityFence(map)
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  fun `entry iterator remove updates current version without affecting frozen snapshot`(
+    valueStrength: ValueStrength,
+    @TestDisposable disposable: Disposable,
+  ): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
+    installVersioningListeners(disposable)
+
+    val map = ConcurrentVersionedValueHashMap<String, Payload>(valueStrength)
     val firstPayload = Payload("first")
     val secondPayload = Payload("second")
 
@@ -194,13 +240,15 @@ internal class ConcurrentVersionedValueHashMapTest {
     assertEquals(mapOf(SECOND_KEY to secondPayload), map.snapshot())
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource
   fun `cleanup keeps mapping stored by a running write action`(
+    valueStrength: ValueStrength,
     @TestDisposable disposable: Disposable,
   ): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
     installVersioningListeners(disposable)
 
-    val map = ConcurrentVersionedValueHashMap<String, Payload>()
+    val map = ConcurrentVersionedValueHashMap<String, Payload>(valueStrength)
     val payload = Payload("initial")
 
     backgroundWriteAction {
@@ -215,9 +263,10 @@ internal class ConcurrentVersionedValueHashMapTest {
     assertSingleKeyMapping(map, payload)
   }
 
-  @Test
-  fun `concurrent map mutators use currently visible values`() {
-    val map = ConcurrentVersionedValueHashMap<String, Payload>()
+  @ParameterizedTest
+  @EnumSource
+  fun `concurrent map mutators use currently visible values`(valueStrength: ValueStrength) {
+    val map = ConcurrentVersionedValueHashMap<String, Payload>(valueStrength)
     val one = Payload("one")
     val two = Payload("two")
     val three = Payload("three")
@@ -268,12 +317,48 @@ internal class ConcurrentVersionedValueHashMapTest {
     assertTrue(map.isEmpty())
   }
 
+  @Test
+  fun `collected weak value disappears from visible views`() {
+    val map = ConcurrentVersionedValueHashMap<String, Payload>(ValueStrength.WEAK)
+    val watcher = storeCollectableValue(map)
+
+    watcher.ensureCollected()
+
+    assertNoKeyMapping(map)
+  }
+
+  @Test
+  fun `put if absent stores new value when previous weak value was collected`() {
+    val map = ConcurrentVersionedValueHashMap<String, Payload>(ValueStrength.WEAK)
+    val watcher = storeCollectableValue(map)
+
+    watcher.ensureCollected()
+
+    val replacementPayload = Payload("replacement")
+
+    assertNull(map.putIfAbsent(KEY, replacementPayload))
+    assertSingleKeyMapping(map, replacementPayload)
+  }
+
+  @Test
+  fun `strong value survives garbage collection`() {
+    val strongMap = ConcurrentVersionedValueHashMap<String, Payload>(ValueStrength.STRONG)
+    strongMap[KEY] = Payload("retained")
+    // the collection of a weak value proves that the garbage collector ran
+    val watcher = storeCollectableValue(ConcurrentVersionedValueHashMap(ValueStrength.WEAK))
+
+    watcher.ensureCollected()
+
+    assertEquals("retained", strongMap[KEY].toString())
+  }
+
   private fun installVersioningListeners(disposable: Disposable) {
     val listener = PsiVersioningLockingListener()
     ApplicationManagerEx.getApplicationEx().addWriteActionListener(listener, disposable)
     ApplicationManagerEx.getApplicationEx().addReadActionListener(listener, disposable)
     ApplicationManagerEx.getApplicationEx().addWriteIntentReadActionListener(listener, disposable)
     ApplicationManagerEx.getApplicationEx().addSuspendingWriteActionListener(listener, disposable)
+    ApplicationManagerEx.getApplicationEx().addTransferredWriteActionListener(listener, disposable)
   }
 
   private fun assertSingleKeyMapping(map: ConcurrentVersionedValueHashMap<String, Payload>, value: Payload) {
@@ -312,6 +397,12 @@ internal class ConcurrentVersionedValueHashMapTest {
 
   private fun ConcurrentVersionedValueHashMap<String, Payload>.snapshot(): Map<String, Payload> {
     return entries.associate { it.key to it.value }
+  }
+
+  private fun storeCollectableValue(map: ConcurrentVersionedValueHashMap<String, Payload>): GCWatcher {
+    val ref = Ref.create(Payload("collected"))
+    map[KEY] = ref.get()!!
+    return GCWatcher.fromClearedRef(ref)
   }
 
   private class Payload(private val name: String) {
