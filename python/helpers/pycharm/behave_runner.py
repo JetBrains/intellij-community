@@ -16,7 +16,6 @@ import traceback
 from behave.formatter.base import Formatter
 from behave.model import Step, ScenarioOutline, Feature, Scenario
 from behave.formatter import _registry
-from behave.tag_expression import TagExpression
 from behave.runner_util import parse_features
 from _jb_django_behave import run_as_django_behave
 import _bdd_utils
@@ -200,13 +199,14 @@ class _BehaveRunner(_bdd_utils.BddRunner):
         :return true if should pass
         """
         assert isinstance(scenario, Scenario), scenario
-        expected_tags = self.__config.tags
+        # Behave 1.2.7 and later keep the raw arguments in "tags" and the parsed expression in "tag_expression"
+        tag_expression = getattr(self.__config, "tag_expression", self.__config.tags)
         scenario_name_re = self.__config.name_re
         if scenario_name_re and not scenario_name_re.match(scenario.name):
             return False
-        if not expected_tags:
+        if not tag_expression:
             return True  # No tags nor names are required
-        return isinstance(expected_tags, TagExpression) and expected_tags.check(scenario.tags)
+        return tag_expression.check(scenario.tags)
 
     def _get_features_to_run(self):
         """
