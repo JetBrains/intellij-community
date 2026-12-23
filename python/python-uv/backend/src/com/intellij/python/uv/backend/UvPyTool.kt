@@ -4,6 +4,7 @@ package com.intellij.python.uv.backend
 import com.intellij.python.pytools.backend.PyExecutable
 import com.intellij.python.pytools.backend.PackageManagerPyTool
 import com.intellij.python.pytools.backend.PyTool
+import com.intellij.python.pytools.backend.PyToolManager
 import com.intellij.python.pytools.backend.pyExecutable
 import com.jetbrains.python.packaging.PyPackageName
 import org.jetbrains.annotations.ApiStatus
@@ -25,6 +26,9 @@ class UvPyTool : PackageManagerPyTool {
 
   /** uv ships `uvx` (its tool runner) alongside `uv`, so it participates in the same custom-path/detection cache. */
   override val executables: List<PyExecutable> get() = listOf(this, pyExecutable(UVX_EXECUTABLE))
+
+  /** Installs uv with its own installer script, so that uv can update itself. See [UvPyToolManager]. */
+  override val manager: PyToolManager? get() = super.manager?.let { UvPyToolManager(fallback = it) }
 
   @Suppress("CompanionObjectInExtension")
   companion object {
