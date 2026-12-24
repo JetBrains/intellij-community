@@ -1,0 +1,48 @@
+Give a clippy action no linker input.
+
+clippy only emits metadata, so it never links. But the action of a binary or of a test took the inputs of its link: the
+native libraries, the C++ runtime libraries and the files of the linker with the SDK of the platform. So the clippy of a
+test for another platform first built compiler-rt, libunwind and libc++ of that platform, about 1,200 actions for each
+platform. On macOS, Bazel also hashed the 5,900 files of the SDK for each such action.
+
+The arguments of the action do not change. rustc opens a library of `-l` only when it links or writes an rlib.
+diff --git a/rust/private/clippy.bzl b/rust/private/clippy.bzl
+--- a/rust/private/clippy.bzl
++++ b/rust/private/clippy.bzl
+@@ -200,6 +200,7 @@
+         lint_files,
+         sysroot_files = clippy_toolchain.all_files,
+         depend_on_metadata = True,
++        links = False,
+     )
+ 
+     if clippy_diagnostics_file:
+diff --git a/rust/private/rustc.bzl b/rust/private/rustc.bzl
+--- a/rust/private/rustc.bzl
++++ b/rust/private/rustc.bzl
+@@ -938,6 +938,7 @@
+         experimental_use_cc_common_link = False,
+         include_link_flags = True,
+         force_link_inputs = False,
++        links = True,
+         runtime_libs = None):
+     """Gather's the inputs and required input information for a rustc action
+ 
+@@ -962,6 +963,8 @@
+         include_link_flags (bool, optional): Whether to include flags like `-l` that instruct the linker to search for a library.
+         force_link_inputs (bool, optional): Whether to collect linker inputs even when the crate type would
+             normally be handled as a non-linking compile action.
++        links (bool, optional): Whether the action can link. An action that only emits metadata, such as clippy, reads
++            no native library, no C++ runtime library and no linker file, also for a binary or a test.
+         runtime_libs (depset[File], optional): Runtime libraries from the C++ toolchain
+             selected for `crate_info.type`.
+ 
+@@ -1001,7 +1004,7 @@
+     # Pass linker inputs only for linking-like actions, not for example where
+     # the output is rlib. This avoids quadratic behavior where transitive noncrates are
+     # flattened on each transitive rust_library dependency.
+-    is_linking_action = crate_info.type not in ("lib", "rlib") or force_link_inputs
++    is_linking_action = links and (crate_info.type not in ("lib", "rlib") or force_link_inputs)
+ 
+     libs_from_linker_inputs = []
+     ambiguous_libs = {}

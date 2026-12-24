@@ -326,6 +326,8 @@ rules_rust.patch(
         # `platform_clippy_tests` of build/rust-tools turns `pipelined_compilation` on for its dependencies. The tools of
         # the exec configuration must not build a second time for it. Remove the patch with that transition.
         "//:build/rules_rust-pipelined-compilation-target-scope.patch",
+        # A clippy action reads no native library, no C++ runtime library and no linker file, because it never links.
+        "//:build/rules_rust-clippy-without-linker-inputs.patch",  # TODO: remove that once merged to upstream
     ],
     strip = 1,
 )
