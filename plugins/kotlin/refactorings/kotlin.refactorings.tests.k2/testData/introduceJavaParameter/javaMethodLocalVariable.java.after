@@ -1,0 +1,5 @@
+class J {
+    int foo(int a, int n) {
+        return a + n;
+    }
+}

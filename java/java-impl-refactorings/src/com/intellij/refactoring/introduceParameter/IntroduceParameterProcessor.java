@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.introduceParameter;
 
 import com.intellij.analysis.AnalysisScope;
@@ -101,6 +101,7 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
   private final PsiManager myManager;
   private JavaExpressionWrapper myInitializerWrapper;
   private boolean myHasConflicts;
+  private boolean myConflictsConfirmed;
   private @Nullable SearchScope mySearchScope;
 
   /**
@@ -141,7 +142,7 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
 
     myParametersToRemove = parametersToRemove;
 
-    myInitializerWrapper = expressionToSearch == null ? null : new JavaExpressionWrapper(expressionToSearch);
+    myInitializerWrapper = parameterInitializer == null ? null : new JavaExpressionWrapper(parameterInitializer);
   }
 
   /**
@@ -259,6 +260,11 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
     return myHasConflicts;
   }
 
+  /** @return whether the run got past the conflicts: there were none, or the user goes on in spite of them. If not, nothing was written. */
+  boolean areConflictsConfirmed() {
+    return myConflictsConfirmed;
+  }
+
   private static class ReferencedElementsCollector extends JavaRecursiveElementWalkingVisitor {
     private final Set<PsiElement> myResult = new HashSet<>();
 
@@ -280,7 +286,8 @@ public class IntroduceParameterProcessor extends BaseRefactoringProcessor implem
     UsageInfo[] usagesIn = refUsages.get();
     MultiMap<PsiElement, @Nls String> conflicts = findConflicts(usagesIn);
     myHasConflicts = !conflicts.isEmpty();
-    return showConflicts(conflicts, usagesIn);
+    myConflictsConfirmed = showConflicts(conflicts, usagesIn);
+    return myConflictsConfirmed;
   }
 
   @NotNull MultiMap<PsiElement, @Nls String> findConflicts(UsageInfo @NotNull [] usagesIn) {

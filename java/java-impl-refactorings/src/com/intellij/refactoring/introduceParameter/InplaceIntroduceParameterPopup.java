@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.introduceParameter;
 
 import com.intellij.codeInsight.hint.EditorCodePreview;
@@ -47,6 +47,7 @@ import com.intellij.refactoring.RefactoringActionHandler;
 import com.intellij.refactoring.extractMethod.newImpl.inplace.EditorState;
 import com.intellij.refactoring.extractMethod.newImpl.inplace.InplaceExtractUtils;
 import com.intellij.refactoring.introduceVariable.IntroduceVariableBase;
+import com.intellij.refactoring.modplan.impl.ModPlanFlow;
 import com.intellij.refactoring.rename.inplace.TemplateInlayUtil;
 import com.intellij.refactoring.ui.TypeSelectorManagerImpl;
 import com.intellij.ui.JBColor;
@@ -311,7 +312,8 @@ public final class InplaceIntroduceParameterPopup extends AbstractJavaInplaceInt
 
   @Override
   protected void moveOffsetAfter(boolean success) {
-    if (!success) return;
+    // No parameter after a cancel in the conflicts: the caret is restored, and the refactoring is not done.
+    if (!success || myParameterIndex < 0) return;
     super.moveOffsetAfter(success);
   }
 
@@ -325,7 +327,9 @@ public final class InplaceIntroduceParameterPopup extends AbstractJavaInplaceInt
     IntroduceParameterUsagesCollector.settingsOnPerform.log(myProject, IntroduceParameterUsagesCollector.delegate.with(isGenerateDelegate()));
 
     final IntList parametersToRemove = myPanel.getParametersToRemove();
-    if (!ModPlanIntroduceParameterFlow.introduce(this)) {
+    ModPlanFlow.Result result = ModPlanIntroduceParameterFlow.introduce(this);
+    boolean isCancelled = result == ModPlanFlow.Result.CANCELLED || result == ModPlanFlow.Result.FAILED;
+    if (result == ModPlanFlow.Result.LEGACY) {
       boolean isDeleteLocalVariable = false;
 
       PsiExpression parameterInitializer = myExpr;
@@ -345,7 +349,16 @@ public final class InplaceIntroduceParameterPopup extends AbstractJavaInplaceInt
                                         false,
                                         getType(),
                                         parametersToRemove);
+      // BaseRefactoringProcessor.showConflicts shows the conflicts only if the callback is set; otherwise it ignores them.
+      processor.setPrepareSuccessfulSwingThreadCallback(() -> {});
       processor.run();
+      isCancelled = !processor.areConflictsConfirmed();
+    }
+    if (isCancelled) {
+      // The template may have written a delegate, which stays in the text after the template ends.
+      myParameterIndex = -1;
+      performCleanup();
+      return;
     }
     normalizeParameterIdxAccordingToRemovedParams(parametersToRemove);
     final PsiParameter parameter = getParameter();

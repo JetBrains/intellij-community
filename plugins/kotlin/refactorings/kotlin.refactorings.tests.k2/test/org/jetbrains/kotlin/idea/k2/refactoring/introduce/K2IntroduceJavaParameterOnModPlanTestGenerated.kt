@@ -54,6 +54,18 @@ class K2IntroduceJavaParameterOnModPlanTestGenerated : AbstractK2IntroduceJavaPa
     }
 
     @Test
+    @TestMetadata("javaMethodLocalVariable.java")
+    fun testJavaMethodLocalVariable() {
+        runTest("testData/introduceJavaParameter/javaMethodLocalVariable.java", ::doIntroduceJavaParameterTest)
+    }
+
+    @Test
+    @TestMetadata("javaMethodLocalVariableArray.java")
+    fun testJavaMethodLocalVariableArray() {
+        runTest("testData/introduceJavaParameter/javaMethodLocalVariableArray.java", ::doIntroduceJavaParameterTest)
+    }
+
+    @Test
     @TestMetadata("javaMethodOverridingKotlinFunctionWithUsages.java")
     fun testJavaMethodOverridingKotlinFunctionWithUsages() {
         runTest("testData/introduceJavaParameter/javaMethodOverridingKotlinFunctionWithUsages.java", ::doIntroduceJavaParameterTest)

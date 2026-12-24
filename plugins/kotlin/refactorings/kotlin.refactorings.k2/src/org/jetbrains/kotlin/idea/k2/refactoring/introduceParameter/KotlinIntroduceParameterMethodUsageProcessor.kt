@@ -3,6 +3,7 @@
 package org.jetbrains.kotlin.idea.k2.refactoring.introduceParameter
 
 import com.intellij.openapi.util.TextRange
+import com.intellij.psi.PsiArrayInitializerExpression
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiExpression
 import com.intellij.psi.PsiField
@@ -107,7 +108,7 @@ class KotlinIntroduceParameterMethodUsageProcessor : IntroduceParameterMethodUsa
         val javaOffsetToParameterIndex = mutableMapOf<Int, Int>()
         for (element in SyntaxTraverser.psiTraverser(initializer)) {
             when (element) {
-                is PsiThisExpression, is PsiSuperExpression -> return null
+                is PsiThisExpression, is PsiSuperExpression, is PsiArrayInitializerExpression -> return null
                 is PsiNewExpression -> {
                     val classReference = element.classReference
                     if (classReference == null || element.qualifier != null || element.anonymousClass != null ||

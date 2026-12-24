@@ -18,6 +18,8 @@ import com.intellij.psi.PsiLocalVariable
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.refactoring.introduceField.ElementToWorkOn
+import com.intellij.refactoring.introduceParameter.ModPlanIntroduceParameterFlow.REGISTRY_KEY
+import com.intellij.refactoring.introduceParameter.ModPlanIntroduceParameterFlow.introduce
 import com.intellij.refactoring.introduceVariable.IntroduceVariableBase
 import com.intellij.refactoring.modplan.ModPlanChain
 import com.intellij.refactoring.modplan.ModPlanOptionValues
@@ -115,12 +117,12 @@ object ModPlanIntroduceParameterFlow {
    * For example, `a + 1` in `void foo(int a) { System.out.println(a + 1); }` with the typed name `x` gives
    * `void foo(int a, int x) { System.out.println(x); }` (`InplaceIntroduceParameterOnModPlanTest`).
    *
-   * @return false if the legacy processor has to run: the key is off, or the engine cannot find the expression again
+   * @return [ModPlanFlow.Result.LEGACY] if the legacy processor has to run: the key is off, or the engine cannot find the expression again
    */
   @JvmStatic
   @RequiresEdt
-  fun introduce(popup: InplaceIntroduceParameterPopup): Boolean {
-    if (!isEnabled()) return false
+  fun introduce(popup: InplaceIntroduceParameterPopup): ModPlanFlow.Result {
+    if (!isEnabled()) return ModPlanFlow.Result.LEGACY
     val panel = popup.panel
     val localVariable = popup.localVariable as PsiLocalVariable?
     val request = runReadActionBlocking {
@@ -141,8 +143,15 @@ object ModPlanIntroduceParameterFlow {
                 ModPlanIntroduceParameterOptions.formatParametersToRemove(panel.parametersToRemove))
         ModPlanRequest(popup.methodToSearchFor.project, listOf(SymbolPointer.of(popup.methodToSearchFor)), values)
       }
-    } ?: return runLegacy()
-    return runPlan(request, true)
+    }
+    val result = if (request == null) {
+      ModPlanFlow.Result.LEGACY
+    }
+    else {
+      ModPlanFlow(ModPlanIntroduceParameterRefactoring()).run(request, true) {}
+    }
+    if (result == ModPlanFlow.Result.LEGACY) runLegacy()
+    return result
   }
 
   /**
