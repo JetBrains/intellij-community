@@ -48,7 +48,10 @@ internal class PrebuiltDevDistRunner(
     @JvmField val configFile: Path,
     @JvmField val config: DevIdeConfig.Content,
     @JvmField val contextPlugins: ContextPluginDirs?,
-  )
+  ) {
+    /** The home of the IDE. A local launch gets a home of links at the first start, see [materializeDevDistHome]. */
+    val homePath: Path by lazy { materializeDevDistHome(declaredHome = config.homePath, parent = devDistHomesDirectory()) }
+  }
 
   private val loaded: List<LoadedDevDist> by lazy {
     distributions.map { LoadedDevDist(it.configFile, DevIdeConfig.read(it.configFile), it.contextPlugins?.let(ContextPluginDirs::read)) }
@@ -68,11 +71,11 @@ internal class PrebuiltDevDistRunner(
   /** Returns the prepared IDE installation directory. */
   override fun startDevBuild(ideInfo: IdeInfo): Path {
     val distribution = distributionFor(ideInfo)
-    val home = distribution.config.homePath
-    check(home.isDirectory()) {
-      "The dev distribution $origin is missing: ${distribution.configFile} names $home, which is not a directory"
+    check(distribution.config.homePath.isDirectory()) {
+      "The dev distribution $origin is missing: ${distribution.configFile} names ${distribution.config.homePath}, which is not a directory"
     }
     checkDistributionSatisfies(ideInfo, distribution)
+    val home = distribution.homePath
     checkDistributionIsNotExpired(home, distribution.configFile)
     logOutput("Using the prepared dev distribution $home for $ideInfo")
     return home
@@ -84,7 +87,7 @@ internal class PrebuiltDevDistRunner(
     val contextPlugins = distribution.contextPlugins ?: return emptyList()
     val config = distribution.config
     val missing = missingDevDistModules(ideInfo.additionalModules, config.additionalModules, config.bundledModules)
-    return contextPluginPaths(missing, contextPlugins, config.homePath.resolve("plugins"))
+    return contextPluginPaths(missing, contextPlugins, distribution.homePath.resolve("plugins"))
   }
 
   /**

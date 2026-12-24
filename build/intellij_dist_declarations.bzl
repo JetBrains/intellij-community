@@ -1253,7 +1253,7 @@ def _check_plan(tables, name, product):
 def _declare_run_distribution(tables, name, product, additional_modules, runtime_module_repository, catalogue, visibility, export_visibility = None):
     """The distribution of one or more launchers: the self-contained `<name>_dist` and the local launch `<name>_dist_launch`.
 
-    `<name>_dist_ide_config` is the config file of `<name>_dist`, for `$(rlocationpath ...)`. A test that declares both
+    `<name>_dist_ide_config` is the config file of `<name>_dist`, and `<name>_dist_launch_ide_config` the one of the launch, for `$(rlocationpath ...)`. A test that declares both
     in `data` runs on the distribution, see `PrebuiltDevDistRunner`. `export_visibility`, when set, is the visibility
     of the two instead of `visibility`.
 
@@ -1289,6 +1289,11 @@ def _declare_run_distribution(tables, name, product, additional_modules, runtime
     intellij_dist_config(
         name = name + "_dist_ide_config",
         dist = ":" + name + "_dist",
+        visibility = visibility if export_visibility == None else export_visibility,
+    )
+    intellij_dist_config(
+        name = name + "_dist_launch_ide_config",
+        dist = ":" + name + "_dist_launch",
         visibility = visibility if export_visibility == None else export_visibility,
     )
 
@@ -1456,8 +1461,11 @@ def _run_configurations(tables, rows):
                 export_visibility = ["//visibility:public"],
             )
         elif package == tables.build_package:
-            product_aliases(product_package, [distribution + "_dist_launch"])
-            product_aliases(product_package, [distribution + "_dist", distribution + "_dist_ide_config"], visibility = ["//visibility:public"])
+            product_aliases(
+                product_package,
+                [distribution + suffix for suffix in ["_dist", "_dist_ide_config", "_dist_launch", "_dist_launch_ide_config"]],
+                visibility = ["//visibility:public"],
+            )
     if package != tables.build_package:
         return
 
