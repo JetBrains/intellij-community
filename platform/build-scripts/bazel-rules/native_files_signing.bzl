@@ -98,16 +98,16 @@ native_files_signing = rule(
     doc = """The signing client of the native files and the options of `--sign-options` of the native files tool.
 
 Without `client`, the target turns the signing off: the default of the flag `native_files_signing` is such a target.
-The options carry the version of the client and the SHA-256 fingerprints of the macOS and the Windows signing
-certificates, so a new client or a new pin re-signs every native file.""",
+The options carry the revision of the client and the SHA-256 fingerprints of the macOS and the Windows signing
+certificates, so a new revision or a new pin re-signs every native file. A change of the client alone re-signs nothing.""",
     implementation = _native_files_signing_impl,
     attrs = {
         "client": attr.label(
-            doc = "The signing client of the exec platform, `codesign-client` of the JetBrains signing service, a file with the executable mode.",
+            doc = "The client of the JetBrains signing service, such as `:codesign_client`.",
             allow_single_file = True,
             cfg = "exec",
         ),
-        "client_version": attr.string(doc = "The version of the pinned client."),
+        "client_version": attr.string(doc = "The revision of the client. A new value re-signs every native file."),
         "entitlements": attr.label(
             doc = "The entitlements of a macOS binary, as `macSigningOptions` passes them.",
             allow_single_file = True,

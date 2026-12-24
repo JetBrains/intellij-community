@@ -91,6 +91,13 @@ dist_tool(
     visibility = ["//visibility:public"],
 )
 
+# The signing client of `native_files_signing`. The native files tool runs it as a process.
+dist_tool(
+    name = "codesign_client",
+    tool = "//build/dist-tools/bins/codesign-client",
+    visibility = ["//visibility:public"],
+)
+
 dist_tool(
     name = "dist_composer",
     tool = "//build/dist-tools/bins/dist-composer",

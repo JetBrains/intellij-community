@@ -20,6 +20,7 @@ windows_clippy_tests(
         "//build/dist-tools/bins/archive-tree",
         "//build/dist-tools/bins/artifact-directory",
         "//build/dist-tools/bins/checkout-files",
+        "//build/dist-tools/bins/codesign-client",
         "//build/dist-tools/bins/content-module-packer",
         "//build/dist-tools/bins/dist",
         "//build/dist-tools/bins/dist-collector",

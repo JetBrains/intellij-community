@@ -375,6 +375,28 @@ crate.from_cargo(
 )
 use_repo(crate, "dt")
 
+# The TLS library of `//build/dist-tools/bins/codesign-client`. The build script of `aws-lc-sys` needs CMake or a C
+# compiler of the host, so Bazel links the `aws-lc` module instead.
+bazel_dep(name = "aws-lc", version = "5.12.0")
+
+crate.annotation(
+    crate = "aws-lc-rs",
+    gen_build_script = "off",
+    repositories = ["dt"],
+)
+crate.annotation(
+    additive_build_file = "@rules_rs//3rd_party/aws-lc-sys:additive.BUILD.bazel",
+    crate = "aws-lc-sys",
+    extra_aliased_targets = {"aws_lc_sys_build_info": "aws_lc_sys_build_info"},
+    gen_build_script = "off",
+    repositories = ["dt"],
+    rustc_flags = ["--cfg=use_bindgen_pregenerated"],
+    deps = ["@dt//:aws_lc_sys_build_info"],
+)
+
+# Bazel ignores this call when another module is the root. That root injects `aws-lc` itself.
+inject_repo(crate, "aws-lc")
+
 # The crates of //tools/bt, resolved from its `Cargo.lock`. The name is short for the same reason. BT runs on every
 # host. The Air UI-lane workspace links BT's crates into `vm` and `air-trace`, and their closure checks configure the
 # crates for x86_64 Linux musl.
