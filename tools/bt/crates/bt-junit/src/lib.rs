@@ -311,13 +311,26 @@ impl<'a> Tag<'a> {
     /// The unescaped value of every well-formed attribute; the last of duplicates wins, which only decides what
     /// a broken document says.
     fn attribute(&self, name: &str) -> Option<String> {
+        self.raw_attribute(name).map(|value| unescape(&value).into_owned())
+    }
+
+    /// The name of a suite, a class or a case as an XML parser reads it, so that it equals the name on TeamCity: a line
+    /// end or a tab in the document is a space, and only a reference such as `&#10;` is a line end. [`Self::attribute`]
+    /// keeps the line ends, because a failure message reads better with them.
+    fn name_attribute(&self, name: &str) -> Option<String> {
+        let value = self.raw_attribute(name)?;
+        let spaced = value.replace("\r\n", " ").replace(['\n', '\r', '\t'], " ");
+        Some(unescape(&spaced).into_owned())
+    }
+
+    fn raw_attribute(&self, name: &str) -> Option<Cow<'_, str>> {
         let mut attributes = Attributes::new(self.body, self.name.len());
         attributes.with_checks(false);
         attributes
             .filter_map(Result::ok)
             .filter(|attribute| attribute.key.as_ref() == name)
             .last()
-            .map(|attribute| unescape(&attribute.value).into_owned())
+            .map(|attribute| attribute.value)
     }
 
     fn count(&self, name: &str) -> u32 {
@@ -406,7 +419,7 @@ fn scan(xml: &str) -> (Vec<Suite>, Integrity) {
                 state.finish_suite();
             }
             state.current = Some(Suite {
-                name: tag.attribute("name").unwrap_or_default(),
+                name: tag.name_attribute("name").unwrap_or_default(),
                 timestamp: tag.attribute("timestamp"),
                 time_seconds: tag.seconds("time"),
                 document_index: state.suites.len(),
@@ -436,8 +449,8 @@ fn scan(xml: &str) -> (Vec<Suite>, Integrity) {
                 state.note_malformed("<testcase> appears outside a suite");
             }
             let case = TestCase {
-                class_name: tag.attribute("classname").unwrap_or_default(),
-                name: tag.attribute("name").unwrap_or_default(),
+                class_name: tag.name_attribute("classname").unwrap_or_default(),
+                name: tag.name_attribute("name").unwrap_or_default(),
                 suite_name: state.current.as_ref().map_or_default(|suite| suite.name.clone()),
                 outcome: Outcome::Passed,
                 failure: None,

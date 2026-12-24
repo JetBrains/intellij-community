@@ -387,3 +387,21 @@ fn an_exception_line_is_a_dotted_throwable_name() {
         assert!(!is_exception_line(line), "{line}");
     }
 }
+
+/// TeamCity reads the names with an XML parser, so a name with a raw line end has a space there.
+#[test]
+fn a_raw_line_end_in_a_name_is_a_space_and_a_message_keeps_it() {
+    let suites = parse(
+        "<testsuites><testsuite name=\"p.\tA\"><testcase classname=\"p.\nA\" name=\"text[a\r\nb&#10;c]\">\
+         <failure message=\"first\nsecond\"/></testcase></testsuite></testsuites>",
+    );
+    let case = &suites[0].cases[0];
+    assert_eq!(
+        (case.suite_name.as_str(), case.class_name.as_str(), case.name.as_str()),
+        ("p. A", "p. A", "text[a b\nc]")
+    );
+    assert_eq!(
+        case.failure.as_ref().and_then(|failure| failure.message.as_deref()),
+        Some("first\nsecond")
+    );
+}
