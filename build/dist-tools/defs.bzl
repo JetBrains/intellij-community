@@ -1,7 +1,7 @@
 """Declares one crate of the distribution tools, the Cargo workspace in this directory."""
 
 load("@dt//:defs.bzl", "aliases", "all_crate_deps", "crate_name", "edition", "lint_config")
-load("//build/rust-tools:defs.bzl", "rust_tool_crate", "rust_tool_hub")
+load("//build/rust-tools:defs.bzl", "optimized_binary", "rust_tool_crate", "rust_tool_hub")
 load("//build/rust-tools:rust_test_junit.bzl", "rust_test_junit")
 
 # The lint policy of every crate: `[workspace.lints]` of `Cargo.toml` as `@dt` renders it, plus `-Dwarnings` for
@@ -57,6 +57,36 @@ def dist_rust_crate(name, compile_data = [], test_data = [], test_env = {}, clos
         test_crate_suffix = SMOKE_TEST_CRATE_SUFFIX,
         test_env = test_env,
     )
+
+# The platforms of the published `dist-tools` archive, by their directory in it. One host cross-builds them all. A Linux
+# binary links musl statically, so it runs on the glibc of any build agent.
+DIST_TOOLS_PLATFORMS = {
+    "Linux-AArch64": "@rules_rs//rs/platforms:aarch64-unknown-linux-musl",
+    "Linux-X86_64": "@rules_rs//rs/platforms:x86_64-unknown-linux-musl",
+    "Windows-AArch64": "@rules_rs//rs/platforms:aarch64-pc-windows-msvc",
+    "Windows-X86_64": "@rules_rs//rs/platforms:x86_64-pc-windows-msvc",
+    "macOS-AArch64": "@rules_rs//rs/platforms:aarch64-apple-darwin",
+    "macOS-X86_64": "@rules_rs//rs/platforms:x86_64-apple-darwin",
+}
+
+def dist_tools_archive_binaries(name):
+    """Declares the binary of each platform of the `dist-tools` archive, as `<OS>-<arch>/<name>[.exe]` of the package.
+
+    A Windows binary links the C runtime statically. The targets have the names of `DIST_TOOLS_PLATFORMS`.
+
+    Args:
+      name: the binary target of the package.
+    """
+    for directory, platform in DIST_TOOLS_PLATFORMS.items():
+        optimized_binary(
+            name = directory,
+            binary = ":" + name,
+            binary_name = name,
+            platform = platform,
+            static_msvc_crt = True,
+            tags = ["manual"],
+            visibility = ["//build/dist-tools:__subpackages__"],
+        )
 
 def dt_crate(name):
     """Returns the label of the third-party crate `name` in `@dt`, for a Rust target of the ultimate root.

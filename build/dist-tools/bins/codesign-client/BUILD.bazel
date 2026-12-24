@@ -1,6 +1,8 @@
-load("//build/dist-tools:defs.bzl", "dist_rust_crate")
+load("//build/dist-tools:defs.bzl", "dist_rust_crate", "dist_tools_archive_binaries")
 
 dist_rust_crate(
     name = "codesign-client",
     closure = True,
 )
+
+dist_tools_archive_binaries(name = "codesign-client")

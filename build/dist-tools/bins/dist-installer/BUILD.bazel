@@ -1,5 +1,4 @@
-load("//build/dist-tools:defs.bzl", "dist_rust_crate")
-load("//build/rust-tools:defs.bzl", "optimized_binary")
+load("//build/dist-tools:defs.bzl", "DIST_TOOLS_PLATFORMS", "dist_rust_crate", "dist_tools_archive_binaries")
 
 dist_rust_crate(
     name = "dist-installer",
@@ -10,34 +9,13 @@ dist_rust_crate(
     },
 )
 
-# The binary of each platform of the published `dist-tools` archive, cross-built from one host. A Linux binary links
-# musl statically, so it runs on the glibc of any build agent. A Windows binary links the C runtime statically.
-DIST_TOOLS_PLATFORMS = {
-    "Linux-AArch64": "@rules_rs//rs/platforms:aarch64-unknown-linux-musl",
-    "Linux-X86_64": "@rules_rs//rs/platforms:x86_64-unknown-linux-musl",
-    "Windows-AArch64": "@rules_rs//rs/platforms:aarch64-pc-windows-msvc",
-    "Windows-X86_64": "@rules_rs//rs/platforms:x86_64-pc-windows-msvc",
-    "macOS-AArch64": "@rules_rs//rs/platforms:aarch64-apple-darwin",
-    "macOS-X86_64": "@rules_rs//rs/platforms:x86_64-apple-darwin",
-}
+dist_tools_archive_binaries(name = "dist-installer")
 
-[
-    optimized_binary(
-        name = directory,
-        binary = ":dist-installer",
-        binary_name = "dist-installer",
-        platform = platform,
-        static_msvc_crt = True,
-        tags = ["manual"],
-    )
-    for directory, platform in DIST_TOOLS_PLATFORMS.items()
-]
-
-# The files of the `dist-tools` archive: `<OS>-<arch>/dist-installer[.exe]`, the layout that
-# `NativeBinaryDownloader.getDistTool` of the build scripts reads.
+# The files of the `dist-tools` archive: `<OS>-<arch>/<tool>[.exe]`, the layout that `NativeBinaryDownloader.getDistTool`
+# of the build scripts reads. The packing step of TeamCity drops the package directory of each tool.
 filegroup(
     name = "dist-tools",
-    srcs = DIST_TOOLS_PLATFORMS.keys(),
+    srcs = DIST_TOOLS_PLATFORMS.keys() + ["//build/dist-tools/bins/codesign-client:" + directory for directory in DIST_TOOLS_PLATFORMS],
     tags = ["manual"],
     visibility = ["//visibility:public"],
 )
