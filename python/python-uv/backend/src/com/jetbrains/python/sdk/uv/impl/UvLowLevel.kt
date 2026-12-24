@@ -103,11 +103,13 @@ private class UvLowLevelImpl<P : PathHolder>(
     suspend fun runUvVenv(vararg extraArgs: String): PyResult<String> =
       uvCli.runUv(cwd, null, true, *venvArgs.toTypedArray(), *extraArgs)
 
-    // A failed `uv venv` gets one retry with `--force`. The result of the retry decides, not the first failure.
+    // `--force` only lets `--clear` remove a directory that is not a virtual environment, so a failed `uv venv` gets one
+    // retry with it only when `--clear` is there. The result of the retry decides, not the first failure.
     // The stdout of `uv venv` is not needed: the Python of the environment is found on disk below.
-    when (runUvVenv()) {
+    when (val firstRun = runUvVenv()) {
       is Result.Success -> Unit
       is Result.Failure -> {
+        if (!clearExisting) return firstRun
         val _ = runUvVenv("--force").getOr { return it }
       }
     }

@@ -12,6 +12,10 @@ import com.jetbrains.python.errorProcessing.ErrorSink
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.errorProcessing.withProject
 import com.jetbrains.python.impl.getSdkAssociatedPyProject
+import com.jetbrains.python.orLogException
+import com.jetbrains.python.venvReader.VirtualEnvReader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.intellij.python.venv.environment.VenvEnvironment
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.getEel
@@ -19,6 +23,8 @@ import com.jetbrains.python.sdk.configuration.EnvCheckerResult
 import com.jetbrains.python.sdk.configuration.findEnvOrNull
 import com.jetbrains.python.sdk.configuration.findPythonVirtualEnvironments
 import com.intellij.python.sdk.backend.detectPythonEnvironment
+import com.intellij.python.sdk.backend.getPythonInfo
+import com.intellij.python.sdk.backend.resolvePythonHome
 import com.intellij.python.uv.backend.UvPyTool
 import com.intellij.python.pyproject.model.internal.workspaceBridge.getToolWorkspacePyProjects
 import com.intellij.python.sdk.backend.PythonInterpreter
@@ -44,6 +50,9 @@ internal suspend fun checkManageableUvEnvBase(
 /**
  * The uv interpreter of [pyProject]: the environment that is there when [envExists], else a new one. A new environment
  * goes to [venvPath], or to the default place of uv for `null`.
+ *
+ * A usable virtual environment at the default place is used as it is, also when another tool made it. `uv sync` does
+ * the same, and `uv venv` refuses to replace it.
  */
 internal suspend fun createUvSdk(
   pyProject: PyProject,
@@ -69,13 +78,31 @@ internal suspend fun createUvSdk(
       setupNewUvSdkAndEnv(sdkAssociatedProject.asModuleOrProject, uv, workingDir, null, errorSink, mode, venvPath)
     }
   }
-  else setupNewUvSdkAndEnv(sdkAssociatedProject.asModuleOrProject, uv, workingDir, null, errorSink, mode, venvPath)
+  else {
+    val usable = if (venvPath == null) target.usableDefaultEnv() else null
+    if (usable != null) {
+      logger.info("uv uses the environment that is already there: $usable")
+      setupExistingEnvAndSdk(sdkAssociatedProject.asModuleOrProject, usable, workingDir, mode)
+    }
+    else setupNewUvSdkAndEnv(sdkAssociatedProject.asModuleOrProject, uv, workingDir, null, errorSink, mode, venvPath)
+  }
 
   return sdkSetupResult
 }
 
-/** The project a uv environment belongs to, and the uv environment that is already there. */
-private class UvEnvTarget(val pyProject: PyProject, val existing: PythonBinary?)
+/**
+ * The project a uv environment belongs to, and the uv environment that is already there. [defaultEnv] is the Python at
+ * the default place of uv, whichever tool made it.
+ */
+private class UvEnvTarget(val pyProject: PyProject, val existing: PythonBinary?, val defaultEnv: PythonBinary?)
+
+/** [UvEnvTarget.defaultEnv] when it is a virtual environment with an executable Python of a known version, else `null`. */
+private suspend fun UvEnvTarget.usableDefaultEnv(): PythonBinary? = withContext(Dispatchers.IO) {
+  defaultEnv?.takeIf { python ->
+    val environment = python.detectPythonEnvironment().successOrNull
+    environment is VenvEnvironment && environment.getPythonInfo().orLogException(logger) != null
+  }
+}
 
 /**
  * Where the uv environment for [pyProject] belongs: the root of the uv workspace it takes part in, or [pyProject]
@@ -96,7 +123,12 @@ private class UvEnvTarget(val pyProject: PyProject, val existing: PythonBinary?)
 private suspend fun uvEnvTarget(pyProject: PyProject, venvs: List<PythonBinary>): UvEnvTarget? {
   val workspaceProject = pyProject.getSdkAssociatedPyProject(UvPyTool.getInstance()) ?: return null
   val found = if (workspaceProject == pyProject) venvs else workspaceProject.findPythonVirtualEnvironments()
-  return UvEnvTarget(workspaceProject, found.firstOrNull { it.isUvEnv() })
+  val defaultHome = workspaceProject.baseDir.resolve(VirtualEnvReader.DEFAULT_VIRTUALENV_DIRNAME)
+  return UvEnvTarget(
+    pyProject = workspaceProject,
+    existing = found.firstOrNull { it.isUvEnv() },
+    defaultEnv = found.firstOrNull { it.resolvePythonHome() == defaultHome },
+  )
 }
 
 /**
