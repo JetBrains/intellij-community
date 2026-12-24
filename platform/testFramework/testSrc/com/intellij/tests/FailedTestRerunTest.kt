@@ -8,6 +8,8 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestReporter
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty
 import org.junit.jupiter.api.fail
 import org.junit.jupiter.api.io.TempDir
 import org.junit.platform.engine.UniqueId
@@ -77,6 +79,18 @@ class FailedTestRerunTest {
   }
 
   @Test
+  fun `the report keeps the time and the output of a test, and a skipped test`(@TempDir tempDir: Path) {
+    val run = runWithRerun(ReportedEventsScenario::class.java, tempDir.resolve("reportedEvents.xml"))
+
+    assertThat(run.failed).isFalse()
+    val testCases = run.testCases.associateBy { it.name }
+    assertThat(testCases.keys).containsExactlyInAnyOrder("takesTime(TestReporter)", "skipped()")
+    assertThat(testCases.getValue("takesTime(TestReporter)").seconds).isGreaterThanOrEqualTo(0.05)
+    assertThat(testCases.getValue("takesTime(TestReporter)").text).contains("published entry")
+    assertThat(testCases.getValue("skipped()").skipped).isTrue()
+  }
+
+  @Test
   fun `a run with more failures than the limit gets no rerun`(@TempDir tempDir: Path) {
     val run = runWithRerun(ManyFailuresScenario::class.java, tempDir.resolve("manyFailures.xml"))
 
@@ -99,7 +113,14 @@ class FailedTestRerunTest {
     assertThat(log.toString()).contains("No rerun: a test engine failed")
   }
 
-  private class TestCase(val className: String, val name: String, val failed: Boolean)
+  private class TestCase(
+    val className: String,
+    val name: String,
+    val failed: Boolean,
+    val skipped: Boolean,
+    val seconds: Double,
+    val text: String,
+  )
 
   private class Run(val failed: Boolean, val log: String, val testCases: List<TestCase>)
 
@@ -125,7 +146,14 @@ class FailedTestRerunTest {
     val testCases = (0 until nodes.length).map { index ->
       val testCase = nodes.item(index) as Element
       val problems = testCase.getElementsByTagName("failure").length + testCase.getElementsByTagName("error").length
-      TestCase(testCase.getAttribute("classname"), testCase.getAttribute("name"), problems > 0)
+      TestCase(
+        className = testCase.getAttribute("classname"),
+        name = testCase.getAttribute("name"),
+        failed = problems > 0,
+        skipped = testCase.getElementsByTagName("skipped").length > 0,
+        seconds = testCase.getAttribute("time").toDouble(),
+        text = testCase.textContent,
+      )
     }
     return Run(failed, log.toString(), testCases)
   }
@@ -184,6 +212,21 @@ class FailedTestRerunTest {
 
     @Test
     fun afterSetup() {
+    }
+  }
+
+  @Disabled(SCENARIO_DISABLED_REASON)
+  class ReportedEventsScenario {
+    @Test
+    fun takesTime(reporter: TestReporter) {
+      reporter.publishEntry("stdout", "published entry")
+      Thread.sleep(50)
+    }
+
+    // the scenario turns off the condition of `@Disabled`, so another condition skips this test
+    @Test
+    @EnabledIfSystemProperty(named = "FailedTestRerunTest.neverSet", matches = ".*")
+    fun skipped() {
     }
   }
 

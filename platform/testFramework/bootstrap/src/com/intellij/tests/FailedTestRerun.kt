@@ -5,6 +5,8 @@ import com.intellij.tests.bazel.BazelJUnitOutputListener
 import org.junit.platform.engine.TestExecutionResult
 import org.junit.platform.engine.UniqueId
 import org.junit.platform.engine.discovery.DiscoverySelectors
+import org.junit.platform.engine.reporting.FileEntry
+import org.junit.platform.engine.reporting.ReportEntry
 import org.junit.platform.launcher.Launcher
 import org.junit.platform.launcher.TestExecutionListener
 import org.junit.platform.launcher.TestIdentifier
@@ -100,8 +102,10 @@ object FailedTestRerun {
   /**
    * Gives each event to [report]. The JUnit platform gives the end of a test to its listeners in reverse order, so the
    * check after the result runs here and not in a listener of its own.
+   *
+   * It overrides every event. Kotlin does not delegate a default method of a Java interface, so `by report` loses it.
    */
-  private class ApplicationKeepingReport(private val report: BazelJUnitOutputListener) : TestExecutionListener by report {
+  private class ApplicationKeepingReport(private val report: BazelJUnitOutputListener) : TestExecutionListener {
     @Volatile
     private var roots: Set<UniqueId>? = null
 
@@ -117,6 +121,30 @@ object FailedTestRerun {
       }
       roots = testPlan.roots.mapTo(HashSet()) { it.uniqueIdObject }
       report.testPlanExecutionStarted(testPlan)
+    }
+
+    override fun testPlanExecutionFinished(testPlan: TestPlan) {
+      report.testPlanExecutionFinished(testPlan)
+    }
+
+    override fun dynamicTestRegistered(testIdentifier: TestIdentifier) {
+      report.dynamicTestRegistered(testIdentifier)
+    }
+
+    override fun executionSkipped(testIdentifier: TestIdentifier, reason: String) {
+      report.executionSkipped(testIdentifier, reason)
+    }
+
+    override fun executionStarted(testIdentifier: TestIdentifier) {
+      report.executionStarted(testIdentifier)
+    }
+
+    override fun reportingEntryPublished(testIdentifier: TestIdentifier, entry: ReportEntry) {
+      report.reportingEntryPublished(testIdentifier, entry)
+    }
+
+    override fun fileEntryPublished(testIdentifier: TestIdentifier, file: FileEntry) {
+      report.fileEntryPublished(testIdentifier, file)
     }
 
     override fun executionFinished(testIdentifier: TestIdentifier, testExecutionResult: TestExecutionResult) {
