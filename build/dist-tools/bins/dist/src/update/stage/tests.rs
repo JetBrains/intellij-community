@@ -233,7 +233,7 @@ impl Tools {
         self.calls
             .push((program.to_path_buf(), args.iter().map(|arg| arg.to_os_string()).collect()));
         match program.file_name().and_then(OsStr::to_str) {
-            Some("PlistBuddy") => Ok(b"com.jetbrains.light\n".to_vec()),
+            Some("PlistBuddy") => Ok(b"com.jetbrains.unified.ide\n".to_vec()),
             Some("security") => Ok(self.identities.as_bytes().to_vec()),
             Some("codesign") if self.codesign_fails => anyhow::bail!("errSecInternalComponent"),
             _ => Ok(Vec::new()),
@@ -293,7 +293,7 @@ fn codesign_call(staged: &StagedHome, identity: &str) -> (PathBuf, Vec<OsString>
             "--sign",
             identity,
             "--identifier",
-            "com.jetbrains.light",
+            "com.jetbrains.unified.ide",
             &root,
         ]),
     )

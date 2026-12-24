@@ -24,7 +24,7 @@ class EditorTabGroupingConfigurableTest {
       val settings = EditorTabGroupingSettings.getInstance()
       val saved = settings.state
       val configurable = EditorTabGroupingConfigurable()
-      val prefix = System.setProperty(PlatformUtils.PLATFORM_PREFIX_KEY, PlatformUtils.LIGHT_PREFIX)
+      val prefix = System.setProperty(PlatformUtils.PLATFORM_PREFIX_KEY, PlatformUtils.UNIFIED_IDE_PREFIX)
       try {
         settings.loadState(EditorTabGroupingSettings.State())
         val panel = configurable.createComponent() as DialogPanel

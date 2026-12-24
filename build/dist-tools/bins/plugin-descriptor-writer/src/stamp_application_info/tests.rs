@@ -59,7 +59,7 @@ fn stamp_application_info_reads_no_xml() {
 }
 
 /// An installer build stamps the build number and the build date as `computeAppInfoXml` does for a build that is not a
-/// dev distribution. The source is the shape of `platform/unified/resources/idea/LightApplicationInfo.xml`.
+/// dev distribution. The source is the shape of `platform/unified/resources/idea/UnifiedIdeApplicationInfo.xml`.
 #[test]
 fn stamp_application_info_stamps_the_build_number_and_the_build_date() {
     let dir = TempDir::new();

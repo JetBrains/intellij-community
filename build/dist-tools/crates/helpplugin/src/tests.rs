@@ -174,7 +174,7 @@ fn write_help_plugin_excludes_indexer_and_packs_assets_and_libs() {
 #[test]
 fn write_help_plugin_fails_on_expected_directory_mismatch() {
     let temp = TempDir::new();
-    let app_info = temp.path().join("LightApplicationInfo.xml");
+    let app_info = temp.path().join("UnifiedIdeApplicationInfo.xml");
     write_file(
         &app_info,
         r#"<component xmlns="http://jetbrains.org/intellij/schema/application-info">
@@ -214,7 +214,7 @@ fn write_help_plugin_fails_on_expected_directory_mismatch() {
 #[test]
 fn rejects_non_directory_resource_input() {
     let temp = TempDir::new();
-    let app_info = temp.path().join("LightApplicationInfo.xml");
+    let app_info = temp.path().join("UnifiedIdeApplicationInfo.xml");
     write_file(
         &app_info,
         r#"<component xmlns="http://jetbrains.org/intellij/schema/application-info">

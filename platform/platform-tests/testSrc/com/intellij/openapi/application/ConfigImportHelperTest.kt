@@ -818,11 +818,20 @@ class ConfigImportHelperTest {
   }
 
   @Test fun `flavor directories of the same product are excluded`() {
-    configImport.createConfigDir(product = "JetBrainsLight", version = "2027.1-go")
-    configImport.createConfigDir(product = "JetBrainsLight", version = "2027.1-rust")
-    val cfg271 = configImport.createConfigDir(product = "JetBrainsLight", version = "2027.1")
-    val current = configImport.createConfigDir(product = "JetBrainsLight", version = "2027.2")
+    configImport.createConfigDir(product = "UnifiedIde", version = "2027.1-go")
+    configImport.createConfigDir(product = "UnifiedIde", version = "2027.1-rust")
+    val cfg271 = configImport.createConfigDir(product = "UnifiedIde", version = "2027.1")
+    val current = configImport.createConfigDir(product = "UnifiedIde", version = "2027.2")
     assertThat(configImport.findConfigDirectories(current).paths).containsExactly(cfg271)
+  }
+
+  @Test fun `the old selector of a renamed product is an import candidate`() {
+    val old271 = configImport.createConfigDir(product = "JetBrainsLight", version = "2027.1")
+    val current = configImport.createConfigDir(product = "UnifiedIde", version = "2027.1")
+    val settings = object : ConfigImportSettings {
+      override fun getEditionsToImportFrom(): List<String> = listOf("JetBrainsLight")
+    }
+    assertThat(ConfigImportHelper.findConfigDirectories(current, settings, emptyList()).paths).containsExactly(old271)
   }
 
   @Test fun `merging VM options`() {

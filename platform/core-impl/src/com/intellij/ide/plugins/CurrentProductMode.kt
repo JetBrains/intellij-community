@@ -97,7 +97,7 @@ object CurrentProductMode {
     val mode = when {
       AppMode.isRemoteDevHost() -> ProductMode.BACKEND
       PlatformUtils.isJetBrainsClient() -> ProductMode.FRONTEND
-      PlatformUtils.getPlatformPrefix() == PlatformUtils.LIGHT_PREFIX -> ProductMode.LIGHT_MONOLITH
+      PlatformUtils.getPlatformPrefix() == PlatformUtils.UNIFIED_IDE_PREFIX -> ProductMode.LIGHT_MONOLITH
       else -> ProductMode.MONOLITH
     }
     logger<CurrentProductMode>().info("Product mode '${mode.id}' is inferred; '$PRODUCT_MODE_PROPERTY' is not set")

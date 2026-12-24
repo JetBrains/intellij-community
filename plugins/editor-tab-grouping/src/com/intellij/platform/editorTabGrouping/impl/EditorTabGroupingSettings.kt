@@ -11,7 +11,7 @@ import com.intellij.openapi.components.Storage
 import com.intellij.util.PlatformUtils
 
 internal fun isUnifiedIde(prefix: String = PlatformUtils.getPlatformPrefix()): Boolean =
-  prefix == PlatformUtils.LIGHT_PREFIX
+  prefix == PlatformUtils.UNIFIED_IDE_PREFIX
 
 @Service
 @State(name = "EditorTabGroupingSettings", storages = [Storage("editor.xml")], category = SettingsCategory.UI)

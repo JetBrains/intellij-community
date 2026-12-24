@@ -36,9 +36,9 @@ class EditorTabGroupingProviderTest {
   @Test
   fun `only JetBrains Focus uses the project grouping preference`() {
     val settings = EditorTabGroupingSettings()
-    assertTrue(settings.groupByProjectFor(PlatformUtils.LIGHT_PREFIX))
+    assertTrue(settings.groupByProjectFor(PlatformUtils.UNIFIED_IDE_PREFIX))
     settings.groupByProject = false
-    assertFalse(settings.groupByProjectFor(PlatformUtils.LIGHT_PREFIX))
+    assertFalse(settings.groupByProjectFor(PlatformUtils.UNIFIED_IDE_PREFIX))
     settings.loadState(EditorTabGroupingSettings.State().apply { groupByProject = true })
     assertFalse(settings.groupByProjectFor(PlatformUtils.IDEA_PREFIX))
     assertFalse(settings.groupByProjectFor(PlatformUtils.JETBRAINS_CLIENT_PREFIX))

@@ -302,7 +302,7 @@ data class DialogImportItem(val item: SettingsContributor, val icon: Icon) {
       PlatformUtils.isCLion() -> StartupImportIcons.IdeIcons.CL_48
       PlatformUtils.isDataGrip() -> StartupImportIcons.IdeIcons.DG_48
       PlatformUtils.isGoIde() -> StartupImportIcons.IdeIcons.GO_48
-      PlatformUtils.getPlatformPrefix() == PlatformUtils.LIGHT_PREFIX -> getApplicationIcon()
+      PlatformUtils.getPlatformPrefix() == PlatformUtils.UNIFIED_IDE_PREFIX -> getApplicationIcon()
       PlatformUtils.isIdeaCommunity() -> StartupImportIcons.IdeIcons.IC_48
       PlatformUtils.isIdeaUltimate() -> StartupImportIcons.IdeIcons.IU_48
       PlatformUtils.isMPS() -> StartupImportIcons.IdeIcons.MPS_48

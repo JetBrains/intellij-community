@@ -269,7 +269,7 @@ public final class ApplicationNamesInfo {
       case PlatformUtils.ANDROID_STUDIO_PREFIX:
         baseName = "AndroidStudio";
         break;
-      case PlatformUtils.LIGHT_PREFIX:
+      case PlatformUtils.UNIFIED_IDE_PREFIX:
         baseName = "JetBrains";
         break;
       default:

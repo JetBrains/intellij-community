@@ -20,14 +20,14 @@ val IdeInfo.Companion.UnifiedIde: IdeInfo
   }
 
 /**
- * The platform prefix is the `Light` key of `build/dev-build.json`; the executable name is the `script` name of its application info.
+ * The platform prefix is the `UnifiedIde` key of `build/dev-build.json`; the executable name is the `script` name of its application info.
  *
  * JetBrains Focus does not bundle the performance-testing plugin, which carries the driver and the command runner of the starter.
  * A dev build therefore adds it as an additional module, the way the Gateway dev build does.
  */
 internal val DefaultUnifiedIde = IdeInfo(
   productCode = "JB",
-  platformPrefix = "Light",
+  platformPrefix = "UnifiedIde",
   executableFileName = "jetbrains",
   fullName = "JetBrains Focus",
   additionalModules = listOf("intellij.performanceTesting"),
