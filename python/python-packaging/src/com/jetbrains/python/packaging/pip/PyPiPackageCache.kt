@@ -48,8 +48,10 @@ class PyPiPackageCache : PythonPackageCache {
     get() =
       packageCache.size
 
+  /** Whether the index has [name]. The answer is `false` before the index loads, and the next call asks the index again. */
   override suspend fun contains(name: String): Boolean =
     withContext(Dispatchers.IO) {
+      if (size == 0) return@withContext name in packageCache
       containsCache.get(name) {
         name in packageCache
       }
@@ -60,8 +62,9 @@ class PyPiPackageCache : PythonPackageCache {
       return it
     }
 
+    val isLoaded = size > 0
     return packageCache.tryContains(name)?.also {
-      containsCache.put(name, it)
+      if (isLoaded) containsCache.put(name, it)
     }
   }
 
@@ -69,6 +72,7 @@ class PyPiPackageCache : PythonPackageCache {
     withContext(Dispatchers.IO) {
       val lowercasePrefix = prefix.lowercase()
 
+      if (size == 0) return@withContext packageCache.search(lowercasePrefix, pageSize)
       searchCache.get(lowercasePrefix) {
         packageCache.search(lowercasePrefix, pageSize)
       }

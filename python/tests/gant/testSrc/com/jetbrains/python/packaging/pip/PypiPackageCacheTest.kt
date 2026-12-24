@@ -37,6 +37,18 @@ class PypiPackageCacheTest {
   }
 
   @Test
+  fun testAnswerBeforeLoadIsNotKept(): Unit = timeoutRunBlocking(1.minutes) {
+    withLocalStoredPackages(listOf("a-pkg"), Instant.now())
+    withPypiLoaderThrowingError()
+    val cache = PyPiPackageCache()
+    assertThat(cache.contains("a-pkg")).isFalse()
+    assertThat(cache.search("a").total).isZero()
+    cache.reload().orThrow()
+    assertThat(cache.contains("a-pkg")).isTrue()
+    assertThat(cache.search("a").total).isEqualTo(1)
+  }
+
+  @Test
   fun testCacheShouldBeUpdatedIfLocalStorageIsExpired(): Unit = timeoutRunBlocking(1.minutes) {
     withLocalStoredPackages(listOf("a-pkg"), Instant.now().minus(Duration.ofDays(2)))
     withPypiPackages(listOf("c-pkg", "b-pkg", "a-pkg"))
