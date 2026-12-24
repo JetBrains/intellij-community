@@ -39,6 +39,7 @@ import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.IReparseableLeafElementType
 import com.intellij.psi.tree.TokenSet
 import com.intellij.testFramework.ChildrenReparseTestSupport
+import com.intellij.testFramework.ChildrenReparseTestSupport.Replacement
 import com.intellij.testFramework.ChildrenReparseTestSupport.Companion.createFileWithDocument
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -192,6 +193,15 @@ class LeafReparseTest {
                                              defaultFileName = "a.words")
     val result = support.randomReplacements(listOf("ab (1 cd)#e\nf2 3", "a1(b)c #\n#d", "x\"a\" r\"b\""), chars = "a1r\" (#\n")
     assertTrue(result.count(ChildrenReparseTestSupport.LEAF) > 0) { "no leaf reparse: ${result.kinds}" }
+  }
+
+  @Test
+  fun replayedReplacementsGiveTheTreeOfAFullParse() = onEdt {
+    val support = ChildrenReparseTestSupport(project, open = { text, _ -> createFile(text) }, editor = { error("no editor") },
+                                             defaultFileName = "a.words")
+    support.checkReplacements("ab (1 cd)#e\nf2 3", "a.words",
+                              listOf(Replacement(0, 2, "xyz")),
+                              listOf(Replacement(4, 4, "(("), Replacement(0, 1, "")))
   }
 
   private fun createFile(text: String): PsiFile {

@@ -9,6 +9,7 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileFactory
@@ -34,6 +35,7 @@ import org.jetbrains.jetCheck.PropertyChecker
  * [dumpStep] gives the events of a step as text for a gold file.
  * [bruteForce] makes each one-char insertion and deletion of a char set in a few samples, and collects the wrong trees.
  * [randomReplacements] makes random scenarios of replacements of many chars and commits, and shrinks the first failing one.
+ * [checkReplacements] replays one such scenario in a regression test.
  *
  * Call the checks on the EDT.
  */
@@ -223,18 +225,33 @@ class ChildrenReparseTestSupport(
    * The inserted text is random chars of [chars], or a copy of a part of the current text, as a paste does.
    * A commit makes the checks of [checkStep], so one commit sees the replacements since the last commit as one changed range.
    * The scenario ends with a commit.
-   * Each run takes a new random seed. On the first wrong tree, jetCheck shrinks the scenario
-   * and fails with the log of the replacements and the data to recheck it.
+   *
+   * The default [seed] is [FIXED_SEED], so a test in the safe push makes the same scenarios on each run.
+   * An exploratory test gives a random seed and more [iterations].
+   * On the first wrong tree, jetCheck shrinks the scenario and fails with its log.
+   * The log has the sample and each commit as a list of [Replacement]s, so a regression test can give them to [checkReplacements].
    *
    * @return the reparse kind of each commit, with no problem
    */
-  fun randomReplacements(samples: List<Pair<String, String>>, chars: String, iterations: Int = 100, maxLength: Int = 8): BruteForce {
+  fun randomReplacements(
+    samples: List<Pair<String, String>>,
+    chars: String,
+    iterations: Int = 100,
+    maxLength: Int = 8,
+    seed: Long = FIXED_SEED,
+  ): BruteForce {
     val kinds = StringBuilder()
-    PropertyChecker.customized().withIterationCount(iterations).checkScenarios {
+    @Suppress("DEPRECATION")
+    val parameters = PropertyChecker.customized().withSeed(seed).withIterationCount(iterations)
+    parameters.checkScenarios {
       ImperativeCommand { env ->
-        val (sample, fileName) = env.generateValue(Generator.sampledFrom(samples).noShrink(), "open %s")
+        val (sample, fileName) = env.generateValue(Generator.sampledFrom(samples).noShrink(), null)
+        env.logMessage("sample ${kotlinLiteral(sample)}, ${kotlinLiteral(fileName)}")
         val file = configure(sample, fileName)
-        val commit = ImperativeCommand { kinds.append(commitAndCheck(file, "the commit")) }
+        val commit = ImperativeCommand {
+          it.logMessage("commit")
+          kinds.append(commitAndCheck(file, "the commit"))
+        }
         env.executeCommands(Generator.frequency<ImperativeCommand>(3, Generator.constant(ReplaceCommand(file, chars, maxLength)), 1, Generator.constant(commit)))
         commit.performCommand(env)
       }
@@ -243,8 +260,33 @@ class ChildrenReparseTestSupport(
   }
 
   /** [randomReplacements] of [samples] with [defaultFileName]. */
-  fun randomReplacements(samples: Collection<String>, chars: String, iterations: Int = 100): BruteForce =
-    randomReplacements(samples.map { it to defaultFileName }, chars, iterations)
+  fun randomReplacements(samples: Collection<String>, chars: String, iterations: Int = 100, seed: Long = FIXED_SEED): BruteForce =
+    randomReplacements(samples.map { it to defaultFileName }, chars, iterations, seed = seed)
+
+  /** A replacement of the chars from [start] to [end] of a document with [text]. */
+  data class Replacement(val start: Int, val end: Int, val text: String) {
+    override fun toString(): String = "Replacement($start, $end, ${kotlinLiteral(text)})"
+  }
+
+  /**
+   * Opens [sample] as [fileName] and makes each of [commits]: its replacements in the order of the list, then a commit with the checks of [checkStep].
+   * It replays a scenario from the log of [randomReplacements], so a regression test keeps a found problem fixed.
+   * It returns no value, so a test with an expression body that calls it runs: JUnit skips a test method that returns a value.
+   *
+   * @throws WrongTreeException when a tree differs from a new parse
+   */
+  fun checkReplacements(sample: String, fileName: String, vararg commits: List<Replacement>) {
+    val file = configure(sample, fileName)
+    val document = PsiDocumentManager.getInstance(project).getDocument(file)!!
+    for ((index, replacements) in commits.withIndex()) {
+      WriteCommandAction.runWriteCommandAction(project) {
+        for (replacement in replacements) {
+          document.replaceString(replacement.start, replacement.end, replacement.text)
+        }
+      }
+      commitAndCheck(file, "commit $index of $replacements")
+    }
+  }
 
   /** Replaces up to [maxLength] chars at a random offset of the document of [file] with random chars of [chars] or a copy of a part of the text. */
   private inner class ReplaceCommand(private val file: PsiFile, private val chars: String, private val maxLength: Int) : ImperativeCommand {
@@ -259,7 +301,7 @@ class ChildrenReparseTestSupport(
         text.subSequence(from, minOf(text.length, from + length)).toString()
       }
       val inserted = env.generateValue(Generator.anyOf(randomChars, copy).noShrink(), null)
-      env.logMessage("replace [$start, $end) `${text.subSequence(start, end)}` with `$inserted`")
+      env.logMessage("${Replacement(start, end, inserted)} // was ${kotlinLiteral(text.subSequence(start, end).toString())}")
       WriteCommandAction.runWriteCommandAction(project) { document.replaceString(start, end, inserted) }
     }
   }
@@ -276,6 +318,9 @@ class ChildrenReparseTestSupport(
 
     /** No check of the kind in [checkTyping]. */
     const val ANY: Char = '?'
+
+    /** The seed of [randomReplacements] in the tests of the safe push. */
+    const val FIXED_SEED: Long = 262649L
 
     /** A new light file of the language and the extension of [file] with the text of [file]. */
     fun freshFile(project: Project, file: PsiFile): PsiFile {
@@ -295,5 +340,8 @@ class ChildrenReparseTestSupport(
 
     /** The tree of [file] with the whitespace, without its first line, which holds the file name. */
     fun treeText(file: PsiFile): String = DebugUtil.psiToString(file, true).substringAfter('\n')
+
+    /** [text] as a Kotlin string literal, for the log of [randomReplacements]. */
+    private fun kotlinLiteral(text: String): String = "\"" + StringUtil.escapeStringCharacters(text).replace("$", "\\$") + "\""
   }
 }
