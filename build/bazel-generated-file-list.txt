@@ -417,6 +417,7 @@ json intellij.json
 json/backend intellij.json.backend
 json/backend/regexp intellij.json.backend.regexp
 json/backend/tests intellij.json.tests
+json/backend/tests/exploratory intellij.json.tests.exploratory
 json/backend/tests/js intellij.json.tests.js
 json/backend/tests/testFramework intellij.json.testFramework
 json/networknt.wrapper intellij.json.networknt.wrapper

@@ -895,6 +895,7 @@
       <module fileurl="file://$PROJECT_DIR$/json/syntax/intellij.json.syntax.iml" filepath="$PROJECT_DIR$/json/syntax/intellij.json.syntax.iml" />
       <module fileurl="file://$PROJECT_DIR$/json/backend/tests/testFramework/intellij.json.testFramework.iml" filepath="$PROJECT_DIR$/json/backend/tests/testFramework/intellij.json.testFramework.iml" />
       <module fileurl="file://$PROJECT_DIR$/json/backend/tests/intellij.json.tests.iml" filepath="$PROJECT_DIR$/json/backend/tests/intellij.json.tests.iml" />
+      <module fileurl="file://$PROJECT_DIR$/json/backend/tests/exploratory/intellij.json.tests.exploratory.iml" filepath="$PROJECT_DIR$/json/backend/tests/exploratory/intellij.json.tests.exploratory.iml" />
       <module fileurl="file://$PROJECT_DIR$/json/backend/tests/js/intellij.json.tests.js.iml" filepath="$PROJECT_DIR$/json/backend/tests/js/intellij.json.tests.js.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/jsonpath/intellij.jsonpath.iml" filepath="$PROJECT_DIR$/plugins/jsonpath/intellij.jsonpath.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/jsonpath/scratch/intellij.jsonpath.scratch.iml" filepath="$PROJECT_DIR$/plugins/jsonpath/scratch/intellij.jsonpath.scratch.iml" />

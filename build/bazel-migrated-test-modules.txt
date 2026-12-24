@@ -209,6 +209,7 @@ intellij.javascript.tests.ex.exploratory
 intellij.javascript.tests.exploratory
 intellij.json.networknt.wrapper.tests
 intellij.json.tests
+intellij.json.tests.exploratory
 intellij.jsonpath.tests
 intellij.junit.groovy.tests
 intellij.junit.java.tests
@@ -434,6 +435,7 @@ intellij.remoteControl.tests
 intellij.remoteDev.util.tests
 intellij.repository.search.completion.tests
 intellij.rt.debugger.agent.tests
+intellij.ruby.rbs.tests.exploratory
 intellij.searchEverywhereLucene.backend.tests
 intellij.searchEverywhereMl.ranking.core.tests
 intellij.searchEverywhereMl.tests

@@ -1,0 +1,54 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "jps_test")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+jps_test(
+    name = "exploratory_test",
+    timeout = "long",
+    tags = [
+        "community-exploratory-tests",
+    ],
+    runtime_deps = [":exploratory_test_lib"],
+)
+### skip generation section `test intellij.json.tests.exploratory`
+
+### auto-generated section `build intellij.json.tests.exploratory` start
+jvm_library(
+    name = "exploratory_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "testSrc/**/*.kt",
+            "testSrc/**/*.java",
+            "testSrc/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.json.tests.exploratory",
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//community-resources:customization",
+        "//json/plugin",
+    ],
+    deps = [
+        # do not sort,
+        "//platform/core-api:core",
+        "//platform/testFramework",
+        "//platform/testFramework/junit5",
+        "//libraries/junit6",
+        "@lib//:kotlin-stdlib",
+        "//libraries/kotlinx/coroutines/core",
+        "//json/backend/tests/testFramework",
+    ],
+)
+### auto-generated section `build intellij.json.tests.exploratory` end
+
+### auto-generated section `iml intellij.json.tests.exploratory` start
+jps_module(
+    name = "intellij.json.tests.exploratory",
+    resources = False,
+    target = "exploratory_test_lib",
+)
+### auto-generated section `iml intellij.json.tests.exploratory` end

@@ -22,6 +22,7 @@ jvm_library(
         "//platform/workspace/storage/tests/exploratory:exploratory_test_lib",
         "//plugins/yaml/backend/tests/exploratory:exploratory_test_lib",
         "//java/compiler/tests/exploratory:exploratory_test_lib",
+        "//json/backend/tests/exploratory:exploratory_test_lib",
     ],
 )
 ### auto-generated section `build intellij.platform.exploratory.tests.main` end
