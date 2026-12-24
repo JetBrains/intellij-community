@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.pyproject.model.evolution
 
-import com.jetbrains.python.sdk.notifyPythonInterpreterChanged
 import java.nio.file.Path
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.python.sdk.backend.PythonInterpreterKey
@@ -25,6 +24,7 @@ import com.intellij.python.sdk.backend.TargetPythonInterpreter
 import com.intellij.python.sdk.backend.evolution.EvoWorkspace
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.sdk.moveTransferredRoots
 import com.jetbrains.python.sdk.writePythonInterpreter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -49,7 +49,7 @@ private val logger = fileLogger()
  *
  * With [waitForSnapshot], it returns only when the snapshot holds [interpreter] for this project. Then a caller that
  * reads the snapshot next sees the new interpreter. Pass `false` when nothing reads the snapshot after the call, such
- * as a UI action.
+ * as a UI action. [com.jetbrains.python.sdk.PythonInterpreterListener] can hear the change after the return.
  */
 @ApiStatus.Internal
 suspend fun PyProject.setPythonInterpreter(interpreter: PythonInterpreter?, waitForSnapshot: Boolean = true): PyResult<PythonInterpreter?> {
@@ -61,8 +61,8 @@ suspend fun PyProject.setPythonInterpreter(interpreter: PythonInterpreter?, wait
 
 /**
  * Writes [set] to the module of this project, for [com.intellij.python.pyproject.model.internal.host.module.ModuleHost]. It
- * writes the interpreter library entry of the module (see [PyInterpreterLibraryName]), tells the listeners, and excludes
- * a virtual environment inside the module.
+ * writes the interpreter library entry of the module (see [PyInterpreterLibraryName]), and excludes a virtual
+ * environment inside the module.
  *
  * In the interpreter library flow, see [isInterpreterLibraryFlowEnabled], the entry is the only thing that names the
  * interpreter, and this build does not write the SDK reference of the module. In the legacy flow the SDK of the module
@@ -70,17 +70,17 @@ suspend fun PyProject.setPythonInterpreter(interpreter: PythonInterpreter?, wait
  */
 internal suspend fun PyProject.writeInterpreterToModule(set: PythonInterpreter?) {
   val libraryFlow = isInterpreterLibraryFlowEnabled()
-  val previous = readStoredInterpreter()
   // From the entry, so it is known also when the environment is gone and the interpreter does not resolve.
   val previousHome = storedInterpreterKey()?.let(::homeOf)
   if (libraryFlow) {
     writeInterpreterLibraryEntry(set?.let { libraryNameOf(it) })
   }
   else {
+    val previous = readStoredInterpreter()
     // An older build reads the SDK of the module.
     residesOnModule.writePythonInterpreter(set)
+    residesOnModule.moveTransferredRoots(previous, set)
   }
-  residesOnModule.notifyPythonInterpreterChanged(previous, set)
   previousHome?.let { removeGoneEnvExclusion(it) }
   set?.let { excludeInnerVirtualEnv(it) }
 }

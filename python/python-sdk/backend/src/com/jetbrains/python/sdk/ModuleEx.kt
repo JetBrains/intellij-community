@@ -11,7 +11,7 @@ import org.jetbrains.annotations.ApiStatus
 /**
  * Writes the SDK of [interpreter] to this module as an older build reads it. This build never reads the value back: it reads the
  * interpreter library entry. The write only keeps the project usable in an older build. It tells
- * [PythonInterpreterListener] nothing: the caller does that, see [notifyPythonInterpreterChanged].
+ * [PythonInterpreterListener] nothing: the model of the Python projects does that.
  *
  * `PyProject.setPythonInterpreter` calls it in the legacy flow.
  *
@@ -27,16 +27,6 @@ fun Module.writePythonInterpreter(interpreter: PythonInterpreter?) {
       PyModuleService.getInstance(project).setPythonSdk(this, newSdk)
     }
   }
-}
-
-/**
- * Tells [PythonInterpreterListener] that this module had [previous] and has [current] now. It runs whether or not the
- * SDK of the module is written, see [writePythonInterpreter].
- */
-@ApiStatus.Internal
-fun Module.notifyPythonInterpreterChanged(previous: PythonInterpreter?, current: PythonInterpreter?) {
-  if (previous == current) return
-  ApplicationManager.getApplication().messageBus.syncPublisher(PythonInterpreterListener.TOPIC).moduleInterpreterChanged(this, previous, current)
 }
 
 private val thisLogger = fileLogger()

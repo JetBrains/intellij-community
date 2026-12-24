@@ -57,18 +57,27 @@ fun transferRoots(module: Module, sdk: Sdk?) {
 @ApiStatus.Internal
 fun removeTransferredRoots(module: Module, sdk: Sdk?) {
   if (sdk != null) {
+    // Read now: an update of the SDK can change its paths before the EDT runs the removal.
+    val transferredRoots = getPathsToTransfer(sdk)
     runInEdt {
-      val transferredRoots = getPathsToTransfer(sdk)
       val newTransferredRoots = TransferredRootsDetector(module.project).detect(module, transferredRoots, transferredRoots)
       removeTransferredRoots(module, newTransferredRoots)
     }
   }
 }
 
+/** Replaces the transferred roots of [previous] in this module by those of [current], after the module got [current]. */
+@ApiStatus.Internal
+fun Module.moveTransferredRoots(previous: PythonInterpreter?, current: PythonInterpreter?) {
+  if (previous == current) return
+  removeTransferredRoots(this, previous?.sdk)
+  transferRoots(this, current?.sdk)
+}
+
 /**
  * Moves the transferred roots of [sdk] in the modules of [project] whose SDK is [sdk], from [oldPaths] to [newPaths]. The
  * caller has written [newPaths] as the paths to transfer of [sdk]. A module whose SDK is not [sdk] yet gets them when it
- * gets [sdk], see [PySdkTransferredRootsListener].
+ * gets [sdk], see [moveTransferredRoots].
  */
 internal fun updateTransferredRoots(project: Project, sdk: Sdk, oldPaths: Set<VirtualFile>, newPaths: Set<VirtualFile>) {
   runInEdt {
@@ -100,30 +109,6 @@ fun Module.excludeInnerVirtualEnv(interpreter: PythonInterpreter) {
 fun Project.excludeInnerVirtualEnv(interpreter: PythonInterpreter) {
   val binary = interpreter.detectedEnvironment?.pythonBinaryPath?.let { VirtualFileManager.getInstance().findFileByNioPath(it) } ?: return
   ModuleUtil.findModuleForFile(binary, this)?.excludeInnerVirtualEnv(interpreter)
-}
-
-/**
- * Handles transferred roots and virtualenv exclusion when the interpreter of a module changes.
- * Registered as a listener for [PythonInterpreterListener.TOPIC].
- */
-internal class PySdkTransferredRootsListener : PythonInterpreterListener {
-  override fun moduleInterpreterChanged(module: Module, previous: PythonInterpreter?, current: PythonInterpreter?) {
-    // The paths to transfer are SDK data of the interpreter.
-    if (previous != null) {
-      val oldPaths = getPathsToTransfer(previous.sdk)
-      if (oldPaths.isNotEmpty()) {
-        runInEdt {
-          val rootsToRemove = TransferredRootsDetector(module.project).detect(module, oldPaths, oldPaths)
-          removeTransferredRoots(module, rootsToRemove)
-        }
-      }
-    }
-
-    if (current != null) {
-      transferRoots(module, current.sdk)
-      module.excludeInnerVirtualEnv(current)
-    }
-  }
 }
 
 private val LOG = fileLogger()

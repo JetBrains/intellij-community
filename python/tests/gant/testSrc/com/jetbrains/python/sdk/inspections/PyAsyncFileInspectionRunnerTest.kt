@@ -5,7 +5,10 @@ import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
 
 import com.intellij.idea.TestFor
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -14,6 +17,9 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.intellij.python.pyproject.model.internal.MODEL_REBUILD
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.jetbrains.python.sdk.PythonInterpreterListener
+import com.intellij.util.ref.GCUtil
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
@@ -24,6 +30,8 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.lang.ref.Reference
+import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
@@ -39,6 +47,7 @@ class PyAsyncFileInspectionRunnerTest {
 
   private val projectFixture = projectFixture()
   private val pyProject by projectFixture.pyProjectFixture()
+  private val otherPyProject by projectFixture.pyProjectFixture(tempPathFixture())
   private val module: Module get() = pyProject.residesOnModule
   private lateinit var expectedFixes: List<InterpreterFix>
 
@@ -154,6 +163,47 @@ class PyAsyncFileInspectionRunnerTest {
         .describedAs("the fixes computed after the rebuild of the pyproject.toml model")
         .hasSize(2)
     }
+  }
+
+  /** The cache lives longer than the test, so only the event can remove the fixes. */
+  @Test
+  fun testInterpreterChangeRemovesFixesOfItsProjectOnly(): Unit = timeoutRunBlocking {
+    val computations = AtomicInteger()
+    val runner = PyAsyncFileInspectionRunner(PROGRESS_TITLE, cacheTtl = 10.minutes) {
+      computations.incrementAndGet()
+      InspectionRunnerResult(expectedFixes, true)
+    }
+    waitUntilAssertSucceeds(timeout = 5.seconds) { assertNotNull(runner.runInspection(module)) }
+    val publisher = ApplicationManager.getApplication().messageBus.syncPublisher(PythonInterpreterListener.TOPIC)
+
+    publisher.interpreterChanged(otherPyProject, null, null)
+    assertNotNull(runner.runInspection(module))
+    assertEquals(1, computations.get())
+
+    publisher.interpreterChanged(pyProject, null, null)
+    waitUntilAssertSucceeds(timeout = 5.seconds) {
+      assertNotNull(runner.runInspection(module))
+      assertEquals(2, computations.get())
+    }
+  }
+
+  /** The test holds the fix weakly, and not the module: the platform can hold a disposed module for a time of its own. */
+  @Test
+  fun testDisposedModuleRemovesItsFixes(): Unit = timeoutRunBlocking {
+    val disposed = otherPyProject.residesOnModule
+    var fix: WeakReference<InterpreterFix>? = null
+    val runner = PyAsyncFileInspectionRunner(PROGRESS_TITLE, cacheTtl = 10.minutes) {
+      val created = TestInterpreterFix("Fix")
+      fix = WeakReference(created)
+      InspectionRunnerResult(listOf(created), true)
+    }
+    waitUntilAssertSucceeds(timeout = 5.seconds) { assertNotNull(runner.runInspection(disposed)) }
+
+    edtWriteAction { ModuleManager.getInstance(disposed.project).disposeModule(disposed) }
+
+    GCUtil.tryGcSoftlyReachableObjects { fix?.get() == null }
+    assertNull(fix?.get(), "the cache of the runner holds the fix of a disposed module")
+    Reference.reachabilityFence(runner)
   }
 }
 

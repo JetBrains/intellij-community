@@ -7,7 +7,6 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.python.pytools.backend.getOrLoad
 import com.intellij.python.sdk.backend.PythonInterpreter
@@ -16,7 +15,6 @@ import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.PythonPluginDisposable
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.PyProjectIdentity
-import com.jetbrains.python.project.asPyProjectCandidate
 import com.jetbrains.python.project.identity
 import com.jetbrains.python.project.pyProjectChanges
 import com.jetbrains.python.sdk.PythonInterpreterListener
@@ -71,9 +69,9 @@ internal class PySdkConfiguratorsCache(private val project: Project, private val
     // project needs no configuring, and until then the options are what the probes found.
     val applicationBus = ApplicationManager.getApplication().messageBus
     applicationBus.connect(disposable).subscribe(PythonInterpreterListener.TOPIC, object : PythonInterpreterListener {
-      override fun moduleInterpreterChanged(module: Module, previous: PythonInterpreter?, current: PythonInterpreter?) {
+      override fun interpreterChanged(pyProject: PyProject, previous: PythonInterpreter?, current: PythonInterpreter?) {
         // PythonInterpreterListener fires on the application bus, so the cache of each open project hears it.
-        if (module.project == project) module.asPyProjectCandidate()?.identity?.let(::cancel)
+        if (pyProject.project == project) cancel(pyProject.identity)
       }
     })
     // A removal of a module changes the Python projects. The change can come before the write action of the removal

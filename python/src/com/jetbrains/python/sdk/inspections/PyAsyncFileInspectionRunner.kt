@@ -25,6 +25,9 @@ import com.intellij.ui.EditorNotifications
 import com.intellij.ui.components.ActionLink
 import com.jetbrains.python.PythonPluginDisposable
 import com.jetbrains.python.orLogException
+import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.asPyProjectCandidate
+import com.jetbrains.python.project.identity
 import com.jetbrains.python.sdk.isSdkConfigurationInProgress
 import com.jetbrains.python.sdk.tryWithSdkConfigurationLock
 import kotlinx.coroutines.CoroutineScope
@@ -54,12 +57,16 @@ class PyAsyncFileInspectionRunner(
   private val cacheLoader: suspend (Module) -> InspectionRunnerResult,
 ) {
   init {
-    // Invalidate cached inspection results when the interpreter of a module changes, so the notification
+    // Invalidate cached inspection results when the interpreter of a project changes, so the notification
     // panel re-evaluates immediately instead of waiting for the cache TTL to expire.
     // PythonPluginDisposable is used as parent so the connection is cleaned up on plugin unload.
     ApplicationManager.getApplication().messageBus.connect(PythonPluginDisposable.getInstance()).subscribe(PythonInterpreterListener.TOPIC, object : PythonInterpreterListener {
-      override fun moduleInterpreterChanged(module: Module, previous: PythonInterpreter?, current: PythonInterpreter?) {
-        cache.invalidate(module)
+      override fun interpreterChanged(pyProject: PyProject, previous: PythonInterpreter?, current: PythonInterpreter?) {
+        val project = pyProject.project
+        cache.invalidateAll(cache.asMap().keys.filter {
+          !it.isDisposed && it.project == project && it.asPyProjectCandidate()?.identity == pyProject.identity
+        })
+        updateNotifications(project)
       }
     })
   }
@@ -102,7 +109,7 @@ class PyAsyncFileInspectionRunner(
         cacheLoader(module)
       }
     }
-    deferred.invokeOnCompletion { updateNotifications(module) }
+    deferred.invokeOnCompletion { updateNotifications(project) }
     return Computation(deferred, inputsGeneration)
   }
 
@@ -127,8 +134,7 @@ class PyAsyncFileInspectionRunner(
     return fixes.map { CacheEvictingFix(it) { cache.invalidate(module) } }
   }
 
-  private fun updateNotifications(module: Module) {
-    val project = module.project
+  private fun updateNotifications(project: Project) {
     // Must use a separate coroutine scope: invokeOnCompletion runs inline in the completing
     // coroutine's context, and EditorNotifications.getInstance() may need runBlocking for
     // service initialization, which fails inside an already-completed coroutine scope.
