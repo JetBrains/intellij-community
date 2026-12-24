@@ -39,6 +39,7 @@ fn live_lane_document(input: &str, source: &str) -> String {
 fn every_committed_class_plans_its_suites_scenarios() {
     let documents = documents_or_skip!();
     let repo = fixture_repo(&documents);
+    let mut qualified_lanes = BTreeSet::new();
     for document in suite_documents(&documents) {
         let suite = &document.suite;
         let result = plan(&repo.root, vec![text(&document.test_class_name)]);
@@ -71,7 +72,11 @@ fn every_committed_class_plans_its_suites_scenarios() {
         };
         assert_eq!(host.warning.as_deref(), Some(warning.as_str()), "{suite}");
         assert!(HOST_WARNING.contains("takes your screen"));
-        // The fully qualified spelling is the same class.
+        // The fully qualified spelling is the same class. The planner cuts the package before it reads a document, so one
+        // class of a lane is enough: each plan reads every document again.
+        if !qualified_lanes.insert(lane) {
+            continue;
+        }
         let qualified = plan(
             &repo.root,
             vec![text(&format!("com.intellij.air.tests.{}", document.test_class_name))],
