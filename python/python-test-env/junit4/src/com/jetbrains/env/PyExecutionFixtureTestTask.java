@@ -194,12 +194,12 @@ public abstract class PyExecutionFixtureTestTask extends PyTestTask {
   @Override
   public void tearDown() throws Exception {
     if (myFixture != null) {
-      EdtTestUtil.runInEdtAndWait(() -> {
-        UIUtil.dispatchAllInvocationEvents();
-        while (RefreshQueueImpl.isRefreshInProgress()) {
-          UIUtil.dispatchAllInvocationEvents();
-        }
-      });
+      // A refresh ends with a background write action, which waits until the EDT releases its lock.
+      // So each step releases the EDT, and the loop itself runs here.
+      do {
+        EdtTestUtil.runInEdtAndWait(() -> UIUtil.dispatchAllInvocationEvents());
+      }
+      while (RefreshQueueImpl.isRefreshInProgress());
       // Teardown should be called on main thread because fixture teardown checks for
       // thread leaks, and blocked main thread is considered as leaked
       Project project = myFixture.getProject();
@@ -306,6 +306,9 @@ public abstract class PyExecutionFixtureTestTask extends PyTestTask {
       if (err.getCause() instanceof RuntimeException cause) throw cause;
       throw err;
     }
+    // A configuration producer finds nothing until the IDE knows the interpreter of the module and has the indexes.
+    ApplicationManager.getApplication().invokeAndWait(
+      () -> PyProjectStructureTestUtilKt.awaitPythonInterpreters(myFixture.getProject()));
     return sdk;
   }
 

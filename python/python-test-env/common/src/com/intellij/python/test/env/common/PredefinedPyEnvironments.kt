@@ -33,7 +33,7 @@ enum class PredefinedPyEnvironments(val spec: PyEnvironmentSpec<*>) {
    * ID: python3.8
    * Tags: python3.8, python3, ipython, ipython780, skeletons, django, behave, behave-django, tox, jinja2,
    *       packaging, pytest, nose, django-nose, django2, xdist, untangle, pandas, qt (Linux only)
-   * Packages: virtualenv, ipython==7.8, django==2.2, behave, jinja2, tox>=2.0, nose, pytest, django-nose,
+   * Packages: virtualenv, ipython==7.8, django==2.2, behave==1.2.6, jinja2, tox>=2.0, nose, pytest, django-nose,
    *           behave-django, pytest-xdist, untangle, numpy, pandas, pyqt5==5.12, PySide2==5.12.1 (Linux only)
    */
   VENV_3_8_FULL(venvEnvironment {
@@ -42,7 +42,7 @@ enum class PredefinedPyEnvironments(val spec: PyEnvironmentSpec<*>) {
       +"virtualenv"
       +"ipython==7.8"
       +"django==2.2"
-      +"behave"
+      +"behave==1.2.6"
       +"jinja2"
       +"tox>=2.0"
       +"nose"
@@ -93,7 +93,7 @@ enum class PredefinedPyEnvironments(val spec: PyEnvironmentSpec<*>) {
    * Python 3.11 with modern tooling
    * ID: python3.11
    * Tags: python3.11, python3, black, poetry, uv, joblib, tensorflow
-   * Packages: virtualenv, black==23.1.0, joblib, tensorflow, poetry, uv
+   * Packages: virtualenv, black==23.1.0, joblib, tensorflow==2.19.0, poetry, uv
    */
   VENV_3_11(venvEnvironment {
     pythonVersion = pythonVersion("3.11")
@@ -101,7 +101,7 @@ enum class PredefinedPyEnvironments(val spec: PyEnvironmentSpec<*>) {
       +"virtualenv"
       +"black==23.1.0"
       +"joblib"
-      +"tensorflow"
+      +"tensorflow==2.19.0"
       +"poetry"
       +"uv"
     }
