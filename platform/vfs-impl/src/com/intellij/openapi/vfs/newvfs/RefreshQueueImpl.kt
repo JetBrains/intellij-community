@@ -74,8 +74,8 @@ class RefreshQueueImpl(coroutineScope: CoroutineScope) : RefreshQueue(), Disposa
 
   private val eventProcessingScope: CoroutineScope = coroutineScope.childScope("RefreshQueue pool", Dispatchers.Default.limitedParallelism(1))
 
-  private val myRefreshIndicator = RefreshProgress.create()
-  private val mySessions: MutableSet<RefreshSessionImpl> = Collections.synchronizedSet(HashSet())
+  private val refreshIndicator = RefreshProgress.create()
+  private val sessions: MutableSet<RefreshSessionImpl> = Collections.synchronizedSet(HashSet())
 
   /**
    * Files in 'actualizing' state: they were scanned, and changes against VFS were detected -- but the changes are not yet applied to
@@ -84,8 +84,8 @@ class RefreshQueueImpl(coroutineScope: CoroutineScope) : RefreshQueue(), Disposa
   @VisibleForTesting
   val inFlightScans: InFlightScans = InFlightScans { Registry.`is`("vfs.refresh.sync.rescans.in.flight.files", true) }
 
-  private val myEventCounter = FrequentEventDetector(100, 100, FrequentEventDetector.Level.WARN)
-  private var myActivityCounter = 0
+  private val eventCounter = FrequentEventDetector(100, 100, FrequentEventDetector.Level.WARN)
+  private var activityCounter = 0
   private val parallelizationCache = ConcurrentHashMap<ModalityState, Pair<Semaphore, Int>>()
 
   internal fun execute(session: RefreshSessionImpl) {
@@ -161,7 +161,7 @@ class RefreshQueueImpl(coroutineScope: CoroutineScope) : RefreshQueue(), Disposa
         }
       }
     }
-    myEventCounter.eventHappened(session)
+    eventCounter.eventHappened(session)
   }
 
   internal suspend fun executeSuspending(session: RefreshSessionImpl, highPriority: Boolean) {
@@ -226,9 +226,9 @@ class RefreshQueueImpl(coroutineScope: CoroutineScope) : RefreshQueue(), Disposa
     startIndicator(IdeCoreBundle.message("async.events.progress"))
     try {
       readAndBackgroundWriteAction {
-        myRefreshIndicator.checkCanceled()
+        refreshIndicator.checkCanceled()
         val [events, changeAppliers] = collectChangeAppliersInReadAction(session, events, evQueuedAt, evTimeInQueue, evRetries, evListenerTime)
-        if (events.isEmpty() && session.myFinishRunnable == null) {
+        if (events.isEmpty() && session.finishRunnable == null) {
           // someone may be waiting for this refresh synchronously on session's semaphore
           // at the same time, we'd like to avoid issuing a write action if nothing was changed,
           // so we close a semaphore here instead of running a pointless write action
@@ -310,7 +310,7 @@ class RefreshQueueImpl(coroutineScope: CoroutineScope) : RefreshQueue(), Disposa
           collectChangeAppliersInReadAction(session, events, evQueuedAt, evTimeInQueue, evRetries, evListenerTime)
         }
         .expireWith(this)
-        .wrapProgress(myRefreshIndicator)
+        .wrapProgress(refreshIndicator)
         .finishOnUiThread(modality) { [val events, val changeAppliers] ->
           doFireEvents(session, evTimeInQueue, evListenerTime, evRetries, events, changeAppliers, false)
         }
@@ -323,7 +323,7 @@ class RefreshQueueImpl(coroutineScope: CoroutineScope) : RefreshQueue(), Disposa
         }
         .onProcessed { stopIndicator() }
         .onError(Consumer { t: Throwable ->
-          if (!myRefreshIndicator.isCanceled() && t !is CancellationException) {
+          if (!refreshIndicator.isCanceled() && t !is CancellationException) {
             LOG.error(t)
           }
         })
@@ -336,22 +336,22 @@ class RefreshQueueImpl(coroutineScope: CoroutineScope) : RefreshQueue(), Disposa
 
   @Synchronized
   private fun startIndicator(text: @NlsContexts.ProgressText String?) {
-    if (myActivityCounter++ == 0) {
-      myRefreshIndicator.setText(text)
-      myRefreshIndicator.start()
+    if (activityCounter++ == 0) {
+      refreshIndicator.setText(text)
+      refreshIndicator.start()
     }
   }
 
   @Synchronized
   private fun stopIndicator() {
-    if (--myActivityCounter == 0) {
-      myRefreshIndicator.stop()
+    if (--activityCounter == 0) {
+      refreshIndicator.stop()
     }
   }
 
   private fun runRefreshSession(session: RefreshSessionImpl, stats: ScanSessionStats): Collection<VFileEvent> {
     try {
-      mySessions.add(session)
+      sessions.add(session)
       return session.scan(stats)
     }
     catch (e: Throwable) {
@@ -360,7 +360,7 @@ class RefreshQueueImpl(coroutineScope: CoroutineScope) : RefreshQueue(), Disposa
       throw e
     }
     finally {
-      mySessions.remove(session)
+      sessions.remove(session)
     }
   }
 
@@ -372,8 +372,8 @@ class RefreshQueueImpl(coroutineScope: CoroutineScope) : RefreshQueue(), Disposa
   }
 
   override fun dispose() {
-    synchronized(mySessions) {
-      for (session in mySessions) {
+    synchronized(sessions) {
+      for (session in sessions) {
         session.cancel()
       }
     }
@@ -413,7 +413,7 @@ class RefreshQueueImpl(coroutineScope: CoroutineScope) : RefreshQueue(), Disposa
     val isRefreshInProgress: Boolean
       get() {
         val refreshQueue = getInstance() as RefreshQueueImpl
-        return !refreshQueue.mySessions.isEmpty() || refreshQueue.eventScanningScope.children().isNotEmpty()
+        return !refreshQueue.sessions.isEmpty() || refreshQueue.eventScanningScope.children().isNotEmpty()
       }
 
     @JvmStatic

@@ -56,24 +56,29 @@ internal data class NewChildren internal constructor(
 @Suppress("SplitModeApiUsage")
 internal class RefreshSessionImpl internal constructor(
   val isAsynchronous: Boolean,
-  private val myIsRecursive: Boolean,
-  private val myIsBackground: Boolean,
-  internal val myFinishRunnable: Runnable?,
+  private val isRecursive: Boolean,
+  private val isBackground: Boolean,
+  internal val finishRunnable: Runnable?,
   modality: ModalityState,
 ) : RefreshSession() {
   internal val modality: ModalityState = if (modality !== any()) modality else nonModal()
 
-  private val myStartTrace: Throwable?
-  private val mySemaphore = Semaphore()
+  private val startTrace: Throwable?
+  private val semaphore = Semaphore()
 
-  private var myWorkQueue: MutableList<VirtualFile> = ArrayList()
-  private var myNewFilesCaseSensitive: MutableMap<NewVirtualFile, NewChildren> = LinkedHashMap()
-  private val myEvents: MutableList<VFileEvent> = ArrayList()
+  private var workQueue: MutableList<VirtualFile> = ArrayList()
+  private var newFilesCaseSensitive: MutableMap<NewVirtualFile, NewChildren> = LinkedHashMap()
 
-  @Volatile private var myWorker: RefreshWorker? = null
-  @Volatile private var myCanceled = false
-  @Volatile private var myLaunched = false
-  @Volatile private var myEventCount = 0
+
+  private val _events: MutableList<VFileEvent> = ArrayList()
+  @Suppress("ConvertToExplicitBackingFields")
+  internal val events: List<VFileEvent>
+    get() = _events
+
+  @Volatile private var worker: RefreshWorker? = null
+  @Volatile private var canceled = false
+  @Volatile private var launched = false
+  @Volatile private var eventCount = 0
 
   /**
    * Files are kept in this batch from the moment this session's scan detected on-disk changes, and until the change events
@@ -84,7 +89,7 @@ internal class RefreshSessionImpl internal constructor(
   init {
     TransactionGuard.getInstance().assertWriteSafeContext(this.modality)
     val app = ApplicationManager.getApplication()
-    myStartTrace = if (app.isUnitTestMode() && (isAsynchronous || !app.isDispatchThread())) Throwable() else null
+    startTrace = if (app.isUnitTestMode() && (isAsynchronous || !app.isDispatchThread())) Throwable() else null
     if (LOG.isDebugEnabled()) {
       LOG.debug("RefreshSessionImpl created. Trace.", Throwable())
     }
@@ -135,7 +140,7 @@ internal class RefreshSessionImpl internal constructor(
       LOG.debug("skipped parent: $parent / ${parent.javaClass}")
       return
     }
-    val newChildren = myNewFilesCaseSensitive[parent]
+    val newChildren = newFilesCaseSensitive[parent]
     if (newChildren != null) {
       if (newChildren.requestor !== requestor) {
         throw IllegalArgumentException("Different requestors are not allowed for the same parent: $parent")
@@ -148,20 +153,20 @@ internal class RefreshSessionImpl internal constructor(
     }
 
     val creatingCopies = file != null
-    if (myNewFilesCaseSensitive.values.any { (it.file != null) != creatingCopies }) {
+    if (newFilesCaseSensitive.values.any { (it.file != null) != creatingCopies }) {
       throw IllegalArgumentException("A refresh session cannot create children and copies at the same time")
     }
-    myNewFilesCaseSensitive[parent] = NewChildren(requestor, file, childrenNames.toMutableList())
+    newFilesCaseSensitive[parent] = NewChildren(requestor, file, childrenNames.toMutableList())
   }
 
   private fun checkState() {
-    check(!myCanceled) { "Already canceled" }
-    check(!myLaunched) { "Already launched" }
+    check(!canceled) { "Already canceled" }
+    check(!launched) { "Already launched" }
   }
 
   private fun doAddFile(file: VirtualFile) {
     if (file is NewVirtualFile) {
-      myWorkQueue.add(file)
+      workQueue.add(file)
     }
     else {
       LOG.debug("skipped: ${file} / ${file.javaClass}")
@@ -180,24 +185,24 @@ internal class RefreshSessionImpl internal constructor(
 
   fun prepareExecution(): /* if nothing to do */ Boolean {
     checkState()
-    if (myWorkQueue.isEmpty() && myNewFilesCaseSensitive.isEmpty() && myEvents.isEmpty()) {
-      if (myFinishRunnable == null) return true
+    if (workQueue.isEmpty() && newFilesCaseSensitive.isEmpty() && _events.isEmpty()) {
+      if (finishRunnable == null) return true
       LOG.warn(Exception("no files to refresh"))
     }
-    myLaunched = true
-    mySemaphore.down()
+    launched = true
+    semaphore.down()
     return false
   }
 
   val isEventSession: Boolean
-    get() = myWorkQueue.isEmpty() && myNewFilesCaseSensitive.isEmpty() && !myEvents.isEmpty()
+    get() = workQueue.isEmpty() && newFilesCaseSensitive.isEmpty() && !_events.isEmpty()
 
   fun scan(stats: ScanSessionStats): Collection<VFileEvent> {
-    val workQueue = myWorkQueue
-    myWorkQueue = mutableListOf()
-    val newFilesCaseSensitive = myNewFilesCaseSensitive
-    myNewFilesCaseSensitive = LinkedHashMap()
-    if (workQueue.isEmpty() && newFilesCaseSensitive.isEmpty()) return myEvents
+    val workQueue = workQueue
+    this.workQueue = mutableListOf()
+    val newFilesCaseSensitive = newFilesCaseSensitive
+    this.newFilesCaseSensitive = LinkedHashMap()
+    if (workQueue.isEmpty() && newFilesCaseSensitive.isEmpty()) return _events
 
     // scan cleans 'file.dirty' mark, but adds the cleaned files to the 'actualizing' (=in-flight) batch until the
     // events are applied (see [terminate]):
@@ -216,7 +221,7 @@ internal class RefreshSessionImpl internal constructor(
       // scanned and has not applied yet: it re-scans them
       return@Predicate inFlightScans.isActualizingElsewhere(file.id, scanBatch)
     }
-    val forceRefresh = !myIsRecursive && !this.isAsynchronous // shallow sync refresh (e.g., project config files on open)
+    val forceRefresh = !isRecursive && !this.isAsynchronous // shallow sync refresh (e.g., project config files on open)
 
     val fs = LocalFileSystem.getInstance()
     if (!forceRefresh && fs is LocalFileSystemImpl) {
@@ -235,7 +240,7 @@ internal class RefreshSessionImpl internal constructor(
 
     val refreshRoots = ArrayList<NewVirtualFile>(workQueue.size)
     for (file in workQueue) {
-      if (myCanceled) break
+      if (canceled) break
 
       val nvf = file as NewVirtualFile
       if (forceRefresh) {
@@ -255,24 +260,24 @@ internal class RefreshSessionImpl internal constructor(
     var count = 0
     val events = ArrayList<VFileEvent?>()
     // a shallow scan lists only the roots, one request each; a tree prefetch would walk the whole remote tree under them
-    val prefetchRoots = if (myIsRecursive) refreshRoots else emptyList()
+    val prefetchRoots = if (isRecursive) refreshRoots else emptyList()
     withPrefetchForRemoteRoots(prefetchRoots) {
       do {
-        if (myCanceled) break
+        if (canceled) break
         if (LOG.isTraceEnabled) LOG.trace("try=${count}")
 
-        val worker = RefreshWorker(refreshRoots, myIsRecursive, scanBatch, fileNeedsScan)
-        myWorker = worker
+        val worker = RefreshWorker(refreshRoots, isRecursive, scanBatch, fileNeedsScan)
+        this.worker = worker
         events.addAll(worker.scanNewFiles(newFilesCaseSensitive))
         if (refreshRoots.isNotEmpty()) {
           events.addAll(worker.scan())
         }
-        myWorker = null
+        this.worker = null
 
         count++
         if (LOG.isTraceEnabled) LOG.trace("events=${events.size}")
       }
-      while (myIsRecursive && !myIsBackground && count < RETRY_LIMIT && workQueue.any { f -> (f as NewVirtualFile).isDirty() })
+      while (isRecursive && !isBackground && count < RETRY_LIMIT && workQueue.any { f -> (f as NewVirtualFile).isDirty() })
     }
 
     t = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t)
@@ -284,38 +289,37 @@ internal class RefreshSessionImpl internal constructor(
       else if (file.getFileSystem() is ArchiveFileSystem) archiveRoots++
       else otherRoots++
     }
-    VfsUsageCollector.logRefreshSession(myIsRecursive,
+    VfsUsageCollector.logRefreshSession(isRecursive,
                                         localRoots,
                                         archiveRoots,
                                         otherRoots,
-                                        myCanceled,
+                                        canceled,
                                         stats.timeInQueue,
                                         t,
                                         count,
                                         stats.priority)
     if (LOG.isTraceEnabled) {
-      LOG.trace("${if (myCanceled) "cancelled" else "done"}, ${t} ms, tries ${count}, events ${events}")
+      LOG.trace("${if (canceled) "cancelled" else "done"}, ${t} ms, tries ${count}, events ${events}")
     }
     else if (snapshot != null && (t > DURATION_REPORT_THRESHOLD_MS || LOG.isDebugEnabled)) {
       snapshot.logResponsivenessSinceCreation(String.format(
         "Refresh session (queue size: %s, scanned: %s, result: %s, tries: %s, events: %d)",
-        workQueue.size, types, if (myCanceled) "cancelled" else "done", count, events.size
+        workQueue.size, types, if (canceled) "cancelled" else "done", count, events.size
       ))
     }
 
     val result = if (events.isEmpty()) mutableListOf() else LinkedHashSet(events.filterNotNull())
-    myEventCount = result.size
+    eventCount = result.size
     return result
   }
 
   override fun addEvents(events: List<VFileEvent>) {
-    myEvents.addAll(events)
+    _events.addAll(events)
   }
 
   override fun cancel() {
-    myCanceled = true
+    canceled = true
 
-    val worker = myWorker
     worker?.cancel()
   }
 
@@ -324,7 +328,7 @@ internal class RefreshSessionImpl internal constructor(
   fun fireEvents(events: List<CompoundVFileEvent>, appliers: AsyncEventSupport.ChangeAppliers, excludeAsyncListeners: Boolean) {
     try {
       val app = ApplicationManagerEx.getApplicationEx()
-      if ((myFinishRunnable != null || !events.isEmpty()) && !app.isDisposed()) {
+      if ((finishRunnable != null || !events.isEmpty()) && !app.isDisposed()) {
         if (LOG.isDebugEnabled()) LOG.debug("[EDT] ${events.size} events are about to fire: ${events}")
         app.runWriteActionWithNonCancellableProgressInDispatchThread(IdeCoreBundle.message("progress.title.file.system.synchronization"), null, null, Consumer { indicator ->
           indicator!!.setText(IdeCoreBundle.message("progress.text.processing.detected.file.changes", events.size))
@@ -357,7 +361,7 @@ internal class RefreshSessionImpl internal constructor(
       }
       catch (e: AssertionError) {
         if (FileStatusMap.CHANGES_NOT_ALLOWED_DURING_HIGHLIGHTING == e.message) {
-          throw AssertionError("VFS changes are not allowed during highlighting", myStartTrace)
+          throw AssertionError("VFS changes are not allowed during highlighting", startTrace)
         }
         throw e
       }
@@ -367,16 +371,12 @@ internal class RefreshSessionImpl internal constructor(
             manager.fireAfterRefreshFinish(this.isAsynchronous)
           }
           finally {
-            myFinishRunnable?.run()
+            finishRunnable?.run()
           }
         }
       }
     }
   }
-
-  @Suppress("ConvertToExplicitBackingFields")
-  internal val events: List<VFileEvent>
-    get() = myEvents
 
   private fun invokeOnEdt(r: Runnable) {
     VfsThreadingUtil.runActionOnEdtRegardlessOfCurrentThread(r)
@@ -388,7 +388,7 @@ internal class RefreshSessionImpl internal constructor(
   fun fireEventsInBackgroundWriteAction(events: List<CompoundVFileEvent>, appliers: AsyncEventSupport.ChangeAppliers, excludeAsyncListeners: Boolean) {
     try {
       val app = ApplicationManagerEx.getApplicationEx()
-      if ((myFinishRunnable != null || !events.isEmpty()) && !app.isDisposed()) {
+      if ((finishRunnable != null || !events.isEmpty()) && !app.isDisposed()) {
         if (LOG.isDebugEnabled()) LOG.debug("[BG] ${events.size} events are about to fire: ${events}")
         withWriteActionTitle(IdeCoreBundle.message("progress.title.file.system.synchronization")) {
           doFireEvents(events, appliers, excludeAsyncListeners)
@@ -402,7 +402,7 @@ internal class RefreshSessionImpl internal constructor(
 
   fun terminate() {
     releaseScannedFiles()
-    mySemaphore.up()
+    semaphore.up()
   }
 
   /** The events are applied, or the scan has failed: the scanned files are no longer in flight */
@@ -422,14 +422,14 @@ internal class RefreshSessionImpl internal constructor(
   }
 
   fun waitFor() {
-    mySemaphore.waitForMaybeCancellable()
+    semaphore.waitForMaybeCancellable()
   }
 
   fun metric(key: String): Any = when (key) {
-    "events" -> myEventCount
+    "events" -> eventCount
     else -> throw IllegalArgumentException()
   }
 
   override fun toString(): String =
-    "RefreshSessionImpl: canceled=${myCanceled} launched=${myLaunched} queue=${myWorkQueue.size} events=${myEventCount}"
+    "RefreshSessionImpl: canceled=${canceled} launched=${launched} queue=${workQueue.size} events=${eventCount}"
 }
