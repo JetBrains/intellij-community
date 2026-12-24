@@ -5,6 +5,7 @@ import com.intellij.codeInsight.intention.HighPriorityAction
 import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo
 import com.intellij.codeInspection.LocalQuickFix
 import com.intellij.codeInspection.ProblemDescriptor
+import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.python.pyproject.model.evolution.findEvoPyProject
 import com.jetbrains.python.PyBundle
@@ -15,8 +16,9 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 
 // this is HighPriorityAction because we always want our fix to appear above lsp tools because our fix is much better
+// It is DumbAware because a light session has no index, and the IDE hides each other fix there.
 @ApiStatus.Internal
-open class InstallPackageQuickFix(val packageName: String) : LocalQuickFix, HighPriorityAction {
+open class InstallPackageQuickFix(val packageName: String) : LocalQuickFix, HighPriorityAction, DumbAware {
   override fun getFamilyName(): @Nls String = PyBundle.message("python.unresolved.reference.inspection.install.package", packageName)
 
   override fun applyFix(project: Project, descriptor: ProblemDescriptor) {
