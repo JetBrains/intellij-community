@@ -323,6 +323,9 @@ rules_rust.patch(
         # A toolchain type selects the bootstrap Rust toolchain, so the process wrapper keeps the configuration of the
         # cc toolchain and compiler-rt. It needs rules_rs-0.2.7-bootstrap-toolchain-type.patch.
         "//:build/rules_rust-bootstrap-toolchain-type.patch",  # TODO: remove that once merged to upstream
+        # `platform_clippy_tests` of build/rust-tools turns `pipelined_compilation` on for its dependencies. The tools of
+        # the exec configuration must not build a second time for it. Remove the patch with that transition.
+        "//:build/rules_rust-pipelined-compilation-target-scope.patch",
     ],
     strip = 1,
 )

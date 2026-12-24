@@ -951,6 +951,29 @@ LINUX_MUSL_PLATFORMS = {
     "x86_64": "@rules_rs//rs/platforms:x86_64-unknown-linux-musl",
 }
 
+_PIPELINED_COMPILATION = str(Label("@rules_rust//rust/settings:pipelined_compilation"))
+
+def _metadata_transition_impl(_settings, _attr):
+    return {_PIPELINED_COMPILATION: True}
+
+_metadata_transition = transition(
+    implementation = _metadata_transition_impl,
+    inputs = [],
+    outputs = [_PIPELINED_COMPILATION],
+)
+
+def _metadata_clippy_test_impl(ctx):
+    return ctx.super()
+
+# `rust_clippy_test` over dependencies that rustc does not compile to machine code. The clippy action reads the metadata
+# of a dependency when the crate gives it, and `pipelined_compilation` declares an action that writes the metadata
+# alone. No action of the test reads the full library, so Bazel builds none.
+_metadata_clippy_test = rule(
+    implementation = _metadata_clippy_test_impl,
+    parent = rust_clippy_test,
+    cfg = _metadata_transition,
+)
+
 def platform_clippy_tests(os, platforms, targets, target_compatible_with = [], arch_tags = {}):
     """Declares `clippy-<os>-<arch>` per entry of `platforms`: clippy over `targets` and the crates they link.
 
@@ -966,7 +989,7 @@ def platform_clippy_tests(os, platforms, targets, target_compatible_with = [], a
       arch_tags: `{arch: tags}`, the tags of the test of an architecture. An architecture without an entry has no tag.
     """
     for arch, platform in platforms.items():
-        rust_clippy_test(
+        _metadata_clippy_test(
             name = "clippy-{}-{}".format(os, arch),
             size = "small",
             platform = platform,

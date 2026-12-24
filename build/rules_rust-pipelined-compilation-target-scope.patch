@@ -1,0 +1,18 @@
+Keep `pipelined_compilation` out of the exec configuration.
+
+`platform_clippy_tests` of `community/build/rust-tools/defs.bzl` turns the flag on for its dependencies through a
+transition. With the scope `universal`, the exec configuration of these tests takes the flag too. It then differs from the
+exec configuration of each other target, and Bazel builds the process wrapper, each build script and each proc macro two
+times. No target of this repository sets the flag on the command line, so no other build changes.
+diff --git a/rust/settings/settings.bzl b/rust/settings/settings.bzl
+--- a/rust/settings/settings.bzl
++++ b/rust/settings/settings.bzl
+@@ -116,7 +116,7 @@ def pipelined_compilation():
+     """
+     bool_flag(
+         name = "pipelined_compilation",
+-        scope = "universal",
++        scope = "target",
+         build_setting_default = False,
+     )
+ 
