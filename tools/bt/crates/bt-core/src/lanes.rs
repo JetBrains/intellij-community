@@ -124,6 +124,10 @@ pub enum BroadRunExclusion {
     /// Only the lanes that name the tag exclude the targets, for their cost. A multi-target run that the caller spelled
     /// out and the CI configurations run them, so a directory selector still runs what the default loop leaves out.
     FastLane,
+    /// The targets check the source files of their own package, and a change of another package seldom breaks them. A
+    /// multi-target run that the caller spelled out leaves them out. `--affected` runs them for each package with a
+    /// changed path. The lanes that do not exclude the tag and the CI configurations run all of them.
+    OwnPackage,
 }
 
 /// The `shards` of a lane: only 1, which is an unsharded lane.
@@ -321,6 +325,36 @@ impl Lanes {
             })
             .map(|tag| &tag.name)
     }
+}
+
+/// The tags of `areas` with the exclusion [`BroadRunExclusion::OwnPackage`], in table order.
+pub fn own_package_tags(areas: &Areas) -> Vec<&str> {
+    areas
+        .iter()
+        .flat_map(|area| area.lanes().category_tags())
+        .filter(|tag| tag.excluded_from_broad_runs == Some(BroadRunExclusion::OwnPackage))
+        .map(|tag| tag.name.as_str())
+        .collect()
+}
+
+/// `flags` without the exclusion of `tags` in each `--test_tag_filters=`.
+///
+/// An `--affected` run names each target, and its query keeps a target of an own-package tag only for a changed
+/// package. So the filter of the run must not drop the target again.
+pub fn without_tag_exclusions(flags: &[String], tags: &[&str]) -> Vec<String> {
+    flags
+        .iter()
+        .map(|flag| match flag.strip_prefix("--test_tag_filters=") {
+            None => flag.clone(),
+            Some(filters) => {
+                let kept: Vec<&str> = filters
+                    .split(',')
+                    .filter(|filter| !filter.strip_prefix('-').is_some_and(|tag| tags.contains(&tag)))
+                    .collect();
+                format!("--test_tag_filters={}", kept.join(","))
+            }
+        })
+        .collect()
 }
 
 fn tag_exclusions<'t>(tags: impl Iterator<Item = &'t String>) -> String {

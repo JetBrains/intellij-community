@@ -20,8 +20,8 @@ use bt_core::affected_targets::{DEFAULT_BASE, Scope, Selection, TargetScope, rea
 use bt_core::bep::{BepSummary, parse_bep};
 use bt_core::evidence::{keep_bazel_output, keep_failed_evidence};
 use bt_core::lanes::{
-    BEP_FLAG, LaneSpec, RunPlan, TestOutput, bazel_command, bep_override, build_bazel_args, default_local_test_jobs, test_filter_override,
-    test_output_override, wildcard_guards,
+    BEP_FLAG, LaneSpec, RunPlan, TestOutput, bazel_command, bep_override, build_bazel_args, default_local_test_jobs, own_package_tags,
+    test_filter_override, test_output_override, wildcard_guards, without_tag_exclusions,
 };
 use bt_core::modules::{bt_wrapper, resolve_module};
 use bt_core::os_runtime::command_line;
@@ -421,15 +421,19 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
                 format_duration(elapsed)
             ));
         };
-        let query_flags: Vec<String> = extra.iter().chain(args.passthrough.iter()).cloned().collect();
+        let own_package_tags = own_package_tags(areas);
+        let admitted = without_tag_exclusions(&extra, &own_package_tags);
+        let query_flags: Vec<String> = admitted.iter().chain(args.passthrough.iter()).cloned().collect();
         let target_scope = TargetScope {
             universe: &resolution.labels,
             flags: &query_flags,
             area: lane.map(|(area, _)| area),
+            own_package_tags: &own_package_tags,
         };
         let selection = select(runtime, &target_scope, change, Some(&heartbeat))?;
         if let Some(labels) = selection.labels() {
             resolution.labels = labels.to_vec();
+            extra = admitted;
             // A label of the selection can be incompatible with the host, such as a clippy test of a community crate
             // from the ultimate root. A pattern skips it, and a named label fails without the flag.
             extra.push("--skip_incompatible_explicit_targets".to_owned());

@@ -31,6 +31,12 @@
       "description": "A target that is slow by nature. Only `bt --lane fast` leaves it out."
     },
     {
+      "name": "sample-own-package",
+      "axis": "category",
+      "excludedFromBroadRuns": "own-package",
+      "description": "A check of the sources of one package. `--affected` runs it for a changed package."
+    },
+    {
       "name": "sample-integration-ui-flow",
       "axis": "lane",
       "category": "sample-integration-ui",
@@ -62,7 +68,7 @@
       ],
       "extra": [
         "--build_tests_only",
-        "--test_tag_filters=-sample-integration-ui,-sample-integration-headless,-sample-property,-sample-slow"
+        "--test_tag_filters=-sample-integration-ui,-sample-integration-headless,-sample-property,-sample-slow,-sample-own-package"
       ]
     },
     {

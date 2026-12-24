@@ -43,6 +43,12 @@
       "description": "An IDE-free target that is slow by nature: the cost is the point of its tests. Such a test sweeps many cases, measures a cost, bounds a large input or a cold JVM, or starts real processes such as Git. A wait on a real timer is no such cost; virtual time fixes it. Only `BT --lane fast` leaves the target out. A directory run, `BT --lane all`, and the CI configurations run it. A slow class in a module of the fast lane carries the JUnit tag `air-slow`."
     },
     {
+      "name": "air-other-os",
+      "axis": "category",
+      "excludedFromBroadRuns": "own-package",
+      "description": "A clippy test that lints a Rust crate for a platform that is not the host. Each platform reads every crate once more, and only `cfg` code differs. `--affected` runs it for each package with a changed file. A change that selects the whole area, such as one of a `.bzl` file, leaves it out. The full `BT --lane fast` and a directory run leave it out. `BT --lane all` and the CI configurations run it."
+    },
+    {
       "name": "air-integration-ui-flow",
       "axis": "lane",
       "category": "air-integration-ui",
@@ -149,7 +155,7 @@
   "lanes": [
     {
       "name": "fast",
-      "description": "all Air unit tests, excluding UI, GUI-chat, headless integration, and the air-slow targets (the default loop)",
+      "description": "all Air unit tests, excluding UI, GUI-chat, headless integration, the air-slow targets and the air-other-os targets (the default loop)",
       "classTimeBudget": {
         "seconds": 30,
         "baseline": "plugins/air/tests/integration/class-time-budget.tsv"
@@ -161,7 +167,7 @@
       ],
       "extra": [
         "--build_tests_only",
-        "--test_tag_filters=-air-integration-ui,-air-integration-headless,-air-property,-air-worktree-e2e-fast,-air-worktree-e2e-slow,-air-slow"
+        "--test_tag_filters=-air-integration-ui,-air-integration-headless,-air-property,-air-worktree-e2e-fast,-air-worktree-e2e-slow,-air-slow,-air-other-os"
       ]
     },
     {

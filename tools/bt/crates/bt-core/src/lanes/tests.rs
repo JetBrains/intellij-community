@@ -227,7 +227,7 @@ fn wildcard_guards_keep_a_broad_run_safe() {
         wildcard_guards(areas(), &labels(&["//plugins/sample/shared/core/..."])),
         [
             "--build_tests_only",
-            "--test_tag_filters=-sample-integration-ui,-sample-integration-headless,-sample-property"
+            "--test_tag_filters=-sample-integration-ui,-sample-integration-headless,-sample-property,-sample-own-package"
         ]
     );
     // A pattern rooted inside the integration tree is asking for exactly those tests.
@@ -244,6 +244,24 @@ fn wildcard_guards_keep_a_broad_run_safe() {
     assert!(has(&mixed, "--build_tests_only"), "{mixed:?}");
     // An empty list is not "all integration": guarding it is the safe reading.
     assert_ne!(wildcard_guards(areas(), &[]), Vec::<String>::new());
+}
+
+/// An `--affected` run drops the exclusion of an own-package tag and keeps each other filter and flag.
+#[test]
+fn the_exclusion_of_an_own_package_tag_goes_away_alone() {
+    assert_eq!(own_package_tags(areas()), ["sample-own-package"]);
+    let flags = [
+        "--build_tests_only".to_owned(),
+        "--test_tag_filters=-sample-slow,-sample-own-package,sample-own-package-2".to_owned(),
+    ];
+    assert_eq!(
+        without_tag_exclusions(&flags, &["sample-own-package"]),
+        ["--build_tests_only", "--test_tag_filters=-sample-slow,sample-own-package-2"]
+    );
+    assert_eq!(
+        without_tag_exclusions(&["--test_tag_filters=-sample-own-package".to_owned()], &["sample-own-package"]),
+        ["--test_tag_filters="]
+    );
 }
 
 /// A `fast-lane` category leaves only the fast lane: a directory run is how a caller runs what the default loop leaves out.

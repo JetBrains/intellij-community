@@ -22,6 +22,7 @@ fn select_fast(fake: &FakeRuntime, paths: &[&str]) -> Selection {
         universe: &lane.targets,
         flags: &lane.extra,
         area: Some(area()),
+        own_package_tags: &[],
     };
     select(fake, &scope, change, None).expect("the selection answers")
 }
@@ -98,6 +99,7 @@ fn arbitrary_patterns_work_without_a_lane_table() {
         universe: &universe,
         flags: &flags,
         area: None,
+        own_package_tags: &[],
     };
     let selection = select(&fake, &scope, change, None).expect("the selection answers");
     assert_eq!(selected_labels(&selection), vec![AFFECTED_TEST.to_owned()]);
@@ -154,6 +156,22 @@ fn tag_filters_build_exact_native_query_expressions() {
 
     // Regex metacharacters in tags are escaped.
     assert_eq!(tag_regex(&["v1.2+beta"]), r"(\[|, )(v1\.2\+beta)(, |\])");
+}
+
+/// A target of an own-package tag stays only when a changed path is in its package, also a path that is a whole package.
+#[test]
+fn an_own_package_tag_joins_only_for_a_changed_package() {
+    let universe = ["//a/...".to_owned()];
+    assert_eq!(own_package_expression("E", &universe, &[], &BTreeSet::from(["//a:x.rs"])), "E");
+    assert_eq!(
+        own_package_expression(
+            "E",
+            &universe,
+            &["own"],
+            &BTreeSet::from(["//a:src/x.rs", "//a:src/y.rs", "//a/b:all", "@c//d:z.rs"])
+        ),
+        "(E) except (attr(tags, \"(\\[|, )(own)(, |\\])\", //a/...) except set(//a:all //a/b:all @c//d:all))"
+    );
 }
 
 /// A file of the Bazel configuration selects the whole scope before any query.
@@ -332,6 +350,7 @@ fn a_failed_query_is_an_infrastructure_refusal() {
         universe: &lane.targets,
         flags: &lane.extra,
         area: Some(area()),
+        own_package_tags: &[],
     };
     let refused = refusal(select(&fake, &scope, change, None));
     assert_eq!(refused.exit, crate::exit::INFRA);

@@ -23,6 +23,8 @@
 //! `affected.checkoutReaders` of the lane table names the globs of its inputs, and a changed path that a glob matches
 //! selects it. Such a target without a row is selected by every change, so a missing row costs time and never misses
 //! a test.
+//!
+//! A target with a tag of [`TargetScope::own_package_tags`] joins only when a changed path is in its own package.
 
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
@@ -136,6 +138,9 @@ pub struct TargetScope<'a> {
     pub universe: &'a [String],
     pub flags: &'a [String],
     pub area: Option<&'a Area>,
+    /// The tags of `BroadRunExclusion::OwnPackage`. `flags` admits them, and the query keeps such a target only when a
+    /// changed path is in its package.
+    pub own_package_tags: &'a [&'a str],
 }
 
 /// What the run covers.
@@ -230,7 +235,12 @@ pub fn select(
         })
         .flatten()
         .collect();
-    let expression = query_expression(target_scope.universe, target_scope.flags, &inputs, &matched_readers, &all_readers);
+    let expression = own_package_expression(
+        &query_expression(target_scope.universe, target_scope.flags, &inputs, &matched_readers, &all_readers),
+        target_scope.universe,
+        target_scope.own_package_tags,
+        &inputs,
+    );
     let query = run_query(runtime, &expression, heartbeat)?;
     let known: BTreeSet<&str> = inputs.iter().copied().chain(all_readers.iter().copied()).collect();
     if let Some(error) = query.errors.iter().find(|error| !skips_a_known_label(error, &known)) {
@@ -396,6 +406,24 @@ fn query_expression(
     }
 
     format!("{base_tests} intersect ({})", candidates.join(" + "))
+}
+
+/// `expression` without the targets of `own_package_tags` whose package holds none of `inputs`.
+fn own_package_expression(expression: &str, universe: &[String], own_package_tags: &[&str], inputs: &BTreeSet<&str>) -> String {
+    if own_package_tags.is_empty() {
+        return expression.to_owned();
+    }
+    let packages: BTreeSet<&str> = inputs
+        .iter()
+        .filter_map(|label| label.rsplit_once(':').map(|(package, _)| package))
+        .collect();
+    let changed: Vec<String> = packages.iter().map(|package| format!("{package}:all")).collect();
+    format!(
+        "({expression}) except (attr(tags, \"{}\", {}) except set({}))",
+        tag_regex(own_package_tags),
+        universe_expression(universe),
+        changed.join(" ")
+    )
 }
 
 /// The answer of one `bazel query --output=label`.
