@@ -1,0 +1,107 @@
+Add `fastbuild_rustc_flags` to `crate.from_cargo`: the rustc flags of each third-party crate of the hub with
+`--compilation_mode=fastbuild`.
+
+It is the `[profile.dev.package."*"]` table of Cargo. A workspace gives `-Copt-level=1` here, so its tests run on optimized
+dependencies and its own crates still compile with the `-Copt-level=0` of `fastbuild`. Without it, a workspace can only
+optimize a whole configuration through a transition. Then each crate of the workspace builds two times: one time for the
+tests, and one time for clippy.
+
+The flags are in the generated `BUILD.bazel` of a crate only when the hub gives them, so the other hubs do not change.
+A `select` on the compilation mode adds them, so `opt`, `dbg` and the exec configuration do not change.
+diff --git a/rs/extensions.bzl b/rs/extensions.bzl
+--- a/rs/extensions.bzl
++++ b/rs/extensions.bzl
+@@ -370,6 +370,7 @@
+             rustc_env = annotation.rustc_env,
+             rustc_flags = annotation.rustc_flags,
+             rustc_flags_select = annotation.rustc_flags_select,
++            fastbuild_rustc_flags = cfg.fastbuild_rustc_flags,
+             data = annotation.data,
+             compile_data = annotation.compile_data,
+             disable_pipelining = annotation.disable_pipelining,
+@@ -945,6 +946,10 @@
+         "generate_lint_config": attr.bool(
+             doc = "If true, generate per-package Cargo lint configuration by reading workspace member manifests.",
+             default = False,
++        ),
++        "fastbuild_rustc_flags": attr.string_list(
++            doc = "The rustc flags of each third-party crate with `--compilation_mode=fastbuild`, after the flags of the compilation mode. " +
++                  "It is the `[profile.dev.package.\"*\"]` of Cargo, such as `-Copt-level=1`. The other modes and the exec configuration never take them.",
+         ),
+         "incompatible_no_root_alias_targets": attr.bool(
+             doc = "Omit root aliases such as @crates//:serde. The subpackage aliases such as @crates//serde are always generated.",
+diff --git a/rs/private/BUILD.bazel b/rs/private/BUILD.bazel
+--- a/rs/private/BUILD.bazel
++++ b/rs/private/BUILD.bazel
+@@ -28,6 +28,12 @@
+     visibility = ["//visibility:public"],
+ )
+ 
++config_setting(
++    name = "fastbuild",
++    values = {"compilation_mode": "fastbuild"},
++    visibility = ["//visibility:public"],
++)
++
+ rust_stdlib_filegroup(
+     name = "empty_stdlib",
+     srcs = [],
+diff --git a/rs/private/repository_utils.bzl b/rs/private/repository_utils.bzl
+--- a/rs/private/repository_utils.bzl
++++ b/rs/private/repository_utils.bzl
+@@ -293,7 +293,7 @@
+ {indent}    crate_root = {crate_root},
+ {indent}    edition = {edition},
+ {rustc_env_attr}{indent}    rustc_flags = {rustc_flags}{conditional_rustc_flags},
+-{indent}    tags = {tags},
++{fastbuild_rustc_flags_attr}{indent}    tags = {tags},
+ {disable_pipelining_attr}{indent}    target_compatible_with = RESOLVED_PLATFORMS + {target_compatible_with}{conditional_target_compatible_with},
+ {indent}    links = {links},
+ {indent}    build_script = {build_script},
+@@ -351,6 +351,8 @@
+     rustc_env = cargo_manifest_env | getattr(attr, "rustc_env", {})
+     rustc_env_attr = "%s    rustc_env = %s,\n" % (indent, repr(rustc_env)) if rustc_env else ""
+     skip_deps_verification_attr = "%s    skip_deps_verification = True,\n" % indent if skip_deps_verification else ""
++    fastbuild_rustc_flags = getattr(attr, "fastbuild_rustc_flags", [])
++    fastbuild_rustc_flags_attr = "%s    fastbuild_rustc_flags = %s,\n" % (indent, repr(fastbuild_rustc_flags)) if fastbuild_rustc_flags else ""
+     disable_pipelining_attr = "%s    disable_pipelining = True,\n" % indent if getattr(attr, "disable_pipelining", False) else ""
+ 
+     return _RUST_CRATE_MACRO_CALL.format(
+@@ -379,6 +381,7 @@
+         rustc_env_attr = rustc_env_attr,
+         rustc_flags = repr(rustc_flags),
+         conditional_rustc_flags = " + " + conditional_rustc_flags if conditional_rustc_flags else "",
++        fastbuild_rustc_flags_attr = fastbuild_rustc_flags_attr,
+         tags = repr(attr.crate_tags),
+         disable_pipelining_attr = disable_pipelining_attr,
+         target_compatible_with = repr(sorted(target_compatible_with)),
+@@ -444,6 +447,7 @@
+     "rustc_env": attr.string_dict(),
+     "rustc_flags": attr.string_list(),
+     "rustc_flags_select": attr.string_list_dict(),
++    "fastbuild_rustc_flags": attr.string_list(),
+     "crate_tags": attr.string_list(),
+     "data": attr.label_list(),
+     "disable_pipelining": attr.bool(),
+diff --git a/rs/private/rust_crate.bzl b/rs/private/rust_crate.bzl
+--- a/rs/private/rust_crate.bzl
++++ b/rs/private/rust_crate.bzl
+@@ -47,10 +47,18 @@
+         extra_compile_data = [],
+         crate_compile_data = [],
+         disable_pipelining = False,
++        fastbuild_rustc_flags = [],
+         rustc_env = {},
+         skip_deps_verification = False,
+         crate_visibility = ["//visibility:public"],
+         build_script_compile_data = []):
++    if fastbuild_rustc_flags:
++        # The exec configuration builds with `opt`, so no build script and no proc macro takes the flags.
++        rustc_flags = rustc_flags + select({
++            Label("//rs/private:fastbuild"): fastbuild_rustc_flags,
++            "//conditions:default": [],
++        })
++
+     license_attributes = []
+     if license_expression or license_file:
+         license_kind(

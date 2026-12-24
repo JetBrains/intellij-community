@@ -303,6 +303,9 @@ single_version_override(
     patch_strip = 1,
     patches = [
         "//:build/rules_rs-0.2.7-bootstrap-toolchain-type.patch",  # TODO: remove that once merged to upstream, with rules_rust-bootstrap-toolchain-type.patch
+        # `crate.from_cargo` takes `fastbuild_rustc_flags`, the rustc flags of the third-party crates in `fastbuild`. The Air
+        # native workspace optimizes its dependencies with it and builds its own crates one time for tests and clippy.
+        "//:build/rules_rs-0.2.7-fastbuild-rustc-flags.patch",  # TODO: remove that once upstream has such an attribute
     ],
 )
 
