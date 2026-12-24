@@ -16,7 +16,6 @@ import com.intellij.psi.impl.source.PsiFileImpl
 import com.intellij.psi.impl.source.tree.LeafElement
 import com.intellij.psi.tree.IReparseableLeafElementType
 import com.intellij.testFramework.ChildrenReparseTestSupport
-import com.intellij.testFramework.ChildrenReparseTestSupport.Companion.createFileWithDocument
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -222,20 +221,12 @@ class JavaLeafReparseTest {
   }
 
   /**
-   * Makes random scenarios of replacements of many chars and commits in the samples, and compares each tree with a new parse.
-   * The samples have each leaf type of the leaf reparse, lazy code blocks and an error.
+   * Makes the random scenarios of the fixed seed of replacements of many chars and commits in [JavaReparseSamples],
+   * and compares each tree with a new parse. It checks that the leaf reparse and the code block reparse happen.
    */
   @Test
   fun testRandomReplacementsGiveTheTreeOfAFullParse() = onEdt {
-    val project = myFixture.project
-    val support = ChildrenReparseTestSupport(project, open = { text, fileName -> createFileWithDocument(project, fileName, text) },
-                                             editor = { error("no editor") }, defaultFileName = "A.java")
-    val samples = listOf(
-      "class A {\n  int f = 12;\n  void m(String s) {\n    s = \"ab\" + 'c';\n  }\n  // one\n  /* two */ void n() { m(\"x\"); }\n}\n",
-      "class B extends A {\n  int[] a = {1, 2};\n  void m() { if (a.length > 0) { return; } else { a = null; } }\n}\n",
-      "class C {\n  void m() { int x = ; foo(1 2); }\n  int g\n}\n",
-    )
-    val result = support.randomReplacements(samples, chars = "a1 ;{}()\"'/*\n=")
+    val result = JavaReparseSamples.support(myFixture.project).randomReplacements(JavaReparseSamples.SAMPLES, JavaReparseSamples.CHARS)
     assertTrue(result.count(ChildrenReparseTestSupport.LEAF) > 0, "no leaf reparse: ${result.kinds}")
     assertTrue(result.count(ChildrenReparseTestSupport.NODE) > 0, "no code block reparse: ${result.kinds}")
   }

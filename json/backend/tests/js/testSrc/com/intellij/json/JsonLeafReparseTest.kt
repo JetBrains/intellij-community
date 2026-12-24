@@ -19,7 +19,6 @@ import com.intellij.psi.impl.source.tree.LeafElement
 import com.intellij.psi.text.BlockSupport
 import com.intellij.psi.tree.IReparseableLeafElementType
 import com.intellij.testFramework.ChildrenReparseTestSupport
-import com.intellij.testFramework.ChildrenReparseTestSupport.Companion.createFileWithDocument
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -174,37 +173,21 @@ class JsonLeafReparseTest {
       2]""", " more", leafReparse = true)
   }
 
-  /**
-   * Makes each one-char insertion and deletion at each offset of the samples and compares the tree after the commit with a new parse.
-   * The samples have each leaf type of the leaf reparse, next to an unparsed object and an error.
-   */
+  /** Makes each one-char insertion and deletion at each offset of [JsonReparseSamples] and compares the tree after the commit with a new parse. */
   @Test
   fun testBruteForceGivesTheTreeOfAFullParse() = onEdt(timeout = 2.minutes) {
-    val support = ChildrenReparseTestSupport(myFixture.project, open = { text, fileName -> createFileWithDocument(myFixture.project, fileName, text) },
-                                             editor = { myFixture.editor }, defaultFileName = "a.json")
-    val samples = listOf(
-      """{"a": "b\n", "c": [1.5e3, -2]} // x""" to "a.json",
-      """{"a" 1, "b": {"c": "d"}, "e": /* f */ "g"}""" to "a.json",
-      """{key: 'v', n: +Infinity, h: 0x1F, // c""" + "\n" + """m: "a\""" + "\n" + """b"}""" to "a.json5",
-    )
-    val result = support.bruteForce(samples, chars = "a1\"' \\/*}\n")
+    val result = JsonReparseSamples.support(myFixture.project).bruteForce(JsonReparseSamples.SAMPLES, JsonReparseSamples.CHARS)
     result.assertNoProblem()
     assertTrue(result.count(ChildrenReparseTestSupport.LEAF) > 200, "too few leaf reparses: ${result.kinds}")
   }
 
   /**
-   * Makes random scenarios of replacements of many chars and commits in the samples, and compares each tree with a new parse.
+   * Makes the random scenarios of the fixed seed of replacements of many chars and commits in [JsonReparseSamples],
+   * and compares each tree with a new parse.
    */
   @Test
   fun testRandomReplacementsGiveTheTreeOfAFullParse() = onEdt(timeout = 2.minutes) {
-    val support = ChildrenReparseTestSupport(myFixture.project, open = { text, fileName -> createFileWithDocument(myFixture.project, fileName, text) },
-                                             editor = { myFixture.editor }, defaultFileName = "a.json")
-    val samples = listOf(
-      """{"a": "b\n", "c": [1.5e3, -2]} // x""" to "a.json",
-      """{"a" 1, "b": {"c": "d"}, "e": /* f */ "g"}""" to "a.json",
-      """{key: 'v', n: +Infinity, h: 0x1F, // c""" + "\n" + """m: "a\""" + "\n" + """b"}""" to "a.json5",
-    )
-    val result = support.randomReplacements(samples, chars = "a1\"' \\/*}\n")
+    val result = JsonReparseSamples.support(myFixture.project).randomReplacements(JsonReparseSamples.SAMPLES, JsonReparseSamples.CHARS)
     assertTrue(result.count(ChildrenReparseTestSupport.LEAF) > 0, "no leaf reparse: ${result.kinds}")
   }
 
