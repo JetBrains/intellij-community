@@ -48,7 +48,6 @@ jvm_library(
         "@lib//:kotlin-stdlib",
         "//python/openapi:community",
         "//platform/core-api:core",
-        "//platform/core-impl",
         "//python/python-sdk/backend",
         "//platform/util",
         "//platform/util/coroutines",
