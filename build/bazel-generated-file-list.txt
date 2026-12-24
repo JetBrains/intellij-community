@@ -1219,7 +1219,6 @@ platform/testFramework/selfContainedProjects intellij.platform.testFramework.sel
 platform/testFramework/smoke intellij.platform.testFramework.tests.smoke
 platform/testFramework/structureView intellij.platform.testFramework.structureView
 platform/testFramework/teamCity intellij.platform.testFramework.teamCity
-platform/testFramework/teamCity/bazelReporter intellij.platform.testFramework.teamCity.bazelReporter
 platform/testIntegration intellij.platform.testIntegration
 platform/testIntegration-ui intellij.platform.testIntegration.ui
 platform/testRunner intellij.platform.testRunner intellij.platform.testRunner.tests

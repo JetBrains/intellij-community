@@ -269,12 +269,6 @@ jps_test(
 )
 
 java_binary(
-    name = "report_junit_xml_test_metadata_build_target",
-    main_class = "com.intellij.platform.testFramework.teamCity.bazelReporter.BazelJUnitXmlTestMetadataReporter",
-    runtime_deps = ["//platform/testFramework/teamCity/bazelReporter"],
-)
-
-java_binary(
     name = "jewel_standalone_maven_artifacts",
     add_opens = INTELLIJ_ADD_OPENS,
     data = [

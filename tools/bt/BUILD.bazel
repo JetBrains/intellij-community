@@ -27,11 +27,25 @@ optimized_binary(
     visibility = ["//visibility:public"],
 )
 
-# Compile checks and Windows clippy. `:bt-windows-x86_64` and `:bt-windows-arm64` are `bt` built for each Windows
-# host by hand (`manual`), so a macOS or Linux host checks that it builds. `:clippy-windows-x86_64` and
+# `test-metadata`, the step after the tests of a TeamCity build (`.teamcity/src/idea/bazel/BazelTest.kt`): `bazel run` of
+# `//tools/bt:test-metadata` from a community root and of `@community//tools/bt:test-metadata` from an ultimate root.
+optimized_binary(
+    name = "test-metadata",
+    binary = "//tools/bt/bins/test-metadata",
+    visibility = ["//visibility:public"],
+)
+
+# Compile checks and Windows clippy. `:<bin>-windows-x86_64` and `:<bin>-windows-arm64` are each binary built for each
+# Windows host by hand (`manual`), so a macOS or Linux host checks that it builds. `:clippy-windows-x86_64` and
 # `:clippy-windows-arm64` lint the `cfg(windows)` code a Unix host never compiles. Like every clippy test of this
 # workspace they run from the community root only.
 windows_clippy_tests(
-    compile_checks = {"bt": "//tools/bt/bins/bt"},
-    targets = ["//tools/bt/bins/bt"],
+    compile_checks = {
+        "bt": "//tools/bt/bins/bt",
+        "test-metadata": "//tools/bt/bins/test-metadata",
+    },
+    targets = [
+        "//tools/bt/bins/bt",
+        "//tools/bt/bins/test-metadata",
+    ],
 )

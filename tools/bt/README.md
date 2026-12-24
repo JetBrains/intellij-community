@@ -15,6 +15,7 @@ Run a test target from the ultimate root. From `community/`, drop the `@communit
 | `crates/bt-junit` | The JUnit XML reader: a scanner that keeps the cases of a truncated `test.xml`, and the simple-name class pattern. | `@community//tools/bt/crates/bt-junit:bt-junit_test` |
 | `crates/refusal` | The refusal of a person- or agent-facing CLI: a stable code, a message, the exit code, and the details as JSON text. It has no dependency, and each tool keeps its own exit codes. | `@community//tools/bt/crates/refusal:refusal_test` |
 | `bins/bt` | The binary: the command line and the help, one invocation end to end, the text digest, the `--json` payload, and the process boundary. | `@community//tools/bt/bins/bt:bt_test` |
+| `bins/test-metadata` | The TeamCity step after `bazel test`: it reads each `test.xml` and prints the log link of each failed test and the code owners. | `@community//tools/bt/bins/test-metadata:test-metadata_test` |
 
 `bt_rust_crate` in `defs.bzl` declares each crate: its library or binary, its `<crate>_test` and its `<crate>-clippy`.
 It binds `rust_tool_crate`, the shared macro core in `community/build/rust-tools/defs.bzl`, to the `@bt` hub. bt-core
@@ -31,7 +32,8 @@ cache, keyed by the content of its sources and toolchain files (`polyglot_cached
 Unix, and `cached-build` in `polyglot-wrapper.cmd` with `polyglot-source-key.ps1` on Windows, storing `bt.exe` under
 `%LOCALAPPDATA%\JetBrains\monorepo-tools\bt\<key>\bt.exe`). A call with a known key starts that copy with no Bazel, and
 stores prune entries older than 7 days. Note 1 of `bt.cmd` names the paths of the key. `windows_clippy_tests` of the
-core declares the Windows targets. `:bt-windows-x86_64` and `:bt-windows-arm64` are compile checks you build by hand
+core declares the Windows targets. `:test-metadata` is the step that `BazelTest` of the TeamCity DSL runs after the
+tests with `bazel run`, from both roots. `:bt-windows-x86_64` and `:bt-windows-arm64` are compile checks you build by hand
 (`manual`), and `:clippy-windows-x86_64` and `:clippy-windows-arm64` lint the `cfg(windows)` code from a Unix host.
 
 ## Selectors, flags and output

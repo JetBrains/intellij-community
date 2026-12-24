@@ -763,6 +763,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "test-metadata"
+version = "0.1.0"
+dependencies = [
+ "bt-junit",
+ "clap",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "toml_datetime"
 version = "1.1.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

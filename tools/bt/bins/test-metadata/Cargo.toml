@@ -1,0 +1,21 @@
+[package]
+name = "test-metadata"
+description = "`test-metadata`: the TeamCity metadata of the tests of a Bazel run, a log link and a code owner, from each `test.xml`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bt-junit.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+tempfile.workspace = true
