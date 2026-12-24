@@ -38,7 +38,7 @@ data class PyEnvTestSettings(
 @ApiStatus.Internal
 enum class PyTestEnvVars(private val getVarName: (PyTestEnvVars) -> String = { it.name }) {
   /**
-   * Set if launched using "PyEnvTests"
+   * Enables the classes with `@RequiresPyEnvConfiguration` on TeamCity.
    */
   PYCHARM_ENV,
 
