@@ -13,6 +13,8 @@ use pretty_assertions::assert_eq;
 
 use super::*;
 use crate::worker::hypervisor::is_unsupported;
+#[cfg(unix)]
+use crate::worker::testing::docker_with_settings;
 use crate::worker::testing::{Fixture, assert_built_then_published, assert_probe_unanswered, ctx, docker};
 
 fn strings(words: &[&str]) -> Vec<String> {
@@ -96,11 +98,11 @@ async fn a_silent_engine_and_a_missing_cli_are_docker_missing() {
 /// A Mac older than macOS 26 that names no engine keeps the host engine with the pinned CLI, and the load refuses
 /// nothing. Its first engine command, `docker version`, refuses `docker_missing` when no engine answers. The remedy
 /// names two ways out: a Docker engine in `DOCKER_BIN` or `DOCKER_HOST`, or a Mac of macOS 26 or newer on Apple
-/// silicon. It does not name the container-linux backend. A named engine is told to start.
+/// silicon. It does not name the container-linux backend.
 #[cfg(unix)]
 #[tokio::test]
 async fn an_older_mac_that_names_no_engine_is_told_the_two_ways_out() {
-    let macos_15 = avl_base::config::MacosHost {
+    let macos_15 = MacosHost {
         major: 15,
         apple_silicon: true,
     };
@@ -119,9 +121,63 @@ async fn an_older_mac_that_names_no_engine_is_told_the_two_ways_out() {
         refusal.message
     );
     assert!(!refusal.message.contains("container-linux"), "{}", refusal.message);
+}
 
-    let refusal = silent_engine_refusal(&Fixture::docker()).await;
-    assert!(refusal.message.ends_with("start the Docker engine"), "{}", refusal.message);
+/// A Mac that can run Apple `container` keeps the engine that `DOCKER_BIN` or `DOCKER_HOST` names. When that engine
+/// does not answer, or its CLI does not run, the refusal names each set variable and says to unset it. A host without
+/// Apple `container` is told to start the engine only.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_silent_named_engine_is_told_to_unset_the_variable_that_names_it() {
+    async fn message(backend: &Docker) -> String {
+        let refusal = backend.require_available(&ctx(), "").await.unwrap_err();
+        assert_eq!((refusal.code.as_ref(), refusal.exit), ("docker_missing", Exit::UNAVAILABLE));
+        refusal.message
+    }
+    let mac = |major| {
+        Some(MacosHost {
+            major,
+            apple_silicon: true,
+        })
+    };
+
+    let named_cli = Fixture::docker();
+    named_cli.fake.answer(Answer::VersionExit, "1");
+    for (macos, docker_host, remedy) in [
+        (
+            mac(26),
+            None,
+            "start the Docker engine, or unset DOCKER_BIN to run on Apple container",
+        ),
+        (
+            mac(26),
+            Some("unix:///nonexistent/docker.sock"),
+            "start the Docker engine, or unset DOCKER_BIN and DOCKER_HOST to run on Apple container",
+        ),
+        (mac(15), None, "start the Docker engine"),
+        (None, None, "start the Docker engine"),
+    ] {
+        let backend = docker_with_settings(&named_cli, |settings| {
+            settings.macos = macos;
+            settings.docker_host = docker_host.map(Into::into);
+        });
+        let message = message(&backend).await;
+        assert!(message.ends_with(&format!("; {remedy}")), "{message}");
+    }
+
+    let named_host = Fixture::docker_builder().pinned_docker().build();
+    let refusal = silent_engine_refusal(&named_host).await;
+    assert!(
+        refusal
+            .message
+            .ends_with("; start the Docker engine, or unset DOCKER_HOST to run on Apple container"),
+        "{}",
+        refusal.message
+    );
+
+    let missing_cli = Fixture::docker_builder().env("DOCKER_BIN", "/nonexistent/docker").build();
+    let message = message(&docker_with_settings(&missing_cli, |settings| settings.macos = mac(26))).await;
+    assert!(message.ends_with(", or unset DOCKER_BIN to run on Apple container"), "{message}");
 }
 
 // --- the plugin configuration of the pinned CLI -----------------------------------------------------------------

@@ -30,6 +30,7 @@ use crate::worker::docker::Docker;
 
 #[cfg(unix)]
 use {
+    crate::worker::pin::PinnedTools,
     crate::worker::run_marker::{RunMarker, write_marker_by_hand},
     crate::worker::tart::{MINIMUM_VERSION, PidReceipt},
     avl_base::Reporter,
@@ -57,6 +58,23 @@ pub(crate) fn ctx() -> Ctx {
 /// The Docker backend of a Docker pool.
 pub(crate) fn docker(fixture: &Fixture) -> &Docker {
     fixture.manager.machine().docker().expect("a Docker pool")
+}
+
+/// A Docker backend over the settings of `fixture` after `change` changes a host fact. The engine rule does not run
+/// again, so the backend keeps the engine of `fixture`.
+#[cfg(unix)]
+pub(crate) fn docker_with_settings(fixture: &Fixture, change: impl FnOnce(&mut Config)) -> Docker {
+    let mut settings = (*fixture.settings).clone();
+    change(&mut settings);
+    let settings = Arc::new(settings);
+    let runner = fixture.manager.runner().clone();
+    Docker::new(
+        Arc::clone(&settings),
+        runner.clone(),
+        quiet(),
+        Arc::new(LockManager::new(runner.clone())),
+        Arc::new(PinnedTools::new(settings, runner, None)),
+    )
 }
 
 /// Spawns `guest_line` and a `git rev-parse` in one phase of `ctx`, and asserts that `timeline`, the timeline of

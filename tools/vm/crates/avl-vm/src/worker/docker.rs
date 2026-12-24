@@ -50,7 +50,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use avl_base::config::{CONTAINER_LABEL, CONTAINER_MACOS_MAJOR, Secret, docker_buildx_label, docker_cli_label};
+use avl_base::config::{CONTAINER_LABEL, CONTAINER_MACOS_MAJOR, MacosHost, Secret, docker_buildx_label, docker_cli_label};
 use avl_base::fs::private_temporary;
 use avl_base::{Config, Exit, GuestArch, OrRefuse, Refusal, Reporter, SCHEMA_VERSION, Scope};
 use avl_host_sys::fs::real_path;
@@ -683,7 +683,10 @@ impl Docker {
                  DOCKER_BIN"
             );
         }
-        "install a Docker engine (OrbStack, Docker Desktop, or Docker Engine on Linux) or name its CLI in DOCKER_BIN".to_owned()
+        format!(
+            "install a Docker engine (OrbStack, Docker Desktop, or Docker Engine on Linux) or name its CLI in DOCKER_BIN{}",
+            self.unset_engine_remedy()
+        )
     }
 
     /// Whether the worker's container runs. A container that does not exist is not running, and is no error.
@@ -1611,7 +1614,22 @@ impl Docker {
         if self.settings.docker.is_none() && self.settings.docker_host.is_none() {
             return format!("this Mac runs no Apple container; {}", named_engine_remedy());
         }
-        "start the Docker engine".to_owned()
+        format!("start the Docker engine{}", self.unset_engine_remedy())
+    }
+
+    /// The second way out on a Mac that can run Apple `container`: unset each variable that names another engine. It is
+    /// empty on every other host.
+    fn unset_engine_remedy(&self) -> String {
+        if !self.settings.macos.is_some_and(MacosHost::runs_apple_container) {
+            return String::new();
+        }
+        let variables = match (self.settings.docker.is_some(), self.settings.docker_host.is_some()) {
+            (true, true) => "DOCKER_BIN and DOCKER_HOST",
+            (true, false) => "DOCKER_BIN",
+            (false, true) => "DOCKER_HOST",
+            (false, false) => return String::new(),
+        };
+        format!(", or unset {variables} to run on Apple container")
     }
 }
 

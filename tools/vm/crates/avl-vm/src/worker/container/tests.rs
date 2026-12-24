@@ -111,9 +111,8 @@ mod lifecycle {
     use pretty_assertions::assert_eq;
 
     use super::*;
-    use crate::worker::docker::{Docker, ImageSource};
-    use crate::worker::pin::PinnedTools;
-    use crate::worker::testing::{Fixture, ctx, docker, position, start_again, start_first};
+    use crate::worker::docker::ImageSource;
+    use crate::worker::testing::{Fixture, ctx, docker, docker_with_settings, position, start_again, start_first};
     use crate::worker::worker::{PoolCommand, PoolTarget};
 
     const START: &str = "system start --enable-kernel-install";
@@ -366,22 +365,6 @@ mod lifecycle {
         );
     }
 
-    /// A Docker backend over the settings of `fixture` after `pin` changes a host fact. The settings keep the Apple
-    /// `container` engine, which the engine rule never chooses on such a host.
-    fn pinned_docker(fixture: &Fixture, pin: impl FnOnce(&mut Config)) -> Docker {
-        let mut settings = (*fixture.settings).clone();
-        pin(&mut settings);
-        let settings = Arc::new(settings);
-        let runner = fixture.manager.runner().clone();
-        Docker::new(
-            Arc::clone(&settings),
-            runner.clone(),
-            avl_host_testkit::quiet(),
-            Arc::new(LockManager::new(runner.clone())),
-            Arc::new(PinnedTools::new(settings, runner, None)),
-        )
-    }
-
     /// The engine rule keeps the host engine on macOS 15, so only settings that pin the engine reach this gate. It
     /// refuses `container_macos_too_old` before any `container` command runs. A `CONTAINER_BIN` that names no CLI gets
     /// the same refusal, so a Mac without the tool gets it too. A host that is not Apple silicon is refused as well.
@@ -399,7 +382,7 @@ mod lifecycle {
                 builder = builder.env("CONTAINER_BIN", path);
             }
             let fixture = builder.build();
-            let backend = pinned_docker(&fixture, |settings| settings.macos = Some(macos_15));
+            let backend = docker_with_settings(&fixture, |settings| settings.macos = Some(macos_15));
             assert!(backend.apple().is_some(), "{container_bin:?}");
             let refusal = backend.require_available(&ctx(), "").await.unwrap_err();
             assert_eq!(
@@ -416,7 +399,7 @@ mod lifecycle {
             assert_eq!(fixture.fake.calls(), Vec::<String>::new(), "{container_bin:?}");
         }
         let fixture = Fixture::docker_container();
-        let refusal = pinned_docker(&fixture, |settings| settings.guest_arch = GuestArch::X86_64)
+        let refusal = docker_with_settings(&fixture, |settings| settings.guest_arch = GuestArch::X86_64)
             .require_available(&ctx(), "")
             .await
             .unwrap_err();
