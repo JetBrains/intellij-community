@@ -22,13 +22,13 @@ import java.util.ServiceLoader
 import kotlin.system.exitProcess
 
 /**
- * The runner of a `jps_test` with a test plan. The plan names the jars to scan and the shard of each test unit, so
- * a shard loads only its own units.
+ * The runner of a `jps_test` with a test plan. The plan names the shard of each test unit, so a shard loads only its
+ * own units.
  *
- * Without an explicit selector, the runner scans the jars of the plan, and the first class name filter lets through
- * only the units of the shard, also in a run without shards. After the discovery, it fails when a unit of the shard
- * cannot load: JUnit skips such a class without a sign. With `JB_TEST_FILTER`, `JB_TEST_UNIQUE_IDS` or `TESTBRIDGE_TEST_ONLY` of the form
+ * Without an explicit selector, the runner gives JUnit the units of the shard, and scans no jar. It fails when one of
+ * them cannot load. With `JB_TEST_FILTER`, `JB_TEST_UNIQUE_IDS` or `TESTBRIDGE_TEST_ONLY` of the form
  * `Class#method`, the runner resolves the selectors and keeps a test only in the shard of its top-level class.
+ * Only [PlanCheck] scans the jars of the plan.
  * With `JB_TEST_RERUN_FAILED=1`, the runner runs the failed tests once more, see [FailedTestRerun].
  */
 object TestPlanRunner {
@@ -74,22 +74,20 @@ object TestPlanRunner {
 
     val classLoader = Thread.currentThread().contextClassLoader
     val explicitSelectors = explicitSelectors(classLoader)
-    val classPath = BazelTestRun.classPathFiles(classLoader)
-    val runfilesPaths = RunfilesPaths.fromEnvironment()
     if (System.getenv(PlanCheck.CHECK_ENV) == "1" && explicitSelectors.isEmpty() && PlanCheck.runsIn(shard)) {
       val checkStart = System.nanoTime()
-      val roots = PlanSelection.roots(plan, classPath, runfilesPaths)
+      val roots = PlanSelection.roots(plan, BazelTestRun.classPathFiles(classLoader), RunfilesPaths.fromEnvironment())
       PlanCheck.check(plan, planPath, DiscoverySelectors.selectClasspathRoots(roots), classLoader)
       System.err.println("The plan check took ${(System.nanoTime() - checkStart) / 1_000_000} ms")
     }
-    val selection = PlanSelection.create(plan, shard, explicitSelectors, classPath, runfilesPaths, runFilters(),
+    // the selection loads the classes of the units, so the time of the discovery includes it
+    val discoveryStart = System.nanoTime()
+    val selection = PlanSelection.create(plan, shard, explicitSelectors, classLoader, runFilters(),
                                          testBridgeFilter = System.getenv(BazelTestRun.bazelEnvTestBridgeTestOnly))
     val xmlOutputFile = BazelTestRun.getXmlOutputFile()
     val launcher = LauncherFactory.create()
-    val discoveryStart = System.nanoTime()
     val testPlan = launcher.discover(selection.request)
     System.err.println("The discovery took ${(System.nanoTime() - discoveryStart) / 1_000_000} ms")
-    selection.checkUnitsLoad(classLoader)
     if (!testPlan.containsTests()) {
       val outcome = selection.outcomeWithoutTests()
       System.err.println(outcome.text)
@@ -185,76 +183,38 @@ class RunfilesPaths(private val runfilesDir: Path?, private val realToVirtual: (
 /** The discovery request of a run of a test plan, and the facts that decide the report of a run without tests. */
 class PlanSelection private constructor(
   @JvmField val request: LauncherDiscoveryRequest,
-  private val plan: TestPlanFile,
   private val shard: PlanShard,
-  private val nameFilters: List<ClassNameFilter>,
-  private val packageFilters: List<PackageNameFilter>,
+  /** The units of the whole plan that pass the name filters of the run. Empty in a run of explicit selectors. */
+  private val passingUnits: List<String>,
   private val gate: ShardGate?,
 ) {
-  /** The units of the whole plan that pass the name filters of the run, sorted. */
-  private fun passingUnits(): List<String> = plan.shardOfUnit.keys.sorted().filter { name ->
-    nameFilters.all { it.apply(name).included() } && packageFilters.all { it.apply(name.substringBeforeLast('.', "")).included() }
-  }
-
-  /** The units of this run that pass the name filters, so the scan loaded each of them. */
-  private fun unitsOfThisRun(): List<String> = passingUnits().filter { shard.runsUnit(it) }
-
   /** The report of a run whose discovery found no test. */
   fun outcomeWithoutTests(): NoTestOutcome {
     if (gate != null) {
       return if (gate.hasExcludedTests()) NoTestOutcome.SHARDING else NoTestOutcome.NO_TESTS
     }
-    val passing = passingUnits()
     return when {
-      passing.isEmpty() -> NoTestOutcome.NO_TESTS
-      passing.none { shard.runsUnit(it) } -> NoTestOutcome.SHARDING
+      passingUnits.isEmpty() -> NoTestOutcome.NO_TESTS
+      passingUnits.none { shard.runsUnit(it) } -> NoTestOutcome.SHARDING
       else -> NoTestOutcome.FILTERED
-    }
-  }
-
-  /**
-   * Fails when a unit of this run cannot load. JUnit catches the error of a class load in the scan and skips the class,
-   * so a test class with a missing dependency would not run, and the target would stay green. A run of explicit
-   * selectors has no scan, and JUnit reports the error of a selected class itself.
-   */
-  fun checkUnitsLoad(classLoader: ClassLoader) {
-    if (gate != null) {
-      return
-    }
-    val failures = unitsOfThisRun().mapNotNull { unit ->
-      try {
-        Class.forName(unit, false, classLoader)
-        null
-      }
-      catch (e: LinkageError) {
-        "$unit: $e"
-      }
-      catch (e: ClassNotFoundException) {
-        "$unit: $e"
-      }
-    }
-    check(failures.isEmpty()) {
-      "${failures.size} units of the test plan cannot load, so JUnit would skip their tests:\n" + failures.joinToString("\n")
     }
   }
 
   companion object {
     /**
-     * The selection of [shard] of [plan]. Without [explicitSelectors], the request scans the entries of [classPath] whose
-     * runfiles paths the plan lists. [testBridgeFilter] is the value of `TESTBRIDGE_TEST_ONLY`: without `#`, it filters
-     * the classes by the prefix of their names.
+     * The selection of [shard] of [plan]. Without [explicitSelectors], the request selects the units of the shard that
+     * pass the name filters, and this fails when [classLoader] cannot load one of them. [testBridgeFilter] is the value of
+     * `TESTBRIDGE_TEST_ONLY`: without `#`, it filters the classes by the prefix of their names.
      */
     @JvmStatic
     fun create(
       plan: TestPlanFile,
       shard: PlanShard,
       explicitSelectors: List<DiscoverySelector>,
-      classPath: List<Path>,
-      runfilesPaths: RunfilesPaths,
+      classLoader: ClassLoader,
       runFilters: List<Filter<*>>,
       testBridgeFilter: String?,
     ): PlanSelection {
-      val selectors = explicitSelectors.ifEmpty { DiscoverySelectors.selectClasspathRoots(roots(plan, classPath, runfilesPaths)) }
       val nameFilters = ArrayList<ClassNameFilter>()
       val methodSelectors = explicitSelectors.isNotEmpty() && explicitSelectors.all { it is MethodSelector || it is UniqueIdSelector }
       if (!testBridgeFilter.isNullOrBlank() && !methodSelectors) {
@@ -263,17 +223,58 @@ class PlanSelection private constructor(
         nameFilters.add(BazelTestRun.getClassNameFilter(testBridgeFilter))
       }
       runFilters.filterIsInstance<ClassNameFilter>().toCollection(nameFilters)
+
       val gate = if (explicitSelectors.isEmpty()) null else shard.gate()
+      val passingUnits = if (explicitSelectors.isEmpty()) {
+        passingUnits(plan, nameFilters, runFilters.filterIsInstance<PackageNameFilter>())
+      }
+      else {
+        emptyList()
+      }
+      val selectors = explicitSelectors.ifEmpty {
+        loadUnits(passingUnits.filter { shard.runsUnit(it) }, classLoader).map { DiscoverySelectors.selectClass(it) }
+      }
 
       val builder = BazelTestRun.discoveryRequest(selectors)
-      if (explicitSelectors.isEmpty()) {
-        builder.filters(shard.unitFilter())
-      }
       builder.filters(*nameFilters.toTypedArray<Filter<*>>())
       builder.filters(*runFilters.filter { it !is ClassNameFilter }.toTypedArray())
       gate?.let { builder.filters(it) }
-      val packageFilters = runFilters.filterIsInstance<PackageNameFilter>()
-      return PlanSelection(builder.build(), plan, shard, nameFilters, packageFilters, gate)
+      return PlanSelection(builder.build(), shard, passingUnits, gate)
+    }
+
+    /** The units of [plan] that pass [nameFilters] and [packageFilters], sorted, so the classes run in a stable order. */
+    private fun passingUnits(
+      plan: TestPlanFile,
+      nameFilters: List<ClassNameFilter>,
+      packageFilters: List<PackageNameFilter>,
+    ): List<String> {
+      return plan.shardOfUnit.keys.sorted().filter { name ->
+        nameFilters.all { it.apply(name).included() } && packageFilters.all { it.apply(name.substringBeforeLast('.', "")).included() }
+      }
+    }
+
+    /**
+     * The classes of [units], without their initialization. It fails with the name and the error of every unit that cannot
+     * load, because a test class with a missing dependency must not leave the target green.
+     */
+    private fun loadUnits(units: List<String>, classLoader: ClassLoader): List<Class<*>> {
+      val classes = ArrayList<Class<*>>(units.size)
+      val failures = ArrayList<String>()
+      for (unit in units) {
+        try {
+          classes.add(Class.forName(unit, false, classLoader))
+        }
+        catch (e: LinkageError) {
+          failures.add("$unit: $e")
+        }
+        catch (e: ClassNotFoundException) {
+          failures.add("$unit: $e")
+        }
+      }
+      check(failures.isEmpty()) {
+        "${failures.size} units of the test plan cannot load, so their tests cannot run:\n" + failures.joinToString("\n")
+      }
+      return classes
     }
 
     /**

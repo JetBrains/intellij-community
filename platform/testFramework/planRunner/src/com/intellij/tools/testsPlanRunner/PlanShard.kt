@@ -3,7 +3,6 @@ package com.intellij.tools.testsPlanRunner
 
 import org.junit.platform.engine.FilterResult
 import org.junit.platform.engine.TestDescriptor
-import org.junit.platform.engine.discovery.ClassNameFilter
 import org.junit.platform.engine.support.descriptor.ClassSource
 import org.junit.platform.launcher.PostDiscoveryFilter
 
@@ -27,9 +26,6 @@ class PlanShard(@JvmField val plan: TestPlanFile, @JvmField val index: Int?) {
    * plan lacks. A class that the plan lacks can come only from an explicit selector.
    */
   fun shardOf(className: String): Int = plan.shardOfUnit.get(className) ?: Math.floorMod(className.hashCode(), plan.shardCount)
-
-  /** The class name filter of the scan of the plan jars: only the units of this shard pass, so JUnit loads no other class. */
-  fun unitFilter(): ClassNameFilter = UnitFilter(this)
 
   /**
    * The post-discovery filter of a run with explicit selectors. It keeps a test only in the shard of its top-level
@@ -57,12 +53,6 @@ class PlanShard(@JvmField val plan: TestPlanFile, @JvmField val index: Int?) {
       return PlanShard(plan, index)
     }
   }
-}
-
-private class UnitFilter(private val shard: PlanShard) : ClassNameFilter {
-  private val excluded = FilterResult.excluded("a class of another shard or no unit of the test plan")
-
-  override fun apply(className: String): FilterResult = if (shard.runsUnit(className)) included else excluded
 }
 
 /** The gate of [PlanShard.gate]. */

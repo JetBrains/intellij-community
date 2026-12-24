@@ -124,7 +124,7 @@ def _test_plan_impl(ctx):
         args.add(ctx.file.class_weights, format = "--class-weights=%s")
         inputs.append(ctx.file.class_weights)
 
-    # `java_test` without `srcs` writes `<name>.jar` with a manifest only, and the runner scans it beside the other jars
+    # `java_test` without `srcs` writes `<name>.jar` with a manifest only, and the plan lists it beside the other jars
     test_jar = ctx.label.package + "/" + ctx.attr.test_jar
     if is_root(test_jar):
         args.add("_main/" + test_jar, format = "--empty-jar=%s")
@@ -218,15 +218,15 @@ def jps_test(name, jvm_flags = [], runtime_deps = [], args = [], data = [], tags
     Args:
       name: the name of the test.
       jvm_flags: more flags of the JVM.
-      runtime_deps: the libraries of the tests. The runner scans the jars of the package of the test.
+      runtime_deps: the libraries of the tests. The tests are in the jars of the package of the test.
       args: more arguments of the runner.
       data: more run-time data.
       tags: the tags of the test.
       sandbox: runs the test with an IDE home of its own in the temporary directory, without network.
       env: more environment variables of the test.
       junit_parallel: the number of threads in which the top-level classes run, 0 for a sequential run.
-      test_jar: the end of the path of the jar to scan, such as `<library>.jar`, for a test of a library of another
-        package. Without it, the runner scans the jars of the package of the test.
+      test_jar: the end of the path of the jar with the tests, such as `<library>.jar`, for a test of a library of another
+        package. Without it, the tests are in the jars of the package of the test.
       class_weights: the file of the share of each heavy test class, `<name>.class-weights.tsv` beside the BUILD file.
         Only the action of the test plan reads it, to divide the units over the shards, so it is no input of the test.
       minimal_test_framework: gives the test `MINIMAL_TEST_FRAMEWORK_DEPS` in place of `TEST_FRAMEWORK_DEPS`.
@@ -255,7 +255,7 @@ def jps_test(name, jvm_flags = [], runtime_deps = [], args = [], data = [], tags
 
         # a `select()` in `env` hides the key here, and the plan runner refuses the variable at run time
         if type(env) == "dict" and "JB_TEST_JAR" in env:
-            fail("{}: give the jar to `test_jar`, not to JB_TEST_JAR in env: the plan runner scans the jars of the test plan".format(name))
+            fail("{}: give the jar to `test_jar`, not to JB_TEST_JAR in env: the test plan names the jars of the plan runner".format(name))
     if test_jar and "$" in test_jar:
         fail("{}: test_jar must name the jar as it is, without a make variable: {}".format(name, test_jar))
     test_framework_deps = MINIMAL_TEST_FRAMEWORK_DEPS if minimal_test_framework else TEST_FRAMEWORK_DEPS

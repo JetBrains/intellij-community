@@ -14,7 +14,6 @@ import org.junit.platform.engine.DiscoverySelector
 import org.junit.platform.engine.Filter
 import org.junit.platform.engine.discovery.ClassNameFilter
 import org.junit.platform.engine.discovery.DiscoverySelectors.selectClass
-import org.junit.platform.engine.discovery.DiscoverySelectors.selectPackage
 import org.junit.platform.engine.discovery.DiscoverySelectors.selectUniqueId
 import org.junit.platform.engine.discovery.PackageNameFilter
 import org.junit.platform.engine.support.descriptor.MethodSource
@@ -40,7 +39,6 @@ class PlanSelectionTest {
     assertThat(shard.runsUnit(A)).isTrue()
     assertThat(shard.runsUnit(B)).isTrue()
     assertThat(shard.runsUnit("pkg.NoUnit")).isFalse()
-    assertThat(shard.unitFilter().apply("pkg.NoUnit").excluded()).isTrue()
   }
 
   @Test
@@ -50,8 +48,6 @@ class PlanSelectionTest {
     assertThat(shard.runsUnit(A)).isFalse()
     assertThat(shard.runsUnit(B)).isTrue()
     assertThat(shard.runsUnit("pkg.NoUnit")).isFalse()
-    assertThat(shard.unitFilter().apply(B).included()).isTrue()
-    assertThat(shard.unitFilter().apply(A).excluded()).isTrue()
   }
 
   @Test
@@ -103,18 +99,35 @@ class PlanSelectionTest {
   }
 
   @Test
-  fun `the scan runs each test once over the shards, a nested class with its unit, and no class that is no unit`() {
-    // Jupiter resolves a @Nested class through its outer class and applies no class name filter to it; SampleC has tests
-    // and is no unit, so no run takes it
+  fun `the units run each test once over the shards, and a nested class with its unit`() {
     val plan = plan(3, A to 1, B to 0, STATIC_NESTED to 2)
-    val all = scan(PlanShard.of(plan, null, null))
-    val shards = (0 until 3).map { scan(PlanShard.of(plan, "3", it.toString())) }
+    val all = discoverUnits(PlanShard.of(plan, null, null))
+    val shards = (0 until 3).map { discoverUnits(PlanShard.of(plan, "3", it.toString())) }
 
     assertThat(all).containsExactlyInAnyOrder("$A#a", "$A\$Inner#inner", "$B#b", "$B#values", "$STATIC_NESTED#nested")
     assertThat(shards.flatten()).containsExactlyInAnyOrderElementsOf(all)
     assertThat(shards[1]).containsExactlyInAnyOrder("$A#a", "$A\$Inner#inner")
     assertThat(shards[0]).containsExactlyInAnyOrder("$B#b", "$B#values")
     assertThat(shards[2]).containsExactly("$STATIC_NESTED#nested")
+  }
+
+  @Test
+  fun `a unit without tests gives no test and no failure`() {
+    // the plan keeps a class as a unit when its bytes alone do not show that it has no test
+    val empty = Empty::class.java.name
+
+    assertThat(discoverUnits(PlanShard.of(plan(1, B to 0, empty to 0), null, null))).containsExactlyInAnyOrder("$B#b", "$B#values")
+    assertThat(discoverUnits(PlanShard.of(plan(1, empty to 0), null, null))).isEmpty()
+  }
+
+  @Test
+  fun `the name and package filters of the run select the units`() {
+    val shard = PlanShard.of(plan(1, A to 0, B to 0, STATIC_NESTED to 0), null, null)
+
+    assertThat(discoverUnits(shard, ClassNameFilter.includeClassNamePatterns(".*SampleB"))).containsExactlyInAnyOrder("$B#b", "$B#values")
+    assertThat(discoverUnits(shard, testBridgeFilter = A)).containsExactlyInAnyOrder("$A#a", "$A\$Inner#inner")
+    assertThat(discoverUnits(shard, PackageNameFilter.includePackageNames("com.intellij.tools"))).hasSize(5)
+    assertThat(discoverUnits(shard, PackageNameFilter.excludePackageNames("com.intellij.tools"))).isEmpty()
   }
 
   @Test
@@ -197,13 +210,15 @@ class PlanSelectionTest {
 
   @Test
   fun `a unit that cannot load fails the run`() {
-    val plan = plan(1, A to 0, "com.example.Missing" to 0)
-    val selection = scanSelection(plan, PlanShard.of(plan, null, null))
+    val plan = plan(2, A to 0, "com.example.Missing1" to 0, "com.example.Missing2" to 0, B to 1)
 
-    assertThatThrownBy { selection.checkUnitsLoad(javaClass.classLoader) }
+    assertThatThrownBy { discoverUnits(PlanShard.of(plan, "2", "0")) }
       .isInstanceOf(IllegalStateException::class.java)
-      .hasMessageStartingWith("1 units of the test plan cannot load, so JUnit would skip their tests:\ncom.example.Missing: ")
-    scanSelection(plan(1, A to 0), PlanShard.of(plan, null, null)).checkUnitsLoad(javaClass.classLoader)
+      .hasMessageStartingWith("2 units of the test plan cannot load, so their tests cannot run:\ncom.example.Missing1: ")
+      .hasMessageContaining("\ncom.example.Missing2: ")
+    // a run loads neither a unit of another shard nor a unit that a filter excludes
+    assertThat(discoverUnits(PlanShard.of(plan, "2", "1"))).containsExactlyInAnyOrder("$B#b", "$B#values")
+    assertThat(discoverUnits(PlanShard.of(plan, "2", "0"), testBridgeFilter = A)).containsExactlyInAnyOrder("$A#a", "$A\$Inner#inner")
   }
 
   @Test
@@ -282,34 +297,26 @@ class PlanSelectionTest {
 
   private fun plan(shards: Int, vararg units: Pair<String, Int>) = TestPlanFile(shards, setOf(JAR), units.toMap())
 
-  private fun scanSelection(plan: TestPlanFile, shard: PlanShard): PlanSelection {
-    return PlanSelection.create(plan, shard, emptyList(), listOf(Path.of("/r/$JAR")), RunfilesPaths(Path.of("/r")) { emptyMap() },
-                                emptyList(), null)
-  }
-
   private fun outcome(
     plan: TestPlanFile,
     shard: PlanShard,
     vararg filters: Filter<*>,
     testBridgeFilter: String? = null,
   ): NoTestOutcome {
-    val runfiles = RunfilesPaths(Path.of("/r")) { emptyMap() }
-    val classPath = listOf(Path.of("/r/$JAR"))
-    val selection = PlanSelection.create(plan, shard, emptyList(), classPath, runfiles, filters.toList(), testBridgeFilter)
-    return selection.outcomeWithoutTests()
+    return PlanSelection.create(plan, shard, emptyList(), javaClass.classLoader, filters.toList(), testBridgeFilter).outcomeWithoutTests()
   }
 
   private fun explicit(plan: TestPlanFile, shard: PlanShard, selectors: List<DiscoverySelector>): PlanSelection {
-    return PlanSelection.create(plan, shard, selectors, emptyList(), RunfilesPaths(null) { emptyMap() }, emptyList(), null)
+    return PlanSelection.create(plan, shard, selectors, javaClass.classLoader, emptyList(), null)
   }
 
   private fun discoverExplicit(shard: PlanShard, selectors: List<DiscoverySelector>): List<String> {
     return discover(explicit(shard.plan, shard, selectors).request)
   }
 
-  /** The tests of a scan of this package with the unit filter of [shard], as the scan of the plan jars has it. */
-  private fun scan(shard: PlanShard): List<String> {
-    return discover(BazelTestRun.discoveryRequest(listOf(selectPackage(javaClass.packageName))).filters(shard.unitFilter()).build())
+  /** The tests of the units of [shard], as a run without explicit selectors discovers them. */
+  private fun discoverUnits(shard: PlanShard, vararg filters: Filter<*>, testBridgeFilter: String? = null): List<String> {
+    return discover(PlanSelection.create(shard.plan, shard, emptyList(), javaClass.classLoader, filters.toList(), testBridgeFilter).request)
   }
 
   private fun discover(request: LauncherDiscoveryRequest): List<String> {
