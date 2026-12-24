@@ -26,6 +26,8 @@ import com.intellij.refactoring.listeners.RefactoringElementListener;
 import com.jetbrains.python.PyBundle;
 import com.jetbrains.python.run.configuration.PythonConfigurationFragmentedEditor;
 import com.jetbrains.python.run.features.PyInlineScriptTargetKt;
+import com.jetbrains.python.run.pytest.PyLightPytestState;
+import com.jetbrains.python.run.pytest.PyLightPytestStateKt;
 import org.jdom.Element;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -89,7 +91,7 @@ public class PythonRunConfiguration extends AbstractPythonRunConfiguration<Pytho
 
   @Override
   public RunProfileState getState(final @NotNull Executor executor, final @NotNull ExecutionEnvironment env) throws ExecutionException {
-    return new PythonScriptCommandLineState(this, env);
+    return PyLightPytestStateKt.isLightPytestRun(this) ? new PyLightPytestState(this, env) : new PythonScriptCommandLineState(this, env);
   }
 
   @Override

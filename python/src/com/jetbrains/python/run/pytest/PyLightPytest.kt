@@ -28,7 +28,7 @@ import com.jetbrains.python.run.PythonRunConfigurationProducer
 import org.jetbrains.annotations.ApiStatus
 import kotlin.io.path.pathString
 
-private const val PYTEST_MODULE = "pytest"
+internal const val PYTEST_MODULE = "pytest"
 
 /** The id of the configuration type of the Python tests, which needs the Python PSI and the project index. */
 private const val PYTHON_TESTS_TYPE_ID = "tests"
@@ -54,7 +54,8 @@ internal class PyLightPytestLineMarkerContributor : RunLineMarkerContributor(), 
 }
 
 /**
- * Runs a pytest file, class or function as `python -m pytest <node id>` with an ordinary Python run configuration.
+ * Makes an ordinary Python run configuration of the module `pytest` for a pytest file, class or function.
+ * [PyLightPytestState] shows the results of this configuration as a tree.
  * It works in JetBrains Focus only, see [PyLightPytestLineMarkerContributor].
  */
 internal class PyLightPytestConfigurationProducer : LazyRunConfigurationProducer<PythonRunConfiguration>(), DumbAware {
@@ -162,5 +163,5 @@ private fun isTestClassByName(clazz: PyAstClass): Boolean {
   return owner is PyAstFile || owner is PyAstClass && isTestClassByName(owner)
 }
 
-private fun hasPythonTestConfigurations(): Boolean =
+internal fun hasPythonTestConfigurations(): Boolean =
   ConfigurationType.CONFIGURATION_TYPE_EP.findFirstSafe { it.id == PYTHON_TESTS_TYPE_ID } != null
