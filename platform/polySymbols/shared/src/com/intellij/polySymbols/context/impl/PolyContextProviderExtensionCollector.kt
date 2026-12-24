@@ -83,6 +83,14 @@ internal class PolyContextProviderEntry(val registeredName: PolyContextName?, va
     return CachedValueProvider.Result(result.value?.let { mapOf(registeredName to it) } ?: emptyMap(), *result.dependencyItems)
   }
 
-  fun isForbidden(file: VirtualFile, project: Project): Boolean =
-    provider.isForbidden(file, project)
+  /**
+   * Gives the names that [file] must not get. A provider with a [registeredName] forbids only this name,
+   * and only for a [file] in the local file system.
+   */
+  fun getForbiddenNames(file: VirtualFile, isLocalFile: Boolean, project: Project): Set<PolyContextName> =
+    when {
+      registeredName == null -> provider.getForbiddenNames(file, project)
+      isLocalFile && provider.isForbidden(file, project) -> setOf(registeredName)
+      else -> emptySet()
+    }
 }

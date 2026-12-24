@@ -51,7 +51,7 @@ called very often — **cache them** (`CachedValuesManager`).
 | `getContextName(PsiFile)` | a parsed file | first, before `.jb-context` |
 | `getContextName(Project, VirtualFile)` | a file before parsing | second, before `.jb-context` |
 | `getContextNames(Project, VirtualFile)` | a directory: a proximity for each name, the lowest wins | after `.jb-context` and the file-name rules |
-| `isForbidden(VirtualFile, Project)` | forbids each name that the directory gives for the file | |
+| `getForbiddenNames(VirtualFile, Project)` | the names that the directory and the file-name rules must not give to the file | |
 | `getPossibleContextNames()` | none: each name that the provider can give | |
 
 ```kotlin
@@ -59,10 +59,13 @@ PolyContext.get("stimulus-context", psiElement) == "true"
 ```
 
 The `name` attribute of the registration and the `isEnabled` methods are deprecated (IJPL-265358).
-A registration with a name gives only that name, and its `isForbidden` forbids only that name.
-Without a name, `getContextName(Project, VirtualFile)` and `isForbidden` also get a file outside the
-local file system, such as a file in memory or in a JAR file. Such a file gets the names of the
-project base directory. If a name of a directory must not apply to such a file, forbid it in `isForbidden`.
+A registration with a name gives only that name, and its deprecated `isForbidden` forbids only that name.
+Without a name, the platform calls `getForbiddenNames` and not `isForbidden`. A forbidden name does not
+apply, and the next closest name applies. Forbid only the names of your provider, so the names of other
+plugins stay. Without a name, `getContextName(Project, VirtualFile)` and `getForbiddenNames` also get a
+file outside the local file system, such as a file in memory or in a JAR file. Such a file gets the names
+of the project base directory. If a name of a directory must not apply to such a file, forbid it in
+`getForbiddenNames`.
 
 Use a provider for a name with a proximity that code calculates, or to forbid a name for a file. If a
 check of one file gives the name, use a `psiFile { }` or `virtualFile { }` condition of a context rule.

@@ -544,6 +544,7 @@
 - getContextName(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):java.lang.String
 - getContextName(com.intellij.psi.PsiFile):java.lang.String
 - getContextNames(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):com.intellij.psi.util.CachedValueProvider$Result
+- getForbiddenNames(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.project.Project):java.util.Set
 - getPossibleContextNames():java.util.Set
 - isEnabled(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):com.intellij.psi.util.CachedValueProvider$Result
 - isEnabled(com.intellij.openapi.vfs.VirtualFile,com.intellij.openapi.project.Project):Z

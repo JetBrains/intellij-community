@@ -197,12 +197,41 @@ class PolyContextProviderTest(testInfo: TestInfo) {
   }
 
   @Test
-  fun `a provider without a name forbids each name of the directory`() = timeoutRunBlocking {
+  fun `a provider without a name forbids the names of the directory`() = timeoutRunBlocking {
     registerProvider(directoryProvider("a" to 0, "b" to 1))
+    registerProvider(object : PolyContextProvider {
+      override fun getForbiddenNames(contextFile: VirtualFile, project: Project): Set<String> = setOf("a", "b")
+    })
+    assertNull(getContext())
+  }
+
+  @Test
+  fun `the next closest name applies when a provider forbids the closest name`() = timeoutRunBlocking {
+    registerProvider(directoryProvider("a" to 0, "b" to 1, "c" to 2))
+    registerProvider(object : PolyContextProvider {
+      override fun getForbiddenNames(contextFile: VirtualFile, project: Project): Set<String> = setOf("a")
+    })
+    assertEquals("b", getContext())
+  }
+
+  @Test
+  fun `a provider without a name does not forbid the name of a file provider`() = timeoutRunBlocking {
+    registerProvider(fileProvider("file"))
+    registerProvider(directoryProvider("directory" to 0))
+    registerProvider(object : PolyContextProvider {
+      override fun getForbiddenNames(contextFile: VirtualFile, project: Project): Set<String> = setOf("file", "directory")
+    })
+    assertEquals("file", getContext())
+  }
+
+  @Suppress("DEPRECATION")
+  @Test
+  fun `the platform does not call isForbidden of a provider without a name`() = timeoutRunBlocking {
+    registerProvider(directoryProvider("directory" to 0))
     registerProvider(object : PolyContextProvider {
       override fun isForbidden(contextFile: VirtualFile, project: Project): Boolean = true
     })
-    assertNull(getContext())
+    assertEquals("directory", getContext())
   }
 
   @Test
@@ -215,7 +244,8 @@ class PolyContextProviderTest(testInfo: TestInfo) {
   fun `a provider without a name can forbid the names of the directory for a file in memory`() = timeoutRunBlocking {
     registerProvider(directoryProvider("directory" to 0))
     registerProvider(object : PolyContextProvider {
-      override fun isForbidden(contextFile: VirtualFile, project: Project): Boolean = !contextFile.isInLocalFileSystem
+      override fun getForbiddenNames(contextFile: VirtualFile, project: Project): Set<String> =
+        if (contextFile.isInLocalFileSystem) emptySet() else setOf("directory")
     })
     assertNull(getContext(LightVirtualFile("file.txt", "text")))
     assertEquals("directory", getContext())

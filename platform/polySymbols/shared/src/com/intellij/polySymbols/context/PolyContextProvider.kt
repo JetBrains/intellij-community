@@ -13,7 +13,7 @@ import com.intellij.psi.util.CachedValueProvider
  * with the `kind` attribute only. Then one provider can give each name of the kind.
  *
  * A registration with the deprecated `name` attribute gives only that name, and the deprecated `isEnabled` methods say
- * if the name applies.
+ * if the name applies. The deprecated [isForbidden] forbids that name.
  */
 interface PolyContextProvider {
 
@@ -64,22 +64,32 @@ interface PolyContextProvider {
     CachedValueProvider.Result(emptyMap(), ModificationTracker.NEVER_CHANGED)
 
   /**
-   * You can forbid context on a particular file to allow for cooperation between different
-   * plugins. This method is used before creating a PsiFile, so it should not try to use PsiManager to find a PsiFile.
+   * Gives the names of the kind that must not apply to a particular file. So plugins can cooperate.
+   * This method is used before creating a PsiFile, so it should not try to use PsiManager to find a PsiFile.
    * The result is not cached and therefore the logic should not perform time-consuming tasks, or should cache results
    * on its own.
    *
    * It is important that result is stable as any change will result in full reload of code insight
    * and clear of all caches.
    *
-   * The method forbids each name of the registered kind that the directory of the file gives.
-   * The names of the file providers and of a `.jb-context` file stay.
-   * With the deprecated `name` attribute, the method forbids only that name, also when a context rule gives it for the file.
+   * A forbidden name does not apply to the file from its directory or from a file name rule.
+   * Then the closest name that is not forbidden applies.
+   * The names of the file providers, of the file conditions and of a `.jb-context` file stay.
+   * Usually a provider forbids only the names that it can give, so the names of other plugins stay.
    *
-   * Without the deprecated `name` attribute, the [contextFile] can be outside the local file system, for example in memory
-   * or in a JAR file. Such a file gets the names of the project base directory. With the `name` attribute, the method gets
-   * only a file in the local file system.
+   * The [contextFile] can be outside the local file system, for example in memory or in a JAR file.
+   * Such a file gets the names of the project base directory.
+   *
+   * A provider with the deprecated `name` attribute uses [isForbidden] in place of this method.
    */
+  fun getForbiddenNames(contextFile: VirtualFile, project: Project): Set<PolyContextName> = emptySet()
+
+  /**
+   * Forbids the registered context name on a particular file in the local file system.
+   * The platform calls this method only for a provider with the deprecated `name` attribute.
+   * A forbidden name does not apply to the file from its directory or from a file name rule.
+   */
+  @Deprecated("Register the provider without a name and override getForbiddenNames(VirtualFile, Project)")
   fun isForbidden(contextFile: VirtualFile, project: Project): Boolean = false
 
   /**

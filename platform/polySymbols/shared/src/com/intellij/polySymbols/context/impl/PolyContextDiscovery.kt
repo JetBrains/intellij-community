@@ -335,9 +335,12 @@ private fun findContextInDirOrFileCached(kind: PolyContextKind, locationInfo: Lo
     ?.let { return if (it == PolyContext.VALUE_NONE) null else it }
 
   val polySymbolsContextKindDisableRules = rulesConfigInDir.rules[kind]?.disable
+  val forbiddenNames by lazy(LazyThreadSafetyMode.NONE) {
+    anyFile?.let { findForbiddenNames(kind, it, it == file, project) } ?: emptySet()
+  }
   anyFile
     ?.let { rulesConfigInDir.findByFileName(kind, it) }
-    ?.takeIf { !isForbidden(kind, it, anyFile, anyFile == file, project, polySymbolsContextKindDisableRules?.get(it)) }
+    ?.takeIf { !isForbidden(it, anyFile, forbiddenNames, polySymbolsContextKindDisableRules?.get(it)) }
     ?.let { return it }
 
   val dir = locationInfo.dir ?: return null
@@ -354,11 +357,10 @@ private fun findContextInDirOrFileCached(kind: PolyContextKind, locationInfo: Lo
     }
     .filter {
       anyFile == null
-      || !isForbidden(kind, it.first, anyFile, anyFile == file, project, polySymbolsContextKindDisableRules?.get(it.first))
+      || !isForbidden(it.first, anyFile, forbiddenNames, polySymbolsContextKindDisableRules?.get(it.first))
     }
     .minByOrNull { it.second!! }
     ?.first
-    ?.takeIf { anyFile == null || !isAnyForbidden(kind, anyFile, project) }
 }
 
 private fun calcProximityPerContextFromRules(
@@ -569,21 +571,22 @@ private class ContextFileConfigInDir(
 }
 
 /**
- * A provider with a deprecated name gets only a [file] in the local file system, as before. A disablement rule gets each [file].
+ * A disablement rule gets each [file].
  */
 private fun isForbidden(
-  kind: PolyContextKind,
   name: PolyContextName,
   file: VirtualFile,
-  isLocalFile: Boolean,
-  project: Project,
+  forbiddenNames: Set<PolyContextName>,
   disableWhen: List<PolyContextKindRules.DisablementRules>?,
 ): Boolean =
-  isLocalFile && POLY_SYMBOLS_CONTEXT_EP.entriesOf(kind).any { it.registeredName == name && it.isForbidden(file, project) }
+  name in forbiddenNames
   || disableWhen?.any { matchFileName(file.name, it.fileNamePatterns) || matchFileExt(file.name, it.fileExtensions) } == true
 
-private fun isAnyForbidden(kind: PolyContextKind, context: VirtualFile, project: Project): Boolean =
-  POLY_SYMBOLS_CONTEXT_EP.entriesOf(kind).any { it.registeredName == null && it.isForbidden(context, project) }
+/**
+ * A provider with a deprecated name gets only a [file] in the local file system, as before.
+ */
+private fun findForbiddenNames(kind: PolyContextKind, file: VirtualFile, isLocalFile: Boolean, project: Project): Set<PolyContextName> =
+  POLY_SYMBOLS_CONTEXT_EP.entriesOf(kind).flatMapTo(HashSet()) { it.getForbiddenNames(file, isLocalFile, project) }
 
 private fun findEnabledFromProviders(kind: PolyContextKind, psiFile: PsiFile): PolyContextName? =
   POLY_SYMBOLS_CONTEXT_EP.entriesOf(kind).firstNotNullOfOrNull { it.getContextName(psiFile) }
