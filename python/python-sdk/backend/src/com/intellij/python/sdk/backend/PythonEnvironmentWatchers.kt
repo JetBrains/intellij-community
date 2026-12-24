@@ -6,6 +6,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.AsyncFileListener
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VFileProperty
@@ -14,6 +15,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.events.VFileContentChangeEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
+import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
 import org.jetbrains.annotations.ApiStatus
@@ -27,8 +29,9 @@ import java.util.concurrent.CopyOnWriteArrayList
  * The watchers of the paths of the Python environments of the application, see [PythonEnvironmentKey]: one file
  * listener for each environment, for every project that watches it. A change of the children of a directory of the
  * `sys.path` of an environment, such as a package that is installed there, runs the runnable of each project that
- * watches it, such as a request for an update of its interpreter. The updates of one environment merge into one, see
- * [PythonEnvironments].
+ * watches it, such as a request for an update of its interpreter. A directory of the environment that a tool deletes or
+ * creates again does the same, so the interpreter shows the version of the new environment. The updates of one
+ * environment merge into one, see [PythonEnvironments].
  *
  * The paths are the `sys.path` of the last update of the environment, see [PythonEnvironments.factsIfReady]. An
  * environment that no update read yet has no paths, and its first update gives them.
@@ -68,9 +71,10 @@ class PythonEnvironmentWatchers {
     val listener = Disposer.newDisposable("The paths of the Python environment $key")
     VirtualFileManager.getInstance().addAsyncFileListener(object : AsyncFileListener {
       override fun prepareChange(events: List<VFileEvent>): AsyncFileListener.ChangeApplier? {
-        val roots = rootsOf(key)
-        if (roots.isEmpty()) return null
-        if (events.any { it.changesChildrenOf(roots) }) {
+        val sysPath = sysPathOf(key)
+        if (sysPath.isEmpty()) return null
+        val roots = rootsOf(sysPath)
+        if (events.any { it.changesChildrenOf(roots) || it.replacesParentOf(sysPath) }) {
           environments[key]?.watches?.forEach { ApplicationManager.getApplication().executeOnPooledThread(it) }
         }
         else {
@@ -85,9 +89,13 @@ class PythonEnvironmentWatchers {
     return listener
   }
 
-  /** The directories of the `sys.path` of [key], as the last update read it. */
-  private fun rootsOf(key: PythonEnvironmentKey): Set<VirtualFile> =
-    PythonEnvironments.getInstance().factsIfReady(key)?.sysPath.orEmpty().mapNotNullTo(HashSet()) { path ->
+  /** The `sys.path` of [key] with `/` separators, as the last update read it. Its directories can be gone. */
+  private fun sysPathOf(key: PythonEnvironmentKey): List<String> =
+    PythonEnvironments.getInstance().factsIfReady(key)?.sysPath.orEmpty().map(FileUtil::toSystemIndependentName)
+
+  /** The directories of [sysPath] that are there. */
+  private fun rootsOf(sysPath: List<String>): Set<VirtualFile> =
+    sysPath.mapNotNullTo(HashSet()) { path ->
       try {
         LocalFileSystem.getInstance().findFileByNioFile(Path.of(path))
       }
@@ -110,6 +118,22 @@ class PythonEnvironmentWatchers {
 private fun VFileEvent.changesChildrenOf(roots: Set<VirtualFile>): Boolean {
   val parent = parentOfChangedChild() ?: return false
   return parent in roots
+}
+
+/**
+ * Whether this event creates or deletes a directory that holds one of [sysPath], or the path itself. A tool that builds
+ * the environment again on another Python makes such events: the new environment has other library directories, so no
+ * event comes for the children of the old ones.
+ *
+ * A checkout can make very many events, so the event of a file ends before its path is computed.
+ */
+private fun VFileEvent.replacesParentOf(sysPath: List<String>): Boolean {
+  val isDirectory = when (this) {
+    is VFileCreateEvent -> isDirectory
+    is VFileDeleteEvent -> file.isDirectory
+    else -> false
+  }
+  return isDirectory && sysPath.any { FileUtil.startsWith(it, path) }
 }
 
 /**

@@ -95,6 +95,30 @@ internal class PythonEnvironmentWatchersTest {
     assertThat(root.findChild("requests")).isNotNull()
   }
 
+  @Test
+  fun `an environment that a tool builds again on another Python reaches the watch`(@TempDir dir: Path): Unit = timeoutRunBlocking {
+    val env = dir.resolve(".venv")
+    val sitePackages = env.resolve("lib").resolve("python3.14").resolve("site-packages").createDirectories()
+    val interpreter = PythonMockSdk.create().buildInterpreterForTests(projectFixture.get()).getOrThrow()
+    withSysPath(sitePackages)
+    PythonEnvironments.getInstance().update(interpreter).getOrThrow()
+    val key = checkNotNull(PythonEnvironmentKey.of(interpreter))
+    loaded(sitePackages)
+    val parent = loaded(dir)
+
+    withContext(Dispatchers.IO) { env.toFile().deleteRecursively() }
+    VfsUtil.markDirtyAndRefresh(false, true, true, parent)
+
+    val changed = CompletableDeferred<Unit>()
+    PythonEnvironmentWatchers.getInstance().watch(key, disposable) { changed.complete(Unit) }
+    withContext(Dispatchers.IO) { env.resolve("lib").resolve("python3.12").resolve("site-packages").createDirectories() }
+    VfsUtil.markDirtyAndRefresh(false, true, true, parent)
+
+    assertThat(withTimeoutOrNull(5.seconds) { changed.await() })
+      .describedAs("the new environment has no directory of the old sys.path, and it must reach the watch")
+      .isNotNull()
+  }
+
   /** Lets only a step that gives the environment the `sys.path` [root], so no real probe runs for the mock SDK. */
   private fun withSysPath(root: Path) {
     val step = object : PythonEnvironmentStep {
