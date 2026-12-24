@@ -3,6 +3,7 @@
 package org.jetbrains.kotlin.idea.k2.refactoring.introduceParameter
 
 import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.PsiArrayInitializerExpression
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiExpression
@@ -23,8 +24,10 @@ import com.intellij.refactoring.changeSignature.ParameterInfoImpl
 import com.intellij.refactoring.introduceParameter.IntroduceParameterData
 import com.intellij.refactoring.introduceParameter.IntroduceParameterMethodUsagesProcessor
 import com.intellij.refactoring.util.CanonicalTypes
+import com.intellij.refactoring.util.RefactoringUIUtil
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.containers.MultiMap
+import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.javaInterop.asKaType
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisFromWriteAction
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
@@ -32,6 +35,14 @@ import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisFromWriteActio
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
 import org.jetbrains.kotlin.analysis.api.session.analyze
+import org.jetbrains.kotlin.analysis.api.symbols.KaClassLikeSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.symbol
+import org.jetbrains.kotlin.analysis.api.types.KaClassType
+import org.jetbrains.kotlin.analysis.api.types.KaType
+import org.jetbrains.kotlin.analysis.api.types.lowerBoundIfFlexible
+import org.jetbrains.kotlin.analysis.api.visibility.isPublicApi
+import org.jetbrains.kotlin.asJava.unwrapped
+import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.KotlinChangeInfo
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.KotlinChangeInfoBase
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.KotlinChangeSignatureUsageProcessor
@@ -76,6 +87,8 @@ class KotlinIntroduceParameterMethodUsageProcessor : IntroduceParameterMethodUsa
      * - a Kotlin function of the usages, or a Kotlin overrider of it, whose body uses a parameter that the refactoring removes. For example,
      *   `override fun foo(a: Int, b: Int, c: Int) = a + b + c` of the Java method `foo` whose parameters `a` and `b` become the new parameter
      *   `new A(a + b)`.
+     * - a Kotlin function that gets a parameter of a type less visible than itself. For example, the public `fun foo(a: Int)` of a Kotlin base
+     *   class cannot get the parameter `a1: A` of a package-private Java class `A`.
      */
     @OptIn(KaAllowAnalysisOnEdt::class) // the legacy processor asks in preprocessUsages, on the EDT
     override fun findConflicts(data: IntroduceParameterData, usages: Array<UsageInfo>, conflicts: MultiMap<PsiElement, String>) {
@@ -87,6 +100,7 @@ class KotlinIntroduceParameterMethodUsageProcessor : IntroduceParameterMethodUsa
                 }
             }
             findFunctionsUsingRemovedParameter(data, usages).forEach { conflicts.putValue(it, message) }
+            collectExposedTypeConflicts(data, usages, conflicts)
         }
     }
 
@@ -149,6 +163,29 @@ class KotlinIntroduceParameterMethodUsageProcessor : IntroduceParameterMethodUsa
                 parameter != null && ReferencesSearch.search(parameter, LocalSearchScope(function)).findFirst() != null
             }
         }
+    }
+
+    private fun collectExposedTypeConflicts(data: IntroduceParameterData, usages: Array<out UsageInfo>, conflicts: MultiMap<PsiElement, String>) {
+        val changedFunctions = (usages.map { it.element } + data.methodToSearchFor).mapNotNull { it?.unwrapped as? KtFunction }.distinct()
+        for (function in changedFunctions) {
+            analyze(function) {
+                if (!function.symbol.isPublicApi) return@analyze
+                val exposedClass = data.forcedType.asKaType(function)?.let { findNonPublicClass(it)?.psi } ?: return@analyze
+                val message = KotlinBundle.message(
+                    "text.0.will.expose.less.visible.1",
+                    RefactoringUIUtil.getDescription(function, true),
+                    RefactoringUIUtil.getDescription(exposedClass, true),
+                )
+                conflicts.putValue(function, StringUtil.capitalize(message))
+            }
+        }
+    }
+
+    context(_: KaSession)
+    private fun findNonPublicClass(type: KaType): KaClassLikeSymbol? {
+        val classType = type.lowerBoundIfFlexible() as? KaClassType ?: return null
+        return classType.symbol.takeUnless { it.isPublicApi }
+            ?: classType.typeArguments.firstNotNullOfOrNull { argument -> argument.type?.let { findNonPublicClass(it) } }
     }
 
     @OptIn(KaAllowAnalysisFromWriteAction::class, KaAllowAnalysisOnEdt::class) // called under potemkin progress

@@ -1069,6 +1069,18 @@ abstract class K2IntroduceParameterTestGenerated {
         }
 
         @Test
+        @TestMetadata("javaMethodOverridingKotlinFunctionExposedType.java")
+        fun testJavaMethodOverridingKotlinFunctionExposedType() {
+            runTest("testData/introduceJavaParameter/javaMethodOverridingKotlinFunctionExposedType.java", ::doIntroduceJavaParameterTest)
+        }
+
+        @Test
+        @TestMetadata("javaMethodOverridingKotlinFunctionExposedTypeArgument.java")
+        fun testJavaMethodOverridingKotlinFunctionExposedTypeArgument() {
+            runTest("testData/introduceJavaParameter/javaMethodOverridingKotlinFunctionExposedTypeArgument.java", ::doIntroduceJavaParameterTest)
+        }
+
+        @Test
         @TestMetadata("javaMethodOverridingKotlinFunctionWithUsages.java")
         fun testJavaMethodOverridingKotlinFunctionWithUsages() {
             runTest("testData/introduceJavaParameter/javaMethodOverridingKotlinFunctionWithUsages.java", ::doIntroduceJavaParameterTest)

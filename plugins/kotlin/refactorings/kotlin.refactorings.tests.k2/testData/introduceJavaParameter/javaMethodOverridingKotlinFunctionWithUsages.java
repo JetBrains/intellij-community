@@ -1,5 +1,5 @@
 // APPLY_TO_SUPER
-class A {
+public class A {
     int x;
 
     A(int x) {
