@@ -16,7 +16,13 @@
 package com.intellij.diagnostic.hprof
 
 import com.intellij.diagnostic.hprof.analysis.AnalysisConfig
+import com.intellij.diagnostic.hprof.analysis.AnalysisContext
+import com.intellij.diagnostic.hprof.analysis.AnalyzeClassloaderReferencesGraph
+import com.intellij.diagnostic.hprof.analysis.AnalyzeGraph
+import com.intellij.diagnostic.hprof.util.ListProvider
+import com.intellij.ide.plugins.cl.PluginClassLoader
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.util.Disposer
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -84,6 +90,32 @@ class HeapAnalysisTest {
       runHProfScenario(scenario, "testPathsThroughPhantomReference.txt",
                        listOf("TestTarget", "TestPhantomOnly"))
     }
+  }
+
+  @Test
+  fun testClassLoaderWithoutPathDoesNotHideTheNextOne() {
+    class TestPluginId(val idString: String)
+    class TestClassLoader(val pluginId: TestPluginId)
+    class TestLoaderHolder(val loader: Any)
+
+    val pluginId = TestPluginId("test.plugin")
+    val scenario: HProfBuilder.() -> Unit = {
+      // No root reaches the first class loader of the dump.
+      addObject(TestClassLoader(pluginId))
+      addRootGlobalJNI(TestLoaderHolder(TestClassLoader(pluginId)))
+    }
+    val report = object : HProfScenarioRunner(tmpFolder, remapInMemory) {
+      override fun mapClassName(clazz: Class<*>): String = when (clazz) {
+        TestClassLoader::class.java -> PluginClassLoader::class.java.name
+        TestPluginId::class.java -> PluginId::class.java.name
+        else -> super.mapClassName(clazz)
+      }
+
+      override fun createAnalysis(analysisContext: AnalysisContext, listProvider: ListProvider): AnalyzeGraph =
+        AnalyzeClassloaderReferencesGraph(analysisContext, listProvider, pluginId.idString)
+    }.createReport(scenario, null)
+
+    assertTrue(report.contains("TestLoaderHolder"), "The report must name the holder of the second class loader: '$report'")
   }
 
   @Test

@@ -4,15 +4,24 @@ package com.intellij.diagnostic.hprof.analysis
 import com.intellij.diagnostic.hprof.util.AnalysisReport
 import com.intellij.diagnostic.hprof.util.ListProvider
 import com.intellij.ide.plugins.cl.PluginClassLoader
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.progress.ProgressIndicator
 
+/**
+ * Reports the GC paths of each class loader of the plugin [pluginId].
+ *
+ * The report is empty when no class loader has a path, because a caller reads an empty report as a clean unload.
+ */
 class AnalyzeClassloaderReferencesGraph(analysisContext: AnalysisContext, listProvider: ListProvider, val pluginId: String)
   : AnalyzeGraph(analysisContext, listProvider) {
   override fun analyze(progress: ProgressIndicator): AnalysisReport = AnalysisReport().apply {
     traverseInstanceGraph(progress, this)
 
     val navigator = analysisContext.navigator
+    val paths = StringBuilder()
+    var found = 0
+    var withoutPath = 0
     for (l in 1..navigator.instanceCount) {
       val classDefinition = navigator.getClassForObjectId(l)
       if (classDefinition.name == PluginClassLoader::class.java.name) {
@@ -20,16 +29,23 @@ class AnalyzeClassloaderReferencesGraph(analysisContext: AnalysisContext, listPr
         navigator.goToInstanceField(PluginClassLoader::class.java.name, "pluginId")
         navigator.goToInstanceField(PluginId::class.java.name, "idString")
         if (navigator.getStringInstanceFieldValue() == pluginId) {
-          val objectId = analysisContext.parentList[l.toInt()]
-          if (objectId == 0) {
-            return@apply
+          found++
+          if (analysisContext.parentList[l.toInt()] == 0) {
+            withoutPath++
+            continue
           }
 
           val gcRootPathsTree = GCRootPathsTree(analysisContext, AnalysisConfig.TreeDisplayOptions.all(showSize = false), null)
           gcRootPathsTree.registerObject(l.toInt())
-          mainReport.append(gcRootPathsTree.printTree())
+          paths.append(gcRootPathsTree.printTree())
         }
       }
+    }
+
+    val summary = "Class loaders of $pluginId: $found found, $withoutPath without a GC path"
+    logger<AnalyzeClassloaderReferencesGraph>().info(summary)
+    if (paths.isNotEmpty()) {
+      mainReport.append(summary).append('\n').append(paths)
     }
   }
 }

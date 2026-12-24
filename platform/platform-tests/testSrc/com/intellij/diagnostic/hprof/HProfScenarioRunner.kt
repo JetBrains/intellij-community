@@ -47,6 +47,9 @@ open class HProfScenarioRunner(
 
   open fun adjustConfig(config: AnalysisConfig): AnalysisConfig = config
 
+  open fun createAnalysis(analysisContext: AnalysisContext, listProvider: ListProvider): AnalyzeGraph =
+    AnalyzeGraph(analysisContext, listProvider)
+
   open fun mapClassName(clazz: Class<*>): String {
     // Simplify inner class names
     return clazz.name.replace(regex, "")
@@ -148,7 +151,7 @@ open class HProfScenarioRunner(
         histogram
       )
 
-      return AnalyzeGraph(analysisContext, memoryBackedListProvider).analyze(progress).mainReport.toString()
+      return createAnalysis(analysisContext, memoryBackedListProvider).analyze(progress).mainReport.toString()
     }
   }
 
