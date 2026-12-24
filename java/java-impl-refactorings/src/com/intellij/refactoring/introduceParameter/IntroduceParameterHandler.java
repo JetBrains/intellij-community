@@ -158,7 +158,7 @@ public class IntroduceParameterHandler extends IntroduceHandlerBase {
   }
 
   private boolean invoke(Editor editor, Project project, PsiExpression expr, PsiLocalVariable localVar, boolean invokedOnDeclaration) {
-    LOG.assertTrue(!PsiDocumentManager.getInstance(project).hasUncommitedDocuments());
+    LOG.assertTrue(!PsiDocumentManager.getInstance(project).hasEventSystemEnabledUncommittedDocuments());
     PsiMethod method;
     if (expr != null) {
       method = Util.getContainingMethod(expr);

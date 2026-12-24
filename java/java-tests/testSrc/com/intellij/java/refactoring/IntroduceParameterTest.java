@@ -1,14 +1,19 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.refactoring;
 
+import com.intellij.codeInsight.CodeInsightFrontbackUtil;
 import com.intellij.codeInsight.CodeInsightUtil;
 import com.intellij.codeInspection.AnonymousCanBeLambdaInspection;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
+import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.editor.SelectionModel;
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.JavaPsiFacade;
+import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiExpression;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiLocalVariable;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiType;
@@ -35,6 +40,7 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import org.jetbrains.annotations.NonNls;
 import org.junit.jupiter.api.Test;
 
+import java.lang.ref.Reference;
 import java.util.List;
 import java.util.Objects;
 
@@ -523,6 +529,40 @@ public class IntroduceParameterTest {
   @Test
   public void testGenericMethodCalledThroughOverride() {
     doTest(IntroduceParameterRefactoring.REPLACE_FIELDS_WITH_GETTERS_NONE, false, false, false, false);
+  }
+
+  /**
+   * KTIJ-41775: the document of a copy of the file, which a background thread can change at any time, is not committed. The handler is
+   * invoked on the expression, because the invocation on the editor commits all documents first.
+   */
+  @Test
+  public void testUncommittedDocumentOfFileCopy() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByText(
+      "Test.java", "class Test { void foo() { System.out.println(<selection>42</selection>); } void bar() { foo(); } }");
+    myFixture.runInCommand(() -> {
+      boolean enabled = myFixture.getEditor().getSettings().isVariableInplaceRenameEnabled();
+      myFixture.getEditor().getSettings().setVariableInplaceRenameEnabled(false);
+      try {
+        SelectionModel selection = myFixture.getEditor().getSelectionModel();
+        PsiExpression expression =
+          CodeInsightFrontbackUtil.findExpressionInRange(myFixture.getFile(), selection.getSelectionStart(), selection.getSelectionEnd());
+        assertNotNull(expression);
+        PsiFile copy = (PsiFile)myFixture.getFile().copy();
+        Document copyDocument = copy.getViewProvider().getDocument();
+        copyDocument.setText("class Copy {}");
+        assertTrue(PsiDocumentManager.getInstance(myFixture.getProject()).isUncommited(copyDocument));
+
+        new IntroduceParameterHandler().invoke(myFixture.getProject(), expression, myFixture.getEditor());
+
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue(); // let all the invokeLater to pass through
+        myFixture.checkResult("class Test { void foo(int anObject) { System.out.println(anObject); } void bar() { foo(42); } }");
+        Reference.reachabilityFence(copy); // the document manager holds the uncommitted document weakly
+      }
+      finally {
+        myFixture.getEditor().getSettings().setVariableInplaceRenameEnabled(enabled);
+      }
+    });
   }
 
   private void doTestThroughHandler() {
