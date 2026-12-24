@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.pyproject.model.internal.pyProjectToml
 
-import com.intellij.openapi.application.readAction
+import com.intellij.find.impl.FilesByNameSearch
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VFileProperty
@@ -11,7 +11,6 @@ import com.intellij.openapi.vfs.toNioPathOrNull
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.python.pyproject.PY_PROJECT_TOML
-import com.intellij.util.indexing.DumbModeAccessType
 import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.FileBasedIndexExtension
 import com.intellij.util.indexing.IdFilter
@@ -26,7 +25,9 @@ import org.jetbrains.annotations.ApiStatus
 import java.nio.file.Path
 
 /**
- * Finds every [PY_PROJECT_TOML] under [roots] with the VFS filename index.
+ * Finds every [PY_PROJECT_TOML] under [roots] with [FilesByNameSearch]. A name search engine answers when it serves each
+ * root, and the VFS filename index answers in the other cases. The facts below are about that filename index.
+ * When neither answers, such as in JetBrains Focus before the smart mode, [findPyProjectTomlFilesInVfs] walks the VFS.
  *
  * Three platform facts make this correct, and all three are easy to lose on a refactoring:
  *
@@ -63,7 +64,8 @@ suspend fun findPyProjectTomlFilesInIndex(
     "The system property indexing.filename.over.vfs turns it off, and the model would then miss a module."
   }
 
-  val files = queryFilenameIndex()
+  val files = FilesByNameSearch.findFiles(PY_PROJECT_TOML, roots, ALL_FILES_SCOPE, ACCEPT_EVERY_FILE)
+              ?: return findPyProjectTomlFilesInVfs(roots, excludedPaths, sourceRootPaths)
   if (files.isEmpty()) return emptyList()
 
   return withContext(Dispatchers.IO) {
@@ -79,7 +81,8 @@ suspend fun findPyProjectTomlFilesInIndex(
 }
 
 /**
- * Finds every [PY_PROJECT_TOML] under [roots] with a walk of the VFS, for a process without a [FileBasedIndex].
+ * Finds every [PY_PROJECT_TOML] under [roots] with a walk of the VFS, for a process without a [FileBasedIndex]
+ * and without a name search engine that serves each root.
  *
  * JetBrains Focus has no index before the move to the smart mode, and [FilenameIndex] then reports no file and no error.
  * The result is the one of [findPyProjectTomlFilesInIndex], because both searches use [PyProjectTomlPathFilter].
@@ -91,27 +94,6 @@ internal suspend fun findPyProjectTomlFilesInVfs(
 ): List<Path> = withContext(Dispatchers.IO) {
   PyProjectTomlPathFilter(roots, excludedPaths, sourceRootPaths).walk().mapNotNull { it.toNioPathOrNull() }
 }
-
-/** Asks the filename index for every [PY_PROJECT_TOML] the VFS holds. */
-private suspend fun queryFilenameIndex(): List<VirtualFile> = readAction {
-  // The list must be built inside the read action. A suspending `readAction` is cancelled and retried when a
-  // write action starts, and a list outside the block would then hold every hit twice.
-  val hits = ArrayList<VirtualFile>()
-  // The filename index is served by the VFS, so RELIABLE_DATA_ONLY is enough and the call never waits
-  // for smart mode. `VgoStatusTracker` reads `go.mod` the same way.
-  DumbModeAccessType.RELIABLE_DATA_ONLY.ignoreDumbMode(Runnable {
-    FilenameIndex.processFilesByNames(setOf(PY_PROJECT_TOML), true, ALL_FILES_SCOPE, ACCEPT_EVERY_FILE) { file ->
-      // `FileBasedIndexScanUtil` reports whatever `findFileById` returns, and it checks no validity.
-      // `FilenameIndex.processFilesByName` guards the same way.
-      if (file.isValid) {
-        hits.add(file)
-      }
-      true
-    }
-  })
-  hits
-}
-
 
 /**
  * The query must reach every name the VFS holds. Two platform filters stand in the way, and both hide a file

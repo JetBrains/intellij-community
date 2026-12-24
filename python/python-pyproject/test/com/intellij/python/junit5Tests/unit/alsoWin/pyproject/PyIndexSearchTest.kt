@@ -1,5 +1,9 @@
 package com.intellij.python.junit5Tests.unit.alsoWin.pyproject
 
+import com.intellij.find.DirectorySearchEngine
+import com.intellij.find.DirectorySearchEngine.FileSearchCandidate
+import com.intellij.find.FindModel
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -8,6 +12,7 @@ import com.intellij.python.pyproject.model.internal.platformBridge.loadSubtreesI
 import com.intellij.python.pyproject.model.internal.platformBridge.refreshProjectRootsIntoVfs
 import com.intellij.python.pyproject.model.internal.pyProjectToml.findPyProjectTomlFilesInIndex
 import com.intellij.python.pyproject.model.internal.pyProjectToml.findPyProjectTomlFilesInVfs
+import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -23,6 +28,7 @@ import org.junit.jupiter.api.Test
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.function.Consumer
 
 /**
  * Tests `findPyProjectTomlFilesInIndex`, the only `pyproject.toml` search (PY-91841).
@@ -197,5 +203,60 @@ internal class PyIndexSearchTest {
   fun testDirectoryNamedLikeTheFileIsIgnored(): Unit = timeoutRunBlocking {
     val files = findPyProjectTomlFilesInIndex(setOf(root), excludedPaths = emptySet())
     assertThat(files).doesNotContain(root.resolve("dirLikeFile").resolve(PY_PROJECT_TOML))
+  }
+
+  /**
+   * An answer of a name search engine replaces the filename index, and it passes the same directory rules. The fake
+   * engine leaves out `dir`, so a hit from the filename index would show. It also sends a folder and a file of another
+   * name, as the fuzzy match of Go to File does.
+   */
+  @Test
+  fun testNameSearchEngineAnswerPassesTheRules(): Unit = timeoutRunBlocking {
+    val answer = listOf(".", ".abc", "node_modules", "dirLikeFile").map { root.resolve(it).resolve(PY_PROJECT_TOML) } +
+                 listOf(root.resolve("dir"), root.resolve("venv").resolve("bin").resolve("python"))
+    val files = withNameSearchEngine(weight = 1, { answer }) {
+      findPyProjectTomlFilesInIndex(setOf(root), excludedPaths = emptySet())
+    }
+    assertThat(files).containsExactly(root.resolve(PY_PROJECT_TOML))
+  }
+
+  @Test
+  fun testNameSearchEngineThatStepsAsideFallsBackToTheFilenameIndex(): Unit = timeoutRunBlocking {
+    val files = withNameSearchEngine(weight = 1, { throw IllegalStateException("the engine steps aside") }) {
+      findPyProjectTomlFilesInIndex(setOf(root), excludedPaths = emptySet())
+    }
+    assertThat(files).containsExactlyInAnyOrderElementsOf(expectedTomlFiles)
+  }
+
+  /** The default engine has the weight `0` and walks the disk, so the filename index answers in its place. */
+  @Test
+  fun testNameSearchEngineOfWeightZeroIsNotAsked(): Unit = timeoutRunBlocking {
+    var asked = false
+    val files = withNameSearchEngine(weight = 0, { asked = true; emptyList() }) {
+      findPyProjectTomlFilesInIndex(setOf(root), excludedPaths = emptySet())
+    }
+    assertThat(asked).describedAs("an engine of the weight 0 is not asked").isFalse()
+    assertThat(files).containsExactlyInAnyOrderElementsOf(expectedTomlFiles)
+  }
+
+  /** Runs [action] with one name search engine of [weight], which sends the paths of [answer] for each folder. */
+  private suspend fun <T> withNameSearchEngine(weight: Int, answer: () -> List<Path>, action: suspend () -> T): T {
+    val disposable = Disposer.newDisposable()
+    try {
+      val engine = object : DirectorySearchEngine {
+        override fun canSearch(findModel: FindModel): Boolean = false
+        override fun canSearchNames(): Boolean = true
+        override fun getWeight(directory: VirtualFile): Int = weight
+        override fun searchDirectory(directory: VirtualFile, findModel: FindModel, consumer: Consumer<in Collection<VirtualFile>>) = Unit
+        override fun searchNames(directory: VirtualFile, pathPattern: String, consumer: Consumer<FileSearchCandidate>) {
+          answer().forEach { consumer.accept(FileSearchCandidate.fromPath(it)) }
+        }
+      }
+      ExtensionTestUtil.maskExtensions(DirectorySearchEngine.EP_NAME, listOf(engine), disposable)
+      return action()
+    }
+    finally {
+      Disposer.dispose(disposable)
+    }
   }
 }

@@ -9,7 +9,6 @@ import com.intellij.python.pyproject.model.spi.TomlDependencySpecification
 import com.intellij.python.pyproject.safeGet
 import com.intellij.python.pyproject.safeGetArr
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
-import com.intellij.util.indexing.FileBasedIndex
 import com.jetbrains.python.venvReader.Directory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -27,8 +26,8 @@ import kotlin.io.path.toPath
 /**
  * Finds every `pyproject.toml` under [roots] and reads its content.
  *
- * [findPyProjectTomlFilesInIndex] does the search. It reads the VFS filename index and needs no filesystem walk.
- * A process without an index, such as JetBrains Focus before the smart mode, uses [findPyProjectTomlFilesInVfs].
+ * [findPyProjectTomlFilesInIndex] does the search. A name search engine or the VFS filename index answers, and neither
+ * needs a filesystem walk. A process without both, such as JetBrains Focus before the smart mode, walks the VFS.
  * The search reads no directory of its own, so it reports no I/O error and this method needs no result wrapper.
  */
 internal suspend fun findPyProjectTomlWithContent(
@@ -36,9 +35,7 @@ internal suspend fun findPyProjectTomlWithContent(
   excludedPaths: Set<Path> = emptySet(),
   sourceRootPaths: Set<Path> = emptySet(),
 ): FSWalkInfoWithToml {
-  val rawTomlFiles =
-    if (FileBasedIndex.getInstanceIfDefined() == null) findPyProjectTomlFilesInVfs(roots, excludedPaths, sourceRootPaths)
-    else findPyProjectTomlFilesInIndex(roots, excludedPaths, sourceRootPaths)
+  val rawTomlFiles = findPyProjectTomlFilesInIndex(roots, excludedPaths, sourceRootPaths)
 
   // `awaitAll` keeps the order of `rawTomlFiles`, so the resulting map stays deterministic.
   val tomlFiles = coroutineScope {
