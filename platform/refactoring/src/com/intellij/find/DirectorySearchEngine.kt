@@ -18,7 +18,7 @@ import kotlin.io.path.name
  * 3. It calls [searchDirectory] on the engine with the highest nonnegative weight.
  *
  * For each name search, the caller calls [canSearchNames] once per engine.
- * It then selects an engine with [getWeight] for each directory and calls [searchNames].
+ * It then selects an engine with [getWeight] for each directory and calls [searchNames], or [searchExactName] for one exact name.
  *
  * `DirectorySearchEngine` methods can run concurrently for different search requests.
  */
@@ -32,8 +32,8 @@ interface DirectorySearchEngine {
   fun canSearch(findModel: FindModel): Boolean
 
   /**
-   * Returns whether this engine can search for file and directory names.
-   * The caller invokes this method once for each name search before it calls [getWeight] or [searchNames].
+   * Returns whether this engine can search for file and directory names, both with [searchNames] and [searchExactName].
+   * The caller invokes this method once for each name search before it calls [getWeight], [searchNames] or [searchExactName].
    * This method runs outside a read action.
    */
   fun canSearchNames(): Boolean
@@ -71,6 +71,16 @@ interface DirectorySearchEngine {
    * All calls to [consumer] must finish before this method returns.
    */
   fun searchNames(directory: VirtualFile, pathPattern: String, consumer: Consumer<FileSearchCandidate>)
+
+  /**
+   * Sends every file named [name] in [directory] and its descendants to [consumer].
+   * Unlike [searchNames], the answer must be complete. If the engine cannot send every such file, it throws.
+   *
+   * The default filters the candidates of [searchNames] by [name].
+   */
+  fun searchExactName(directory: VirtualFile, name: String, consumer: Consumer<FileSearchCandidate>) {
+    searchNames(directory, name) { candidate -> if (candidate.name == name) consumer.accept(candidate) }
+  }
 
   /** Holds a file or a path until the caller needs a [VirtualFile]. */
   sealed interface FileSearchCandidate {

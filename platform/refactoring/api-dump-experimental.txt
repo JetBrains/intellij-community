@@ -3,6 +3,7 @@
 - a:canSearchNames():Z
 - a:getWeight(com.intellij.openapi.vfs.VirtualFile):I
 - a:searchDirectory(com.intellij.openapi.vfs.VirtualFile,com.intellij.find.FindModel,java.util.function.Consumer):V
+- searchExactName(com.intellij.openapi.vfs.VirtualFile,java.lang.String,java.util.function.Consumer):V
 - a:searchNames(com.intellij.openapi.vfs.VirtualFile,java.lang.String,java.util.function.Consumer):V
 *:com.intellij.find.DirectorySearchEngine$FileSearchCandidate
 - *sf:Companion:com.intellij.find.DirectorySearchEngine$FileSearchCandidate$Companion
