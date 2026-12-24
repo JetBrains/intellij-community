@@ -20,6 +20,7 @@ dist_plugin(
         "intellij.json.backend": "//json/backend",
         "intellij.json.networknt.wrapper": "//json/networknt.wrapper",
         "intellij.json.backend.regexp": "//json/backend/regexp",
+        "intellij.json.polySymbols": "//json/polySymbols",
         "intellij.json.spellchecker": "//json/spellchecker",
         "intellij.json.structureView": "//json/structureView",
         "intellij.json.syntax": "//json/syntax",
