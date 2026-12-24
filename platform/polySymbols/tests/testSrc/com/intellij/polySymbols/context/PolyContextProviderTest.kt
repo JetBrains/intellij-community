@@ -2,6 +2,7 @@
 package com.intellij.polySymbols.context
 
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.Project
@@ -30,6 +31,7 @@ import com.intellij.util.concurrency.ThreadingAssertions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -38,6 +40,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInfo
 import kotlin.io.path.writeText
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -84,7 +87,7 @@ class PolyContextProviderTest(testInfo: TestInfo) {
   @Test
   fun `the context of a file is available without a read action on a background thread`() = timeoutRunBlocking {
     registerProvider(readAccessCheckingProvider("directory-name"))
-    assertEquals("directory-name", withContext(Dispatchers.Default) { PolyContext.get(kind, virtualFile, project) })
+    assertEquals("directory-name", withContext(Dispatchers.Default) { getContextWithoutReadAction() })
   }
 
   @Test
@@ -310,6 +313,20 @@ class PolyContextProviderTest(testInfo: TestInfo) {
 
   private suspend fun getContext(file: VirtualFile = virtualFile): String? =
     readAction { PolyContext.get(kind, file, project) }
+
+  /**
+   * Calls [PolyContext.get] again while a write action is pending, for example one of the scan after the project opens.
+   */
+  private suspend fun getContextWithoutReadAction(): String? {
+    while (true) {
+      try {
+        return PolyContext.get(kind, virtualFile, project)
+      }
+      catch (_: ReadAction.CannotReadException) {
+        delay(10.milliseconds)
+      }
+    }
+  }
 
   private fun registerProvider(provider: PolyContextProvider) {
     PolyContext.POLY_SYMBOLS_CONTEXT_EP.point!!
