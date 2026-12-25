@@ -53,13 +53,17 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Blocking [EvoPyProjectModel.awaitCurrentInterpreters], then [awaitDerivedRoots], then the push of the language levels
  * and the indexes: the test starts as a project does after its start. Pumps the EDT, so a test on the EDT can call it.
+ *
+ * A test with a real environment that it does not delete can turn off [awaitOutdatedPackages]: the check of the outdated
+ * packages asks a package index, so its time has no limit.
  */
 @TestOnly
-fun awaitPythonInterpreters(project: Project) {
+@JvmOverloads
+fun awaitPythonInterpreters(project: Project, awaitOutdatedPackages: Boolean = true) {
   // The report of a step that does not end. A completed job gives no value to its promise, so the report goes here.
   val report = AtomicReference<String?>()
   val job = PyPackageCoroutine.getScope(project).launch {
-    report.set(awaitPythonInterpreterSteps(project))
+    report.set(awaitPythonInterpreterSteps(project, awaitOutdatedPackages))
   }
   job.asPromise().waitForPromiseAndPumpEdt(DEFAULT_TEST_TIMEOUT)
   report.get()?.let { throw AssertionError(it) }
@@ -69,18 +73,18 @@ fun awaitPythonInterpreters(project: Project) {
 /** The suspend form of [awaitPythonInterpreters], for a JUnit 5 fixture. It does not pump the EDT. */
 @TestOnly
 suspend fun awaitPythonInterpretersSuspending(project: Project) {
-  awaitPythonInterpreterSteps(project)?.let { throw AssertionError(it) }
+  awaitPythonInterpreterSteps(project, awaitOutdatedPackages = true)?.let { throw AssertionError(it) }
   IndexingTestUtil.suspendUntilIndexesAreReady(project)
 }
 
 /** The steps of [awaitPythonInterpreters]. Returns the report of a step that does not end, or `null`. */
-private suspend fun awaitPythonInterpreterSteps(project: Project): String? {
+private suspend fun awaitPythonInterpreterSteps(project: Project, awaitOutdatedPackages: Boolean): String? {
   var step = "the snapshot of the current interpreters"
   // Shorter than the wait of the caller, so a step that does not end gives this report, not a bare timeout.
   val done = withTimeoutOrNull(DEFAULT_TEST_TIMEOUT - 2.seconds) {
     EvoPyProjectModel.getInstance(project).awaitCurrentInterpreters()
     step = "the derived roots"
-    awaitDerivedRootsForTests(project)
+    awaitDerivedRootsForTests(project, awaitOutdatedPackages)
     step = "the push of the language levels"
     // A push of a new layout starts a dumb mode, so a test that starts before it can run in dumb mode.
     awaitPythonLanguageLevelsForTests(project)

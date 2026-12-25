@@ -307,8 +307,10 @@ public abstract class PyExecutionFixtureTestTask extends PyTestTask {
       throw err;
     }
     // A configuration producer finds nothing until the IDE knows the interpreter of the module and has the indexes.
+    // No producer reads the outdated packages, and their check can take longer than the limit of the wait.
+    boolean awaitOutdatedPackages = false;
     ApplicationManager.getApplication().invokeAndWait(
-      () -> PyProjectStructureTestUtilKt.awaitPythonInterpreters(myFixture.getProject()));
+      () -> PyProjectStructureTestUtilKt.awaitPythonInterpreters(myFixture.getProject(), awaitOutdatedPackages));
     return sdk;
   }
 
