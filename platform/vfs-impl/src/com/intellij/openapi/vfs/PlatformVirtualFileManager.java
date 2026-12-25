@@ -12,7 +12,6 @@ import com.intellij.openapi.vfs.newvfs.events.VFileEvent;
 import com.intellij.openapi.vfs.newvfs.persistent.FSRecords;
 import com.intellij.openapi.vfs.newvfs.persistent.FSRecordsImpl;
 import com.intellij.openapi.vfs.newvfs.persistent.PersistentFSImpl;
-import com.intellij.platform.ide.productMode.IdeProductMode;
 import com.intellij.psi.search.impl.VirtualFileEnumeration;
 import com.intellij.util.concurrency.annotations.RequiresWriteLock;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -75,9 +74,6 @@ public class PlatformVirtualFileManager extends VirtualFileManagerImpl {
 
   @Override
   public final @Nullable VirtualFileEnumeration filesUnderRoots(@NotNull Collection<? extends VirtualFile> roots) {
-    if (IdeProductMode.isMonolithLight()) {
-      return null; // the file ids are the records of the persistent VFS, and Light has none (until upgrade to monolith)
-    }
     IntSet result = new IntOpenHashSet();
     //a stack, not a queue: the traversal order does not matter
     IntArrayList stack = new IntArrayList();
