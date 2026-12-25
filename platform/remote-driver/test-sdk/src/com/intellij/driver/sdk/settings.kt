@@ -34,6 +34,7 @@ interface AdvancedSettingsRef {
 @Remote("com.intellij.openapi.updateSettings.impl.UpdateSettings")
 interface UpdateSettings {
   fun setThirdPartyPluginsAllowed(allowed: Boolean)
+  fun isPluginsAutoUpdateEnabled(): Boolean
 }
 
 fun Driver.setOpenNewProjectsInSameWindow() {
