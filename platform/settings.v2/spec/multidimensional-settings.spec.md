@@ -32,6 +32,10 @@ a child key lives inside the selected slot. Map keys can nest, for example profi
 
 - Keeping slots consistent across contexts. That is the job of the feature that owns them.
   See [ADR 0055](../adr/0055-keeping-slots-consistent-is-the-api-users-job.md).
+- A dictionary with an open set of names, such as the colors that plugins add at run time. A map key describes
+  a hierarchy of keys, and its slots are an internal detail of the storage. A feature never lists the slots and
+  never reads their raw data. Such a dictionary is one key with a map value, and the feature merges the values of
+  the layers itself.
 
 ## Requirements
 
