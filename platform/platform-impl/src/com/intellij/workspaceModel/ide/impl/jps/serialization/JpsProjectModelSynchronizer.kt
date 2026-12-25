@@ -452,7 +452,7 @@ class JpsProjectModelSynchronizer(private val project: Project) : Disposable {
   }
 
   /** With [isProjectOpenWithoutModule], JPS files never contribute module entities to the model. */
-  private fun removeModuleEntitiesIfOpenWithoutModule(vararg builders: MutableEntityStorage) {
+  private suspend fun removeModuleEntitiesIfOpenWithoutModule(vararg builders: MutableEntityStorage) {
     if (!isProjectOpenWithoutModule()) return
     builders.forEach { builder ->
       builder.entities(ModuleEntity::class.java).toList().forEach(builder::removeEntity)

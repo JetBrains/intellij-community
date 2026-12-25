@@ -40,6 +40,7 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.Ref
 import com.intellij.openapi.util.io.FileUtilRt
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.RefreshQueue
@@ -92,9 +93,13 @@ internal fun isLoadedFromCacheButHasNoModules(project: Project): Boolean {
 /**
  * A project opens with no module: directory project configurators do not run, and JPS files do not contribute modules.
  * JetBrains Focus opens every project this way until it advances to the smart mode, see [IdeProductMode.isMonolithLight].
+ *
+ * A project can open before the application loads its components, so this function waits for the registry.
  */
 @Internal
-fun isProjectOpenWithoutModule(): Boolean = Registry.`is`("ide.project.open.without.module") || IdeProductMode.isMonolithLight
+suspend fun isProjectOpenWithoutModule(): Boolean {
+  return RegistryManager.getInstanceAsync().`is`("ide.project.open.without.module") || IdeProductMode.isMonolithLight
+}
 
 class PlatformProjectOpenProcessor : ProjectOpenProcessor(), CommandLineProjectOpenProcessor {
   enum class Option {
