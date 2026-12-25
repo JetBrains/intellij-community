@@ -1,1 +1,5 @@
 owner 'Bazel Migration Team'
+
+# review-class: generated
+/MODULE.bazel.lock
+owner 'Bazel Migration Team'
