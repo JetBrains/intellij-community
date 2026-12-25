@@ -23,23 +23,26 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeUnit.NANOSECONDS
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * _Initiate_ VFS in-memory state syncing with on-disk FS state:
- * - marks all the VFS roots as 'dirty' (which effectively marks all VFS files 'dirty')
- * - initiate _asynchronous_ refresh, **without waiting for it to finish**
+ * Initiates syncing of VFS in-memory state with on-disk FS state:
+ * - marks current project's VFS roots as 'dirty' (which recursively marks all loaded VFS files of current project as 'dirty')
+ * - initiate refresh, and:
+ *   - [runInitialVfsRefresh]: waits for it to finish
+ *   - [scheduleInitialVfsRefresh]: returns control while refresh is running async in the service's scope
+ * Mainly, it is called at the end of scanning.
  *
- * Historically, this is needed for **quite a specific case**: some files belonging to project B were changed while only
- * project A is opened, and project B is opened afterward. In this case `fsnotifier` doesn't watch for changes in B's files
- * while project B is not opened => VFS events for changes are not generated => on B opening, there is no way to know some
- * VFS files are out of sync with the disk. [InitialVfsRefreshService] fixes that by forcing entire VFS in-memory state to
- * be synced -- rough, overkill, but works.
+ * Historically, this is needed for a specific case: some files belonging to project B were changed while only project A
+ * is opened, and project B is opened afterward. In this case `fsnotifier` doesn't watch for changes in B's files while
+ * project B is not opened => VFS events for changes are not generated => on B opening, there is no way to know some
+ * VFS files are out of sync with the disk. [InitialVfsRefreshService] fixes that by forcing project files VFS in-memory
+ * state to be synced.
  *
- * It turns out to be more generally useful, though: by some reasons, we don't have a rule to do `Virtualfile.isDirty() -> refresh()`
+ * It turns out to be more generally useful, though: for some reason, we don't have a rule to do `VirtualFile.isDirty() -> refresh()`
  * before any `VirtualFile` access -- which makes code vulnerable in cases some FS changes are not yet synced. This service
- * together with a couple others (like force sync on IDE focus lost-gain) +/- fixes that issue, by closing most of the
+ * together with a couple others (like force sync on IDE focus lost-gain) +/- fixes that issue, by closing some of the
  * un-synced windows -- but not all of them.
  */
 @ApiStatus.Internal
@@ -48,6 +51,10 @@ class InitialVfsRefreshService(private val project: Project, private val corouti
   private val started: AtomicBoolean = AtomicBoolean(false)
   private val job = CompletableDeferred<Unit>(parent = coroutineScope.coroutineContext.job)
 
+  /**
+   * Initiates refresh in the service's scope, and returns control -- i.e. runs refresh asynchronously.
+   * Use [awaitInitialVfsRefreshFinished] to wait for initiated refresh to finish
+   */
   @Suppress("DuplicatedCode")
   fun scheduleInitialVfsRefresh() {
     if (started.getAndSet(true)) {
@@ -63,14 +70,13 @@ class InitialVfsRefreshService(private val project: Project, private val corouti
     }
 
     coroutineScope.launch {
-      @OptIn(AwaitCancellationAndInvoke::class)
       try {
         logger.info("$projectId: marking roots for initial VFS refresh")
         val roots = markRootsForRefresh()
         logger.info("$projectId: starting initial VFS refresh of ${roots.size} roots")
         val t = System.nanoTime()
-        RefreshQueue.getInstance().refresh(/*async: */true, roots)
-        val duration = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t)
+        RefreshQueue.getInstance().refresh(recursive = true, roots)
+        val duration = NANOSECONDS.toMillis(System.nanoTime() - t)
         logger.info("${projectId}: initial VFS refresh finished in ${duration} ms")
         VfsUsageCollector.logInitialRefresh(project, duration)
       }
@@ -80,6 +86,7 @@ class InitialVfsRefreshService(private val project: Project, private val corouti
     }
   }
 
+  /** Runs refresh synchronously, blocks until finishes or cancelled */
   @Suppress("DuplicatedCode")
   fun runInitialVfsRefresh() {
     if (started.getAndSet(true)) {
@@ -99,12 +106,12 @@ class InitialVfsRefreshService(private val project: Project, private val corouti
       logger.info("$projectId: marking roots for initial VFS refresh")
       val roots = markRootsForRefresh()
       logger.info("$projectId: starting initial VFS refresh of ${roots.size} roots")
-      val session = RefreshQueue.getInstance().createSession(false, true, null)
+      val session = RefreshQueue.getInstance().createSession(async = false, recursive = true, null)
       coroutineScope.awaitCancellationAndInvoke { session.cancel() }
       session.addAllFiles(roots)
       val t = System.nanoTime()
       session.launch()
-      val duration = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t)
+      val duration = NANOSECONDS.toMillis(System.nanoTime() - t)
       logger.info("$projectId: initial VFS refresh finished in $duration ms")
       VfsUsageCollector.logInitialRefresh(project, duration)
     }
@@ -118,10 +125,16 @@ class InitialVfsRefreshService(private val project: Project, private val corouti
     if (roots.isNotEmpty()) {
       return roots
     }
-    // a project can have no module roots yet (IJPL-265100); refresh the project directory instead.
-    // markDirtyRecursively() marks only the children loaded in memory; walk the children that the persistent VFS knows.
-    // iterInDbChildrenWithoutLoadingVfsFromOtherProjects() skips the persisted children of a fully listed directory
+
+    // A project can have no module roots yet (IJPL-265100) => refresh the project directory instead:
     val baseDir = project.basePath?.let(StandardFileSystems.local()::findFileByPath) ?: return roots
+    // In this case .markDirtyRecursively() is not enough: it marks only the children already loaded in memory,
+    // which ~= all children, _if_ scanning already walked through all project's file tree(s) -- which is the
+    // regular case with workspace model, above.
+    // But if we're here => scanning likely hasn't happened => we need to mark _all_ the children the persistent
+    // VFS knows:
+    // TODO: in this branch we can load and refresh normally-excluded folders, like `build/` -- because no workspace
+    //       model is available to exclude them
     VfsUtilCore.visitChildrenRecursively(baseDir, object : VirtualFileVisitor<Any>() {
       override fun visitFile(file: VirtualFile): Boolean {
         (file as? NewVirtualFile)?.markDirty()
