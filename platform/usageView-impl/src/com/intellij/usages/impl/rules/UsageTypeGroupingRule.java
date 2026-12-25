@@ -1,6 +1,9 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.usages.impl.rules;
 
+import com.intellij.openapi.project.DumbAware;
+import com.intellij.openapi.project.DumbService;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiComment;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -18,14 +21,25 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * In the dumb mode, the rule groups only a {@link UsageWithType}, which knows its type.
+ * The {@link UsageTypeProvider}s can need the indexes, so the other usages get no group then.
+ */
 @ApiStatus.Internal
-public class UsageTypeGroupingRule extends SingleParentUsageGroupingRule implements UsageGroupingRuleEx {
+public class UsageTypeGroupingRule extends SingleParentUsageGroupingRule implements DumbAware, UsageGroupingRuleEx {
+  private final Project myProject;
+
+  public UsageTypeGroupingRule(@NotNull Project project) {
+    myProject = project;
+  }
+
   @Override
   protected @Nullable UsageGroup getParentGroupFor(@NotNull Usage usage, UsageTarget @NotNull [] targets) {
     if (usage instanceof UsageWithType) {
       UsageType usageType = ((UsageWithType)usage).getUsageType();
       return usageType == null ? null : new UsageTypeGroup(usageType);
     }
+    if (DumbService.isDumb(myProject)) return null;
     if (usage instanceof PsiElementUsage elementUsage) {
 
       PsiElement element = elementUsage.getElement();

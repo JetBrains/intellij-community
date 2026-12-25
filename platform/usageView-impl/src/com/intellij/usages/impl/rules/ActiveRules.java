@@ -36,7 +36,7 @@ public final class ActiveRules {
       rules.add(new UsageScopeGroupingRule());
     }
     if (usageViewSettings.isGroupByUsageType()) {
-      rules.add(new UsageTypeGroupingRule());
+      rules.add(new UsageTypeGroupingRule(project));
     }
     if (supportsModuleRule && usageViewSettings.isGroupByModule()) {
       rules.add(new ModuleGroupingRule(project, usageViewSettings.isFlattenModules()));
@@ -82,7 +82,7 @@ public final class ActiveRules {
       rules.add(new UsageScopeGroupingRule());
     }
 
-    rules.add(new UsageTypeGroupingRule());
+    rules.add(new UsageTypeGroupingRule(project));
 
     if (supportsModuleRule) {
       rules.add(new ModuleGroupingRule(project, usageViewSettings.isFlattenModules()));

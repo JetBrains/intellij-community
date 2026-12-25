@@ -19,6 +19,7 @@ import com.intellij.platform.util.coroutines.CoroutineScopeKt;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
+import com.intellij.testFramework.DumbModeTestUtils;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.VfsTestUtil;
@@ -34,6 +35,8 @@ import com.intellij.usages.UsagePresentation;
 import com.intellij.usages.UsageTarget;
 import com.intellij.usages.UsageViewPresentation;
 import com.intellij.usages.impl.rules.FileGroupingRule;
+import com.intellij.usages.impl.rules.UsageType;
+import com.intellij.usages.impl.rules.UsageWithType;
 import com.intellij.usages.rules.SingleParentUsageGroupingRule;
 import com.intellij.usages.rules.UsageGroupingRule;
 import com.intellij.usages.rules.UsageGroupingRuleProvider;
@@ -49,7 +52,6 @@ import javax.swing.Icon;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
@@ -122,13 +124,27 @@ public class UsageNodeTreeBuilderTest {
     assertEquals("Root [Even[1[0, 2], 2[12, 14], 3[102]], Odd[1[1, 3], 2[13, 15], 3[101, 103, 105]], 5[10001, 10002, 10003]]", groupNode.toString());
   }
 
+  @Test
+  public void testTypeGroupsInDumbMode() {
+    Project project = projectFixture.get();
+    UsageType type = new UsageType(() -> "Mock type");
+    List<Usage> usages = List.of(new MockUsageWithType(1, type), new MockUsageWithType(2, type), new MockUsageWithType(3, null), createUsage(4));
+    // The rule by type is one of the default rules
+    DumbModeTestUtils.runInDumbModeSynchronously(project, () -> {
+      GroupNode root = buildUsageTree(testRootDisposable, usages, UsageGroupingRule.EMPTY_ARRAY);
+      assertEquals("Root [Mock type[1, 2], 3, 4]", root.toString());
+    });
+  }
+
   private static Usage createUsage(int index) {
     return new MockUsage(index);
   }
 
   private static GroupNode buildUsageTree(Disposable testDisposable, int[] indices, UsageGroupingRule[] rules) {
-    List<Usage> usages = IntStream.of(indices).mapToObj(UsageNodeTreeBuilderTest::createUsage).collect(Collectors.toList());
+    return buildUsageTree(testDisposable, IntStream.of(indices).mapToObj(UsageNodeTreeBuilderTest::createUsage).toList(), rules);
+  }
 
+  private static GroupNode buildUsageTree(Disposable testDisposable, List<Usage> usages, UsageGroupingRule[] rules) {
     UsageViewPresentation presentation = new UsageViewPresentation();
     presentation.setUsagesString("searching for mock usages");
 
@@ -306,6 +322,20 @@ public class UsageNodeTreeBuilderTest {
     @Override
     public boolean isReadOnly() {
       return false;
+    }
+  }
+
+  private static class MockUsageWithType extends MockUsage implements UsageWithType {
+    private final UsageType myType;
+
+    MockUsageWithType(int index, @Nullable UsageType type) {
+      super(index);
+      myType = type;
+    }
+
+    @Override
+    public @Nullable UsageType getUsageType() {
+      return myType;
     }
   }
 
