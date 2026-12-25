@@ -38,7 +38,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use avl_wire::ide::IdePrepared;
-use avl_wire::remote_container::{self, RemoteAccess};
+use avl_wire::remote_container::{self, LAUNCHER_DIR, RemoteAccess};
 
 use super::{
     BRIDGE_DIR, CODEX_CONFIG, CliRuntime, create_private_dir, launcher_text, refused, shell_quote, toml_string, write_failure,
@@ -440,9 +440,6 @@ pub(crate) const CODEX_TRUST_DIR: &str = ".air-lane/codex-trust";
 
 /// The directory of the copies of the CLI runtimes, below the home of the account of the remote container.
 pub(crate) const CLI_DIR: &str = ".air-lane/cli";
-
-/// The directory of the launchers of the CLI runtimes, below that home.
-pub(crate) const LAUNCHER_DIR: &str = ".local/bin";
 
 /// The names of the package, or of its store, and of the interpreter of a CLI runtime in its copy.
 const PACKAGE: &str = "package";

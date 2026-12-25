@@ -25,7 +25,8 @@ mod tests;
 
 /// The file below the config directory of the IDE that holds the [`RemoteContainer`] of the run, as one JSON document.
 /// The guest agent is its only writer. The Kotlin bridge test `AirRemoteContainerContractTest` holds this name,
-/// [`EEL_PATH_PREFIX`] and [`PROJECTS_DIR`] to the names of the bridge, so a rename on one side fails the fast lane.
+/// [`EEL_PATH_PREFIX`], [`PROJECTS_DIR`] and [`LAUNCHER_DIR`] to the names of the bridge, so a rename on one side fails
+/// the fast lane.
 pub const FILE: &str = "air-ui-test/remote-container.json";
 
 /// What starts a path of the SSH Eel of the platform: the address `<user>@<address>` and the absolute path of the
@@ -35,6 +36,11 @@ pub const EEL_PATH_PREFIX: &str = "/$ssh.ij-u$";
 
 /// The directory below the home of the account of the remote container that holds the projects of the lane IDEs.
 pub const PROJECTS_DIR: &str = "air-lane-project";
+
+/// The directory below the home of the account of the remote container that holds the launchers of the agent CLIs. The
+/// `.profile` of the account puts it on the `PATH` of a login shell when it exists. The guest agent writes the launchers
+/// of the CLI runtimes there, and the bridge writes the fake CLI of a scenario there.
+pub const LAUNCHER_DIR: &str = ".local/bin";
 
 /// The case label of the plan of a run with a remote container ([`crate::daemon::PlanStarted::case_label`]). A build
 /// server knows a test by its name, and a run with a remote container runs the scenarios of a run without one. So the
