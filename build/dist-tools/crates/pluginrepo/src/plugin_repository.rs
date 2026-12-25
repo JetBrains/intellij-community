@@ -42,7 +42,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::{self, Read as _, Write as _};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
 use appinfo::descriptorxml::{self, Element};
@@ -213,8 +213,18 @@ pub struct PoolFiles {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ZipItem {
     Directory,
-    File { source: PathBuf, mode: u32 },
-    Bytes { data: Vec<u8>, mode: u32 },
+    File {
+        source: PathBuf,
+        mode: u32,
+    },
+    Bytes {
+        data: Vec<u8>,
+        mode: u32,
+    },
+    /// A symbolic link with its relative target, as a framework of macOS has.
+    Symlink {
+        target: String,
+    },
 }
 
 /// The publish facts of one plugin of a pool: its line `<main module>\t<version suffix>\t<range>` of the stamps file. A
@@ -263,7 +273,8 @@ pub fn read_plugin_stamps(file: &Path, module: &str) -> Result<PluginStamps> {
 ///
 /// Each line of the manifest is `<destination>\t<path>` for a file, or `<destination>/\t<path>/` for a directory tree.
 /// The path is relative to the directory of the manifest. Every destination must be below `<directory>/`. The walk
-/// follows links, so the zip holds the bytes of each link target. A file of the executable list gets the mode `0755`, and
+/// follows links, so the zip holds the bytes of each link target. A relative link to a path of the same tree stays a link,
+/// because a copy of a macOS framework is large and breaks its signature. A file of the executable list gets the mode `0755`, and
 /// every other file `0644`. A directory entry marks each directory, and [`write_zip`] writes none of them. The list must
 /// name only files of the pool.
 pub fn pool_entries(directory: &str, manifest: &Path, executables: &Path) -> Result<BTreeMap<String, ZipItem>> {
@@ -290,7 +301,8 @@ pub fn pool_entries(directory: &str, manifest: &Path, executables: &Path) -> Res
         }
         if let Some(tree) = destination.strip_suffix('/') {
             let source = join_slash(base, path.trim_end_matches('/'));
-            for entry in WalkDir::new(&source).follow_links(true).sort_by_file_name() {
+            let mut walk = WalkDir::new(&source).follow_links(true).sort_by_file_name().into_iter();
+            while let Some(entry) = walk.next() {
                 let entry = entry.with_context(|| format!("cannot walk {}", source.display()))?;
                 let relative = entry.path().strip_prefix(&source).unwrap_or(entry.path());
                 let mut name = tree.to_owned();
@@ -298,7 +310,12 @@ pub fn pool_entries(directory: &str, manifest: &Path, executables: &Path) -> Res
                     name.push('/');
                     name.push_str(&part.as_os_str().to_string_lossy());
                 }
-                if entry.file_type().is_dir() {
+                if let Some(target) = link_inside_tree(&entry, relative)? {
+                    if entry.file_type().is_dir() {
+                        walk.skip_current_dir();
+                    }
+                    entries.insert(name, ZipItem::Symlink { target });
+                } else if entry.file_type().is_dir() {
                     entries.insert(format!("{name}/"), ZipItem::Directory);
                 } else {
                     let mode = if executable.contains(name.as_str()) { 0o755 } else { 0o644 };
@@ -343,6 +360,25 @@ pub fn pool_entries(directory: &str, manifest: &Path, executables: &Path) -> Res
     Ok(entries)
 }
 
+/// The target of `entry` when it is a relative link to a path of its own tree. `relative` is the path of the entry in the
+/// tree. Bazel links a file of a sandbox by its absolute path, and such a link has no meaning in the zip.
+fn link_inside_tree(entry: &walkdir::DirEntry, relative: &Path) -> Result<Option<String>> {
+    if entry.depth() == 0 || !entry.path_is_symlink() {
+        return Ok(None);
+    }
+    let target = fs::read_link(entry.path()).with_context(|| format!("cannot read link {}", entry.path().display()))?;
+    let mut depth = relative.components().count() - 1;
+    for part in target.components() {
+        match part {
+            Component::CurDir => {}
+            Component::Normal(_) => depth += 1,
+            Component::ParentDir if depth > 0 => depth -= 1,
+            _ => return Ok(None),
+        }
+    }
+    Ok(Some(target.to_string_lossy().replace('\\', "/")))
+}
+
 /// Writes the zip of the file entries in name order. Each entry is deflated and has its Unix mode and the zip epoch as its
 /// time. So the same entries give the same bytes.
 ///
@@ -371,6 +407,11 @@ pub fn write_zip(file: &Path, entries: &BTreeMap<String, ZipItem>) -> Result<()>
                 writer
                     .write_all(data)
                     .with_context(|| format!("cannot write {name} into {}", file.display()))?;
+            }
+            ZipItem::Symlink { target } => {
+                writer
+                    .add_symlink(name.as_str(), target.as_str(), options)
+                    .with_context(|| format!("cannot add the link {name} to {}", file.display()))?;
             }
         }
     }

@@ -213,7 +213,9 @@ pub(crate) fn write_cross_platform_zip(options: &CrossPlatformZipOptions<'_>) ->
     for platform_key in ALL_PLATFORMS {
         let loaded = &by_platform[&platform_key];
         for (path, (source, mode)) in &loaded.files {
-            if is_skipped_root_entry(path, product_code, "", platform_key, &no_extra_plugins) {
+            // A help file of one platform stays out. A help file of every platform is a shared file of the product.
+            let shared_help = path.starts_with("help/") && by_platform.values().all(|platform| platform.files.contains_key(path));
+            if !shared_help && is_skipped_root_entry(path, product_code, "", platform_key, &no_extra_plugins) {
                 continue;
             }
             root_candidates
@@ -565,7 +567,7 @@ mod tests {
         let platforms: Vec<PlatformInput> = ALL_PLATFORMS
             .into_iter()
             .map(|p| {
-                let extra: Vec<(&str, &[u8], u32)> = match p.os {
+                let mut extra: Vec<(&str, &[u8], u32)> = match p.os {
                     TargetOs::Macos => vec![
                         ("plugins/native/lib/libfoo.dylib", b"mac-signed-dylib", 0o644),
                         ("plugins/native/lib/foo.dll", b"mac-copy-dll", 0o644),
@@ -579,6 +581,10 @@ mod tests {
                         ("plugins/native/lib/foo.dll", b"linux-copy-dll", 0o644),
                     ],
                 };
+                extra.push(("help/shared.pdf", b"shared", 0o644));
+                if p.os == TargetOs::Macos {
+                    extra.push(("help/mac.pdf", b"mac", 0o644));
+                }
                 write_fixture_platform(temp.path(), p, &extra)
             })
             .collect();
@@ -599,6 +605,8 @@ mod tests {
             .into_iter()
             .map(|entry| (entry.name.clone(), entry))
             .collect();
+        assert!(entries.contains_key("help/shared.pdf"));
+        assert!(!entries.contains_key("help/mac.pdf"));
         assert!(entries.contains_key("bin/demo.bat"));
         assert!(entries.contains_key("bin/demo.sh"));
         assert!(entries.contains_key("bin/demo.svg"));

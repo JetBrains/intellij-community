@@ -130,7 +130,8 @@ private fun throwUpdateRefusal(@Suppress("UNUSED_PARAMETER") mainModule: String,
  * layout gets a second request on each platform: the published variant, see [DistPluginRequest.published]. The
  * installers publish that layout as one zip for every platform, as the old update path publishes it. An update plugin
  * whose layout serves every platform and states platform content gets a published variant of that layout, without a
- * distribution.
+ * distribution. A bundled plugin that the installers publish gets its published variant by the same rules, see
+ * [publishedBundledPluginModules].
  */
 @ApiStatus.Internal
 fun enumerateDistPluginRequests(
@@ -180,6 +181,13 @@ fun enumerateDistPluginRequests(
 
   // The layouts that the product publishes, as the old update path takes them: the marketplace layout of a pair.
   val updateLayouts = getPluginLayoutsByJpsModuleNames(update, properties.productLayout, toPublish = true).groupBy { it.mainModule }
+  val publishedLayouts = if (plansPublishedVariants) {
+    val publishedBundled = publishedBundledPluginModules(properties, bundledNames)
+    updateLayouts + getPluginLayoutsByJpsModuleNames(publishedBundled, properties.productLayout, toPublish = true).groupBy { it.mainModule }
+  }
+  else {
+    emptyMap()
+  }
   val refused = LinkedHashMap<String, String>()
   fun refuse(mainModule: String, reason: String) {
     check(mainModule in updateOnly) { reason }
@@ -261,7 +269,7 @@ fun enumerateDistPluginRequests(
     requested.addAll(tiers.keys)
     if (plansPublishedVariants) {
       for (layout in selected) {
-        val layouts = updateLayouts.get(layout.mainModule) ?: continue
+        val layouts = publishedLayouts.get(layout.mainModule) ?: continue
         val marketplace = publishedMarketplaceLayout(layout, layouts)
         val withoutPlatformContent = marketplace == null && servesEveryPlatformWithPlatformContent(layout)
         if (marketplace == null && !withoutPlatformContent) {

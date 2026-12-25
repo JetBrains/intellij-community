@@ -215,6 +215,37 @@ fn the_zip_of_a_pool_has_the_modes_of_the_executable_list() {
 }
 
 #[test]
+#[cfg(unix)]
+fn a_relative_link_inside_a_tree_stays_a_link() {
+    let directory = TempDir::new();
+    let pool = write_pool(directory.path());
+    let tree = directory.path().join("packed");
+    testkit::directory_symlink("./share", tree.join("linked"));
+    testkit::file_symlink("../bin/data.txt", tree.join("share/data.txt"));
+    // A link that leaves the tree and an absolute link give the bytes of their targets.
+    write_file(directory.path().join("outside.txt"), "outside");
+    testkit::file_symlink("../outside.txt", tree.join("escaping.txt"));
+    testkit::file_symlink(directory.path().join("outside.txt"), tree.join("sandbox.txt"));
+
+    let entries = pool_entries(&pool.directory, &pool.manifest, &pool.executables).unwrap();
+    let zip = directory.path().join("tool.zip");
+    write_zip(&zip, &entries).unwrap();
+
+    let mut archive = zip::ZipArchive::new(File::open(&zip).unwrap()).unwrap();
+    let mut read = |name: &str| {
+        let mut entry = archive.by_name(name).unwrap();
+        let mut text = String::new();
+        entry.read_to_string(&mut text).unwrap();
+        (entry.is_symlink(), text)
+    };
+    assert_eq!(read("tool/native/linked"), (true, "./share".to_owned()));
+    assert_eq!(read("tool/native/share/data.txt"), (true, "../bin/data.txt".to_owned()));
+    assert_eq!(read("tool/native/escaping.txt"), (false, "outside".to_owned()));
+    assert_eq!(read("tool/native/sandbox.txt"), (false, "outside".to_owned()));
+    assert!(!entries.contains_key("tool/native/linked/a.txt"));
+}
+
+#[test]
 fn a_pool_is_refused_for_a_foreign_destination_an_unknown_executable_or_no_descriptor() {
     let directory = TempDir::new();
     let pool = write_pool(directory.path());

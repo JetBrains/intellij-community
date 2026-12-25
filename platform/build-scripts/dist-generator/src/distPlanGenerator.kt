@@ -1948,8 +1948,19 @@ private fun collectComponentPlan(
   val windowsCustomizer = properties.createWindowsCustomizer(index.projectRoot)
   val linuxCustomizer = properties.createLinuxCustomizer(index.projectRoot)
   val installerArtifactNames = if (config.installer) installerArtifactNames(properties, linuxCustomizer, jpsProject, config.installerTargetPrefix) else null
-  // The installers publish the update plugins, as the build scripts publish the layouts of `toPublish`.
-  val publishedPluginLayouts = if (config.installer) getPluginLayoutsByJpsModuleNames(updatePluginModules, properties.productLayout, toPublish = true) else emptySet()
+  // The installers publish the update plugins and some bundled plugins, as the build scripts publish the layouts of `toPublish`.
+  val publishedBundledPlugins = if (config.installer && config.updatePlugins != DistUpdatePlugins.NONE) {
+    publishedBundledPluginModules(properties, bundledPluginModulesResolver.getBundledPluginModules(properties))
+  }
+  else {
+    emptyList()
+  }
+  val publishedPluginLayouts = if (config.installer) {
+    getPluginLayoutsByJpsModuleNames(updatePluginModules + publishedBundledPlugins, properties.productLayout, toPublish = true)
+  }
+  else {
+    emptySet()
+  }
   val installerZkm = if (scramblesInstaller) {
     installerZkmPlan(
       product = product.name,
@@ -2024,7 +2035,12 @@ private fun collectComponentPlan(
     installerArtifactNames = installerArtifactNames,
     installerZkm = installerZkm,
     installerPluginZips = if (config.installer && config.updatePlugins != DistUpdatePlugins.NONE) {
-      installerPluginZips(publishedPluginLayouts, platformComponents, publishedComponents.mapValues { index.planLabel(it.value) })
+      installerPluginZips(
+        publishedPluginLayouts = publishedPluginLayouts,
+        platformComponents = platformComponents,
+        publishedComponents = publishedComponents.mapValues { index.planLabel(it.value) },
+        bundled = publishedBundledPlugins,
+      )
     }
     else {
       null

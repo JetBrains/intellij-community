@@ -5,6 +5,7 @@ package com.intellij.platform.buildScripts.distGenerator
 
 import com.intellij.platform.buildScripts.pluginModelTool.PluginSymbolicVariant
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toPersistentList
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -293,6 +294,33 @@ class DistUnplannablePluginsTest {
     assertThat(published.filter { !it.published }.map { it.layout.mainModule }).containsExactly(
       "intellij.chatter", "intellij.plain", "intellij.chatter", "intellij.plain",
     )
+  }
+
+  @Test
+  fun `an installer product plans the marketplace layout of a bundled plugin that it publishes`() {
+    val bundledLayout = PluginLayout.pluginAuto("intellij.native") {
+      it.bundlingRestrictions.supportedOs = persistentListOf(OsFamily.LINUX)
+      it.bundlingRestrictions.supportedArch = persistentListOf(JvmArchitecture.x64)
+    }
+    val marketplace = PluginLayout.pluginAuto("intellij.native") { it.bundlingRestrictions.marketplace = true }
+    val onlyBundled = PluginLayout.pluginAuto("intellij.other") {}
+    val properties = SyntheticProductProperties(persistentListOf(bundledLayout, marketplace, onlyBundled))
+    properties.productLayout.pluginModulesToPublish = persistentSetOf("intellij.native", "intellij.not.bundled")
+    val bundled = listOf("intellij.other", "intellij.native")
+
+    val requests = enumerateDistPluginRequests(
+      product = "idea",
+      properties = properties,
+      bundledPluginModules = bundled,
+      variants = listOf(linuxX64),
+      additionalModules = emptyList(),
+      extraPluginModules = emptyList(),
+      plansPublishedVariants = true,
+    )
+
+    assertThat(requests.filter { it.published }.map { it.layout }).containsExactly(marketplace)
+    assertThat(requests.filter { !it.published }.map { it.tier }).containsOnly(DistPluginTier.BUNDLED)
+    assertThat(publishedBundledPluginModules(properties, bundled)).containsExactly("intellij.native")
   }
 
   @Test

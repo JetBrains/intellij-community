@@ -181,6 +181,8 @@ internal data class InstallerPluginZips(
    * leaves the plugin out.
    */
   @JvmField val neutral: Map<String, String> = emptyMap(),
+  /** The bundled plugins that the installers also publish, see [publishedBundledPluginModules]. */
+  @JvmField val bundled: List<String> = emptyList(),
 )
 
 /**
@@ -191,12 +193,13 @@ internal data class InstallerPluginZips(
  * such layouts does not count: the component of the plugin holds the per-platform layouts, see `devModePluginCandidates`.
  * Each other plugin of [platformComponents] is a host variant plugin. Its zip is for every platform or for one OS.
  * [publishedComponents] holds the label of the published variant of a plugin of [platformComponents], see
- * [InstallerPluginZips.neutral].
+ * [InstallerPluginZips.neutral]. [bundled] holds the bundled plugins among the published ones.
  */
 internal fun installerPluginZips(
   publishedPluginLayouts: Collection<PluginLayout>,
   platformComponents: Set<String>,
   publishedComponents: Map<String, String> = emptyMap(),
+  bundled: List<String> = emptyList(),
 ): InstallerPluginZips {
   val perPlatform = TreeSet<String>()
   val hostVariant = TreeSet<String>()
@@ -223,6 +226,7 @@ internal fun installerPluginZips(
     perPlatform = java.util.List.copyOf(perPlatform),
     hostVariant = java.util.List.copyOf(hostVariant),
     neutral = Collections.unmodifiableMap(neutral),
+    bundled = java.util.List.copyOf(bundled),
   )
 }
 
@@ -243,6 +247,8 @@ internal fun installerPlanFields(zkm: InstallerZkmPlan?, zips: InstallerPluginZi
     // The installer index takes a pool of each platform, or the pool of the host platform, for these published plugins.
     result.add("installer_per_platform_plugins" to starlarkStrings(zips.perPlatform))
     result.add("installer_host_variant_plugins" to starlarkStrings(zips.hostVariant))
+    // The installer index takes a pool of the bundled component of each of these plugins.
+    result.add("installer_bundled_plugins" to if (zips.bundled.isEmpty()) null else starlarkStrings(zips.bundled))
     // The installer index takes the pool of each published variant beside the pools of its platforms.
     result.add("installer_neutral_plugins" to if (zips.neutral.isEmpty()) null else StarlarkDict(zips.neutral.mapValues { starlarkText(it.value) }))
   }

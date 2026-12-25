@@ -276,6 +276,15 @@ internal fun DistHalf.updatePluginModules(
   return java.util.Collections.unmodifiableMap(result)
 }
 
+/**
+ * The bundled plugins that the installers of a product also publish, sorted: those that `pluginModulesToPublish` of the
+ * product layout names. They are not update plugins, because the home of the product holds them.
+ */
+internal fun publishedBundledPluginModules(properties: ProductProperties, bundledPluginModules: Collection<String>): List<String> {
+  val bundled = bundledPluginModules.toHashSet()
+  return properties.productLayout.pluginModulesToPublish.filter(bundled::contains).sorted()
+}
+
 /** The main modules of the published rows of [platformJars], keyed by product. */
 internal fun publishedRowsByProduct(platformJars: DistPlatformJars): Map<String, List<String>> {
   val result = LinkedHashMap<String, MutableList<String>>()

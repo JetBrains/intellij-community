@@ -371,8 +371,15 @@ internal fun renderDistPluginExecutionTargets(
   val executableFileCopyDestinations = fileCopies
     .filter { !it.tree && it.mode == "0755" && it.condition == null }
     .mapTo(HashSet()) { it.destination }
-  val executables = TreeSet<String>(pluginExecutables(entry.layout(key.variant), distribution, selected.assets.map { it.asset }))
+  val packingAssets = selected.assets.map { it.asset }
+  val executables = pluginExecutables(entry.layout(key.variant), distribution, packingAssets)
     .filterNot { it in executableFileCopyDestinations }
+  // A pattern that only a conditional source serves needs the condition too: without the source it matches no file.
+  val unconditionalExecutables = pluginExecutables(
+    layout = entry.layout(key.variant),
+    distribution = distribution,
+    assets = packingAssets.filter { asset -> asset.inputs.none { raw.get(it)?.condition != null } },
+  ).toHashSet()
 
   // Build expressions for files, file_modes, tree_files, source_trees, archive_trees, extra_file_targets.
   val allConditions = buildSet {
@@ -499,7 +506,7 @@ internal fun renderDistPluginExecutionTargets(
     sourceTreesExpr = sourceTreesExpr,
     archiveTreesExpr = archiveTreesExpr,
     extraFileTargetsExpr = extraFileTargetsExpr,
-    executablesExpr = executionStrings(executables),
+    executablesExpr = renderCondList(executables.map { it to if (it in unconditionalExecutables) null else singleCondition }),
     nativeTreePathsExpr = executionDictionary(nativeTreePaths.toSortedMap().map { (k, v) -> k to executionQuote(v) }),
   )
 }

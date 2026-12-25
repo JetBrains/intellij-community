@@ -238,7 +238,7 @@ class DistInstallerPlanTest {
     val chatter = "//build/dist-descriptors/intellij.chatter:intellij.chatter.Example-published_component"
     val components = setOf("intellij.native", "intellij.agents", "intellij.chatter")
 
-    val zips = installerPluginZips(layouts, components, mapOf("intellij.native" to native, "intellij.chatter" to chatter))
+    val zips = installerPluginZips(layouts, components, mapOf("intellij.native" to native, "intellij.chatter" to chatter), bundled = listOf("intellij.neutral"))
 
     assertThat(zips.neutral).containsExactly(entry("intellij.chatter", chatter), entry("intellij.native", native))
     assertThat(render(installerPlanFields(zkm = null, zips = zips))).isEqualTo(
@@ -246,6 +246,7 @@ class DistInstallerPlanTest {
       |struct(
       |    installer_per_platform_plugins = ["intellij.native"],
       |    installer_host_variant_plugins = ["intellij.agents"],
+      |    installer_bundled_plugins = ["intellij.neutral"],
       |    installer_neutral_plugins = {
       |        "intellij.chatter": "$chatter",
       |        "intellij.native": "$native",
