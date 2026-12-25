@@ -1,0 +1,10 @@
+// WITH_DEFAULT_VALUE: false
+fun <T> bar(x: T): Int = x.hashCode()
+
+fun <T> foo(rest: List<T>, i: Int): Int {
+    return i * 2 + rest.size
+}
+
+fun test() {
+    foo(listOf(2), bar(1))
+}

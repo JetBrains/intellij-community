@@ -258,7 +258,7 @@ class KotlinIntroduceParameterMethodUsageProcessor : IntroduceParameterMethodUsa
         val delegateUsage = if (callElement is KtConstructorDelegationCall) {
             KotlinConstructorDelegationCallUsage(callElement, psiMethod)
         } else {
-            KotlinFunctionCallUsage(callElement, psiMethod)
+            KotlinFunctionCallUsage(callElement, psiMethod).also { it.addLostTypeArguments(changeInfo) }
         }
         return delegateUsage.processUsage(changeInfo, callElement, usages) != null
     }

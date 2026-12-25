@@ -1,0 +1,13 @@
+// WITH_DEFAULT_VALUE: false
+fun <T> bar(x: Array<out T>): Int = x.size
+
+fun <T> foo(i: Int): Int {
+    return i * 2
+}
+
+fun test(s: String, array: Array<String>) {
+    foo<String>(bar(arrayOf("a", s)))
+    foo<String>(bar(arrayOf<String>()))
+    foo<Any>(bar(arrayOf<Any>(1)))
+    foo<Long>(bar(arrayOf<Long>(1)))
+}

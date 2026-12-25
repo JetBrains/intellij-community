@@ -15,10 +15,12 @@ import com.intellij.psi.util.PsiUtil
 import com.intellij.refactoring.changeSignature.CallerUsageInfo
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.containers.ContainerUtil
+import org.jetbrains.kotlin.KtNodeTypes
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.components.KaScopeKind
 import org.jetbrains.kotlin.analysis.api.components.compositeScope
 import org.jetbrains.kotlin.analysis.api.components.scopeContext
+import org.jetbrains.kotlin.analysis.api.expressions.expressionType
 import org.jetbrains.kotlin.analysis.api.fir.diagnostics.KaFirDiagnostic
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisFromWriteAction
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
@@ -39,11 +41,14 @@ import org.jetbrains.kotlin.analysis.api.resolution.tryResolveCall
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.symbols.KaAnonymousObjectSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassifierSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaReceiverParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.receiverType
 import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.analysis.api.types.classId
 import org.jetbrains.kotlin.analysis.api.types.isMarkedNullable
+import org.jetbrains.kotlin.analysis.api.types.semanticallyEquals
 import org.jetbrains.kotlin.asJava.toLightMethods
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.config.LanguageFeature
@@ -55,6 +60,8 @@ import org.jetbrains.kotlin.idea.base.psi.deleteValueArgument
 import org.jetbrains.kotlin.idea.base.psi.imports.addImport
 import org.jetbrains.kotlin.idea.base.psi.kotlinFqName
 import org.jetbrains.kotlin.idea.base.psi.replaced
+import org.jetbrains.kotlin.idea.codeinsight.utils.addTypeArguments
+import org.jetbrains.kotlin.idea.codeinsight.utils.getRenderedTypeArguments
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.DISPATCH_RECEIVER_INDEX
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.KotlinChangeInfo
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.KotlinChangeInfoBase
@@ -94,11 +101,14 @@ import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtSafeQualifiedExpression
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression
+import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
 import org.jetbrains.kotlin.psi.KtSuperTypeListEntry
 import org.jetbrains.kotlin.psi.KtThisExpression
 import org.jetbrains.kotlin.psi.KtTypeArgumentList
+import org.jetbrains.kotlin.psi.KtTypeParameterListOwner
 import org.jetbrains.kotlin.psi.KtUnaryExpression
+import org.jetbrains.kotlin.psi.KtUserType
 import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.createExpressionByPattern
 import org.jetbrains.kotlin.psi.psiUtil.anyDescendantOfType
@@ -127,13 +137,21 @@ internal class KotlinFunctionCallUsage(
      * `intArrayOf` for `vararg a: Int` and `arrayOf<String>` for `vararg a: String`
      * @property localNamesAtCall the names of the local declarations visible at the call, if the implicit dispatch receiver of a member
      * extension is the innermost implicit receiver there; else null
+     * @property inferredTypeArguments the type arguments that the call infers; null if it has explicit ones or infers none
      */
     private data class CallArguments(
         val indexToExpMap: Map<Int, SmartPsiElementPointer<KtExpression>>,
         val varargIndexToExpressions: Map<Int, List<SmartPsiElementPointer<KtExpression>>>,
         val varargIndexToArrayFunction: Map<Int, String>,
         val localNamesAtCall: Set<String>?,
+        val inferredTypeArguments: InferredTypeArguments?,
     )
+
+    /**
+     * @property text the type arguments with fully qualified types, such as `<kotlin.Int>`
+     * @property indicesInSignature the indices of the type parameters that the types of the parameters and of the receiver use
+     */
+    private class InferredTypeArguments(val text: String, val typeParameterCount: Int, val indicesInSignature: List<Int>)
 
     @OptIn(KaAllowAnalysisFromWriteAction::class, KaAllowAnalysisOnEdt::class)
     private val callArguments: CallArguments? = allowAnalysisFromWriteAction {
@@ -158,7 +176,8 @@ internal class KotlinFunctionCallUsage(
                 val varargIndexToArrayFunction = functionCall.signature.valueParameters.withIndex()
                     .filter { (_, signature) -> signature.symbol.isVararg }
                     .associate { (idx, signature) ->
-                        (idx + receiverOffset) to findArrayFunction(signature.symbol.returnType, signature.returnType)
+                        val arguments = functionCall.valueArgumentMapping.filterValues { it.symbol == signature.symbol }.keys
+                        (idx + receiverOffset) to findArrayFunction(signature.symbol.returnType, signature.returnType, arguments)
                     }
                 functionCall.valueArgumentMapping.forEach { [expr, variableSymbol] ->
                     val oldIndex = oldIdxMap[variableSymbol.symbol]!!
@@ -209,9 +228,61 @@ internal class KotlinFunctionCallUsage(
                     }
                     map[Int.MAX_VALUE] = KtPsiFactory.contextual(callee).createExpression(thisText).createSmartPointer()
                 }
-                return@allowAnalysisOnEdt CallArguments(map, varargIndexToExpressions, varargIndexToArrayFunction, localNamesAtCall)
+                return@allowAnalysisOnEdt CallArguments(
+                    map, varargIndexToExpressions, varargIndexToArrayFunction, localNamesAtCall,
+                    findInferredTypeArguments(element, functionCall.signature.symbol),
+                )
             }
         }
+    }
+
+    context(_: KaSession)
+    private fun findInferredTypeArguments(call: KtCallElement, function: KaFunctionSymbol): InferredTypeArguments? {
+        if (call !is KtCallExpression || call.typeArgumentList != null) return null
+        val text = getRenderedTypeArguments(call) ?: return null
+        val signatureTypes = buildList {
+            function.valueParameters.mapTo(this) { it.returnType }
+            function.contextParameters.mapTo(this) { it.returnType }
+            addAll(listOfNotNull(function.receiverType))
+        }
+        val psiFactory = KtPsiFactory(call.project)
+        val namesInSignature = signatureTypes.flatMapTo(HashSet()) {
+            findUnqualifiedTypeNames(KaRenderer.withQualifiedNames.renderToString(it), psiFactory)
+        }
+        val typeParameters = function.typeParameters
+        return InferredTypeArguments(text, typeParameters.size,
+            typeParameters.indices.filter {
+                typeParameters[it].name.asString() in namesInSignature
+            })
+    }
+
+    /**
+     * The type arguments, such as `<kotlin.Int>`, that this call needs after the change, as it cannot infer them any more: the types of
+     * the old parameters use a type parameter that no type of the new ones uses. For example, `foo(1)` of `fun <T> foo(a: T)` that
+     * becomes `fun <T> foo(i: Int)` needs them; it does not if the function keeps a parameter of the type `List<T>`.
+     */
+    internal fun findTypeArgumentsToAdd(changeInfo: KotlinChangeInfoBase): String? {
+        val inferred = callArguments?.inferredTypeArguments ?: return null
+        // An overrider may name its type parameters differently, so they are matched by the index.
+        val typeParameterNames = when (val method = changeInfo.method) {
+            is KtConstructor<*> -> method.containingClassOrObject?.typeParameters.orEmpty().map { it.name }
+            is KtTypeParameterListOwner -> method.typeParameters.map { it.name }
+            is PsiMethod -> {
+                val classTypeParameters = method.containingClass?.takeIf { method.isConstructor }
+                    ?.typeParameters?.toList().orEmpty()
+                (classTypeParameters + method.typeParameters.toList()).map { it.name }
+            }
+            else -> return null
+        }
+        if (typeParameterNames.size != inferred.typeParameterCount) return null
+        val psiFactory = KtPsiFactory(project)
+        val newNames = changeInfo.newParameters.flatMapTo(HashSet()) { findUnqualifiedTypeNames(it.currentType.text.orEmpty(), psiFactory) }
+        return inferred.text.takeIf { inferred.indicesInSignature.any { typeParameterNames[it] !in newNames } }
+    }
+
+    internal fun addLostTypeArguments(changeInfo: KotlinChangeInfoBase) {
+        val call = element as? KtCallElement ?: return
+        findTypeArgumentsToAdd(changeInfo)?.let { addTypeArguments(call, it, call.project) }
     }
 
     @OptIn(KaAllowAnalysisFromWriteAction::class, KaAllowAnalysisOnEdt::class)
@@ -767,6 +838,11 @@ internal class KotlinFunctionCallUsage(
 
 internal val VARARG_ARRAY_TYPE_KEY: Key<Boolean> = Key.create("VARARG_ARRAY_TYPE")
 
+/** The names that [typeText] uses without a qualifier, such as `List` and `T` for `List<T>`; empty if it is not a type. */
+private fun findUnqualifiedTypeNames(typeText: String, psiFactory: KtPsiFactory): List<String> =
+    psiFactory.createTypeIfPossible(typeText)?.collectDescendantsOfType<KtUserType> { it.qualifier == null }
+        ?.mapNotNull { it.referencedName }.orEmpty()
+
 /** Whether an argument [element], which the new value of a call uses, is written into a variable before the call. */
 internal fun needSeparateVariable(element: PsiElement): Boolean {
     return when (element) {
@@ -781,16 +857,36 @@ internal fun needSeparateVariable(element: PsiElement): Boolean {
 /**
  * The function that makes the array of a vararg parameter of the declared element type [declaredType] and the element type [elementType]
  * at the call: `intArrayOf` for `vararg a: Int`, `arrayOf<T>` for another type, such as `arrayOf<IntArray>` for `vararg rows: IntArray`
- * and `arrayOf<Int>` for `vararg a: T` called as `foo(1, 2)`. The type is fully qualified, as the call may not import it;
- * [shortenVarargArrayTypes] shortens it after the array is in the call.
+ * and `arrayOf<Any>` for `vararg a: Any` called as `foo(1, 2)`. The type is fully qualified, as the call may not import it;
+ * [shortenVarargArrayTypes] shortens it after the array is in the call. If the [arguments] alone give the type, it is left out: `arrayOf`
+ * for `vararg a: T` called as `foo(1, 2)`.
  */
 context(_: KaSession)
-private fun findArrayFunction(declaredType: KaType, elementType: KaType): String {
+private fun findArrayFunction(declaredType: KaType, elementType: KaType, arguments: Collection<KtExpression>): String {
     val classId = declaredType.classId
     if (!declaredType.isMarkedNullable && (classId in StandardClassIds.primitiveTypes || classId in StandardClassIds.unsignedTypes)) {
         return classId!!.shortClassName.asString().lowercase() + "ArrayOf"
     }
+    if (arguments.isNotEmpty() && arguments.all { hasOwnType(it, elementType) }) return "arrayOf"
     return "arrayOf<${KaRenderer.withQualifiedNames.renderToString(elementType)}>"
+}
+
+/**
+ * Whether [argument] has exactly the type [type] with no expected type. False for any argument that is not a literal or a name, as its type
+ * may come from the expected one: `emptyList()` and, for `Long`, the literal `1`.
+ */
+context(_: KaSession)
+private fun hasOwnType(argument: KtExpression, type: KaType): Boolean {
+    val isSupported = when (argument) {
+        is KtConstantExpression -> when (argument.node.elementType) {
+            KtNodeTypes.INTEGER_CONSTANT -> type.classId == StandardClassIds.Int
+            KtNodeTypes.NULL -> false
+            else -> true
+        }
+        is KtStringTemplateExpression, is KtNameReferenceExpression -> true
+        else -> false
+    }
+    return isSupported && argument.expressionType?.semanticallyEquals(type) == true
 }
 
 @OptIn(KaAllowAnalysisFromWriteAction::class, KaAllowAnalysisOnEdt::class)

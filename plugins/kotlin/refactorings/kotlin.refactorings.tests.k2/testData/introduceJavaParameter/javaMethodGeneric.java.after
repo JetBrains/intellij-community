@@ -1,0 +1,5 @@
+class J {
+    <T> int foo(int i) {
+        return i * 2;
+    }
+}

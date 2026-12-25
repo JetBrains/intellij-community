@@ -48,6 +48,12 @@ class K2IntroduceJavaParameterOnModPlanTestGenerated : AbstractK2IntroduceJavaPa
     }
 
     @Test
+    @TestMetadata("javaMethodGeneric.java")
+    fun testJavaMethodGeneric() {
+        runTest("testData/introduceJavaParameter/javaMethodGeneric.java", ::doIntroduceJavaParameterTest)
+    }
+
+    @Test
     @TestMetadata("javaMethodLiteral.java")
     fun testJavaMethodLiteral() {
         runTest("testData/introduceJavaParameter/javaMethodLiteral.java", ::doIntroduceJavaParameterTest)

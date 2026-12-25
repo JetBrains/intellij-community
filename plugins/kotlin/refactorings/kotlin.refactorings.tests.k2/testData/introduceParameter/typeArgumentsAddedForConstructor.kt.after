@@ -1,0 +1,12 @@
+// WITH_DEFAULT_VALUE: false
+fun <T> bar(x: T): Int = x.hashCode()
+
+class A<T> {
+    constructor(i: Int) {
+        val x = i * 2
+    }
+}
+
+fun test() {
+    A<Int>(bar(1))
+}

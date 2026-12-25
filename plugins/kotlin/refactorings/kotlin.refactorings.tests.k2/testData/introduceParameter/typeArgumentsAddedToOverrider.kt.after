@@ -1,0 +1,17 @@
+// WITH_DEFAULT_VALUE: false
+fun <T> bar(x: T): Int = x.hashCode()
+
+open class A {
+    open fun <T> foo(i: Int): Int {
+        return i * 2
+    }
+}
+
+class B : A() {
+    override fun <E> foo(i: Int): Int = 1
+}
+
+fun test() {
+    A().foo<Int>(bar(1))
+    B().foo<Int>(bar(1))
+}

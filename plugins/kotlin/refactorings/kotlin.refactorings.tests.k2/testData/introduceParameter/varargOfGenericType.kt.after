@@ -6,5 +6,5 @@ fun <T> foo(i: Int): Int {
 }
 
 fun test() {
-    foo(bar(arrayOf<Int>(1, 2)))
+    foo<Int>(bar(arrayOf(1, 2)))
 }

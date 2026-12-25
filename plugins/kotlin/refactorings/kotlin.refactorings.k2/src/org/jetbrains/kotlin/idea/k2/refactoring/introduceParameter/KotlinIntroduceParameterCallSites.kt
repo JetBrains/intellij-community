@@ -67,7 +67,7 @@ internal class CallSites(
     private val newParameterNames = changeInfo.getNonReceiverParameters().filter { !it.isContextParameter }.map { it.name }
     private val keptParameterIndices = (0 until changeInfo.methodDescriptor.parametersCount).filter { it !in removedIndices }
     private val variables = ArrayList<SeparateVariable>()
-    /** The imports of the types of the vararg arrays in the values, see [substituteValue]. */
+    /** The imports of the types of the vararg arrays in the values and of the type arguments of the calls, see [shortenTypeArguments]. */
     val importEdits = ArrayList<ModPlanEdit>()
 
     /**
@@ -87,7 +87,11 @@ internal class CallSites(
         if (call.valueArgumentList == null && call.lambdaArguments.isEmpty()) return null
         if (hasNestedCall && (removesReceiver || newParameter.defaultValueParameterReferences.isNotEmpty())) return null
         val callVariables = ArrayList<SeparateVariable>()
-        val arguments = decideArguments(call, callVariables) ?: return null
+        val usage = KotlinFunctionCallUsage(call, changeInfo.method)
+        val arguments = decideArguments(call, callVariables, usage) ?: return null
+        // A call that cannot infer its type arguments after the change gets them: `foo(1)` of `fun <T> foo(a: T)` becomes `foo<Int>(...)`.
+        val typeArgumentsText = usage.findTypeArgumentsToAdd(changeInfo)
+            ?.let { KtPsiFactory(call.project).createTypeArguments(it).also { list -> shortenTypeArguments(list, call) }.text }
         val qualified = call.getQualifiedExpressionForSelector()
         // `s?.bar()` becomes `s?.let { bar(it) }` in the legacy.
         if (removesReceiver && qualified is KtSafeQualifiedExpression) return null
@@ -111,6 +115,7 @@ internal class CallSites(
                 statement.parent.addBefore(psiFactory.createProperty(declarationText), statement)
                 statement.parent.addBefore(psiFactory.createWhiteSpace("\n$indent"), statement)
             }
+            typeArgumentsText?.let { callCopy.addAfter(psiFactory.createTypeArguments(it), callCopy.calleeExpression) }
             KotlinSignatureEdits.setArguments(callCopy, arguments)
             if (movesLambdaOut && callCopy is KtCallExpression) callCopy.moveFunctionLiteralOutsideParentheses()
             val qualifiedCopy = copies.getOrNull(variableTexts.size + 1) as? KtQualifiedExpression ?: return@update
@@ -137,14 +142,18 @@ internal class CallSites(
      * @param callVariables gets the variables of the arguments that the value of the call needs before the call, see [decideVariable]
      * @return null if the call is not supported
      */
-    fun decideArguments(call: KtCallElement, callVariables: MutableList<SeparateVariable>): List<CallArgument>? = analyze(call) {
+    fun decideArguments(
+        call: KtCallElement,
+        callVariables: MutableList<SeparateVariable>,
+        usage: KotlinFunctionCallUsage = KotlinFunctionCallUsage(call, changeInfo.method),
+    ): List<CallArgument>? = analyze(call) {
         val mapping = call.resolveSuccessfulCall()?.function?.valueArgumentMapping ?: return@analyze null
         val arguments = call.valueArgumentList?.arguments.orEmpty() + call.lambdaArguments
         val parameterIndices = arguments.map { argument ->
             val expression = argument.getArgumentExpression() ?: return@analyze null
             (mapping[expression]?.symbol?.psi as? KtParameter ?: return@analyze null).parameterIndex()
         }
-        val valueText = substituteValue(call, callVariables) ?: return@analyze null
+        val valueText = substituteValue(call, callVariables, usage) ?: return@analyze null
         val keptPositions = arguments.indices.filter { parameterIndices[it] !in removedIndices }
 
         // Positional only if the call supplies every parameter that is left, in order; else the new argument is named.
@@ -184,9 +193,8 @@ internal class CallSites(
      * ```
      */
     context(_: KaSession)
-    private fun substituteValue(call: KtCallElement, callVariables: MutableList<SeparateVariable>): String? {
+    private fun substituteValue(call: KtCallElement, callVariables: MutableList<SeparateVariable>, usage: KotlinFunctionCallUsage): String? {
         var isDecided = true
-        val usage = KotlinFunctionCallUsage(call, changeInfo.method)
         val psiFactory = KtPsiFactory(call.project)
         val substituted = usage.substituteReferences(value, newParameter.defaultValueParameterReferences, psiFactory) { argument ->
             val variable = callVariables.firstOrNull { it.argument == argument } ?: decideVariable(argument, call)
@@ -203,14 +211,19 @@ internal class CallSites(
             }
         }
         if (!isDecided) return null
-        val varargTypes = substituted.collectDescendantsOfType<KtTypeArgumentList> { it.getCopyableUserData(VARARG_ARRAY_TYPE_KEY) == true }
-            .flatMap { list -> list.arguments.mapNotNull { it.typeReference } }
-        for (typeReference in varargTypes) {
+        substituted.collectDescendantsOfType<KtTypeArgumentList> { it.getCopyableUserData(VARARG_ARRAY_TYPE_KEY) == true }
+            .forEach { shortenTypeArguments(it, call) }
+        return substituted.text
+    }
+
+    /** Shortens the types of [typeArguments], which are not in the file yet, as [call] sees them; their imports go to [importEdits]. */
+    private fun shortenTypeArguments(typeArguments: KtTypeArgumentList, call: KtCallElement) {
+        val psiFactory = KtPsiFactory(call.project)
+        for (typeReference in typeArguments.arguments.mapNotNull { it.typeReference }) {
             val shortenedType = shortenTypeText(typeReference.text, call)
             typeReference.replace(psiFactory.createType(shortenedType.text))
             importEdits += createImportEdits(call.containingKtFile, shortenedType)
         }
-        return substituted.text
     }
 
     /**

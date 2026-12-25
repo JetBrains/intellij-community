@@ -1,0 +1,12 @@
+import java.util.concurrent.TimeUnit
+
+// WITH_DEFAULT_VALUE: false
+fun <T> bar(x: T): Int = x.hashCode()
+
+fun <T> foo(i: Int): Int {
+    return i * 2
+}
+
+fun test() {
+    foo<TimeUnit>(bar(java.util.concurrent.TimeUnit.SECONDS))
+}
