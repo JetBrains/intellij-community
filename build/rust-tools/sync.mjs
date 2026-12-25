@@ -81,6 +81,7 @@ export const clippyCrateCopies = {
       "shared/air-moves",
       "host/pi/air-pi-catalog",
       "shared/air-presets",
+      "shared/air-prompt-queue",
       "shared/air-requests",
       "shared/air-session-drafts",
       "shared/air-session-facts",
