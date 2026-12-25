@@ -52,6 +52,20 @@ bool_flag(
     ],
 )
 
+# Whether the build of a product is an EAP (`true`) or a release (`false`). Only a product whose application info source
+# always describes an EAP reads it, see `dist_eap_application_info`. If not set, the application info stays as the source
+# states it.
+string_flag(
+    name = "ide_eap",
+    build_setting_default = "",
+    values = [
+        "",
+        "true",
+        "false",
+    ],
+    visibility = ["//platform/build-scripts/bazel-rules:__pkg__"],
+)
+
 # The build date of the IDE in seconds since the epoch, as `SOURCE_DATE_EPOCH` gives it to the build scripts.
 # The product files and the application info of a distribution state it. If not set, they keep the pinned build date of
 # `dist_build_date.bzl`, and the application info keeps its `__BUILD_DATE__` marker.

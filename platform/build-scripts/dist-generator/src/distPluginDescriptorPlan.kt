@@ -758,10 +758,12 @@ private fun closureDescriptorLabels(
 }
 
 /**
- * The label of the `idea/<prefix>ApplicationInfo.xml` source of [properties] in the recorded form, composed from the
- * package that exports it, see [DistBazelIndex.containingPackageLabel].
+ * The label of the `idea/<prefix>ApplicationInfo.xml` source of [properties] in the recorded form:
+ * [ProductProperties.applicationInfoTarget], else the label composed from the package that exports the file, see
+ * [DistBazelIndex.containingPackageLabel].
  */
 internal fun applicationInfoLabel(index: DistBazelIndex, project: JpsProject, properties: ProductProperties, platformPrefix: String): String {
+  properties.applicationInfoTarget?.let { return it }
   val appInfoPath = findApplicationInfoInSources(project, properties)
   val relativePath = index.projectRoot.relativize(appInfoPath).invariantSeparatorsPathString
   return requireNotNull(index.containingPackageLabel(relativePath)) {

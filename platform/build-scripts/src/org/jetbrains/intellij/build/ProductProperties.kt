@@ -69,6 +69,14 @@ abstract class ProductProperties {
   lateinit var applicationInfoModule: String
 
   /**
+   * The label of the `dist_eap_application_info` target of the product, or `null` when `*ApplicationInfo.xml` states whether the build is an EAP.
+   *
+   * A distribution that Bazel builds reads the output of this target instead of the source of the application info.
+   */
+  open val applicationInfoTarget: String?
+    get() = null
+
+  /**
    * Enables fast activation of a running IDE instance from the launcher
    * (at the moment, it is only implemented in the native Windows one).
    */

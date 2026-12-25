@@ -497,6 +497,7 @@ fn mode_selection() {
         (&["--product-descriptor", "--out=o"][..], Some(Mode::ProductDescriptor)),
         (&["--application-info", "--out=o"][..], Some(Mode::ApplicationInfo)),
         (&["--out=o", "--stamp-application-info"][..], Some(Mode::StampApplicationInfo)),
+        (&["--out=o", "--eap-application-info"][..], Some(Mode::EapApplicationInfo)),
         (&["--bound-modules", "--out=o"][..], Some(Mode::BoundModules)),
         // A value option of the frontend mode is not the mode of a product.
         (

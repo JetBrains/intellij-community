@@ -6,6 +6,7 @@
 //! The `--product-descriptor` mode does the same for the product descriptor of the application-info module.
 //! The `--application-info` mode produces the application info of the embedded JetBrains Client.
 //! The `--stamp-application-info` mode stamps the application info of a product.
+//! The `--eap-application-info` mode states whether the build of a product is an EAP or a release.
 //! The `--bound-modules` mode writes the descriptor and the layout file of an `ij_plugin` target, see [`bound_modules`].
 //!
 //! With no mode flag, it is the executor of the `dist_plugin_descriptor` rule
@@ -56,6 +57,7 @@
 mod application_info;
 mod bound_modules;
 mod compose;
+mod eap_application_info;
 mod embedded_product;
 mod markers;
 mod product_descriptor;
@@ -96,6 +98,7 @@ fn execute(arguments: impl IntoIterator<Item = OsString>) -> Result<()> {
         Some(Mode::ProductDescriptor) => product_descriptor::run(options),
         Some(Mode::ApplicationInfo) => application_info::run(options),
         Some(Mode::StampApplicationInfo) => stamp_application_info::run(options),
+        Some(Mode::EapApplicationInfo) => eap_application_info::run(options),
         Some(Mode::BoundModules) => bound_modules::run(options),
         None => run_plugin_descriptor(options),
     }
@@ -114,22 +117,24 @@ fn read_request(arguments: impl IntoIterator<Item = OsString>) -> Result<(Option
     Ok((mode, options))
 }
 
-/// The five mode flags. A request with none of them patches a plugin descriptor.
+/// The six mode flags. A request with none of them patches a plugin descriptor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
     EmbeddedProduct,
     ProductDescriptor,
     ApplicationInfo,
     StampApplicationInfo,
+    EapApplicationInfo,
     BoundModules,
 }
 
 impl Mode {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::EmbeddedProduct,
         Self::ProductDescriptor,
         Self::ApplicationInfo,
         Self::StampApplicationInfo,
+        Self::EapApplicationInfo,
         Self::BoundModules,
     ];
 
@@ -139,6 +144,7 @@ impl Mode {
             Self::ProductDescriptor => "--product-descriptor",
             Self::ApplicationInfo => "--application-info",
             Self::StampApplicationInfo => "--stamp-application-info",
+            Self::EapApplicationInfo => "--eap-application-info",
             Self::BoundModules => "--bound-modules",
         }
     }
