@@ -104,6 +104,10 @@ public abstract class PyProcessWithConsoleTestTask<T extends ProcessWithConsoleR
         // The module gets the given interpreter, as PyProject.setPythonInterpreter sets it.
         PyProjectStructureTestUtilKt.setPythonInterpreterForTests(module, interpreter);
       }
+      // The first list of the installed packages changes the roots and starts an indexing. The console finds no links and the
+      // rerun action finds no failed tests during it.
+      boolean awaitOutdatedPackages = false;
+      PyProjectStructureTestUtilKt.awaitPythonInterpreters(getProject(), awaitOutdatedPackages);
     }
     prepare();
     final T runner = createProcessRunner();

@@ -6,6 +6,7 @@ import com.intellij.execution.impl.ConsoleViewImpl;
 import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.execution.testframework.AbstractTestProxy;
 import com.intellij.execution.testframework.Filter;
+import com.intellij.execution.testframework.TestConsoleProperties;
 import com.intellij.execution.testframework.actions.RerunFailedActionsTestTools;
 import com.intellij.execution.testframework.sm.runner.BaseSMTRunnerTestCase;
 import com.intellij.execution.testframework.sm.runner.SMTestProxy;
@@ -94,6 +95,8 @@ public class PyAbstractTestProcessRunner<CONF_T extends AbstractPythonRunConfigu
   protected void fetchConsoleAndSetToField(@NotNull final RunContentDescriptor descriptor) {
     // Fetch test results from console
     myExecutionConsole = (SMTRunnerConsoleView)descriptor.getExecutionConsole();
+    // The view selects a running test with a delay. A late selection replaces the output of the root in the console.
+    TestConsoleProperties.TRACK_RUNNING_TEST.set(myExecutionConsole.getProperties(), false);
     final JComponent component = myExecutionConsole.getComponent();
     assert component != null;
     myConsole = (ConsoleViewImpl)myExecutionConsole.getConsole();

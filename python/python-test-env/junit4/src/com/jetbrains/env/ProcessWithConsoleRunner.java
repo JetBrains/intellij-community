@@ -4,6 +4,7 @@ package com.jetbrains.env;
 import com.intellij.python.sdk.backend.PythonInterpreter;
 import com.intellij.execution.ExecutionException;
 import com.intellij.execution.impl.ConsoleViewImpl;
+import com.intellij.execution.impl.EditorHyperlinkSupport;
 import com.intellij.execution.process.ProcessListener;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
@@ -20,6 +21,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Engine that runs process and gives access to console.
@@ -75,6 +77,8 @@ public abstract class ProcessWithConsoleRunner implements Disposable {
     ApplicationManager.getApplication().invokeAndWait(() -> {
       myConsole.flushDeferredText();
       final Editor editor = myConsole.getEditor();
+      // The console looks for the links on a background thread.
+      EditorHyperlinkSupport.get(editor).waitForPendingFilters(TimeUnit.SECONDS.toMillis(10));
       for (final RangeHighlighter highlighter : editor.getMarkupModel().getAllHighlighters()) {
         if (highlighter instanceof RangeHighlighterEx) {
           final int start = ((RangeHighlighterEx)highlighter).getAffectedAreaStartOffset();
