@@ -26,6 +26,7 @@ import org.jetbrains.intellij.build.executeStep
 import org.jetbrains.intellij.build.impl.OsSpecificDistributionBuilder.Companion.suffix
 import org.jetbrains.intellij.build.impl.macOS.MachOUuid
 import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
+import org.jetbrains.intellij.build.impl.productInfo.decodeProductJson
 import org.jetbrains.intellij.build.impl.productInfo.generateEmbeddedFrontendLaunchData
 import org.jetbrains.intellij.build.impl.productInfo.generateProductInfoJson
 import org.jetbrains.intellij.build.impl.productInfo.generateUnifiedIdeLaunchData
@@ -182,6 +183,11 @@ class MacDistributionBuilder(
       val zipRoot = getMacZipRoot(customizer, context)
       val productJson = Files.readString(productInfo)
       val productJsonWithoutRuntime = Files.readString(productInfoWithoutRuntime)
+      val exportBuildNumber = decodeProductJson(productJson, context).buildNumber
+      check(exportBuildNumber == context.buildNumber) {
+        "The macOS artifact $bazelMacZip has the build number $exportBuildNumber, and the build has ${context.buildNumber}. " +
+        "Pass the same build number to the build scripts and to Bazel (--ide_build_number)."
+      }
 
       Files.createDirectories(macZip.parent)
       macZipProductInfoJson.writeText(productJson)
