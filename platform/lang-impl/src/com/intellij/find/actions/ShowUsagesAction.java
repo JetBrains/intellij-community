@@ -692,7 +692,10 @@ public final class ShowUsagesAction extends AnAction implements PopupAction, Hin
 
     AbstractPopup popup = createUsagePopup(usageView, showUsagesPopupData, itemChosenCallback, tableResizer);
     cancelOnProjectDispose(project, popup);
-    popup.addResizeListener(() -> manuallyResized.set(true), popup);
+    popup.addResizeListener(() -> {
+      manuallyResized.set(true);
+      popup.setDimensionServiceKey(DIMENSION_SERVICE_KEY);
+    }, popup);
     Ref<Long> popupShownTimeRef = new Ref<>();
     popup.addListener(new JBPopupListener() {
       @Override
@@ -980,9 +983,12 @@ public final class ShowUsagesAction extends AnAction implements PopupAction, Hin
     return _ -> false;
   }
 
-  private static boolean showPopupIfNeedTo(@NotNull JBPopup popup, @NotNull RelativePoint popupPosition, @NotNull Ref<? super Long> popupShownTime) {
+  private static boolean showPopupIfNeedTo(@NotNull AbstractPopup popup, @NotNull RelativePoint popupPosition, @NotNull Ref<? super Long> popupShownTime) {
     if (!popup.isDisposed() && !popup.isVisible() && popup.canShow()) {
       popup.show(popupPosition);
+      // A popup saves its size when it closes, and the saved width limits the next popup. So only a size that the user
+      // sets is saved: the listener of a manual resize sets the key again.
+      popup.setDimensionServiceKey(null);
       popupShownTime.set(System.currentTimeMillis());
       return true;
     }
