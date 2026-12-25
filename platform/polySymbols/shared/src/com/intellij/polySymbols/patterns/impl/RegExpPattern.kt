@@ -13,13 +13,13 @@ import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
 class RegExpPattern(private val regex: String, private val caseSensitive: Boolean = false) : PolySymbolPattern() {
-  private val pattern: Pattern by lazy(LazyThreadSafetyMode.NONE) {
+  private val pattern: Pattern by lazy(LazyThreadSafetyMode.PUBLICATION) {
     if (caseSensitive)
       Pattern.compile(regex)
     else
       Pattern.compile(regex, Pattern.CASE_INSENSITIVE)
   }
-  private val patternCompletablePrefix: String by lazy(LazyThreadSafetyMode.NONE) {
+  private val patternCompletablePrefix: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
     getPatternCompletablePrefix(regex)
   }
 
