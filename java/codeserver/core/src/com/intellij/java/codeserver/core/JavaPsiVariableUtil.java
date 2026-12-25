@@ -70,6 +70,7 @@ public final class JavaPsiVariableUtil {
       }
     };
     PsiElement lastParent = pattern;
+    boolean first = true;
     for (PsiElement parent = lastParent.getParent(); parent != null; lastParent = parent, parent = parent.getParent()) {
       if (parent instanceof PsiInstanceOfExpression ||
           parent instanceof PsiParenthesizedExpression ||
@@ -92,10 +93,13 @@ public final class JavaPsiVariableUtil {
               operand.processDeclarations(proc, hint.putInto(ResolveState.initial()), null, pattern);
             }
           }
-          PsiExpression firstOperand = expression.getOperands()[0];
-          if (firstOperand != lastParent && expression.getOperands()[1] == lastParent) {
-            // first binary expression
-            firstOperand.processDeclarations(proc, hint.putInto(ResolveState.initial()), null, pattern);
+          else {
+            PsiExpression firstOperand = expression.getOperands()[0];
+            if (first && firstOperand != lastParent && expression.getOperands()[1] == lastParent) {
+              // first binary expression
+              firstOperand.processDeclarations(proc, hint.putInto(ResolveState.initial()), null, pattern);
+              first = false;
+            }
           }
           continue;
         }

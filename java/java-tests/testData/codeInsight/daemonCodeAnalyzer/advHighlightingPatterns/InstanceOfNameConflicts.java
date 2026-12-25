@@ -18,6 +18,9 @@ class X {
     boolean b12 = !(o1 instanceof String s) && !(o2 instanceof String t) && !(o3 instanceof Integer s);
     boolean b13 = !(o1 instanceof String s) || o2 instanceof String t || o3 instanceof Integer <error descr="Variable 's' is already defined in the scope">s</error>;
     boolean b14 = o1 instanceof String s && !(o2 instanceof String t) && !(o3 instanceof Integer <error descr="Variable 's' is already defined in the scope">s</error>);
+
+    boolean b15 = o1 instanceof String s || (true || o2 instanceof String s);
+    boolean b16 = !(o1 instanceof String s) && (!(o2 instanceof String t) && !(o3 instanceof Integer s));
   }
   
   void ternary(Object o1, Object o2, Object o3) {
