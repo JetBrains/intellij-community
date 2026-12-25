@@ -47,14 +47,14 @@ import kotlin.io.path.invariantSeparatorsPathString
  * [pluginRecords] is the [DevSectionRecord] of every plugin of the population that has a Bazel package, whether or not
  * the plugin renders a section. A registry layout outside the population that no request plans has no record.
  * [population] is [PluginPackingDerivation.population]. All maps and the population are sorted.
- * [frontendRootDescriptorJars] maps each frontend product to the jar of the embedded descriptor module that packs its
- * root descriptor, see [DistEmbeddedFrontendClasses].
+ * [frontendHomes] maps each frontend product to the product whose embedded descriptor is its root descriptor, see
+ * [DistEmbeddedFrontendClasses].
  */
 internal class DistToolVerdicts(
   @JvmField val contentModuleJarLabels: Map<String, DistModuleJarArtifact>,
   @JvmField val pluginRecords: Map<String, DevSectionRecord>,
   @JvmField val population: Set<String>,
-  @JvmField val frontendRootDescriptorJars: Map<String, String> = emptyMap(),
+  @JvmField val frontendHomes: Map<String, String> = emptyMap(),
 ) {
   /**
    * The `dist_plugin_descriptor` label the own package of [mainModule] declares for [variant], or `null` when it
@@ -102,8 +102,6 @@ internal class DistBuildSections private constructor(
   internal val half: DistHalf,
   /** The statements of the targets that the binder of [half] writes, see [DistAssetBinder.sectionStatements]. */
   private val halfStatements: DistHalfSectionStatements,
-  /** The frontend root descriptor jars of the `dev` section of the embedded descriptor module, see [DistEmbeddedFrontendClasses]. */
-  private val frontendRootDescriptorJars: List<Target>,
   /** Whether each request is planned on its own too, and checked against the shortcut that planned it, see [computePluginPlan]. */
   @JvmField internal val verifyPlanUnits: Boolean,
   /**
@@ -600,13 +598,9 @@ internal class DistBuildSections private constructor(
   private fun boundPluginProducts(): Map<String, String> = checkNotNull(pluginProductCalls) { "The plugin products are not bound yet" }
 
   /**
-   * Whether the section of [module] holds a statement that only this half states: a target of the binder of [half] or a
-   * frontend root descriptor jar.
+   * Whether the section of [module] holds a statement that only this half states: a target of the binder of [half].
    */
-  fun ownsHalfStatements(module: String): Boolean {
-    return halfStatements.statements.get(module).orEmpty().isNotEmpty() ||
-           module == half.embeddedFrontend?.descriptorModule && frontendRootDescriptorJars.isNotEmpty()
-  }
+  fun ownsHalfStatements(module: String): Boolean = halfStatements.statements.get(module).orEmpty().isNotEmpty()
 
   /** Whether the section of [module] holds `dev_plugin` / `dev_plugin_platforms` calls. */
   fun ownsPluginExecution(module: String): Boolean {
@@ -784,12 +778,9 @@ internal class DistBuildSections private constructor(
     val filegroup = renderedResourceFilegroups.get(module)
     val section = devSections.get(module)
     val complexPluginCalls = pluginExecutionCalls.get(module)
-    val frontendRootDescriptors = frontendRootDescriptorJars.takeIf { module == half.embeddedFrontend?.descriptorModule && it.isNotEmpty() }
-      ?.joinToString("\n") { it.render() }
     val statements = buildList {
       addAll(listOfNotNull(call, filegroup, section, complexPluginCalls))
       addAll(halfStatements.statements.get(module).orEmpty())
-      frontendRootDescriptors?.let(::add)
     }
     if (statements.isEmpty()) {
       return null
@@ -823,7 +814,7 @@ internal class DistBuildSections private constructor(
           contentModuleJarLabels = inputs.contentModuleJarLabels,
           pluginRecords = pluginRecords,
           population = inputs.population,
-          frontendRootDescriptorJars = inputs.frontendRootDescriptorJars,
+          frontendHomes = inputs.frontendHomes,
         )
         val index = inputs.index
         val crossHalfDescriptorPackages = buildSpan("dev sections: cross-half descriptor packages") {
@@ -849,7 +840,6 @@ internal class DistBuildSections private constructor(
           index = index,
           half = inputs.half,
           halfStatements = inputs.halfStatements,
-          frontendRootDescriptorJars = inputs.renderedFrontendRootDescriptorJars,
           verifyPlanUnits = inputs.verifyPlanUnits,
           relocatedContentModuleJarCalls = inputs.relocatedContentModuleJarCalls,
           registrySourceTrees = inputs.registrySourceTrees,
@@ -896,7 +886,6 @@ internal class DistBuildSections private constructor(
         index = index,
         half = half,
         halfStatements = DistHalfSectionStatements(),
-        frontendRootDescriptorJars = emptyList(),
         verifyPlanUnits = false,
       )
     }
@@ -933,8 +922,7 @@ internal class DistSectionInputs private constructor(
   @JvmField val pendingSections: Map<String, PendingDevSection>,
   @JvmField val platformJars: DistPlatformJars,
   @JvmField val population: Set<String>,
-  @JvmField val frontendRootDescriptorJars: Map<String, String>,
-  @JvmField val renderedFrontendRootDescriptorJars: List<Target>,
+  @JvmField val frontendHomes: Map<String, String>,
   /** The planned update plugins of each updater product, without the hold-outs, see [DistHalf.updatePluginModules]. */
   @JvmField val updatePluginModules: Map<String, List<String>> = emptyMap(),
 ) {
@@ -1283,8 +1271,7 @@ internal class DistSectionInputs private constructor(
         pendingSections = Collections.unmodifiableMap(pendingSections),
         platformJars = derivation.platformJars,
         population = derivation.population,
-        frontendRootDescriptorJars = embeddedClasses.frontendRootDescriptorJars(),
-        renderedFrontendRootDescriptorJars = embeddedClasses.renderFrontendRootDescriptorJars(),
+        frontendHomes = embeddedClasses.frontendHomes(),
         updatePluginModules = derivation.updatePluginModules.mapValues { (product, modules) ->
           modules.filter { holdOuts.get(product)?.containsKey(it) != true }
         },

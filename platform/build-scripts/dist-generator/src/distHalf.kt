@@ -528,23 +528,15 @@ interface DistEmbeddedFrontendClasses {
   /** The home of the class of [product]. A product that no class states is its own home. */
   fun home(product: String): String
 
-  /** The label of the jar that packs the root descriptor of every frontend product, keyed by the frontend product. */
-  fun frontendRootDescriptorJars(): Map<String, String>
-
-  /**
-   * The `content_module_jar` calls of the root descriptor jars. The `dev` section of
-   * [DistEmbeddedFrontendSupport.descriptorModule] declares them.
-   */
-  fun renderFrontendRootDescriptorJars(): List<Target>
+  /** The home of the class of every frontend product. The frontend packs the embedded descriptor of the home. */
+  fun frontendHomes(): Map<String, String>
 }
 
 /** The classes of a half without an embedded frontend: every product is its own home, and no product reads a class. */
 internal object NoDistEmbeddedFrontendClasses : DistEmbeddedFrontendClasses {
   override fun home(product: String): String = product
 
-  override fun frontendRootDescriptorJars(): Map<String, String> = emptyMap()
-
-  override fun renderFrontendRootDescriptorJars(): List<Target> = emptyList()
+  override fun frontendHomes(): Map<String, String> = emptyMap()
 }
 
 /** The platform patches of a half. */

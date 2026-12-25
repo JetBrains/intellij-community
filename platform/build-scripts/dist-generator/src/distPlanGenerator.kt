@@ -1223,10 +1223,10 @@ private fun collectDescriptorFiles(
   val splitProductsByClass = products
     .filter { it.name in half.splitDistributions && it.config.rootModule == null }
     .groupBy { it.config.className }
-  val embeddedFrontendOf: (DiscoveredProduct, ProductProperties) -> String = { product, frontendProperties ->
-    val candidates = splitProductsByClass.get(frontendProperties.javaClass.name).orEmpty()
-    candidates.singleOrNull()?.name ?: error(
-      "The embedded frontend of '${product.name}' is '${frontendProperties.javaClass.name}', which is not one split product" +
+  fun splitProductOf(role: String, product: DiscoveredProduct, properties: ProductProperties): String {
+    val candidates = splitProductsByClass.get(properties.javaClass.name).orEmpty()
+    return candidates.singleOrNull()?.name ?: error(
+      "The $role of '${product.name}' is '${properties.javaClass.name}', which is not one split product" +
       " without a rootModule: ${candidates.map { it.name }}. Split it, or give the base key no rootModule."
     )
   }
@@ -1269,7 +1269,8 @@ private fun collectDescriptorFiles(
       pluginRequests = pluginRequests,
       platformTable = platformTable,
       runtimeModuleRepository = product.name in runtimeModuleRepositoryProducts,
-      embeddedFrontendOf = { frontendProperties -> embeddedFrontendOf(product, frontendProperties) },
+      embeddedFrontendOf = { splitProductOf(role = "embedded frontend", product = product, properties = it) },
+      hostProductOf = { splitProductOf(role = "host product", product = product, properties = it) },
       productDescriptor = productDescriptors.get(product.name),
       modeFilters = modeFilters,
       pluginDescriptorPlan = pluginDescriptorPlans.firstOrNull { it.platformPrefix == product.name },
@@ -1571,6 +1572,8 @@ private fun collectComponentPlan(
   runtimeModuleRepository: Boolean,
   /** The split product key of the embedded frontend, see [ProductComponentPlan.embeddedFrontend]. Fails on a miss. */
   embeddedFrontendOf: (ProductProperties) -> String,
+  /** The split product key of the host product of a frontend, see [DistEmbeddedFrontendSupport.hostProperties]. Fails on a miss. */
+  hostProductOf: (ProductProperties) -> String,
   /** The actions that write the two generated entries of the application-info module jar, or `null` when none do. */
   productDescriptor: ProductDescriptorPlan?,
   /** The content module filter of each stated mode, keyed by mode id. The monolith has none. */
@@ -1687,7 +1690,7 @@ private fun collectComponentPlan(
   // jar, the entries of the layout patchers, and the frontend icons of the base IDE. No content module jar packs a
   // patched module. The application info comes first and the product descriptor last, as `JarPackager` writes them.
   val modulePatches = buildMap {
-    // A frontend packs its application-info module in the frontend root descriptor jar, see the handover below.
+    // The application info of a frontend depends on its host product, see the frontend branch below.
     if (!isFrontend) {
       productDescriptor?.let { descriptor ->
         put(properties.applicationInfoModule, buildMap {
@@ -1702,6 +1705,16 @@ private fun collectComponentPlan(
       val embeddedFrontend = checkNotNull(half.embeddedFrontend) {
         "${product.name}: the ${half.name} half has no embedded frontend, so it cannot plan a frontend product"
       }
+      val hostProperties = requireNotNull(embeddedFrontend.hostProperties(properties)) {
+        "Frontend product '${product.name}' has no host product, so its application info has no names and no version"
+      }
+      val home = requireNotNull(verdicts.frontendHomes.get(product.name)) {
+        "Frontend product '${product.name}' has no product whose embedded descriptor is its root descriptor"
+      }
+      put(properties.applicationInfoModule, buildMap {
+        put(frontendApplicationInfoLabel(embeddedFrontend, hostProductOf(hostProperties)), embeddedFrontend.clientApplicationInfoPath)
+        put(embeddedProductDescriptorLabel(embeddedFrontend, home), embeddedFrontend.descriptorLoadPath)
+      })
       put(embeddedFrontend.iconsModule, frontendIconPatches(support = embeddedFrontend, index = index, product = product.name, properties = properties))
     }
     else {
@@ -1765,7 +1778,7 @@ private fun collectComponentPlan(
         pending.addAll(moduleSet.nested)
       }
       // A `content_module_jar` has neither the stamped application info nor the product descriptor. A frontend is the
-      // exception: its root descriptor jar packs the application-info module, see the handover below.
+      // exception: its patches keep the module out of the handed-over jars, and its residual jar packs the module.
       check(
         properties.productMode == com.intellij.platform.productMode.ProductMode.FRONTEND ||
         properties.applicationInfoModule !in contentModules
@@ -1785,17 +1798,7 @@ private fun collectComponentPlan(
       // applies the patches.
       reached.asSequence()
         .filterNot { it in payload.modulesPackedUnderAnotherName || it in modulePatches }
-        .mapNotNull { module ->
-          if (properties.productMode == com.intellij.platform.productMode.ProductMode.FRONTEND && module == properties.applicationInfoModule) {
-            // The jar that packs the embedded descriptor of the product that embeds this frontend, as the root descriptor.
-            requireNotNull(verdicts.frontendRootDescriptorJars.get(product.name)) {
-              "Frontend product '${product.name}' has no frontend root descriptor jar"
-            }
-          }
-          else {
-            verdicts.contentModuleJarLabels.get(module)?.label
-          }
-        }
+        .mapNotNull { module -> verdicts.contentModuleJarLabels.get(module)?.label }
         .distinct()
         .sorted()
         .toList()
@@ -1827,12 +1830,6 @@ private fun collectComponentPlan(
           handedOver.add(destination)
           contentModuleJarDestinations.put(destination, contentModuleJarLabel)
           placedLabels.add(contentModuleJarLabel)
-          continue
-        }
-        // The frontend root descriptor jar packs the application-info module of a frontend, see the handover above.
-        if (properties.productMode == com.intellij.platform.productMode.ProductMode.FRONTEND && properties.applicationInfoModule in memberNames) {
-          handedOver.add(destination)
-          verdicts.frontendRootDescriptorJars.get(product.name)?.let(placedLabels::add)
           continue
         }
         // Any other jar the packer cannot pack fails the generator, because a holdout brings `platform_lib` back.
@@ -1897,7 +1894,7 @@ private fun collectComponentPlan(
         index = index,
       )
       residual.putAll(libraryJars)
-      // Every module jar goes to a producer: a content module jar, a residual jar or the frontend root descriptor jar.
+      // Every module jar goes to a producer: a content module jar or a residual jar.
       check(layout.includedModules.all { it.relativeOutputFile in handedOver }) {
         "${product.name}: a platform jar has no producer: " +
         layout.includedModules.map { it.relativeOutputFile }.distinct().filter { it !in handedOver }.joinToString()
