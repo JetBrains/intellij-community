@@ -60,6 +60,8 @@ pub struct SignPolicy {
     pub kinds: KindFilter,
     /// When true, each file written by the signing client must report [`State::Signed`].
     pub verify_signed: bool,
+    /// When true, a file with a signature is signed again.
+    pub resign: bool,
 }
 
 pub(crate) const MAX_CONCURRENT_SIGNINGS: usize = 8;
@@ -75,7 +77,7 @@ pub fn sign(files: &mut [PlannedFile<'_>], signing: &Signing) -> anyhow::Result<
     sign_with_policy(files, signing, SignPolicy::default())
 }
 
-/// Signs each planned file accepted by `policy.kinds` that carries no signature, in place, and returns the relative path
+/// Signs each planned file accepted by `policy.kinds` that carries no signature, or every such file with `policy.resign`, in place, and returns the relative path
 /// of each file that it signed, in the plan order. When `policy.verify_signed` is true, each file written by the client
 /// must report [`State::Signed`].
 pub fn sign_with_policy(files: &mut [PlannedFile<'_>], signing: &Signing, policy: SignPolicy) -> anyhow::Result<Vec<String>> {
@@ -100,7 +102,7 @@ fn sign_with_policy_with_sleep(
         if !policy.kinds.matches(kind) {
             continue;
         }
-        if nativesig::state(kind, &planned.data).with_context(|| path.clone())? == State::Unsigned {
+        if policy.resign || nativesig::state(kind, &planned.data).with_context(|| path.clone())? == State::Unsigned {
             selected.push((index, kind));
         }
     }

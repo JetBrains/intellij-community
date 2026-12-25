@@ -16,10 +16,16 @@ def _dist_searchable_options_impl(ctx):
     out = ctx.actions.declare_directory(ctx.label.name)
     args = ctx.actions.args()
     args.add("searchable-options")
-    args.add("--options=" + ctx.file.options.path)
+    options = ctx.file.options
+    if options:
+        args.add("--options=" + options.path)
+    else:
+        options = ctx.actions.declare_file(ctx.label.name + ".no-options/content.json")
+        ctx.actions.write(options, "{}")
+        args.add("--options=" + options.dirname)
     args.add("--layout=" + ctx.file.layout.path)
     args.add("--application-info-module=" + ctx.attr.application_info_module)
-    direct_inputs = [ctx.file.options, ctx.file.layout, info.home]
+    direct_inputs = [options, ctx.file.layout, info.home]
     transitive_inputs = []
     if info.mac_binaries:
         args.add("--home=" + dist_home_path(info))
@@ -67,8 +73,7 @@ the same path.""",
             providers = [IntellijDistInfo],
         ),
         "options": attr.label(
-            doc = "The output directory of `traverseUI`, with `content.json`.",
-            mandatory = True,
+            doc = "The output directory of `traverseUI`, with `content.json`. Without it, the tree holds only `bases`.",
             allow_single_file = True,
         ),
         "layout": attr.label(

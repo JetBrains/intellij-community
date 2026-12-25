@@ -304,6 +304,72 @@ fn home_overlay_signs_powershell_with_powershell_content_type_and_materializes_t
     assert_eq!(fs::read(out_tree.join("plugins/go/dlv")).unwrap(), expected_helper);
 }
 
+#[cfg(unix)]
+#[test]
+fn a_signed_mac_library_of_a_resigned_directory_is_signed_again() {
+    let dir = TempDir::new();
+    let root = dir.path();
+    let home = root.join("home");
+    let library = mach_o(MH_DYLIB, &MachOSignature::Cms(&mac_signature()));
+    let unsigned = mach_o(MH_DYLIB, &MachOSignature::AdHoc);
+    write(&home.join("plugins/radler/DotFiles/libhostfxr.dylib"), &library);
+    write(&home.join("plugins/radler/DotFiles/libown.dylib"), &unsigned);
+    // An executable, a Windows library and a library of another directory keep their signatures.
+    write(
+        &home.join("plugins/radler/DotFiles/dotnet"),
+        &mach_o(MH_EXECUTE, &MachOSignature::Cms(&mac_signature())),
+    );
+    write(&home.join("plugins/radler/DotFiles/hostfxr.dll"), &pe(Some(&windows_signature())));
+    write(&home.join("plugins/radler/DotFilesOther/lib.dylib"), &library);
+
+    testkit::run_tool(
+        run,
+        &[
+            format!("--home={}", home.display()),
+            "--resign-mac-libraries=plugins/radler/DotFiles".to_owned(),
+            format!("--candidates={}", dir.join("stable.zip")),
+            format!("--candidate-index={}", dir.join("stable.tsv")),
+            format!("--bin-candidates={}", dir.join("bin.zip")),
+            format!("--bin-candidate-index={}", dir.join("bin.tsv")),
+        ],
+    )
+    .assert_success();
+    assert_eq!(
+        fs::read_to_string(dir.join("stable.tsv")).unwrap(),
+        format!(
+            "plugins/radler/DotFiles/libhostfxr.dylib\t{}\nplugins/radler/DotFiles/libown.dylib\t{}\n",
+            content_name(&library, "libhostfxr.dylib"),
+            content_name(&unsigned, "libown.dylib")
+        )
+    );
+
+    fs::write(root.join("entitlements.xml"), "<plist/>\n").unwrap();
+    fs::write(root.join("options.txt"), options_text(&root.join("entitlements.xml"))).unwrap();
+    fs::write(
+        root.join("credentials"),
+        "SERVICE_ACCOUNT_NAME=intellij\nSERVICE_ACCOUNT_TOKEN=token\n",
+    )
+    .unwrap();
+    fake_client(root, false);
+    testkit::run_tool(
+        run,
+        &[
+            format!("--candidates={}", dir.join("stable.zip")),
+            format!("--overlay={}", dir.join("signed.zip")),
+            format!("--sign-client={}", dir.join("codesign-client")),
+            format!("--sign-options={}", dir.join("options.txt")),
+            format!("--sign-credentials={}", dir.join("credentials")),
+            format!("--signed-files={}", dir.join("signed.txt")),
+        ],
+    )
+    .assert_success();
+    assert!(
+        fs::read_to_string(dir.join("signed.txt"))
+            .unwrap()
+            .contains(&content_name(&library, "libhostfxr.dylib"))
+    );
+}
+
 #[test]
 fn materialize_overlay_with_no_pairs_creates_empty_directory_and_checks_errors() {
     let dir = TempDir::new();

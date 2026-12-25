@@ -101,7 +101,7 @@ fn select_and_materialize_compressed_and_distribution_jars() {
     let bin_zip = dir.path().join("bin.zip");
     let bin_tsv = dir.path().join("bin.tsv");
 
-    select(&home, &stable_zip, &stable_tsv, &bin_zip, &bin_tsv).unwrap();
+    select(&home, &[], &stable_zip, &stable_tsv, &bin_zip, &bin_tsv).unwrap();
 
     let stable_index = fs::read_to_string(&stable_tsv).unwrap();
     assert!(
@@ -199,7 +199,7 @@ fn materialize_with_files_source_and_loose_only_without_source() {
     let stable_tsv = dir.path().join("stable.tsv");
     let bin_zip = dir.path().join("bin.zip");
     let bin_tsv = dir.path().join("bin.tsv");
-    select_files(&files, &stable_zip, &stable_tsv, &bin_zip, &bin_tsv).unwrap();
+    select_files(&files, &[], &stable_zip, &stable_tsv, &bin_zip, &bin_tsv).unwrap();
 
     let stable_signed = dir.path().join("stable.signed.zip");
     let bin_signed = dir.path().join("bin.signed.zip");

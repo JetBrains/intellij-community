@@ -112,6 +112,8 @@ impl HomeSource {
 #[derive(Debug)]
 struct HomeRequest {
     source: HomeSource,
+    /// The directories of the home whose signed macOS libraries are candidates too.
+    resigned_dirs: Vec<String>,
     stable_candidates: PathBuf,
     stable_index: PathBuf,
     bin_candidates: PathBuf,
@@ -146,6 +148,7 @@ fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
         Mode::Home(request) => match &request.source {
             HomeSource::Directory(home_dir) => home::select(
                 home_dir,
+                &request.resigned_dirs,
                 &request.stable_candidates,
                 &request.stable_index,
                 &request.bin_candidates,
@@ -155,6 +158,7 @@ fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
                 let files = home_spec::read_files(spec_file)?;
                 home::select_files(
                     &files,
+                    &request.resigned_dirs,
                     &request.stable_candidates,
                     &request.stable_index,
                     &request.bin_candidates,
@@ -272,6 +276,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Mod
         };
         let request = HomeRequest {
             source,
+            resigned_dirs: options.take_all("--resign-mac-libraries")?,
             stable_candidates: PathBuf::from(options.require("--candidates")?),
             stable_index: PathBuf::from(options.require("--candidate-index")?),
             bin_candidates: PathBuf::from(options.require("--bin-candidates")?),

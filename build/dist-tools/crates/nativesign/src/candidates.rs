@@ -94,6 +94,25 @@ pub(crate) fn unsigned_files(destination: &str, file: &Path, mode: LooseKindMode
     Ok(vec![(destination.to_owned(), data)])
 }
 
+/// Returns `file` when it is a macOS library with a signature. The caller signs it again, although it has a signature of
+/// another signer. A library without a signature is a file of [`unsigned_files`] already.
+pub(crate) fn signed_mac_library(file: &Path) -> anyhow::Result<Option<Vec<u8>>> {
+    let is_library = file
+        .extension()
+        .is_some_and(|extension| ["dylib", "jnilib", "so"].iter().any(|library| extension == *library));
+    if !is_library {
+        return Ok(None);
+    }
+    let at_file = || file.display().to_string();
+    let data = fs::read(file).with_context(at_file)?;
+    // Without a name, only the content decides the kind.
+    let kind = nativesig::kind("", &data).with_context(at_file)?;
+    if kind != Some(Kind::Mac) || nativesig::state(Kind::Mac, &data).with_context(at_file)? == State::Unsigned {
+        return Ok(None);
+    }
+    Ok(Some(data))
+}
+
 fn unsigned_jar_entries(destination: &str, file: &Path) -> anyhow::Result<Vec<(String, Vec<u8>)>> {
     let mut unsigned = Vec::new();
     nativeoverlay::visit_jar_entries(file, nativesig::HEAD_LENGTH, |entry| {

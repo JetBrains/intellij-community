@@ -39,11 +39,16 @@ impl Input {
 /// Signs the selected entries of the archive `input` that carry no signature, and writes them into the overlay `overlay`.
 ///
 /// Of the selection, the client signs a macOS file by its content and a Windows file by its name, see [`signing::sign`].
-/// A file with a signature of any signer stays out of the overlay, and so does a Linux file. The overlay holds the
+/// A file of a library with a signature of any signer stays out of the overlay, and so does a Linux file. The selection of
+/// the candidates already left out each file that keeps its signature, so the client signs every candidate. The overlay holds the
 /// signed entries in name order, under their names in the archive. An archive without an entry to sign gives an empty
 /// overlay. The list of the signed files names each entry.
 pub fn write(input: &Input, overlay: &Path, signing: &Signing) -> anyhow::Result<()> {
-    write_overlay_with_policy(input, overlay, signing, SignPolicy::default(), true).map(|_| ())
+    let policy = SignPolicy {
+        resign: matches!(input, Input::Candidates(_)),
+        ..SignPolicy::default()
+    };
+    write_overlay_with_policy(input, overlay, signing, policy, true).map(|_| ())
 }
 
 /// Signs the selected entries of `input`, writes them into `overlay`, and returns the sorted names of signed entries.

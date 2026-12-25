@@ -19,7 +19,7 @@ use nativeoverlay::{JAR_ENTRY_SEPARATOR, OverlayEntries};
 use nativesig::{Kind, State};
 use sha2::{Digest as _, Sha256};
 
-use crate::candidates::{CandidateBucket, LooseKindMode, hex, scan_archive_entries, scan_loose_file, unsigned_files};
+use crate::candidates::{CandidateBucket, LooseKindMode, hex, scan_archive_entries, scan_loose_file, signed_mac_library, unsigned_files};
 use crate::options::SignOptions;
 use crate::overlay;
 use crate::signing::{self, KindFilter, MAX_CONCURRENT_SIGNINGS, Staging};
@@ -46,20 +46,32 @@ pub enum MaterializeSource<'a> {
 ///
 /// Each zip stores each unique candidate once as `<SHA-256 of the bytes>/<file name>`. Each index has one
 /// `<relative path>\t<candidate>` line per file (or `<jar>!/<entry>\t<candidate>` per jar entry), in path order.
-pub fn select(home: &Path, stable_candidates: &Path, stable_index: &Path, bin_candidates: &Path, bin_index: &Path) -> anyhow::Result<()> {
+///
+/// `resigned_dirs` names directories below `home`. A macOS library of such a directory is a candidate even with a
+/// signature of another signer.
+pub fn select(
+    home: &Path,
+    resigned_dirs: &[String],
+    stable_candidates: &Path,
+    stable_index: &Path,
+    bin_candidates: &Path,
+    bin_index: &Path,
+) -> anyhow::Result<()> {
     if !home.is_dir() {
         bail!("{} is not a directory", home.display());
     }
     let mut files = Vec::new();
     collect_regular_files(home, "", &mut files)?;
     files.sort_by(|first, second| first.0.cmp(&second.0));
-    select_files(&files, stable_candidates, stable_index, bin_candidates, bin_index)
+    select_files(&files, resigned_dirs, stable_candidates, stable_index, bin_candidates, bin_index)
 }
 
 /// Selects the unsigned native files (loose files and entries inside `.jar` files) from an explicit list of
-/// `(home-relative path, source file)` pairs, split into the `stable` and `bin` buckets in path order.
+/// `(home-relative path, source file)` pairs, split into the `stable` and `bin` buckets in path order. See [`select`] for
+/// `resigned_dirs`.
 pub fn select_files(
     files: &[(String, PathBuf)],
+    resigned_dirs: &[String],
     stable_candidates: &Path,
     stable_index: &Path,
     bin_candidates: &Path,
@@ -74,6 +86,12 @@ pub fn select_files(
         let bucket = if is_bin_path(relative) { &mut bin } else { &mut stable };
         for (path, data) in unsigned_files(relative, file, LooseKindMode::Home)? {
             bucket.add(&path, data);
+        }
+        let resigned = resigned_dirs
+            .iter()
+            .any(|dir| relative.strip_prefix(dir.as_str()).is_some_and(|rest| rest.starts_with('/')));
+        if resigned && let Some(data) = signed_mac_library(file)? {
+            bucket.add(relative, data);
         }
     }
 

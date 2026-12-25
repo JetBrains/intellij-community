@@ -350,6 +350,7 @@ pub(crate) fn sign_native_jar(request: &SignNativeJarRequest) -> Result<SignNati
     let policy = SignPolicy {
         kinds: request.kinds,
         verify_signed: request.verify_signed,
+        resign: false,
     };
     match &request.target {
         SignNativeJarTarget::Overlay { input, overlay, cache_dir } => {

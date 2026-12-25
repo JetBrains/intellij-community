@@ -163,6 +163,12 @@ pub(crate) fn write_cross_platform_zip(options: &CrossPlatformZipOptions<'_>) ->
         &[]
     };
     let mut clion_bin_candidates: BTreeMap<String, Vec<(PlatformKey, PathBuf, u32)>> = BTreeMap::new();
+    let mut clion_bin_links: BTreeMap<String, Vec<(PlatformKey, String)>> = BTreeMap::new();
+    let shared_bin_files = shared_bin_files(&by_platform, executable_name, non_conflicting_bin_dirs)?;
+    for path in &shared_bin_files {
+        let (source, mode) = &linux_x64.files[path];
+        insert_file_entry(&mut entries, path.clone(), source.clone(), *mode & 0o777);
+    }
 
     for platform_key in ALL_PLATFORMS {
         let loaded = &by_platform[&platform_key];
@@ -178,7 +184,7 @@ pub(crate) fn write_cross_platform_zip(options: &CrossPlatformZipOptions<'_>) ->
                     .push((platform_key, source.clone(), *mode));
                 continue;
             }
-            if is_skipped_bin_entry(rel_path, executable_name) {
+            if shared_bin_files.contains(path) || is_skipped_bin_entry(rel_path, executable_name) {
                 continue;
             }
             insert_file_entry(&mut entries, format!("{bin_prefix}{rel_path}"), source.clone(), *mode & 0o777);
@@ -188,6 +194,10 @@ pub(crate) fn write_cross_platform_zip(options: &CrossPlatformZipOptions<'_>) ->
                 continue;
             };
             if non_conflicting_bin_dirs.iter().any(|dir| rel_path.starts_with(dir)) {
+                clion_bin_links
+                    .entry(path.clone())
+                    .or_default()
+                    .push((platform_key, target.clone()));
                 continue;
             }
             if is_skipped_bin_entry(rel_path, executable_name) {
@@ -204,6 +214,10 @@ pub(crate) fn write_cross_platform_zip(options: &CrossPlatformZipOptions<'_>) ->
     for (archive_path, candidates) in clion_bin_candidates {
         let (source, mode) = resolve_dedup_file(&archive_path, &candidates, false, &temp_dir, options.mtime)?;
         insert_file_entry(&mut entries, archive_path, source, mode & 0o777);
+    }
+    for (archive_path, candidates) in clion_bin_links {
+        let target = resolve_dedup_symlink(&archive_path, &candidates)?;
+        insert_symlink_entry(&mut entries, archive_path, target);
     }
 
     // Non-bin root files deduplicated across all six platforms.
@@ -277,6 +291,53 @@ pub(crate) fn write_cross_platform_zip(options: &CrossPlatformZipOptions<'_>) ->
 
     let planned: Vec<PlannedZipEntry> = entries.into_values().collect();
     write_planned_zip(&planned, options.mtime, options.compression_level, options.out)
+}
+
+/// The files of `bin` that every platform has with equal content. The zip keeps their paths, so a product that reads
+/// `bin/<path>` finds them. Each other file of `bin` goes to the directory of its platform.
+fn shared_bin_files(
+    by_platform: &BTreeMap<PlatformKey, LoadedPlatform>,
+    executable_name: &str,
+    non_conflicting_bin_dirs: &[&str],
+) -> Result<BTreeSet<String>> {
+    let mut platforms = by_platform.values();
+    let Some(first) = platforms.next() else {
+        return Ok(BTreeSet::new());
+    };
+    let others: Vec<&LoadedPlatform> = platforms.collect();
+    let mut shared = BTreeSet::new();
+    for (path, (source, _)) in &first.files {
+        let Some(rel_path) = path.strip_prefix("bin/") else {
+            continue;
+        };
+        if non_conflicting_bin_dirs.iter().any(|dir| rel_path.starts_with(dir))
+            || (rel_path != "brokenPlugins.db" && is_skipped_bin_entry(rel_path, executable_name))
+        {
+            continue;
+        }
+        let Some(sources) = others
+            .iter()
+            .map(|platform| platform.files.get(path).map(|(source, _)| source))
+            .collect::<Option<Vec<_>>>()
+        else {
+            continue;
+        };
+        if sources.iter().all(|other| *other == source) || all_equal_content(source, &sources)? {
+            shared.insert(path.clone());
+        }
+    }
+    Ok(shared)
+}
+
+fn all_equal_content(first: &Path, others: &[&PathBuf]) -> Result<bool> {
+    let read = |path: &Path| fs::read(path).with_context(|| format!("cannot read {}", path.display()));
+    let content = read(first)?;
+    for other in others {
+        if read(other)? != content {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 fn insert_required_file(
@@ -582,6 +643,8 @@ mod tests {
                     ],
                 };
                 extra.push(("help/shared.pdf", b"shared", 0o644));
+                extra.push(("bin/helpers/shared.py", b"shared", 0o644));
+                extra.push(("bin/brokenPlugins.db", b"broken", 0o644));
                 if p.os == TargetOs::Macos {
                     extra.push(("help/mac.pdf", b"mac", 0o644));
                 }
@@ -606,6 +669,13 @@ mod tests {
             .map(|entry| (entry.name.clone(), entry))
             .collect();
         assert!(entries.contains_key("help/shared.pdf"));
+        assert!(entries.contains_key("bin/helpers/shared.py"));
+        assert!(entries.contains_key("bin/brokenPlugins.db"));
+        assert!(
+            !entries
+                .keys()
+                .any(|name| name.starts_with("bin/") && name.ends_with("/helpers/shared.py") && name != "bin/helpers/shared.py")
+        );
         assert!(!entries.contains_key("help/mac.pdf"));
         assert!(entries.contains_key("bin/demo.bat"));
         assert!(entries.contains_key("bin/demo.sh"));
