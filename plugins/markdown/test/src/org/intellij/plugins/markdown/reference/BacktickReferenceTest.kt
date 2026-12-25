@@ -5,10 +5,12 @@ import com.intellij.find.FindManager
 import com.intellij.find.findUsages.FindUsagesHandler
 import com.intellij.find.findUsages.FindUsagesOptions
 import com.intellij.find.impl.FindManagerBase
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runWriteActionAndWait
+import com.intellij.openapi.vfs.VirtualFileFilter
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
@@ -17,12 +19,15 @@ import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiPackage
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.psi.PsiReference
+import com.intellij.psi.impl.PsiManagerEx
 import com.intellij.psi.impl.source.resolve.reference.impl.PsiMultiReference
 import com.intellij.psi.impl.source.resolve.reference.impl.providers.FileReference
+import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.refactoring.move.moveFilesOrDirectories.MoveFilesOrDirectoriesHandler
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.Processor
@@ -38,6 +43,7 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.util.concurrent.ConcurrentHashMap
 
 @TestApplication
 class BacktickReferenceTest {
@@ -798,6 +804,29 @@ class BacktickReferenceTest {
     timeoutRunBlocking { readAction { assertNull(reference?.resolve()) } }
   }
 
+  @Test
+  fun `test search of a short method name loads only Markdown files that mention its class`(@TestDisposable disposable: Disposable) {
+    val holder = createFile("com/example/Holder.java", "package com.example; class Holder { void process() {} }")
+    repeat(5) { createFile("note$it.md", "Text about process here") }
+    createFile("qualified.md", "Call `Holder#process`")
+    val loadedFiles = ConcurrentHashMap.newKeySet<String>()
+    PsiManagerEx.getInstanceEx(myFixture.project).setAssertOnFileLoadingFilter(VirtualFileFilter { file ->
+      if (file.extension == "md") loadedFiles.add(file.name)
+      false
+    }, disposable)
+
+    assertReferencedFrom("qualified.md", holder) { it.findMethodsByName("process", false).single() }
+    assertThat(loadedFiles).containsExactly("qualified.md")
+  }
+
+  @Test
+  fun `test search of a nested class with a short name finds a mention without its outer class`() {
+    val outer = createFile("Outer.java", "class Outer { static class Inner {} }")
+    createFile("some.md", "There is an `Inner` backtick")
+
+    assertReferencedFrom("some.md", outer) { it.innerClasses.single() }
+  }
+
   private fun renameWithTextOccurrences(element: PsiElement, newName: String) {
     myFixture.renameElement(element, newName, false, true)
   }
@@ -906,6 +935,17 @@ class BacktickReferenceTest {
         assertTrue(myFixture.psiManager.areElementsEquivalent(target, reference.resolve()))
       }
     }
+  }
+
+  /** Checks that the search for the element that [findTarget] selects in the class of [javaFile] finds one reference, in [fileName]. */
+  private fun assertReferencedFrom(fileName: String, javaFile: PsiFileSystemItem, findTarget: (PsiClass) -> PsiElement) {
+    val referencingFiles = timeoutRunBlocking {
+      readAction {
+        val target = findTarget(javaFile.children.single { it is PsiClass } as PsiClass)
+        ReferencesSearch.search(target).findAll().map { it.element.containingFile.name }
+      }
+    }
+    assertThat(referencingFiles).containsExactly(fileName)
   }
 
   private fun assertCodeSpanContentAndFileReference(

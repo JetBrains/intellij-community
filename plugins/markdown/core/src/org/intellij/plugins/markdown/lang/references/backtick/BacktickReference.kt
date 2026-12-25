@@ -23,6 +23,7 @@ import com.intellij.psi.codeStyle.NameUtil
 import com.intellij.psi.impl.source.resolve.ResolveCache
 import com.intellij.util.indexing.FindSymbolParameters
 import org.intellij.plugins.markdown.lang.psi.impl.MarkdownCodeSpan
+import org.jetbrains.annotations.ApiStatus
 
 class BacktickReference(element: MarkdownCodeSpan, range: TextRange) :
   PsiPolyVariantReferenceBase<MarkdownCodeSpan>(element, range, true), TextOccurrenceReference {
@@ -35,7 +36,7 @@ class BacktickReference(element: MarkdownCodeSpan, range: TextRange) :
 
   override fun isReferenceTo(element: PsiElement): Boolean {
     val name = canonicalText
-    if (!shouldSearchInSymbols(name) || !shouldSearchInClasses(name)) {
+    if (!looksLikeSymbolName(name) || !shouldSearchInClasses(name)) {
       return super.isReferenceTo(element)
     }
 
@@ -77,7 +78,7 @@ class BacktickReference(element: MarkdownCodeSpan, range: TextRange) :
       if (shouldSearchInClasses(name)) {
         resolveWithContributor(name, name, element.project, ChooseByNameContributorEx.CLASS_EP_NAME, navigationItems)
       }
-      if (shouldSearchInSymbols(name)) {
+      if (looksLikeSymbolName(name)) {
         resolveWithContributor(name, name, element.project, ChooseByNameContributorEx.SYMBOL_EP_NAME, navigationItems)
       }
     }
@@ -118,9 +119,6 @@ class BacktickReference(element: MarkdownCodeSpan, range: TextRange) :
     }
   }
 
-  private fun shouldSearchInSymbols(elementName: String): Boolean =
-    elementName.length >= Registry.intValue("markdown.backtick.reference.symbol.length") && NameUtil.nameToWordList(elementName).size > 1
-
   private fun shouldSearchInClasses(elementName: String): Boolean = elementName.length > 2
 
   private fun isFile(): Boolean {
@@ -141,3 +139,8 @@ class BacktickReference(element: MarkdownCodeSpan, range: TextRange) :
     private const val MAX_RESOLVED_ITEMS = 5
   }
 }
+
+/** Returns `true` if a code span that holds only [name] can refer to a symbol. A shorter name needs the `Class#member` form. */
+@ApiStatus.Internal
+fun looksLikeSymbolName(name: String): Boolean =
+  name.length >= Registry.intValue("markdown.backtick.reference.symbol.length") && NameUtil.nameToWordList(name).size > 1
