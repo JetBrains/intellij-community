@@ -78,6 +78,7 @@ export const clippyCrateCopies = {
       "shared/air-chat-model",
       "shared/air-chat-read",
       "shared/air-cron",
+      "shared/air-event-log",
       "shared/air-groups",
       "shared/air-identities",
       "shared/air-messenger-gui",
@@ -91,6 +92,7 @@ export const clippyCrateCopies = {
       "shared/air-session-facts",
       "shared/air-terminal-state",
       "shared/air-terminals",
+      "shared/air-watch-state",
     ],
   },
 }
