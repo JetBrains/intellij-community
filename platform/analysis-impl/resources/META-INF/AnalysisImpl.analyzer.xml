@@ -14,8 +14,6 @@
 
     <projectService serviceInterface="com.intellij.psi.impl.cache.CacheManager"
                     serviceImplementation="com.intellij.psi.impl.cache.impl.IndexCacheManagerImpl"/>
-    <projectService serviceInterface="com.intellij.psi.search.PsiSearchHelper"
-                    serviceImplementation="com.intellij.psi.impl.search.PsiSearchHelperImpl"/>
 
     <fileBasedIndex implementation="com.intellij.psi.search.FilenameIndexImpl"/>
     <projectService serviceInterface="com.intellij.codeInsight.multiverse.EditorContextManager"

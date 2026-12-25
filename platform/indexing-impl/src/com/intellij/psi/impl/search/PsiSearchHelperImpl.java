@@ -119,6 +119,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
+import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlowException;
 import static com.intellij.util.indexing.DumbModeAccessType.RAW_INDEX_DATA_ACCEPTABLE;
 
 public class PsiSearchHelperImpl implements PsiSearchHelper {
@@ -532,12 +533,15 @@ public class PsiSearchHelperImpl implements PsiSearchHelper {
         try {
           processVirtualFile(vfile, stopped, localProcessor);
         }
-        catch (CancellationException | IndexNotReadyException e) {
+        catch (CancellationException | IndexNotReadyException | VirtualMachineError e) {
           throw e;
         }
         catch (Throwable e) {
+          rethrowControlFlowException(e);
           LOG.error("Error during processing of: " + vfile.getName(), e);
-          throw e;
+          if (!skipFileAfterError(vfile, e)) {
+            throw e;
+          }
         }
         if (progress.isRunning() && !progress.isIndeterminate()) {
           double fraction = (double)counter.incrementAndGet() / totalSize;
@@ -546,6 +550,11 @@ public class PsiSearchHelperImpl implements PsiSearchHelper {
         return !stopped.get();
       });
     });
+  }
+
+  @ApiStatus.Internal
+  protected boolean skipFileAfterError(@NotNull VirtualFile file, @NotNull Throwable error) {
+    return false;
   }
 
   /**
