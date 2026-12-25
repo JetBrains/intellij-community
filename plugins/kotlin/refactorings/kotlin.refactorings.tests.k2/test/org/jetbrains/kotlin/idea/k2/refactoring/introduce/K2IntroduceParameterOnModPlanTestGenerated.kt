@@ -278,6 +278,30 @@ abstract class K2IntroduceParameterOnModPlanTestGenerated {
             }
 
             @Test
+            @TestMetadata("classExtensionPropertyReceiver.kt")
+            fun testClassExtensionPropertyReceiver() {
+                runTest("testData/introduceParameter/classExtensionPropertyReceiver.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("classExtensionReceiverImplicit.kt")
+            fun testClassExtensionReceiverImplicit() {
+                runTest("testData/introduceParameter/classExtensionReceiverImplicit.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("classExtensionReceiverNotUsed.kt")
+            fun testClassExtensionReceiverNotUsed() {
+                runTest("testData/introduceParameter/classExtensionReceiverNotUsed.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("classExtensionReceiverThis.kt")
+            fun testClassExtensionReceiverThis() {
+                runTest("testData/introduceParameter/classExtensionReceiverThis.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
             @TestMetadata("classInAnonymousInitializer.kt")
             fun testClassInAnonymousInitializer() {
                 runTest("testData/introduceParameter/classInAnonymousInitializer.kt", ::doIntroduceParameterTest)
@@ -293,6 +317,12 @@ abstract class K2IntroduceParameterOnModPlanTestGenerated {
             @TestMetadata("classInitBlockLocal.kt")
             fun testClassInitBlockLocal() {
                 runTest("testData/introduceParameter/classInitBlockLocal.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("classLambdaReceiver.kt")
+            fun testClassLambdaReceiver() {
+                runTest("testData/introduceParameter/classLambdaReceiver.kt", ::doIntroduceParameterTest)
             }
 
             @Test

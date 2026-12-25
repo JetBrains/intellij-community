@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.refactoring.introduceParameter
 
 import com.intellij.CommonBundle
@@ -42,6 +42,7 @@ import org.jetbrains.kotlin.analysis.api.rendering.renderToString
 import org.jetbrains.kotlin.analysis.api.resolution.KaImplicitReceiverValue
 import org.jetbrains.kotlin.analysis.api.resolution.KaReceiverValue
 import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulCall
+import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulSymbol
 import org.jetbrains.kotlin.analysis.api.resolution.simple
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.session.analyze
@@ -542,11 +543,32 @@ internal sealed interface Introduction {
 }
 
 /**
- * Whether [expression] uses a parameter or a local declaration in [targetParent] that is not one of [targetParent] itself: a call of
- * [targetParent] has no such declaration in scope. For example, `o` in `class A(val a: Int) { fun f(o: A) = o.a + 1 }` and `t` in
- * `class A(val a: Int) { init { val t = 1; use(t + a) } }` for the target `A`.
+ * Whether [expression] uses something that exists only inside [targetParent], so that a call of [targetParent] cannot pass [expression]:
+ * - the receiver, explicit or implicit, of an extension or a lambda around [expression]. For example, the second `a` in
+ *   `class A(val a: Int) { fun A.foo() = this@A.a + a }` for the target `A`: a call of the constructor has no receiver of `foo`.
+ * - a parameter or a local declaration that is not one of [targetParent] itself. For example, `o` in
+ *   `class A(val a: Int) { fun f(o: A) = o.a + 1 }` and `t` in `class A(val a: Int) { init { val t = 1; use(t + a) } }` for the target `A`;
  */
 internal fun usesLocalDeclarationOfNestedFunction(expression: KtExpression, targetParent: KtNamedDeclaration): Boolean {
+    // Receivers. The implicit `a` resolves to the property of the class, so only the resolved call tells whose receiver it uses.
+    val usesNestedReceiver = analyze(expression) {
+        expression.collectDescendantsOfType<KtElement>().any { element ->
+            val receivers = if (element is KtThisExpression) {
+                listOf(element.instanceReference.resolveSuccessfulSymbol())
+            } else {
+                val call = (element as? KtResolvableCall)?.resolveSuccessfulCall()?.simple ?: return@any false
+                (listOf(call.dispatchReceiver, call.extensionReceiver) + call.contextArguments)
+                    .map { (it?.unwrapSmartCasts() as? KaImplicitReceiverValue)?.symbol }
+            }
+            receivers.any { receiver ->
+                val owner = (receiver as? KaReceiverParameterSymbol)?.owningCallableSymbol?.psi
+                owner != null && PsiTreeUtil.isAncestor(targetParent, owner, true) && !PsiTreeUtil.isAncestor(expression, owner, false)
+            }
+        }
+    }
+    if (usesNestedReceiver) return true
+
+    // Parameters and local declarations, which a name resolves to directly.
     return expression.collectDescendantsOfType<KtSimpleNameExpression>().any { name ->
         val declaration = name.mainReference.resolve() as? KtDeclaration ?: return@any false
         val isLocal = if (declaration is KtParameter) !declaration.hasValOrVar() else KtPsiUtil.isLocal(declaration)

@@ -1,0 +1,11 @@
+// TARGET:
+// WITH_DEFAULT_VALUE: false
+class A(val a: Int, val i: Int) {
+    fun A.foo(): Int {
+        return i
+    }
+}
+
+fun test() {
+    A(5, 5 + 1)
+}

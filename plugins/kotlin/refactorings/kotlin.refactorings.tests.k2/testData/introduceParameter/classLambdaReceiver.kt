@@ -1,0 +1,13 @@
+public inline fun <T, R> with(receiver: T, f: T.() -> R): R = receiver.f()
+
+lateinit var other: A
+
+// TARGET:
+// WITH_DEFAULT_VALUE: false
+class A(val a: Int) {
+    fun f() = with(other) { <selection>a + 1</selection> }
+}
+
+fun test() {
+    A(5)
+}
