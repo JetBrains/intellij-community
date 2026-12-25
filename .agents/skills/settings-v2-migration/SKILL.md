@@ -154,6 +154,21 @@ changes.
 The signs: a map in the state of this component or of another one, or a writer that changes the setting when the
 other setting changes.
 
+### A dictionary with an open set of names
+
+Some data has names that no key declares, because code creates them at run time: the colors and the text attributes
+that plugins add to a color scheme. Store such data as one key with a map value, name to value. The settings with a
+fixed name next to it stay ordinary keys.
+
+- Do not use a map key with a slot for each name. A map key describes a hierarchy of keys. Its slots are an internal
+  detail of the storage: do not list them and do not read their raw data.
+- To read an entry, go through `KEY.values(context)` and take the first map that holds the name. A narrow layer then
+  keeps the entries of a wider layer that it does not hold
+  ([ADR 0045](../../../platform/settings.v2/adr/0045-merging-map-values-is-a-consumer-fold-over-values.md)).
+- To write an entry, first compare the new value with the value that this lookup gives. Write nothing when they are
+  equal. The check of the engine compares whole maps, so it does not see that a wider layer already gives the entry.
+- Then read the map, change the entry, and write the map.
+
 ### Context
 
 A setting of an application-level component gets `contextFilter = SettingsContextFilters.APP_ONLY`. Widen it only
