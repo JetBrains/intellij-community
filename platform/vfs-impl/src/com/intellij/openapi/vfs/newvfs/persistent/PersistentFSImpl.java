@@ -724,6 +724,13 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
   }
 
   @Override
+  public long getDirtyFilesModCount() {
+    // the count belongs to the in-memory cache of files, so a disconnected VFS has none
+    var vfsData = this.vfsData;
+    return vfsData == null ? 0 : vfsData.dirtyFilesModCount();
+  }
+
+  @Override
   public int getFilesystemModificationCount() {
     return vfsPeer.getPersistentModCount();
   }

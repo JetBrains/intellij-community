@@ -51,6 +51,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.IntFunction;
 import java.util.function.IntUnaryOperator;
 
@@ -172,6 +173,10 @@ public final class VfsData implements Closeable {
    */
   private final IntObjectMap<VirtualDirectoryImpl> changedParents = ConcurrentCollectionFactory.createConcurrentIntObjectMap();
 
+  /// The number of clean->dirty transitions of the files of this VfsData.
+  ///
+  /// @see com.intellij.openapi.vfs.newvfs.ManagingFS#getDirtyFilesModCount()
+  private final AtomicLong dirtyFilesModCount = new AtomicLong();
 
   private final Disposable writeActionListenerDisposer = Disposer.newDisposable();
 
@@ -232,6 +237,16 @@ public final class VfsData implements Closeable {
 
   @NotNull PersistentFSImpl owningPersistentFS() {
     return owningPersistentFS;
+  }
+
+  /// @return the number of clean->dirty transitions of the files of this VfsData so far
+  public long dirtyFilesModCount() {
+    return dirtyFilesModCount.get();
+  }
+
+  /// To be called once for each file that changes from clean to dirty
+  void incDirtyFilesModCount() {
+    dirtyFilesModCount.incrementAndGet();
   }
 
   private void cleanupInvalidatedFileRecords() {
@@ -564,21 +579,26 @@ public final class VfsData implements Closeable {
       return (flags & mask) != 0;
     }
 
-    void setFlag(int fileId, @VirtualFileSystemEntry.Flags int mask, boolean value) {
+    /// @return true if the flag has changed as a result, false if no actual changes were done -- i.e. current flags value
+    ///         already has masked bits set
+    boolean setFlag(int fileId, @VirtualFileSystemEntry.Flags int mask, boolean value) {
       if (LOG.isTraceEnabled()) {
         LOG.trace("Set flag " + Integer.toHexString(mask) + "=" + value + " for id=" + fileId);
       }
       assert (mask & ~VirtualFileSystemEntry.ALL_FLAGS_MASK) == 0 : "Unexpected flag";
       int offset = fieldOffset(fileId, FLAGS_AND_MOD_COUNT_FIELD_NO);
-      updateFlagsAtomically(offset, oldFlags -> BitUtil.set(oldFlags, mask, value));
+      return updateFlagsAtomically(offset, oldFlags -> BitUtil.set(oldFlags, mask, value));
     }
 
-    private void updateFlagsAtomically(int offset, @NotNull IntUnaryOperator op) {
-      while (true) {//CAS loop
+    private boolean updateFlagsAtomically(int offset, @NotNull IntUnaryOperator op) {
+      while (true) {//CAS loop:
         int oldFlags = (int)INT_FIELDS_HANDLE.getVolatile(intFieldsArray, offset);
         int newFlags = op.applyAsInt(oldFlags);
+        if (oldFlags == newFlags) {
+          return false; //=no updates
+        }
         if (INT_FIELDS_HANDLE.compareAndSet(intFieldsArray, offset, oldFlags, newFlags)) {
-          return;
+          return true;
         }
       }
     }

@@ -55,6 +55,15 @@ public abstract class ManagingFS implements FileSystemInterface {
    */
   public abstract int getFilesystemModificationCount();
 
+  /// @return a number that grows each time a file in the VFS changes from clean to dirty.
+  ///         Monotonic growth is not guaranteed across VFS reconnects: compare it with the previous value for inequality.
+  ///         Optional capability: 0 means 'unsupported'
+  /// @see NewVirtualFile#markDirty()
+  @ApiStatus.Internal
+  public long getDirtyFilesModCount() {
+    return 0;
+  }
+
   /**
    * @return a timestamp of VFS creation. It should be treated as 'version tag' for VFS: i.e. persistent structures that are tightly
    * tied to VFS (e.g. to VFS-assigned file ids) may use this version tag to know that VFS was re-created, and they should adjust

@@ -287,8 +287,9 @@ public abstract class VirtualFileSystemEntry extends NewVirtualFile {
     return getSegment().getFlag(id, mask);
   }
 
-  void setFlagInt(@Flags int mask, boolean value) {
-    getSegment().setFlag(id, mask, value);
+  /// @return true if flags has been changed as a result, false if the masked bits were already set in the flags
+  boolean setFlagInt(@Flags int mask, boolean value) {
+    return getSegment().setFlag(id, mask, value);
   }
 
   @Override
@@ -306,7 +307,11 @@ public abstract class VirtualFileSystemEntry extends NewVirtualFile {
   }
 
   void markDirtyInternal() {
-    setFlagInt(VfsDataFlags.DIRTY_FLAG, true);
+    if (setFlagInt(VfsDataFlags.DIRTY_FLAG, true)) {
+      // count only the clean->dirty transition: a repeated mark of a dirty file adds nothing new to refresh.
+      // No ownership check (see getVfsData()): the mark must not fail on a file of a disconnected VFS
+      getSegment().owningVfsData().incDirtyFilesModCount();
+    }
   }
 
   @Override
