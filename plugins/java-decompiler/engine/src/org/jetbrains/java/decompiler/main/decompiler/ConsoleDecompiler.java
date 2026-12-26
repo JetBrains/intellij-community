@@ -31,7 +31,7 @@ import java.util.zip.ZipOutputStream;
 
 public class ConsoleDecompiler implements IBytecodeProvider, IResultSaver {
   @SuppressWarnings("UseOfSystemOutOrSystemErr")
-  static void main(String[] args) {
+  public static void main(String[] args) {
     if (args.length < 2) {
       System.out.println(
         "Usage: java -jar fernflower.jar [-<option>=<value>]* [<source>]+ <destination>\n" +
@@ -48,8 +48,13 @@ public class ConsoleDecompiler implements IBytecodeProvider, IResultSaver {
     for (int i = 0; i < args.length - 1; ++i) { // last parameter - destination
       String arg = args[i];
 
-      if (isOption && arg.length() > 5 && arg.charAt(0) == '-' && arg.charAt(4) == '=') {
-        String value = arg.substring(5);
+      // Option keys are not limited to three characters: `ucrc` is documented in README and its key
+      // is four characters long, so the previous `arg.charAt(4) == '='` test could never accept it.
+      // `-e=` and `-only=` belong to the source half of the grammar and are handled below.
+      if (isOption && arg.length() > 2 && arg.charAt(0) == '-' && arg.indexOf('=') > 1
+          && !arg.startsWith("-e=") && !arg.startsWith("-only=")) {
+        int eq = arg.indexOf('=');
+        String value = arg.substring(eq + 1);
         if ("true".equalsIgnoreCase(value)) {
           value = "1";
         }
@@ -57,7 +62,7 @@ public class ConsoleDecompiler implements IBytecodeProvider, IResultSaver {
           value = "0";
         }
 
-        mapOptions.put(arg.substring(1, 4), value);
+        mapOptions.put(arg.substring(1, eq), value);
       }
       else {
         isOption = false;
