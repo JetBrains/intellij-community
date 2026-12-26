@@ -79,7 +79,8 @@ class BazelDistExport(
  * [crossPlatformZip] is the Bazel-built cross-platform portable `.zip`, or `null` when the product builds none.
  * [publishedPlugins] is the output directory of `ide_published_plugins` of `build/ide_installers.bzl`, or `null` when
  * the build publishes no plugin. [artifacts] is the artifact directory of Bazel, or `null`: the files that the build
- * publishes beside the installers, with their artifact names.
+ * publishes beside the installers, with their artifact names. [skippedSteps] are the build steps that Bazel left out, see
+ * [checkBazelInstallerSelection].
  */
 @ApiStatus.Internal
 class BazelDistInstallerInputs(
@@ -87,6 +88,7 @@ class BazelDistInstallerInputs(
   @JvmField val crossPlatformZip: Path? = null,
   @JvmField val artifacts: Path? = null,
   @JvmField val publishedPlugins: Path? = null,
+  @JvmField val skippedSteps: List<String> = emptyList(),
 )
 
 /**
@@ -160,6 +162,7 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
     crossPlatformZip = optional(root, "crossPlatformZip")?.let(resolve),
     artifacts = optional(root, "artifacts")?.let(resolve),
     publishedPlugins = optional(root, "publishedPlugins")?.let(resolve),
+    skippedSteps = (root.get("skippedSteps") as? List<*>).orEmpty().map { it as String },
   )
 }
 
@@ -280,10 +283,36 @@ internal fun readBootClassPathJarNames(productInfoFile: Path): List<String> {
 }
 
 /**
- * Loads the runtime content manifest of each requested platform without staging any `.dist` directory.
+ * Checks that Bazel prepared [inputs] for the platforms of [isRequested] and for the steps that [stepsToSkip] does not name.
+ *
+ * Bazel takes the choice from the flags of `build/installer_selection.bzl`, and the build scripts take it from [BuildOptions].
+ * Without the check, a build silently makes installers that it does not publish, or publishes installers without a part.
+ * A step that only the build scripts skip is no error.
+ */
+internal fun checkBazelInstallerSelection(
+  inputs: BazelDistInstallerInputs,
+  isRequested: (OsFamily, JvmArchitecture) -> Boolean,
+  stepsToSkip: Set<String>,
+) {
+  val unrequested = inputs.exports.filterNot { isRequested(it.os, it.arch) }
+  check(unrequested.isEmpty()) {
+    "Bazel built the installers of ${unrequested.joinToString { bazelDistPlatform(it.os, it.arch) }}, and the build does not publish them. " +
+    "Give Bazel the same choice: --//build:installer_target_os for '${BuildOptions.TARGET_OS_PROPERTY}', " +
+    "and --//build:installer_target_arch for '${BuildOptions.TARGET_ARCH_PROPERTY}'"
+  }
+  val missingSteps = inputs.skippedSteps - stepsToSkip
+  check(missingSteps.isEmpty()) {
+    "Bazel skipped the steps $missingSteps by --//build:installer_skip_steps, and the build scripts run them. " +
+    "Name them in '${BuildOptions.BUILD_STEPS_TO_SKIP_PROPERTY}' too"
+  }
+}
+
+/**
+ * Loads the runtime content manifest of each platform without staging any `.dist` directory.
  */
 private fun prepareExports(inputs: BazelDistInstallerInputs, context: BuildContext): List<PreparedExport> {
-  val exports = inputs.exports.filter { context.shouldBuildDistributionForOS(it.os, it.arch) }
+  checkBazelInstallerSelection(inputs = inputs, isRequested = context::shouldBuildDistributionForOS, stepsToSkip = context.options.buildStepsToSkip)
+  val exports = inputs.exports
   val missing = supportedAndRequestedDistributions(context)
     .filter { (os, arch) -> context.shouldBuildDistributionForOS(os, arch) && exports.none { it.os == os && it.arch == arch } }
   check(missing.isEmpty()) {
@@ -439,9 +468,8 @@ private fun buildArtifactsFromExports(context: BuildContext, exports: List<Prepa
               builder.publishBazelArchive(archive = archive, productInfo = prepared.export.productInfo, arch = prepared.arch)
             }
             is MacDistributionBuilder -> {
-              val macZip = checkNotNull(prepared.export.macZip) { "The macOS export $prepared has no macZip" }
               builder.publishBazelZip(
-                bazelMacZip = macZip,
+                bazelMacZip = prepared.export.macZip,
                 bazelMacZipWithoutRuntime = prepared.export.macZipWithoutRuntime,
                 productInfo = prepared.export.productInfo,
                 productInfoWithoutRuntime = prepared.export.productInfoWithoutRuntime,

@@ -198,7 +198,8 @@ class BazelDistInstallersTest {
           {"platform": "linux_x64", "content": "_main/build/linux.json", "jarChecksums": "_main/build/linux.jar-checksums.json", "productInfo": "_main/build/linux-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": "_main/build/linux.tar.gz", "runtimeChecksums": "+platform_downloads+jbr_runtime_linux_x64_extracted/archive-checksums.json"},
           {"platform": "windows_x64", "content": "_main/build/win.json", "jarChecksums": "_main/build/win.jar-checksums.json", "productInfo": "_main/build/win-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/win-product-info.json", "windowsZip": "_main/build/win.zip", "windowsZipWithoutRuntime": "_main/build/win-no-jbr.zip", "windowsExe": "_main/build/win.exe", "windowsUninstaller": "_main/build/win.Uninstall.exe"}
         ],
-        "publishedPlugins": "_main/build/light_installer_published_plugins"
+        "publishedPlugins": "_main/build/light_installer_published_plugins",
+        "skippedSteps": ["search_index", "windows_exe_installer"]
       }
     """.trimIndent())
 
@@ -225,6 +226,7 @@ class BazelDistInstallersTest {
     assertThat(inputs.crossPlatformZip).isEqualTo(runfiles.resolve("_main/build/light_installer_cross_platform_zip.zip"))
     assertThat(inputs.artifacts).isEqualTo(runfiles.resolve("_main/build/light_installer_artifacts"))
     assertThat(inputs.publishedPlugins).isEqualTo(runfiles.resolve("_main/build/light_installer_published_plugins"))
+    assertThat(inputs.skippedSteps).containsExactly("search_index", "windows_exe_installer")
 
     manifest.writeText("""{"exports": [{"platform": "linux_x64", "content": "c", "productInfo": "p", "productInfoWithoutRuntime": "d", "linuxArchive": "a"}]}""")
     assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'jarChecksums'")
@@ -237,6 +239,46 @@ class BazelDistInstallersTest {
 
     manifest.writeText("""{"exports": [], "publishedPlugins": "_main/published"}""")
     assertThat(readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) }.publishedPlugins).isEqualTo(runfiles.resolve("_main/published"))
+  }
+
+  @Test
+  fun `the build fails when Bazel and the build scripts select different platforms or steps`(@TempDir tempDir: Path) {
+    fun inputs(vararg platforms: Pair<OsFamily, JvmArchitecture>, skippedSteps: List<String> = emptyList()): BazelDistInstallerInputs {
+      return BazelDistInstallerInputs(
+        exports = platforms.map { (os, arch) ->
+          BazelDistExport(
+            os = os,
+            arch = arch,
+            libc = LinuxLibcImpl.GLIBC,
+            content = tempDir,
+            productInfo = tempDir,
+            productInfoWithoutRuntime = tempDir,
+            jarChecksums = tempDir,
+          )
+        },
+        skippedSteps = skippedSteps,
+      )
+    }
+
+    fun check(inputs: BazelDistInstallerInputs) {
+      checkBazelInstallerSelection(
+        inputs = inputs,
+        isRequested = { os, arch -> os == OsFamily.LINUX && arch == JvmArchitecture.x64 },
+        stepsToSkip = setOf(BuildOptions.SEARCHABLE_OPTIONS_INDEX_STEP, BuildOptions.SOURCES_ARCHIVE_STEP),
+      )
+    }
+
+    val linux = OsFamily.LINUX to JvmArchitecture.x64
+    check(inputs(linux, skippedSteps = listOf(BuildOptions.SEARCHABLE_OPTIONS_INDEX_STEP)))
+    check(inputs(linux))
+
+    assertThatThrownBy { check(inputs(linux, OsFamily.WINDOWS to JvmArchitecture.x64, OsFamily.LINUX to JvmArchitecture.aarch64)) }
+      .hasMessageContaining("windows_x64, linux_aarch64")
+      .hasMessageContaining("--//build:installer_target_os")
+      .hasMessageContaining("--//build:installer_target_arch")
+    assertThatThrownBy { check(inputs(linux, skippedSteps = listOf(BuildOptions.NON_BUNDLED_PLUGINS_STEP))) }
+      .hasMessageContaining(BuildOptions.NON_BUNDLED_PLUGINS_STEP)
+      .hasMessageContaining("--//build:installer_skip_steps")
   }
 
   @Test

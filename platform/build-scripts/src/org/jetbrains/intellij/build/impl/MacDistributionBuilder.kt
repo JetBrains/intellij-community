@@ -167,13 +167,14 @@ class MacDistributionBuilder(
    * running JVM zip compression.
    */
   internal fun publishBazelZip(
-    bazelMacZip: Path,
+    bazelMacZip: Path?,
     bazelMacZipWithoutRuntime: Path?,
     productInfo: Path,
     productInfoWithoutRuntime: Path,
     arch: JvmArchitecture,
   ) {
     context.executeStep(spanBuilder("build macOS artifacts").setAttribute("arch", arch.name), BuildOptions.MAC_ARTIFACTS_STEP) {
+      checkNotNull(bazelMacZip) { "macOS ${arch.name} has no pre-built macZip" }
       val baseName = context.productProperties.getBaseArtifactName(context.applicationInfo, context.buildNumber)
       val publishZipOnly = !publishSitArchive && context.isStepSkipped(BuildOptions.MAC_DMG_STEP)
       val macZip = (if (publishZipOnly) context.paths.artifactDir else context.paths.tempDir).resolve("$baseName.mac.${arch.name}.zip")
