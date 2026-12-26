@@ -160,6 +160,7 @@ jvm_library(
         "//platform/configuration-store-impl/testFramework",
         "//platform/testRunner/plugin",
         "//libraries/byte-buddy",
+        "//platform/productMode",
     ],
 )
 ### auto-generated section `build intellij.platform.configurationStore.tests` end

@@ -3,22 +3,29 @@ package com.intellij.configurationStore
 
 import com.intellij.ide.GeneralSettings
 import com.intellij.ide.IdleTracker
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.writeAction
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.platform.ide.productMode.IdeProductMode
+import com.intellij.platform.productMode.ProductMode
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.replaceService
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
@@ -90,6 +97,26 @@ internal class SaveAndSyncHandlerBackgroundRefreshTest {
     }
 
     assertBackgroundRefresh(expectedRefreshCount = 0)
+
+    dumbModeJob.cancelAndJoin()
+  }
+
+  @Test
+  fun `dumb mode does not prevent background vfs refresh in the monolith Light mode`(
+    @TestDisposable disposable: Disposable,
+  ): Unit = timeoutRunBlocking(10.seconds) {
+    val lightMode = object : IdeProductMode {
+      override val currentMode: ProductMode = ProductMode.LIGHT_MONOLITH
+    }
+    ApplicationManager.getApplication().replaceService(IdeProductMode::class.java, lightMode, disposable)
+    // a Light session holds each project in dumb mode until the upgrade: a refresh that waits for the smart mode never starts
+    val dumbModeJob = launch(CoroutineName("the dumb hold of a Light session")) {
+      DumbService.getInstance(project).runInDumbMode("test: dumb mode in monolith Light") {
+        awaitCancellation()
+      }
+    }
+
+    assertBackgroundRefresh(expectedRefreshCount = 1)
 
     dumbModeJob.cancelAndJoin()
   }

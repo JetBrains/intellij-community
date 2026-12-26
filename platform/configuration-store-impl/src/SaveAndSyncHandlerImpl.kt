@@ -45,6 +45,7 @@ import com.intellij.openapi.vfs.newvfs.RefreshSession
 import com.intellij.openapi.vfs.newvfs.monitoring.VfsUsageCollector.logBackgroundRefresh
 import com.intellij.openapi.wm.IdeFrame
 import com.intellij.platform.backend.observation.Observation
+import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.platform.ide.progress.TaskCancellation
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
@@ -679,7 +680,10 @@ internal class SaveAndSyncHandlerImpl @JvmOverloads constructor(
                             projectHashes.isNotEmpty() &&
                             projectManager != null &&
                             // wait for all projects to be configured. `true` if all are already configured
-                            projectHashes.all { awaitConfiguration(projectManager.findOpenProjectByHash(it), keepRefreshing) }
+                            // Skip waiting in `Light` mode: a) in Light project stays in dumb mode until the upgrade, so the wait
+                            // never ends, and b) nothing in Light that a refresh can slow down: no indexing, no scanning
+                            (IdeProductMode.isMonolithLight ||
+                             projectHashes.all { awaitConfiguration(projectManager.findOpenProjectByHash(it), keepRefreshing) })
 
         if (canTryRefresh && keepRefreshing() && refreshAllLocalRootsInBackground(queue)) {
           sessions.incrementAndGet()
