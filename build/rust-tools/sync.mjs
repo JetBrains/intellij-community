@@ -68,6 +68,7 @@ export const clippyCrateCopies = {
       "host/air-session-rows",
       "host/air-skills",
       "host/air-transport-mask",
+      "ide/air-app-catalog",
       "ide/air-app-flight",
       "ide/air-app-model",
       "ide/air-frames",
