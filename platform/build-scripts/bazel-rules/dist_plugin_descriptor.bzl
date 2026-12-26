@@ -337,11 +337,11 @@ def _descriptor_request(ctx, module_name, refusals = {}, embed_content_modules =
     ]
 
     # A retained `product-descriptor` takes the pinned build date as its release date, the baseline of `build.txt` as its
-    # release version, and `eap` for a build without `ide_build_number`. No leaf reads an application info or the file
+    # release version, and `eap` for a snapshot build number. No leaf reads an application info or the file
     # of an installer stamp, so one leaf serves every product and every installer build.
     retained_inputs = []
     if ctx.attr.retain_product_descriptor:
-        snapshot = not ctx.attr._ide_build_number[IdeBuildNumberProvider].build_number
+        snapshot = ctx.attr._ide_build_number[IdeBuildNumberProvider].snapshot
         parameters.extend([
             ("--build-date-seconds", DIST_PINNED_BUILD_DATE_IN_SECONDS, "literal"),
             ("--build-number-file", ctx.file._build_txt, "formatted"),

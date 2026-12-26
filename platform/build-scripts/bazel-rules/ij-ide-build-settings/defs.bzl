@@ -1,6 +1,12 @@
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 
-IdeBuildNumberProvider = provider(fields = ["build_number"])
+IdeBuildNumberProvider = provider(
+    doc = "The value of `ide_build_number`.",
+    fields = {
+        "build_number": "The build number, or an empty string without the flag.",
+        "snapshot": "True without the flag and for a number such as `271.SNAPSHOT`, the form of `build.txt`.",
+    },
+)
 PluginVersionProvider = provider(fields = ["plugin_version"])
 IdeStabilityLevelProvider = provider(fields = ["stability_level"])
 
@@ -13,12 +19,13 @@ stability_levels = [
 
 def _ide_build_number(ctx):
     build_number = ctx.build_setting_value
+    base = build_number.removesuffix(".SNAPSHOT")
     if build_number:
-        for component in build_number.split("."):
+        for component in base.split("."):
             if not component.isdigit():
-                fail("build_number must contain only numbers separated by dots, got %r" % build_number)
+                fail("build_number must contain only numbers separated by dots, with an optional .SNAPSHOT at the end, got %r" % build_number)
 
-    return [IdeBuildNumberProvider(build_number = build_number)]
+    return [IdeBuildNumberProvider(build_number = build_number, snapshot = not build_number or base != build_number)]
 
 ide_build_number = rule(
     implementation = _ide_build_number,
