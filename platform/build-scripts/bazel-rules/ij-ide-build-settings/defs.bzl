@@ -96,12 +96,16 @@ analysis, when the placement of a distribution names its files.""",
 
 InstallerStampsInfo = provider(
     doc = "Whether a build sets a flag of an installer build, see `ide_installer_stamps`.",
-    fields = {"stamped": "True when the build sets at least one of the flags."},
+    fields = {
+        "ide_run_stamped": "True when the build sets `ide_build_number` or `ide_build_date_in_seconds`, the flags that change the home of an IDE run.",
+        "stamped": "True when the build sets at least one of the flags.",
+    },
 )
 
 def _ide_installer_stamps_impl(ctx):
-    values = [ctx.attr._ide_build_number[IdeBuildNumberProvider].build_number] + [flag[BuildSettingInfo].value for flag in ctx.attr._flags]
-    return [InstallerStampsInfo(stamped = any(values))]
+    ide_run_values = [ctx.attr._ide_build_number[IdeBuildNumberProvider].build_number, ctx.attr._build_date[BuildSettingInfo].value]
+    values = ide_run_values + [flag[BuildSettingInfo].value for flag in ctx.attr._flags]
+    return [InstallerStampsInfo(ide_run_stamped = any(ide_run_values), stamped = any(values))]
 
 ide_installer_stamps = rule(
     doc = """Whether a build sets a flag of an installer build: `ide_build_number`, `ide_build_date_in_seconds`,
@@ -109,12 +113,16 @@ ide_installer_stamps = rule(
 
 Each installer build gives these flags new values. So an action whose key depends on one of them gets a new key in each
 build, and its result in the remote cache never gets a hit. `installer_stamps_execution_requirements` keeps such an
-action out of the remote cache.""",
+action out of the remote cache.
+
+The host distribution of the installers states neither the revision nor the URL, see `installer_stamps` of
+`dist_product_files`. So these two flags do not change the key of an IDE run.""",
     implementation = _ide_installer_stamps_impl,
     attrs = {
         "_ide_build_number": attr.label(default = ":ide_build_number", providers = [IdeBuildNumberProvider]),
+        "_build_date": attr.label(default = ":ide_build_date_in_seconds", providers = [BuildSettingInfo]),
         "_flags": attr.label_list(
-            default = [":ide_build_date_in_seconds", ":ide_git_revision", ":ide_plugin_repository_artifacts_url"],
+            default = [":ide_git_revision", ":ide_plugin_repository_artifacts_url"],
             providers = [BuildSettingInfo],
         ),
     },
@@ -127,6 +135,16 @@ INSTALLER_STAMPS_ATTRS = {
         providers = [InstallerStampsInfo],
     ),
 }
+
+def ide_run_execution_requirements(ctx, requirements = {}):
+    """`requirements` with `no-remote-cache` when a flag of an installer build changes the home of an IDE run.
+
+    As `installer_stamps_execution_requirements`, for an action whose only stamped input is the home of the host
+    distribution of the installers, or an output of a run of that home.
+    """
+    if not ctx.attr._installer_stamps[InstallerStampsInfo].ide_run_stamped:
+        return requirements
+    return requirements | {"no-remote-cache": "1"}
 
 def installer_stamps_execution_requirements(ctx, requirements = {}):
     """`requirements` with `no-remote-cache` when the build sets a flag of an installer build.

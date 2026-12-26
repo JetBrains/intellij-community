@@ -84,6 +84,28 @@ def dist_product_files_test_suite(name):
             "--plugin-repository-artifacts-url=" + _ARTIFACTS_URL,
         ],
     )
+    ide_run_files = name + "_ide_run_files"
+    dist_product_files(
+        name = ide_run_files,
+        tags = ["manual"],
+        tool = ":" + name + "_tool",
+        model = ":" + name + "_model.json",
+        platform = "linux_x64",
+        application_info = ":" + name + "_ApplicationInfo.xml",
+        idea_properties = ":" + name + "_idea.properties",
+        opened_packages = ":" + name + "_OpenedPackages.txt",
+        common_vm_options = ":" + name + "_common.vmoptions",
+        installer_stamps = False,
+        build_txt = ide_run_files + "/build.txt",
+        idea_properties_out = ide_run_files + "/idea.properties",
+        vmoptions = ide_run_files + "/vmoptions",
+        product_info = ide_run_files + "/product-info.json",
+    )
+    _installer_arguments_test(
+        name = name + "_ide_run",
+        target_under_test = ":" + ide_run_files,
+        expected = ["--build-date-seconds=1796270700"],
+    )
     repository_files = name + "_repository_files"
     dist_product_files(
         name = repository_files,
@@ -106,4 +128,4 @@ def dist_product_files_test_suite(name):
         target_under_test = ":" + repository_files,
         expected = ["--build-date-seconds=1767225600", "--runtime-module-repository"],
     )
-    native.test_suite(name = name, tests = [name + "_without_flags", name + "_with_flags", name + "_runtime_module_repository"])
+    native.test_suite(name = name, tests = [name + "_without_flags", name + "_with_flags", name + "_ide_run", name + "_runtime_module_repository"])

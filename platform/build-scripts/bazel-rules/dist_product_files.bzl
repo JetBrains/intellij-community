@@ -260,7 +260,7 @@ def _dist_product_files_impl(ctx):
     # Without the flags of an installer build, the arguments are the ones of a build before the flags existed.
     args.add("--build-date-seconds=" + (ide_build_date_in_seconds(ctx.attr._build_date) or DIST_PINNED_BUILD_DATE_IN_SECONDS))
     git_revision = ctx.attr._git_revision[BuildSettingInfo].value
-    if git_revision:
+    if git_revision and ctx.attr.installer_stamps:
         args.add("--git-revision=" + git_revision)
     if ctx.attr.runtime_module_repository:
         args.add("--runtime-module-repository")
@@ -295,7 +295,7 @@ def _dist_product_files_impl(ctx):
         inputs.append(lists[0])
         outputs.extend(broken_plugins)
     plugin_repository_artifacts_url = ctx.attr._plugin_repository_artifacts_url[BuildSettingInfo].value
-    if plugin_repository_artifacts_url:
+    if plugin_repository_artifacts_url and ctx.attr.installer_stamps:
         args.add("--plugin-repository-artifacts-url=" + plugin_repository_artifacts_url)
     args.add("--opened-packages=" + ctx.file.opened_packages.path)
     args.add("--idea-properties=" + ctx.file.idea_properties.path)
@@ -403,6 +403,12 @@ dist_product_files = rule(
         "opened_packages": attr.label(
             allow_single_file = True,
             default = Label("//platform/platform-impl:resources/META-INF/OpenedPackages.txt"),
+        ),
+        "installer_stamps": attr.bool(
+            default = True,
+            doc = "Whether the files state `ide_git_revision` and `ide_plugin_repository_artifacts_url`. The files of a home " +
+                  "that an IDE run of the installer build starts leave them out: each build gives them new values, so the " +
+                  "run would get a new key in each build. The installer export takes the stamped files.",
         ),
         "_build_date": IDE_BUILD_DATE_ATTR,
         "_git_revision": attr.label(

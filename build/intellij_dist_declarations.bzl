@@ -617,13 +617,10 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
     if builtin_modules and not installer:
         fail("Only the platform set of an installer takes `builtin_modules`; '%s' is no installer set" % name)
 
-    # The `product-info.json` with the built-in modules of an installer, by its destination: `replacement_files` of the
-    # installer export. `product_files_component` fills it.
-    installer_product_info = {}
-
-    # `product-info.json` of the installer export without the bundled runtime, as one label, for the installer
-    # artifacts without a runtime. `product_files_component` fills it.
-    installer_product_info_without_runtime = []
+    # The product files target of the installer export, and the files of it that replace the ones of the set, by
+    # destination: `replacement_files` of the export. `product_files_component` fills both.
+    installer_product_files = []
+    installer_replacement_files = {}
 
     def per_platform(value_of):
         # `value_of` the target platform, or a `select` of it over the host platforms when the set has no target platform.
@@ -904,21 +901,29 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
 
         # An installer gets `bin/brokenPlugins.db` when a CI build provides the Marketplace list. Else the group is empty.
         broken_plugins = files + "_broken_plugins"
-        dist_product_files(name = files, broken_plugins = _BROKEN_PLUGINS if installer else None, **product_files_attrs(files))
+        dist_product_files(
+            name = files,
+            broken_plugins = _BROKEN_PLUGINS if installer else None,
+            installer_stamps = installer and not builtin_modules,
+            **product_files_attrs(files)
+        )
         if installer:
             native.filegroup(name = broken_plugins, srcs = [":" + files], output_group = "broken_plugins", tags = ["manual"])
 
         # The installer export takes `product-info.json` with the built-in modules of `listBundledPlugins` from a second
         # target. The run of the lister reads the distribution of this set, so this set cannot place that file itself.
+        # The second target also states the source revision and the plugin repository of the build. The IDE runs read the
+        # distribution of this set, and without the two values an unchanged distribution keeps the keys of the runs.
         if builtin_modules:
             installer_files = name + "_installer_product_files"
             dist_product_files(name = installer_files, builtin_modules = builtin_modules, **product_files_attrs(installer_files))
-            destination = _launch_destinations(plan, platform_parts(target_platform).os).product_info
-            installer_product_info[destination] = ":%s/product-info.json" % installer_files
+            destinations = _launch_destinations(plan, platform_parts(target_platform).os)
+            installer_replacement_files[destinations.product_info] = ":%s/product-info.json" % installer_files
+            installer_replacement_files[destinations.vm_options] = ":%s/vmoptions" % installer_files
+            if destinations.frontend_vm_options:
+                installer_replacement_files[destinations.frontend_vm_options] = ":%s/frontend.vmoptions" % installer_files
         if installer:
-            # The file of the target whose `product-info.json` the installer export holds.
-            export_files = installer_files if builtin_modules else files
-            installer_product_info_without_runtime.append(":%s/product-info-without-runtime.json" % export_files)
+            installer_product_files.append(installer_files if builtin_modules else files)
 
         def placed(platform):
             destinations = _launch_destinations(plan, platform_parts(platform).os)
@@ -1072,8 +1077,9 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
         components = [":" + name + "_" + entry.suffix for entry in layout],
         component_names = [entry.component_name for entry in layout],
         runtime_module_repository = repository_component,
-        installer_product_info = installer_product_info,
-        installer_product_info_without_runtime = installer_product_info_without_runtime[0] if installer_product_info_without_runtime else None,
+        installer_product_info = ":%s/product-info.json" % installer_product_files[0] if installer_product_files else None,
+        installer_product_info_without_runtime = ":%s/product-info-without-runtime.json" % installer_product_files[0] if installer_product_files else None,
+        installer_replacement_files = installer_replacement_files,
     )
 
 def _declare_components_dist(
@@ -1613,11 +1619,14 @@ def intellij_dist_declarations(tables):
         repository, so every distribution of the set must compose it. Its product files also hold
         `license/third-party-libraries.{html,json}`, as `createBuildThirdPartyLibraryListJob` writes them.
 
-        `builtin_modules`, for an installer set only, is the output of `listBundledPlugins`. The set then declares a
-        second `product-info.json` with its lists, and `installer_product_info` of the result maps the destination of
-        `product-info.json` to it. The installer export takes it in `replacement_files`.
-        `installer_product_info_without_runtime` of the result is `product-info.json` of that export without the
-        bundled runtime, for an installer set only, else `None`.
+        `builtin_modules`, for an installer set only, is the output of `listBundledPlugins`. The set then declares its
+        launch files a second time. The second `product-info.json` has these lists and the source revision, and the second
+        vmoptions files have the plugin repository of the build. The files of the set itself state none of the three, so
+        an IDE run of its distribution does not depend on them.
+        `installer_replacement_files` of the result maps the destinations of these files to them. The installer export
+        takes it in `replacement_files`.
+        `installer_product_info` and `installer_product_info_without_runtime` of the result are `product-info.json` of
+        that export with and without the bundled runtime, for an installer set only, else `None`.
         """
         return _platform_set(tables, product, name, target_platform, visibility, installer, builtin_modules)
 
