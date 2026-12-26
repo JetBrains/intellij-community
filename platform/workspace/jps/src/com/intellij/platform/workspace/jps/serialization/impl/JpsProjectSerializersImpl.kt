@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:Suppress("ReplacePutWithAssignment", "ReplaceGetOrSet")
 
 package com.intellij.platform.workspace.jps.serialization.impl
@@ -62,6 +62,7 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import java.util.Locale
 import java.util.stream.Collectors
+import kotlin.collections.indexOfFirst
 
 class JpsProjectSerializersImpl(
   directorySerializersFactories: List<JpsDirectoryEntitiesSerializerFactory<*>>,
@@ -281,7 +282,8 @@ class JpsProjectSerializersImpl(
     return ReloadingResult(builder, orphanage, unloadedEntityBuilder, changedSources)
   }
 
-  private data class BuilderWithLoadedState(
+  internal data class SerializerLoadResult(
+    @JvmField val serializer: JpsFileEntitiesSerializer<*>,
     @JvmField val builder: MutableEntityStorage,
     @JvmField val orphanage: MutableEntityStorage,
     @JvmField val unloaded: Boolean,
@@ -295,23 +297,23 @@ class JpsProjectSerializersImpl(
     unloadedModuleNames: UnloadedModulesNameHolder,
     errorReporter: ErrorReporter,
   ): List<EntitySource> = loadEntitiesTimeMs.addMeasuredTime {
-    val serializers = lock.withLock { fileSerializersByUrl.values.toList() }
-    val buildersWithLoadedState = serializers.mapConcurrent { serializer ->
-      val result = MutableEntityStorage.create()
-      val orphanage = MutableEntityStorage.create()
-      loadEntitiesAndReportExceptions(serializer, result, orphanage, reader, errorReporter)
-      val unloaded = serializer is ModuleImlFileEntitiesSerializer && unloadedModuleNames.isUnloaded(serializer.modulePath.moduleName)
-      BuilderWithLoadedState(result, orphanage, unloaded)
-    }
+    val loadResults = lock.withLock { fileSerializersByUrl.values.toList() }
+      .mapConcurrent { serializer ->
+        val result = MutableEntityStorage.create()
+        val orphanage = MutableEntityStorage.create()
+        loadEntitiesAndReportExceptions(serializer, result, orphanage, reader, errorReporter)
+        val unloaded = serializer is ModuleImlFileEntitiesSerializer && unloadedModuleNames.isUnloaded(serializer.modulePath.moduleName)
+        SerializerLoadResult(serializer, result, orphanage, unloaded)
+      }
 
-    val sourcesToUpdate = removeDuplicatingEntities(buildersWithLoadedState, serializers)
-    val loadedBuilders = buildersWithLoadedState.mapNotNull { if (!it.unloaded) it.builder else null }
+    val sourcesToUpdate = removeDuplicatingEntities(loadResults)
+    val loadedBuilders = loadResults.mapNotNull { if (!it.unloaded) it.builder else null }
     builder.applyChangesFrom(squash(loadedBuilders))
-    val unloadedBuilders = buildersWithLoadedState.mapNotNull { if (it.unloaded) it.builder else null }
+    val unloadedBuilders = loadResults.mapNotNull { if (it.unloaded) it.builder else null }
     if (unloadedBuilders.isNotEmpty()) {
       unloadedEntityBuilder.applyChangesFrom(squash(unloadedBuilders))
     }
-    orphanageBuilder.applyChangesFrom(squash(buildersWithLoadedState.map { it.orphanage }))
+    orphanageBuilder.applyChangesFrom(squash(loadResults.map { it.orphanage }))
 
     return@addMeasuredTime sourcesToUpdate
   }
@@ -341,25 +343,26 @@ class JpsProjectSerializersImpl(
   // Check if the same module is loaded from different source. This may happen in case of two `modules.xml` with the same module.
   // See IDEA-257175
   // This code may be removed if we'll get rid of storing modules.xml and friends in external storage (cache/external_build_system)
-  private fun removeDuplicatingEntities(
-    builders: Collection<BuilderWithLoadedState>,
-    serializers: List<JpsFileEntitiesSerializer<*>>,
+  internal fun removeDuplicatingEntities(
+    loadResults: Collection<SerializerLoadResult>,
   ): List<EntitySource> {
     val modules = mutableMapOf<String, MutableList<Triple<ModuleId, MutableEntityStorage, JpsFileEntitiesSerializer<*>>>>()
     val libraries = mutableMapOf<LibraryId, MutableList<Pair<MutableEntityStorage, JpsFileEntitiesSerializer<*>>>>()
     val artifacts = mutableMapOf<ArtifactId, MutableList<Pair<MutableEntityStorage, JpsFileEntitiesSerializer<*>>>>()
-    builders.forEachIndexed { i, (builder, _) ->
+    loadResults.forEach { loadResult ->
+      val builder = loadResult.builder
+      val serializer = loadResult.serializer
       if (enableExternalStorage) {
         builder.entities(ModuleEntity::class.java).forEach { module ->
           val moduleId = module.symbolicId
-          modules.computeIfAbsent(moduleId.name.lowercase(Locale.US)) { ArrayList() }.add(Triple(moduleId, builder, serializers[i]))
+          modules.computeIfAbsent(moduleId.name.lowercase(Locale.US)) { ArrayList() }.add(Triple(moduleId, builder, serializer))
         }
       }
       builder.entities(LibraryEntity::class.java).filter { it.tableId == LibraryTableId.ProjectLibraryTableId }.forEach { library ->
-        libraries.computeIfAbsent(library.symbolicId) { ArrayList() }.add(builder to serializers[i])
+        libraries.computeIfAbsent(library.symbolicId) { ArrayList() }.add(builder to serializer)
       }
       builder.entities(ArtifactEntity::class.java).forEach { artifact ->
-        artifacts.computeIfAbsent(artifact.symbolicId) { ArrayList() }.add(builder to serializers[i])
+        artifacts.computeIfAbsent(artifact.symbolicId) { ArrayList() }.add(builder to serializer)
       }
     }
 
@@ -369,7 +372,7 @@ class JpsProjectSerializersImpl(
 
       var correctModuleFound = false
 
-      var leftModuleId = 0
+      var leftSerializer: JpsFileEntitiesSerializer<*>? = null
 
       // Leave only first module with "correct" entity source
       // If there is no such module, leave the last one
@@ -379,7 +382,7 @@ class JpsProjectSerializersImpl(
         if (index != buildersWithModule.lastIndex) {
           if (!correctModuleFound && originalExternal) {
             correctModuleFound = true
-            leftModuleId = index
+            leftSerializer = ser
           }
           else {
             sourcesToUpdate += moduleEntity.entitySource
@@ -392,11 +395,16 @@ class JpsProjectSerializersImpl(
             builder.removeEntity(moduleEntity)
           }
           else {
-            leftModuleId = index
+            leftSerializer = ser
           }
         }
       }
-      reportIssue(buildersWithModule.mapTo(HashSet()) { it.first }, buildersWithModule.map { it.third }, leftModuleId)
+      val moduleSerializers = buildersWithModule.mapNotNull { it.third as? ModuleImlFileEntitiesSerializer }
+      reportIssue(
+        buildersWithModule.mapTo(HashSet()) { it.first },
+        moduleSerializers,
+        leftSerializer,
+      )
     }
     for ((libraryId, buildersWithSerializers) in libraries) {
       if (buildersWithSerializers.size <= 1) continue
@@ -453,13 +461,11 @@ class JpsProjectSerializersImpl(
     return sourcesToUpdate
   }
 
-  private fun reportIssue(moduleIds: Set<ModuleId>, serializers: List<JpsFileEntitiesSerializer<*>>, leftModuleId: Int) {
+  private fun reportIssue(moduleIds: Set<ModuleId>, serializers: List<ModuleImlFileEntitiesSerializer>, leftSerializer: JpsFileEntitiesSerializer<*>?) {
     var serializerCounter = -1
     val attachments = mutableMapOf<String, Attachment>()
     val serializersInfo = serializers.joinToString(separator = "\n\n") {
       serializerCounter++
-      it as ModuleImlFileEntitiesSerializer
-
       val externalFileUrl = it.let {
         it.externalModuleListSerializer?.createSerializer(it.internalEntitySource, it.fileUrl, it.modulePath.group)
       }?.fileUrl
@@ -499,7 +505,7 @@ class JpsProjectSerializersImpl(
       |Project: ${configLocation.baseDirectoryUrl}
       |Module: ${moduleIds.map { it.name }}
       |Amount of modules: ${serializers.size}
-      |Leave module of nth serializer: $leftModuleId
+      |Leave module of serializer: ${serializers.indexOfFirst { it === leftSerializer }}
       |
       |$serializersInfo
     """.trimMargin()
