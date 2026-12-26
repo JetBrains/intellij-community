@@ -153,7 +153,7 @@ public abstract class ProjectViewPaneSupport {
     if (visitor != null) acceptAndUpdate(visitor, structure ? null : list, structure ? list : null);
   }
 
-  private void updateAllPresentations() {
+  protected void updateAllPresentations() {
     SmartList<TreePath> list = new SmartList<>();
     acceptAndUpdate(new TreeVisitor() {
       @Override
