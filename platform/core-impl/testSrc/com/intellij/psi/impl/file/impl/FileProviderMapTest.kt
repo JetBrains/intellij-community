@@ -254,7 +254,7 @@ private const val ROUNDS = 8
  */
 // The signatures copy FileViewProvider, so they keep its nullability and its deprecated members.
 @Suppress("RedundantNullableReturnType", "OVERRIDE_DEPRECATION")
-private class MockFileViewProvider(private val name: String) : UserDataHolderBase(), FileViewProvider {
+internal class MockFileViewProvider(private val name: String) : UserDataHolderBase(), FileViewProvider {
   override fun toString(): String = "MockFileViewProvider($name)"
 
   override fun getManager(): PsiManager = unsupported()

@@ -290,7 +290,7 @@ private class FileProviderMapImpl : FileProviderMap, AtomicReference<ContextMap<
    *
    * The [block] can run several times:
    *  - If [block] returns the same instance, the update succeeds
-   *  - If [block] returns `null`, updates starts from scratch
+   *  - If [block] returns `null`, the update checks for cancellation and starts from scratch
    *  - If [block] returns a new value, update tries doing CAS and if it does not succeed, retries from scratch.
    */
   @OptIn(ExperimentalContracts::class)
@@ -304,7 +304,11 @@ private class FileProviderMapImpl : FileProviderMap, AtomicReference<ContextMap<
     var cancellationCounter = 0
     while (true) {
       val currentMap = map
-      val newMap = block(currentMap) ?: continue
+      val newMap = block(currentMap)
+      if (newMap == null) {
+        ProgressManager.checkCanceled()
+        continue
+      }
       if (newMap === currentMap) {
         return
       }
