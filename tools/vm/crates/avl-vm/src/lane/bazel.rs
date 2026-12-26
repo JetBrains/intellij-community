@@ -20,6 +20,7 @@ use avl_wire::progress::{BuildSummary, Event, Phase};
 use bt_core::{Platform, bazel_command};
 use regex::Regex;
 use serde::Deserialize;
+use tempfile::{NamedTempFile, TempPath};
 use tokio::sync::{Mutex, OnceCell};
 
 /// How much of a failed build's log travels in the refusal.
@@ -238,7 +239,7 @@ impl Bazel {
 
     async fn build_logged(&self, ctx: &Ctx, log_path: &Path, label: &str, targets: &[String]) -> Result<(), Refusal> {
         let repo = self.settings.host_repo()?;
-        let events = build_event_path(log_path);
+        let events = build_event_file()?;
         let mut arguments = vec![
             format!("--build_event_json_file={}", events.display()),
             // Every URI then names the local file, and nothing is uploaded to name a remote one.
@@ -247,7 +248,6 @@ impl Bazel {
         arguments.extend_from_slice(targets);
         let argv = host_bazel_argv(&self.settings, "build", &arguments)?;
         self.record_built(Vec::new());
-        remove_stale(&events)?;
         // A previous run's log is this run's to replace, but two builders racing for the same log are not both to be
         // allowed to think they own it - so the removal is explicit and the create that follows is exclusive.
         match std::fs::remove_file(log_path) {
@@ -439,22 +439,17 @@ impl BazelHost for Bazel {
     }
 }
 
-/// Where a build that logs to `log_path` writes its event file: beside the log, as `<log stem>.bep.json`.
-fn build_event_path(log_path: &Path) -> PathBuf {
-    log_path.with_extension("bep.json")
-}
-
-/// Removes the file a previous build left at `path`. A file that is not there is no error.
-fn remove_stale(path: &Path) -> Result<(), Refusal> {
-    match std::fs::remove_file(path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(Refusal::new(
+/// The event file of one build, which goes when the caller drops the path. Runs of two checkouts share the log path of the
+/// pool, and an event file beside that log gives one run the outputs of the other checkout.
+fn build_event_file() -> Result<TempPath, Refusal> {
+    let file = tempfile::Builder::new().prefix("vm-host-build-").suffix(".bep.json").tempfile();
+    file.map(NamedTempFile::into_temp_path).map_err(|error| {
+        Refusal::new(
             "host_build_log_unavailable",
             Exit::CANT_CREATE,
-            format!("cannot replace the build event file at {}: {error}", path.display()),
-        )),
-    }
+            format!("cannot create the build event file: {error}"),
+        )
+    })
 }
 
 /// One record of a build event file, as far as this controller reads it.

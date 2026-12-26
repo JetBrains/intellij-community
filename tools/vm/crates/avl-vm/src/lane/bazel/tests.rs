@@ -589,8 +589,7 @@ async fn a_lane_build_names_the_descriptor_and_no_query_follows() {
     assert_eq!(bazel.runtime_descriptor(&ctx, DAEMON_LABEL).await.unwrap(), fake.descriptor);
     assert_eq!(fake.commands(), ["build"]);
     let build = &fake.invocations()[0];
-    let events = fake.runtime_root.join("host-build.bep.json");
-    assert!(build.contains(&format!("--build_event_json_file={}", events.display())), "{build}");
+    assert!(!event_file(build).exists(), "the event file outlived its build: {build}");
     assert!(build.contains("--nobuild_event_json_file_path_conversion"), "{build}");
     assert_eq!(bazel.built_files(), std::slice::from_ref(&fake.descriptor));
 }
@@ -608,10 +607,28 @@ async fn a_failed_build_forgets_the_files_of_the_build_before_it() {
     refusal(bazel.build(&Ctx::background(), &log, "//fail:me").await);
 
     assert_eq!(bazel.built_files(), Vec::<PathBuf>::new());
-    assert!(
-        !fake.repo.join("build.bep.json").exists(),
-        "the event file of the earlier build survived"
-    );
+}
+
+/// The runs of two checkouts share the log path of the pool. With one event file, each reads the outputs of the other.
+#[tokio::test]
+async fn two_builds_with_one_log_path_write_two_event_files() {
+    let fake = FakeBazelCmd::new();
+    let log = fake.repo.join("build.log");
+    for _ in 0..2 {
+        fake.bazel(GuestOs::Macos)
+            .build(&Ctx::background(), &log, DAEMON_LABEL)
+            .await
+            .unwrap();
+    }
+
+    let builds = fake.invocations();
+    assert_ne!(event_file(&builds[0]), event_file(&builds[1]));
+}
+
+/// The event file that the command line `build` names.
+fn event_file(build: &str) -> PathBuf {
+    let (_, rest) = build.split_once("--build_event_json_file=").unwrap();
+    PathBuf::from(rest.split(" --").next().unwrap())
 }
 
 #[test]
