@@ -468,9 +468,11 @@ def _mode_test_impl(ctx):
     asserts.equals(env, sorted(ctx.attr.expected_destinations), destinations)
 
     # The leaf embeds every content module, so its bytes read no mode. The jar of the main module then packs without
-    # the mode, in another configuration than the component of the frontend.
+    # the mode, in another configuration than the component of the frontend. A target of `extra_file_targets` also
+    # builds without the mode, so a frontend product does not compile a native file again.
     payload = target[IntellijDevComponentInfo].payload.to_list()
-    asserts.equals(env, sorted([destination.split("/")[-1] for destination in ctx.attr.expected_destinations]), sorted([file.basename for file in payload]))
+    expected_files = [destination.split("/")[-1] for destination in ctx.attr.expected_destinations] + ctx.attr.expected_copies
+    asserts.equals(env, sorted(expected_files), sorted([file.basename for file in payload]))
     component_root = target[IntellijDevComponentInfo].manifest.root.path
     for file in payload:
         asserts.false(env, component_root == file.root.path, file.path)
@@ -479,6 +481,7 @@ def _mode_test_impl(ctx):
 _mode_test = analysistest.make(
     _mode_test_impl,
     attrs = {
+        "expected_copies": attr.string_list(mandatory = True),
         "expected_destinations": attr.string_list(mandatory = True),
     },
     config_settings = {_STAMP_CLASS_FLAG: "frontend"},
@@ -1089,12 +1092,15 @@ def dev_plugin_test_suite(name):
             "lib/refused-library.jar": [mode_libraries["refused"]],
             "lib/shared-library.jar": [mode_libraries["shared"]],
         },
+        files = {"bin/helper.sh": helper_token},
+        extra_file_targets = {helper_token: helper_token},
         stamp_class_modes = ["frontend"],
     )
     tests.append(mode_component + "_test")
     _mode_test(
         name = tests[-1],
         target_under_test = ":" + mode_component,
+        expected_copies = [helper + ".sh"],
         expected_destinations = ["lib/library.jar", "lib/mode.jar", "lib/partly-refused-library.jar", "lib/shared-library.jar"],
     )
 

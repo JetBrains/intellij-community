@@ -925,6 +925,8 @@ directory with 0755. A link is refused.""",
         "archive_trees": attr.string_list(doc = "JSON-encoded `{destination, items}` archive-tree extraction specs."),
         "extra_file_targets": attr.label_keyed_string_dict(
             allow_files = True,
+            # A copied file is the same for every mode, as each file of `inputs` is.
+            cfg = dist_neutral_product_transition,
             doc = "Per-platform or conditional targets named by `files`, `source_trees`, and `archive_trees`.",
         ),
         "_archive_tree": attr.label(default = "//platform/build-scripts/bazel-rules:archive_tree", executable = True, cfg = "exec"),
