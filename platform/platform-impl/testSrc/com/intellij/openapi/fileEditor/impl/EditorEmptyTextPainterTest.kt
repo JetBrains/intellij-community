@@ -44,6 +44,7 @@ import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.fileEditorManagerFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.util.StartupUiGate
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -410,6 +411,27 @@ internal class EditorEmptyTextPainterTest {
         splitters.updateEmptyStateComponent()
       }
     }.isInstanceOf(ProcessCanceledException::class.java)
+  }
+
+  @Test
+  fun emptyStateComponentIsShownWhenTheStartupUiGateNeverOpens(@TestDisposable disposable: Disposable) {
+    registerComponentProvider(disposable)
+    val splitters = manager.mainSplitters
+    manager.closeAllFiles()
+    enableRichEmptyStateComponentsWithoutDelay(splitters)
+    splitters.suppressRichEmptyStateComponents()
+    StartupUiGate.resetForTest()
+    StartupUiGate.arm()
+    try {
+      splitters.enableRichEmptyStateComponents()
+
+      assertThat(findEmptyStateComponent(splitters)).isNull()
+      waitForEmptyStateComponent(splitters, "The empty state must follow the timeout of the startup UI gate")
+      assertThat(StartupUiGate.isReady).isFalse()
+    }
+    finally {
+      StartupUiGate.resetForTest()
+    }
   }
 
   @Test

@@ -364,10 +364,15 @@ internal class EditorEmptyStateComponentController(
     if (!StartupUiGate.isReady) {
       coroutineScope.launch(Dispatchers.EDT + ModalityState.any().asContextElement()) {
         StartupUiGate.awaitEditorsShown()
-        update()
+        // the wait has a timeout, so a gate that never opens delays the empty state and does not suppress it
+        updateNow()
       }
       return
     }
+    updateNow()
+  }
+
+  private fun updateNow() {
     if (showEmptyState()) {
       showComponents()
     }
