@@ -41,6 +41,7 @@ import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.roots.CompilerModuleExtension;
+import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.roots.TestSourcesFilter;
 import com.intellij.openapi.ui.Messages;
@@ -334,16 +335,20 @@ public class JavaCoverageEngine extends CoverageEngine {
   }
 
   /**
-   * Determines if coverage information should be displayed for given file
+   * Determines if coverage information should be displayed for given file.
+   * The file must belong to a module and be in a source root or in library sources.
    */
   @Override
   public boolean coverageEditorHighlightingApplicableTo(final @NotNull PsiFile psiFile) {
     if (!(psiFile instanceof PsiClassOwner)) {
       return false;
     }
-    // let's show coverage only for module files
-    final Module module = ReadAction.computeBlocking(() -> ModuleUtilCore.findModuleForPsiElement(psiFile));
-    return module != null;
+    return ReadAction.computeBlocking(() -> {
+      // let's show coverage only for module files
+      if (ModuleUtilCore.findModuleForPsiElement(psiFile) == null) return false;
+      final VirtualFile virtualFile = psiFile.getVirtualFile();
+      return virtualFile == null || ProjectFileIndex.getInstance(psiFile.getProject()).isInSource(virtualFile);
+    });
   }
 
   @Override
