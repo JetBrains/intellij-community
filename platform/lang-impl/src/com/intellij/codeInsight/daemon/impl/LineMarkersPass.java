@@ -92,9 +92,8 @@ public final class LineMarkersPass extends TextEditorHighlightingPass implements
     List<LineMarkerInfo<?>> markers = doCollectMarkers();
     try {
       LineMarkersUtil.setLineMarkersToEditor(myProject, getDocument(), myRestrictRange, markers, getId(), myHighlightingSession);
-      DaemonCodeAnalyzerEx daemonCodeAnalyzer = DaemonCodeAnalyzerEx.getInstanceEx(myProject);
-      FileStatusMap fileStatusMap = daemonCodeAnalyzer.getFileStatusMap();
-      fileStatusMap.markFileUpToDate(myDocument, getContext(), getId(), progress);
+      // PassExecutorService marks the file up to date on the EDT, and only for a session that is not canceled.
+      // A mark from this thread could erase the dirty scope that a concurrent DaemonCodeAnalyzer.restart has just set.
     }
     catch (IndexNotReadyException ignored) {
     }
