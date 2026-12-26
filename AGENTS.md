@@ -5,6 +5,7 @@
 - `*.iml` files are the source of truth. They generate the `BUILD.bazel` files. Keep an `*.iml` in the canonical form that the IDE writes: no comment, no reformat or whitespace change, no trailing newline, and no added, removed or reordered element or attribute.
 - Register a new or edited JPS module `.iml` with `bun build/jps-module.mjs register <path-to-iml> --fix-iml-eof`, then run `./build/jpsModelToBazelCommunityOnly.cmd`. Never edit `.idea/modules.xml` by hand.
 - User-visible strings belong in `*.properties` for localization.
+- Give each new file the JetBrains Apache 2.0 copyright header. Keep each third-party license notice.
 
 ## Language
 
