@@ -38,6 +38,9 @@ import com.intellij.openapi.project.getOpenedProjects
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.registry.RegistryManager
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.impl.local.FileWatcher
+import com.intellij.openapi.vfs.impl.local.LocalFileSystemImpl
 import com.intellij.openapi.vfs.newvfs.ManagingFS
 import com.intellij.openapi.vfs.newvfs.NewVirtualFile
 import com.intellij.openapi.vfs.newvfs.RefreshQueue
@@ -99,6 +102,7 @@ internal class SaveAndSyncHandlerImpl @JvmOverloads constructor(
 ) : SaveAndSyncHandler() {
   private val refreshKnownLocalRootsRequests = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
   private val scopedVfsRefreshScheduler = ScopedVfsRefreshScheduler()
+  private val dirtyFilesRefreshScheduler = DirtyFilesRefreshScheduler(dirtyFilesModCount = { ManagingFS.getInstance().dirtyFilesModCount })
   private val refreshOpenedFilesRequests = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
   private val saveRequests = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -151,6 +155,18 @@ internal class SaveAndSyncHandlerImpl @JvmOverloads constructor(
         refreshGate = { getVfsRefreshGate(settings) },
         beforeRefresh = ::notifyBeforeRefresh,
       )
+
+      val localFileSystem = LocalFileSystem.getInstance() as? LocalFileSystemImpl
+      if (localFileSystem != null && serviceAsync<RegistryManager>().`is`("vfs.refresh.on.dirty.files")) {
+        dirtyFilesRefreshScheduler.launchProcessing(
+          coroutineScope = this,
+          refreshRejectReason = { dirtyFilesRefreshRejectReason(settings, localFileSystem.fileWatcher) },
+          refresh = {
+            // RefreshQueue.refresh ties its session to the calling coroutine, so scope shutdown cancels the refresh
+            refreshQueue.refresh(recursive = true, files = ManagingFS.getInstance().localRoots.toList())
+          },
+        )
+      }
 
       launch(CoroutineName("refresh opened files requests flow processing")) {
         // not collectLatest - wait for previous execution
@@ -206,6 +222,7 @@ internal class SaveAndSyncHandlerImpl @JvmOverloads constructor(
     session.addAllFiles(*ManagingFS.getInstance().localRoots)
 
     refreshSession.getAndSet(session)?.cancel()
+    dirtyFilesRefreshScheduler.resetBase()
     LOG.debug("VFS refresh started (refreshRequests)")
     session.launch()
   }
@@ -228,6 +245,21 @@ internal class SaveAndSyncHandlerImpl @JvmOverloads constructor(
       return ScopedVfsRefreshGate.DropPending
     }
     return if (isSyncBlockedTemporarily()) ScopedVfsRefreshGate.RetryLater else ScopedVfsRefreshGate.Ready
+  }
+
+  /** @return the reason why [DirtyFilesRefreshScheduler] must not start its refresh now, or `null` if it can */
+  private fun dirtyFilesRefreshRejectReason(settings: GeneralSettings, fileWatcher: FileWatcher): String? {
+    // Unlike the periodic refresh, there is no wait for the configuration of the projects: that wait never ends in a Light session
+    return when {
+      !settings.isBackgroundSync -> "isBackgroundSync=false"
+      // not isSyncBlockedTemporarily(): it writes to the log on each call, and the scheduler calls this function on each poll
+      blockSyncCount.get() != 0 -> "sync is blocked"
+      suppressPeriodicRefreshReasons.isNotEmpty() -> "suppressed by: ${suppressPeriodicRefreshReasons.joinToString()}"
+      // Without the file watcher, or below a root that it cannot watch, each refresh session scans all files: it is never cheap
+      !fileWatcher.isOperational -> "the file watcher is not operational"
+      fileWatcher.manualWatchRoots.isNotEmpty() -> "there are roots that the file watcher cannot watch"
+      else -> null
+    }
   }
 
   private fun isSyncBlockedTemporarily(): Boolean {
@@ -453,6 +485,7 @@ internal class SaveAndSyncHandlerImpl @JvmOverloads constructor(
     }
 
     LOG.debug("VFS refresh started (background sync)")
+    dirtyFilesRefreshScheduler.resetBase()
     queue.refresh(true, roots.toList())
     return true
   }
@@ -478,6 +511,7 @@ internal class SaveAndSyncHandlerImpl @JvmOverloads constructor(
 
     val session = RefreshQueue.getInstance().createSession(true, true, null, modalityState)
     session.addAllFiles(*ManagingFS.getInstance().localRoots)
+    dirtyFilesRefreshScheduler.resetBase()
     session.launch()
     LOG.debug("VFS refresh started")
   }
