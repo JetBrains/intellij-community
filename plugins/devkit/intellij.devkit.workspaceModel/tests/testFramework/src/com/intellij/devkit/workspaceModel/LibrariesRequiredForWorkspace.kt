@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.devkit.workspaceModel
 
 import com.android.ide.common.repository.AgpVersion
@@ -16,10 +16,9 @@ import com.intellij.util.PathUtil
 import com.jetbrains.rd.framework.RdId
 import com.jetbrains.rd.util.string.IPrintable
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.kotlin.K1Deprecation
 import org.jetbrains.kotlin.config.KotlinModuleKind
-import kotlin.script.experimental.api.SourceCode
 import org.junit.jupiter.api.Assertions.assertNotNull
+import kotlin.script.experimental.api.SourceCode
 
 internal object LibrariesRequiredForWorkspace {
   val workspaceStorage = ModuleLibrary("intellij.platform.workspace.storage")
@@ -46,6 +45,7 @@ internal object LibrariesRequiredForWorkspace {
   private val bazelCommons = ModuleLibrary("intellij.bazel.commons")
   private val bazelBackend = ModuleLibrary("intellij.bazel.backend")
   private val swiftPackageManager = ModuleLibrary("intellij.swift.packageManager")
+  private val databaseCoreImpl = ModuleLibrary("intellij.database.core.impl")
 
   private val kotlinJpsCommon = JarLibrary("kotlinc-kotlin-jps-common", KotlinModuleKind::class.java)
   private val kotlinScriptingCommon = JarLibrary("kotlinc-kotlin-scripting-common", SourceCode::class.java)
@@ -79,16 +79,13 @@ internal object LibrariesRequiredForWorkspace {
       "intellij.bazel.backend" -> {
         listOf(bazelCommons)
       }
-      "intellij.bazel.clion.common" -> {
-        listOf(bazelBackend, bazelCommons)
-      }
-      "intellij.bazel.protoedit" -> {
+      "intellij.bazel.clion.common", "intellij.bazel.protoedit" -> {
         listOf(bazelBackend, bazelCommons)
       }
       "intellij.gradle" -> {
         listOf(gradleToolingExtension, gradleExternalSystemImpl)
       }
-      "intellij.gradle.testFramework" -> {
+      "intellij.gradle.testFramework", "intellij.gradle.java" -> {
         listOf(gradle, gradleToolingExtension)
       }
       "intellij.python.pyproject" -> {
@@ -108,6 +105,9 @@ internal object LibrariesRequiredForWorkspace {
       }
       "intellij.kmm.swiftpm.gradle" -> {
         listOf(swiftPackageManager)
+      }
+      "intellij.database.core.impl.ex", "intellij.database.sql.core.impl" -> {
+        listOf(databaseCoreImpl)
       }
       else -> {
         emptyList()
@@ -167,15 +167,6 @@ private fun getSharedClassesRootVirtualFile(): VirtualFile {
   val sharedClassesRootVirtualFile = classesRootVirtualFile?.parent
   assertNotNull(sharedClassesRootVirtualFile, "Cannot find $sharedClassesRootVirtualFile. Possibly, project was not compiled")
   return sharedClassesRootVirtualFile!!
-}
-
-internal fun refreshCompilationOutputInVfs() {
-  val sharedClassesRootVirtualFile = getSharedClassesRootVirtualFile()
-  VfsUtil.markDirtyAndRefresh(false, true, true, sharedClassesRootVirtualFile)
-  // markDirtyAndRefresh above is not enough, it does not add "new" files to the VFS
-  VfsUtil.iterateChildrenRecursively(sharedClassesRootVirtualFile!!, null) {
-    true
-  }
 }
 
 private fun addDependencyFromCompilationOutput(model: ModifiableRootModel, libraryName: String, baseClass: Class<*>) {

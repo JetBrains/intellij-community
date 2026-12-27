@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.devkit.workspaceModel.metaModel
 
 import com.intellij.devkit.workspaceModel.metaModel.impl.CompiledObjModuleImpl
@@ -50,6 +50,7 @@ import java.util.concurrent.ConcurrentHashMap
 internal class WorkspaceMetaModelBuilder(
   private val processAbstractTypes: Boolean,
   private val project: Project,
+  private val targetModule: KaModule,
 ) {
   private val objModuleByName = ConcurrentHashMap<String, CompiledObjModuleAndK2Module>()
   private val javaPsiFacade = JavaPsiFacade.getInstance(project)
@@ -176,6 +177,8 @@ internal class WorkspaceMetaModelBuilder(
           val declaredProperties = classSymbol.declaredMemberScope.callables
             .filterIsInstance<KaPropertySymbol>().toList()
             .filter { it.containingModule == kaModule }
+            // Compiled Kotlin metadata does not keep declaration order, so sort external properties by name.
+            .let { properties -> if (kaModule == targetModule) properties else properties.sortedBy { it.name } }
           val allProperties = (declaredProperties + superProperties).distinctBy { it.name }
 
           for ((propertyId, propertySymbol) in allProperties.withIndex()) {
@@ -221,13 +224,11 @@ internal class WorkspaceMetaModelBuilder(
         val blobType = ValueType.Blob<Any>(javaClassFqn, superTypes)
 
         val inheritors = mutableListOf<ValueType.JvmClass<*>>()
-        val inheritorsKtClasses = inheritors(abstractTypeClassSymbol, javaPsiFacade, allProjectScope)
+        val inheritorsKtClasses = inheritors(abstractTypeClassSymbol, allProjectScope, kaModule.contentScope)
         for (inheritor in inheritorsKtClasses) {
           analyze(inheritor) {
-            val inheritorSymbol = inheritor.namedClassSymbol
-            // FIXME: Check for module (inheritorSymbol.containingModule == this@ObjModuleStub.kaModule) removed because of problems with 
-            //  kotlin.base.scripting in tests, might lead to other problems.
-            if (inheritorSymbol != null && inheritorSymbol.packageName == compiledObjModule.name && inheritorSymbol.name.identifier != "NonPersistentEntitySource") {
+            val inheritorSymbol = inheritor.namedClassSymbol ?: continue
+            if (inheritorSymbol.packageName == compiledObjModule.name && inheritorSymbol.name.identifier != "NonPersistentEntitySource" && inheritorSymbol.containingModule == this@ObjModuleStub.kaModule) {
               try {
                 val inheritorValueType = classSymbolToValueType(inheritorSymbol, hashMapOf(javaClassFqn to blobType), true)
                 inheritors.add(inheritorValueType)
@@ -380,7 +381,7 @@ internal class WorkspaceMetaModelBuilder(
             throw MetaModelBuilderException("$javaClassFqn is abstract type. Abstract types are not supported in generator",
                                             classSymbol.sourcePsiSafe())
           }
-          val inheritors = inheritors(classSymbol, javaPsiFacade, allProjectScope)
+          val inheritors = inheritors(classSymbol, allProjectScope)
             .mapNotNull { ktClassOrObject ->
               analyze(ktClassOrObject) {
                 val inheritorSymbol = ktClassOrObject.namedClassSymbol

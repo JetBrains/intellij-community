@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.devkit.workspaceModel.metaModel
 
 import com.intellij.devkit.workspaceModel.metaModel.impl.CompiledObjModuleImpl
@@ -8,7 +8,6 @@ import com.intellij.psi.CommonClassNames
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiClass
 import com.intellij.psi.search.GlobalSearchScope
-import com.intellij.psi.search.searches.ClassInheritorsSearch
 import com.intellij.workspaceModel.codegen.deft.meta.Obj
 import com.intellij.workspaceModel.codegen.deft.meta.ObjClass
 import com.intellij.workspaceModel.codegen.deft.meta.ObjProperty
@@ -30,12 +29,14 @@ import org.jetbrains.kotlin.analysis.api.types.defaultType
 import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.analysis.api.types.isSubtypeOf
 import org.jetbrains.kotlin.analysis.api.types.symbol
-import org.jetbrains.kotlin.idea.stubindex.KotlinFullClassNameIndex
+import org.jetbrains.kotlin.idea.searching.inheritors.findAllInheritors
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtDeclarationWithBody
+import org.jetbrains.kotlin.psi.KtEnumEntry
+import org.jetbrains.kotlin.psi.KtObjectDeclaration
 
 internal fun KaAnnotated.isAnnotatedBy(classId: ClassId) = annotations.contains(classId)
 
@@ -44,18 +45,22 @@ private val moduleAbstractTypesClassIds: List<ClassId> = listOf(
   WorkspaceModelDefaults.SYMBOLIC_ENTITY_ID.classId,
 )
 
+/**
+ * Returns Kotlin inheritors found in [scope] whose source files are in [resultScope].
+ */
 context(session: KaSession)
 internal fun inheritors(
-  classSymbol: KaClassSymbol, javaPsiFacade: JavaPsiFacade, scope: GlobalSearchScope,
+  classSymbol: KaClassSymbol,
+  scope: GlobalSearchScope,
+  resultScope: GlobalSearchScope = scope,
 ): List<KtClassOrObject> {
-  // can be rewritten using org.jetbrains.kotlin.idea.searching.inheritors.KotlinSearchUtilKt.findAllInheritors
-  val psiClass = javaPsiFacade.findClass(classSymbol.javaClassFqn, scope) ?: return emptyList()
-  return ClassInheritorsSearch.search(psiClass, scope, true, true, false)
-    .filterNot { it.isAnonymous }
-    .sortedBy { it.qualifiedName } // Sorting is needed for consistency in case of regeneration
-    .mapNotNull { psiClass ->
-      psiClass.qualifiedName?.let { KotlinFullClassNameIndex[it, psiClass.project, scope].firstOrNull() }
-    }
+  val baseClass = classSymbol.psi ?: return emptyList()
+  return baseClass.findAllInheritors(scope)
+    .filterIsInstance<KtClassOrObject>()
+    .filterNot { it.isLocal || it is KtEnumEntry || (it is KtObjectDeclaration && it.isObjectLiteral()) }
+    .filter { it.containingFile.virtualFile?.let(resultScope::contains) == true }
+    .sortedBy { it.fqName?.asString() } // Sorting is needed for consistency in case of regeneration
+    .toList()
 }
 
 private val standardTypes = setOf(Any::class.qualifiedName, CommonClassNames.JAVA_LANG_OBJECT, CommonClassNames.JAVA_LANG_ENUM)
@@ -84,9 +89,6 @@ internal fun superTypesJavaFqns(
 // TODO: merge with above?
 internal val KaClassSymbol.superTypesJavaFqns: List<String>
   get() = superTypes.mapNotNull { it.symbol?.javaClassFqn }.withoutStandardTypes().sorted()
-
-private val PsiClass.isAnonymous: Boolean
-  get() = qualifiedName == null
 
 internal val KaClassLikeSymbol.javaClassFqn: String
   get() {

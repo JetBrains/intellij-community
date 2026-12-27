@@ -23,10 +23,6 @@ internal class WorkspaceMetaModelProvider {
   ): Pair<List<CompiledObjModule>, List<MetaProblem>> {
     val packages = ktClasses.values.mapTo(LinkedHashSet()) { it.containingKtFile.packageFqName.asString() }
 
-    val metaModelProvider = WorkspaceMetaModelBuilder(
-      processAbstractTypes,
-      module.project
-    )
     val kaModule = if (!isTestSourceFolder) {
       module.toKaSourceModuleForProduction()
     }
@@ -36,6 +32,11 @@ internal class WorkspaceMetaModelProvider {
     if (kaModule == null) {
       return (emptyList<CompiledObjModule>() to emptyList())
     }
+    val metaModelProvider = WorkspaceMetaModelBuilder(
+      processAbstractTypes,
+      module.project,
+      kaModule,
+    )
     val problems: MutableList<MetaProblem> = mutableListOf()
     val compiledObjModules = allowAnalysisOnEdt {
       allowAnalysisFromWriteAction {

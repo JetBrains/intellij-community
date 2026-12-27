@@ -41,6 +41,7 @@ jvm_library(
     ],
     deps = [
         # do not sort,
+        "//plugins/kotlin/kotlin.searching",
         "//java/java-indexing-api:indexing",
         "@lib//:kotlin-stdlib",
         "//plugins/kotlin/references",
