@@ -14,7 +14,18 @@ output="$PWD/$2"
 shift 2
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/app-starter.XXXXXX")
-trap 'rm -rf "$work"' EXIT
+# A process that the IDE started can outlive it and write to the work directory during the removal. The result of the run
+# does not depend on the removal, so a directory that stays is only a warning.
+remove_work() {
+  for _ in 1 2 3 4 5; do
+    if rm -rf "$work" 2>/dev/null; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "dist_app_starter_run.sh: cannot remove $work" >&2
+}
+trap remove_work EXIT
 mkdir "$work/home" "$work/tmp" "$work/config" "$work/system" "$work/log" "$work/plugins"
 
 options="-Djava.awt.headless=true -Didea.builtin.server.disabled=true -Duser.home=$work/home -Djava.io.tmpdir=$work/tmp"
