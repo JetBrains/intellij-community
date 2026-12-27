@@ -13,10 +13,14 @@ import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.components.KaScopeImplicitArgumentValue
 import org.jetbrains.kotlin.analysis.api.components.scopeContext
 import org.jetbrains.kotlin.analysis.api.expressions.expressionType
+import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulCall
 import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulSymbol
+import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaContextParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaLocalVariableSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.findTopLevelCallables
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.analysis.api.types.isSubtypeOf
 import org.jetbrains.kotlin.config.LanguageFeature
@@ -30,6 +34,7 @@ import org.jetbrains.kotlin.idea.codeinsight.intentions.contexts.ContextParamete
 import org.jetbrains.kotlin.idea.codeinsight.utils.StandardKotlinNames.contextCallableId
 import org.jetbrains.kotlin.idea.codeinsights.impl.base.applicators.ApplicabilityRanges
 import org.jetbrains.kotlin.idea.references.mainReference
+import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtBreakExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
@@ -61,6 +66,8 @@ internal class UnusedContextParameterCallInspection :
         val unusedArguments: List<SmartPsiElementPointer<KtValueArgument>>,
         val allArgumentsUnused: Boolean,
         val jumpsTargetingLambda: List<SmartPsiElementPointer<KtExpressionWithLabel>>,
+        /** The new names of the remaining named arguments, from the `context` overload with fewer parameters. */
+        val renamedArguments: List<Pair<SmartPsiElementPointer<KtValueArgument>, Name>> = emptyList(),
     )
 
     override fun isApplicableByPsi(element: KtCallExpression): Boolean {
@@ -100,6 +107,7 @@ internal class UnusedContextParameterCallInspection :
             it.getArgumentExpression() != lambda
         }
         if (nonLambdaArguments.size != contextParameters.size) return null
+        val argumentsByContextParameter = nonLambdaArguments.sortedByParameterIndex(element) ?: return null
 
         val allSideEffectFree = nonLambdaArguments.all { argument ->
             val expression = argument.getArgumentExpression() ?: return@all false
@@ -111,21 +119,68 @@ internal class UnusedContextParameterCallInspection :
 
         val unusedArguments = contextParameters.indices
             .filter { contextParameters[it] !in consumed }
-            .map { nonLambdaArguments[it] }
+            .map { argumentsByContextParameter[it] }
         if (unusedArguments.isEmpty()) {
-            return checkRedundantGivenContext(element, body, lambda, consumed)
+            return checkRedundantGivenContext(element, body, lambda, consumed, argumentsByContextParameter)
         }
 
-        val jumpsTargetingLambda = body.collectJumpsTargetingLambda(lambda)
+        return createBodyContext(element, body, lambda, argumentsByContextParameter, unusedArguments, allArgumentsUnused = consumed.isEmpty())
+    }
 
-        val pointerManager = SmartPointerManager.getInstance(element.project)
+    /**
+     * Returns the arguments in the order of the `context` parameters, which is the order of the context parameters of the lambda.
+     * A named argument can stand in another position.
+     */
+    context(_: KaSession)
+    private fun List<KtValueArgument>.sortedByParameterIndex(contextCall: KtCallExpression): List<KtValueArgument>? {
+        val call = contextCall.resolveSuccessfulCall() ?: return null
+        val valueParameters = call.symbol.valueParameters
+        val indexByArgument = associateWith { argument ->
+            val expression = argument.getArgumentExpression() ?: return null
+            val parameter = call.valueArgumentMapping[expression]?.symbol ?: return null
+            valueParameters.indexOf(parameter)
+        }
+        if (indexByArgument.values.sorted() != indices.toList()) return null
+        return sortedBy { indexByArgument.getValue(it) }
+    }
+
+    context(_: KaSession)
+    private fun createBodyContext(
+        contextCall: KtCallExpression,
+        body: KtBlockExpression,
+        lambda: KtLambdaExpression,
+        argumentsByContextParameter: List<KtValueArgument>,
+        unusedArguments: Collection<KtValueArgument>,
+        allArgumentsUnused: Boolean,
+    ): BodyContext {
+        val pointerManager = SmartPointerManager.getInstance(contextCall.project)
+        val renamedArguments = if (allArgumentsUnused) emptyList() else {
+            val remainingArguments = argumentsByContextParameter - unusedArguments.toSet()
+            val newParameterNames = contextOverloadParameterNames(remainingArguments.size)
+            remainingArguments.mapIndexedNotNull { index, argument ->
+                val oldName = argument.getArgumentName()?.asName ?: return@mapIndexedNotNull null
+                val newName = newParameterNames?.getOrNull(index) ?: return@mapIndexedNotNull null
+                if (oldName == newName) null else pointerManager.createSmartPsiElementPointer(argument) to newName
+            }
+        }
 
         return BodyContext(
             unusedArguments = unusedArguments.map { pointerManager.createSmartPsiElementPointer(it) },
-            allArgumentsUnused = consumed.isEmpty(),
-            jumpsTargetingLambda = jumpsTargetingLambda.map { pointerManager.createSmartPsiElementPointer(it) },
+            allArgumentsUnused = allArgumentsUnused,
+            jumpsTargetingLambda = body.collectJumpsTargetingLambda(lambda).map { pointerManager.createSmartPsiElementPointer(it) },
+            renamedArguments = renamedArguments,
         )
     }
+
+    /** Returns the names of the context value parameters of the `context` overload with [count] of them. */
+    context(_: KaSession)
+    private fun contextOverloadParameterNames(count: Int): List<Name>? =
+        findTopLevelCallables(contextCallableId.packageName, contextCallableId.callableName)
+            .filterIsInstance<KaNamedFunctionSymbol>()
+            .firstOrNull { it.valueParameters.size == count + 1 }
+            ?.valueParameters
+            ?.dropLast(1)
+            ?.map { it.name }
 
     context(session: KaSession)
     private fun isSideEffectFree(expression: KtExpression): Boolean {
@@ -166,6 +221,7 @@ internal class UnusedContextParameterCallInspection :
         body: KtBlockExpression,
         lambda: KtLambdaExpression,
         consumed: Map<KaContextParameterSymbol, ContextParameterUsages>,
+        argumentsByContextParameter: List<KtValueArgument>,
     ): BodyContext? {
         if (consumed.isEmpty()) return null
 
@@ -200,14 +256,9 @@ internal class UnusedContextParameterCallInspection :
             return null
         }
 
-        val jumpsTargetingLambda = body.collectJumpsTargetingLambda(lambda)
-
-        val pointerManager = SmartPointerManager.getInstance(contextCall.project)
-
-        return BodyContext(
-            unusedArguments = unusedArguments.map { pointerManager.createSmartPsiElementPointer(it) },
+        return createBodyContext(
+            contextCall, body, lambda, argumentsByContextParameter, unusedArguments,
             allArgumentsUnused = unusedArguments.size == consumed.size,
-            jumpsTargetingLambda = jumpsTargetingLambda.map { pointerManager.createSmartPsiElementPointer(it) },
         )
     }
 
@@ -246,8 +297,15 @@ internal class UnusedContextParameterCallInspection :
             val writableArguments = context.unusedArguments.mapNotNull { pointer ->
                 pointer.element?.let { updater.getWritable(it) }
             }
+            val writableRenamedArguments = context.renamedArguments.mapNotNull { (pointer, newName) ->
+                pointer.element?.let { updater.getWritable(it) to newName }
+            }
             writableArguments.forEach { argument ->
                 argumentList.deleteValueArgument(argument)
+            }
+            val psiFactory = KtPsiFactory(element.project)
+            writableRenamedArguments.forEach { (argument, newName) ->
+                argument.replace(psiFactory.createArgument(argument.getArgumentExpression(), newName))
             }
         }
 

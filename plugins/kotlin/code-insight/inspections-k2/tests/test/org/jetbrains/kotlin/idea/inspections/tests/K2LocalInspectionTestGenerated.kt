@@ -140,6 +140,24 @@ abstract class K2LocalInspectionTestGenerated {
         }
 
         @Test
+        @TestMetadata("namedArgumentIsEnclosingContextParameter.kt")
+        fun testNamedArgumentIsEnclosingContextParameter() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/unusedContextParameterCall/namedArgumentIsEnclosingContextParameter.kt")
+        }
+
+        @Test
+        @TestMetadata("namedArgumentsInOtherOrder.kt")
+        fun testNamedArgumentsInOtherOrder() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/unusedContextParameterCall/namedArgumentsInOtherOrder.kt")
+        }
+
+        @Test
+        @TestMetadata("namedArgumentsRenamedToNewOverload.kt")
+        fun testNamedArgumentsRenamedToNewOverload() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/unusedContextParameterCall/namedArgumentsRenamedToNewOverload.kt")
+        }
+
+        @Test
         @TestMetadata("nestedContext.kt")
         fun testNestedContext() {
             runTest("../../../idea/tests/testData/inspectionsLocal/unusedContextParameterCall/nestedContext.kt")
