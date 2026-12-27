@@ -698,6 +698,26 @@ public class RangeMarkerTest {
     });
   }
 
+  @PerformanceUnitTest
+  @Test
+  public void testPsi2DocManyFragmentsInOneTransactionPerformance() {
+    int n = 10_000;
+    createMarker(StringUtil.repeatSymbol('x', 2 * n), 0, 0);
+    Benchmark.newBenchmark(classPlusTestName(), () -> {
+      WriteCommandAction.runWriteCommandAction(getProject(), () -> {
+        synchronizer.startTransaction(getProject(), document, psiFile);
+        for (int i = 0; i < n; i++) {
+          synchronizer.replaceString(document, 2 * i, 2 * i + 1, "y");
+        }
+        assertThat(Objects.requireNonNull(synchronizer.getTransaction(document)).getAffectedFragments()).hasSize(n);
+        synchronizer.commitTransaction(document);
+        synchronizer.startTransaction(getProject(), document, psiFile);
+        synchronizer.replaceString(document, 0, 2 * n, StringUtil.repeatSymbol('x', 2 * n));
+        synchronizer.commitTransaction(document);
+      });
+    }).runAsStressTest().start();
+  }
+
   @Test
   public void testMarkersShiftAfterBulkMultiReplaceAtDescendingOffsets() {
     RangeMarker markerA = createMarker("xxxx mmmm yyyy nnnn zzzz tail", 5, 9);
