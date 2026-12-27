@@ -80,6 +80,7 @@ export const clippyCrateCopies = {
       "shared/air-chat-read",
       "shared/air-cron",
       "shared/air-event-log",
+      "shared/air-git-patch",
       "shared/air-groups",
       "shared/air-identities",
       "shared/air-messenger-gui",
