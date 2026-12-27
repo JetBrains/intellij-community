@@ -20,6 +20,7 @@ import com.jediterm.terminal.TtyConnector
 import com.jediterm.terminal.model.TerminalModelListener
 import com.jediterm.terminal.model.TerminalTextBuffer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.time.withTimeout
@@ -49,20 +50,19 @@ fun TerminalTextBuffer.addModelListener(parentDisposable: Disposable, listener: 
 val CONNECTOR_CLOSING_TIMEOUT: Duration = Duration.ofSeconds(3)
 
 /**
+ * Closes the connector and waits for the exit of its process.
+ * The close also runs in a cancelled coroutine, as at the exit of the IDE. A cancellation stops only the wait.
+ *
  * @return the exit code of the process if it was closed successfully, null otherwise.
  */
 @ApiStatus.Internal
 suspend fun TtyConnector.closeAndWaitFor(timeout: Duration): Int? {
-  return withContext(Dispatchers.IO) {
-    val localTtyConnector = original as? LocalTerminalTtyConnector
-    if (localTtyConnector != null) {
-      localTtyConnector.closeAndWaitFor(timeout)
-    }
-    else {
-      close()
-      waitFor(timeout)
-    }
+  val localTtyConnector = original as? LocalTerminalTtyConnector
+  if (localTtyConnector != null) {
+    return localTtyConnector.closeAndWaitFor(timeout)
   }
+  withContext(Dispatchers.IO + NonCancellable) { close() }
+  return withContext(Dispatchers.IO) { waitFor(timeout) }
 }
 
 private suspend fun LocalTerminalTtyConnector.closeAndWaitFor(timeout: Duration): Int? {
@@ -76,7 +76,7 @@ private suspend fun LocalTerminalTtyConnector.closeAndWaitFor(timeout: Duration)
     return null
   }
 
-  return waitFor(timeout)
+  return withContext(Dispatchers.IO) { waitFor(timeout) }
 }
 
 /**
