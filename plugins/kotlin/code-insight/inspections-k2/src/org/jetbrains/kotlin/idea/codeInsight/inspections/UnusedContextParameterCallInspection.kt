@@ -40,12 +40,15 @@ import org.jetbrains.kotlin.psi.KtBreakExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtConstantExpression
 import org.jetbrains.kotlin.psi.KtContinueExpression
+import org.jetbrains.kotlin.psi.KtDeclaration
+import org.jetbrains.kotlin.psi.KtDestructuringDeclaration
 import org.jetbrains.kotlin.psi.KtEscapeStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtExpressionWithLabel
 import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtLiteralStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
+import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtPsiUtil
@@ -56,6 +59,7 @@ import org.jetbrains.kotlin.psi.KtThisExpression
 import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.KtVisitor
 import org.jetbrains.kotlin.psi.callExpressionVisitor
+import org.jetbrains.kotlin.psi.psiUtil.anyDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.forEachDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelectorOrThis
 
@@ -327,12 +331,12 @@ internal class UnusedContextParameterCallInspection :
                     else target.replace(psiFactory.createExpression("Unit"))
                 }
 
-                parent is KtBlockExpression && !hasLambdaJump -> {
+                parent is KtBlockExpression && !hasLambdaJump && !hasNameClash(statements, target, parent) -> {
                     parent.addRangeBefore(statements.first(), statements.last(), target)
                     target.delete()
                 }
 
-                statements.size == 1 && !hasLambdaJump -> {
+                statements.size == 1 && !hasLambdaJump && statements.single() !is KtDeclaration -> {
                     target.replace(statements.single())
                 }
 
@@ -350,6 +354,26 @@ internal class UnusedContextParameterCallInspection :
                 }
             }
         }
+    }
+
+    /**
+     * Returns true when a moved declaration of [statements] has the name of a declaration in [block],
+     * or of a reference after [target] in [block].
+     */
+    private fun hasNameClash(statements: List<KtExpression>, target: KtExpression, block: KtBlockExpression): Boolean {
+        val declaredNames = statements.flatMapTo(mutableSetOf()) { it.declaredNames() }
+        if (declaredNames.isEmpty()) return false
+        val siblings = block.statements
+        if (siblings.any { it != target && it.declaredNames().any(declaredNames::contains) }) return true
+        return siblings.drop(siblings.indexOf(target) + 1).any { sibling ->
+            sibling.anyDescendantOfType<KtSimpleNameExpression> { it.getReferencedName() in declaredNames }
+        }
+    }
+
+    private fun KtExpression.declaredNames(): List<String> = when (this) {
+        is KtDestructuringDeclaration -> entries.mapNotNull { it.name }
+        is KtNamedDeclaration -> listOfNotNull(name)
+        else -> emptyList()
     }
 
     override fun getApplicableRanges(element: KtCallExpression): List<TextRange> {

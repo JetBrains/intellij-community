@@ -128,6 +128,30 @@ abstract class K2LocalInspectionTestGenerated {
         }
 
         @Test
+        @TestMetadata("localDeclarationNoClash.kt")
+        fun testLocalDeclarationNoClash() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/unusedContextParameterCall/localDeclarationNoClash.kt")
+        }
+
+        @Test
+        @TestMetadata("localDeclaredInEnclosingBlock.kt")
+        fun testLocalDeclaredInEnclosingBlock() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/unusedContextParameterCall/localDeclaredInEnclosingBlock.kt")
+        }
+
+        @Test
+        @TestMetadata("localFunctionUsedAfter.kt")
+        fun testLocalFunctionUsedAfter() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/unusedContextParameterCall/localFunctionUsedAfter.kt")
+        }
+
+        @Test
+        @TestMetadata("localShadowsOuterVariable.kt")
+        fun testLocalShadowsOuterVariable() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/unusedContextParameterCall/localShadowsOuterVariable.kt")
+        }
+
+        @Test
         @TestMetadata("multipleContextParameters1.kt")
         fun testMultipleContextParameters1() {
             runTest("../../../idea/tests/testData/inspectionsLocal/unusedContextParameterCall/multipleContextParameters1.kt")
@@ -227,6 +251,12 @@ abstract class K2LocalInspectionTestGenerated {
         @TestMetadata("sideEffectFree.kt")
         fun testSideEffectFree() {
             runTest("../../../idea/tests/testData/inspectionsLocal/unusedContextParameterCall/sideEffectFree.kt")
+        }
+
+        @Test
+        @TestMetadata("singleLocalDeclarationAsExpression.kt")
+        fun testSingleLocalDeclarationAsExpression() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/unusedContextParameterCall/singleLocalDeclarationAsExpression.kt")
         }
 
         @Test

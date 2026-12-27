@@ -1,0 +1,7 @@
+// COMPILER_ARGUMENTS: -Xcontext-parameters
+fun test() {
+    val r = run {
+        val x = 1
+    }
+    println(r)
+}
