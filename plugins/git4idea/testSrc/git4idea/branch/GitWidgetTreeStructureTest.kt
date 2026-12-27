@@ -214,6 +214,26 @@ class GitWidgetTreeStructureTest {
   }
 
   @Test
+  fun testMultiRepoWithFilterAndHiddenTags(): Unit = with(context) {
+    GitVcsSettings.getInstance(project).setShowTags(false)
+    createRefs(repo, ensureTags = true)
+    registerBroRepo().also {
+      createRefs(it, ensureTags = true)
+    }
+
+    compareWithSnapshot(buildTestTree("group"))
+  }
+
+  @Test
+  fun testMultiRepoWithFilterMatchingTagOfOneRepo(): Unit = with(context) {
+    GitVcsSettings.getInstance(project).setShowTags(true)
+    createRefs(repo, ensureTags = true)
+    registerBroRepo()
+
+    compareWithSnapshot(buildTestTree("v1"))
+  }
+
+  @Test
   fun testSingleFreshRepo() {
     resetToFreshState(repo)
     compareWithSnapshot(buildTestTree())

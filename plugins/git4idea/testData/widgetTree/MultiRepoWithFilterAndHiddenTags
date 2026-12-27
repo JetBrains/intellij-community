@@ -1,0 +1,41 @@
+-Common Local Branches
+ -another [nodes/folder.svg]
+  -group [nodes/folder.svg]
+   test [vcs/branchNode.svg]
+ -group [nodes/folder.svg]
+  test [vcs/branchNode.svg]
+-Common Remote Branches
+ -origin [nodes/folder.svg]
+  -another [nodes/folder.svg]
+   -group [nodes/folder.svg]
+    test [vcs/branchNode.svg]
+  -group [nodes/folder.svg]
+   test [vcs/branchNode.svg]
+-bro-repo
+ -Local
+  -another [nodes/folder.svg]
+   -group [nodes/folder.svg]
+    test [vcs/branchNode.svg]
+  -group [nodes/folder.svg]
+   test [vcs/branchNode.svg]
+ -Remote
+  -origin [nodes/folder.svg]
+   -another [nodes/folder.svg]
+    -group [nodes/folder.svg]
+     test [vcs/branchNode.svg]
+   -group [nodes/folder.svg]
+    test [vcs/branchNode.svg]
+-project
+ -Local
+  -another [nodes/folder.svg]
+   -group [nodes/folder.svg]
+    test [vcs/branchNode.svg]
+  -group [nodes/folder.svg]
+   test [vcs/branchNode.svg]
+ -Remote
+  -origin [nodes/folder.svg]
+   -another [nodes/folder.svg]
+    -group [nodes/folder.svg]
+     test [vcs/branchNode.svg]
+   -group [nodes/folder.svg]
+    test [vcs/branchNode.svg]
