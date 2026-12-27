@@ -71,8 +71,12 @@ abstract class AbstractEntityCodeGenTest {
     val projectRoot = VfsUtil.findFile(tempPath.get(), true)!!
 
     val testPath = VfsUtil.findFile(testDataDirectory.resolve("before"), true)!!
+    val testGenPath = testPath.findChild("gen")
     edtWriteAction {
-      VfsUtil.copyDirectory(this, testPath, actualSrcRoot, null)
+      VfsUtil.copyDirectory(this, testPath, actualSrcRoot) { it != testGenPath }
+      if (testGenPath != null) {
+        VfsUtil.copyDirectory(this, testGenPath, actualGenRoot, null)
+      }
     }
 
     val wsm = project.get().workspaceModel
@@ -148,6 +152,11 @@ abstract class AbstractEntityCodeGenTest {
 
   @Test
   fun testUpdateOldCode() {
+    doTest()
+  }
+
+  @Test
+  fun testRemoveStaleFiles() {
     doTest()
   }
 

@@ -1,0 +1,134 @@
+@file:OptIn(EntityStorageInstrumentationApi::class)
+package com.intellij.workspaceModel.test.api.impl
+
+import com.intellij.platform.workspace.storage.EntitySource
+import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
+import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
+import com.intellij.platform.workspace.storage.WorkspaceEntity
+import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
+import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
+import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
+import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
+import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
+import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
+import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
+import com.intellij.workspaceModel.test.api.RemovedEntity
+import com.intellij.workspaceModel.test.api.RemovedEntityBuilder
+
+@GeneratedCodeApiVersion(3)
+@GeneratedCodeImplVersion(7)
+@OptIn(WorkspaceEntityInternalApi::class)
+internal class RemovedEntityImpl(private val dataSource: RemovedEntityData): RemovedEntity, WorkspaceEntityBase(dataSource){
+override val version: Int
+get(){
+readField("version")
+return dataSource.version
+}
+override val name: String
+get(){
+readField("name")
+return dataSource.name
+}
+override val isSimple: Boolean
+get(){
+readField("isSimple")
+return dataSource.isSimple
+}
+override val entitySource: EntitySource
+get(){
+readField("entitySource")
+return dataSource.entitySource
+}
+internal class Builder(result: RemovedEntityData?): ModifiableWorkspaceEntityBase<RemovedEntity, RemovedEntityData>(result), RemovedEntityBuilder{
+internal constructor(): this(RemovedEntityData())
+override fun checkInitialization(){
+if (!getEntityData().isEntitySourceInitialized()){
+error("Field WorkspaceEntity#entitySource should be initialized")
+}
+if (!getEntityData().isNameInitialized()){
+error("Field RemovedEntity#name should be initialized")
+}
+}
+override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
+dataSource as RemovedEntity
+if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
+if (this.version != dataSource.version) this.version = dataSource.version
+if (this.name != dataSource.name) this.name = dataSource.name
+if (this.isSimple != dataSource.isSimple) this.isSimple = dataSource.isSimple
+updateChildToParentReferences(parents)
+}
+override var version: Int
+get() = getEntityData().version
+set(value){
+checkModificationAllowed()
+getEntityData(true).version = value
+propertyChanged()
+}
+override var name: String
+get() = getEntityData().name
+set(value){
+checkModificationAllowed()
+getEntityData(true).name = value
+propertyChanged()
+}
+override var isSimple: Boolean
+get() = getEntityData().isSimple
+set(value){
+checkModificationAllowed()
+getEntityData(true).isSimple = value
+propertyChanged()
+}
+override fun getEntityClass(): Class<RemovedEntity> = RemovedEntity::class.java
+}
+}
+@OptIn(WorkspaceEntityInternalApi::class)
+internal class RemovedEntityData : WorkspaceEntityData<RemovedEntity>(){
+var version: Int = 0
+lateinit var name: String
+var isSimple: Boolean = false
+internal fun isNameInitialized(): Boolean = ::name.isInitialized
+override fun newInstance(): RemovedEntity = RemovedEntityImpl(this)
+override fun newBuilderInstance(): ModifiableWorkspaceEntityBase<RemovedEntity, *> = RemovedEntityImpl.Builder(null)
+override fun getMetadata(): EntityMetadata{
+return MetadataStorageImpl.getMetadataByTypeFqn("com.intellij.workspaceModel.test.api.RemovedEntity") as EntityMetadata
+}
+override fun getEntityInterface(): Class<out WorkspaceEntity>{
+return RemovedEntity::class.java
+}
+override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*>{
+return RemovedEntity(version, name, isSimple, entitySource)
+}
+override fun equals(other: Any?): Boolean{
+if (other == null) return false
+if (this.javaClass != other.javaClass) return false
+other as RemovedEntityData
+if (this.entitySource != other.entitySource) return false
+if (this.version != other.version) return false
+if (this.name != other.name) return false
+if (this.isSimple != other.isSimple) return false
+return true
+}
+override fun equalsIgnoringEntitySource(other: Any?): Boolean{
+if (other == null) return false
+if (this.javaClass != other.javaClass) return false
+other as RemovedEntityData
+if (this.version != other.version) return false
+if (this.name != other.name) return false
+if (this.isSimple != other.isSimple) return false
+return true
+}
+override fun hashCode(): Int{
+var result = entitySource.hashCode()
+result = 31 * result + version.hashCode()
+result = 31 * result + name.hashCode()
+result = 31 * result + isSimple.hashCode()
+return result
+}
+override fun hashCodeIgnoringEntitySource(): Int{
+var result = javaClass.hashCode()
+result = 31 * result + version.hashCode()
+result = 31 * result + name.hashCode()
+result = 31 * result + isSimple.hashCode()
+return result
+}
+}

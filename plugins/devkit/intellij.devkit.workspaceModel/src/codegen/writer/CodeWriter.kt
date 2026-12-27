@@ -25,6 +25,7 @@ import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.ide.progress.withModalProgress
 import com.intellij.platform.util.progress.reportRawProgress
+import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
@@ -137,11 +138,6 @@ object CodeWriter {
             return@withModalProgress
           }
 
-          reporter.text(DevKitWorkspaceModelBundle.message("progress.text.removing.old.code"))
-          writeCommandActionWithGroupId(project, commandName) {
-            removeGeneratedCode(genFolder)
-          }
-
           reporter.text(DevKitWorkspaceModelBundle.message("progress.text.writing.code"))
 
           val importsByFile = FactoryMap.create<KtFile, Imports> { Imports(it.packageFqName.asString()) }
@@ -168,6 +164,12 @@ object CodeWriter {
             for ([file, imports] in importsByFile) {
               addImports(file, imports)
             }
+          }
+
+          reporter.text(DevKitWorkspaceModelBundle.message("progress.text.removing.old.code"))
+          val writtenFiles = generatedFiles.mapNotNullTo(HashSet()) { it.virtualFile }
+          writeCommandActionWithGroupId(project, commandName) {
+            removeGeneratedCode(project, module, genFolder, writtenFiles, ktClasses)
           }
           if (!formatCode) return@withModalProgress
 
@@ -344,16 +346,48 @@ object CodeWriter {
     return entitiesImplementations + metadataStorageImplementation
   }
 
-  private fun removeGeneratedCode(genFolder: VirtualFile) {
-    //remove generated files, e.g. MetadataStorageImpl.kt
+  private fun removeGeneratedCode(
+    project: Project, module: Module, genFolder: VirtualFile,
+    writtenFiles: Set<VirtualFile>, ktClasses: Map<String, KtClassOrObject>,
+  ) {
+    //remove stale generated files, e.g. MetadataStorageImpl.kt, which were not written by this generation
     removeFiles(genFolder) {
-      it.isGeneratedFile
+      it.isGeneratedFile && it !in writtenFiles
+    }
+
+    //remove stale *Impl.kt and *Modifications.kt files of entities which were removed or renamed
+    removeFiles(genFolder) {
+      it !in writtenFiles && isStaleEntityFile(project, module, it, ktClasses)
     }
 
     //remove empty packages
     removeFiles(genFolder) { vfs ->
       vfs.isDirectory && vfs != genFolder && VfsUtil.collectChildrenRecursively(vfs).all { it.isDirectory }
     }
+  }
+
+  /**
+   * Returns true when [file] is an entity file that the generator made, and its source entity is not in [ktClasses].
+   * A source class that is not in [ktClasses] but still is in [module] can come from another source root with the same gen folder.
+   * The function keeps the files of such classes.
+   */
+  private fun isStaleEntityFile(project: Project, module: Module, file: VirtualFile, ktClasses: Map<String, KtClassOrObject>): Boolean {
+    if (file.isDirectory || file.extension != "kt") return false
+    val name = file.name
+    val isImplFile = name.endsWith(GENERATED_IMPL_SUFFIX) && file.parent?.name == "impl" && name != GENERATED_METADATA_STORAGE_FILE
+    val isModificationsFile = name.endsWith(GENERATED_MODIFICATIONS_SUFFIX)
+    if (!isImplFile && !isModificationsFile) return false
+
+    val ktFile = PsiManager.getInstance(project).findFile(file) as? KtFile ?: return false
+    val text = ktFile.text
+    val hasGeneratedMarker =
+      if (isImplFile) text.contains("@$GENERATED_CODE_IMPL_VERSION_ANNOTATION")
+      else text.contains("@file:JvmName(\"${file.nameWithoutExtension}\")") && text.contains("@$GENERATED_CODE_API_VERSION_ANNOTATION")
+    if (!hasGeneratedMarker) return false
+
+    val sourceClassName = getSourceClassNameForGeneratedFile(ktFile) ?: return false
+    if (ktClasses.containsKey(sourceClassName)) return true
+    return JavaPsiFacade.getInstance(project).findClass(sourceClassName, module.moduleScope) == null
   }
 
   private fun removeFiles(baseFolder: VirtualFile, filter: (VirtualFile) -> Boolean) {
@@ -384,9 +418,7 @@ object CodeWriter {
     val implImports = Imports(implPackageFqnName)
     val implFile = psiFactory.createFile("${code.fileName}.kt", implImports.findAndRemoveFqns(code.generatedCode))
 
-    targetDirectory.findFile(implFile.name)?.delete()
-
-    val addedFile = targetDirectory.add(implFile) as KtFile
+    val addedFile = addOrReplaceFile(targetDirectory, implFile)
     generatedFiles.add(addedFile)
     importsByFile[addedFile] = implImports
   }
@@ -440,9 +472,7 @@ object CodeWriter {
       }
 
       val apiTargetDirectory = targetDirectory.parent!!
-      apiTargetDirectory.findFile(generatedModificationsFile.name)?.delete()
-      //todo remove other old generated files
-      val addedFile = apiTargetDirectory.add(generatedModificationsFile) as KtFile
+      val addedFile = addOrReplaceFile(apiTargetDirectory, generatedModificationsFile)
       generatedFiles.add(addedFile)
       importsByFile[addedFile] = generatedApiImports
     }
@@ -455,11 +485,29 @@ object CodeWriter {
       apiClass.containingKtFile.importDirectives.mapNotNull { it.importPath }.forEach { import ->
         implImports.add(import.pathStr)
       }
-      targetDirectory.findFile(implFile.name)?.delete() //todo remove other old generated files
-      val addedFile = targetDirectory.add(implFile) as KtFile
+      val addedFile = addOrReplaceFile(targetDirectory, implFile)
       generatedFiles.add(addedFile)
       importsByFile[addedFile] = implImports
     }
+  }
+
+  /**
+   * Writes the text of [newFile] into the existing file with the same name in [directory].
+   * The existing file stays in place, so the VCS shows it as modified and not as deleted and added again.
+   * When there is no such file, adds [newFile] to [directory].
+   */
+  private fun addOrReplaceFile(directory: PsiDirectory, newFile: KtFile): KtFile {
+    val existingFile = directory.findFile(newFile.name)
+    if (existingFile !is KtFile) {
+      existingFile?.delete()
+      return directory.add(newFile) as KtFile
+    }
+    val documentManager = PsiDocumentManager.getInstance(directory.project)
+    val document = documentManager.getDocument(existingFile) ?: error("No document for ${existingFile.virtualFile}")
+    documentManager.doPostponedOperationsAndUnblockDocument(document)
+    document.setText(newFile.text)
+    documentManager.commitDocument(document)
+    return existingFile
   }
 
   private fun getPsiDirectory(project: Project, genFolder: VirtualFile, sourceFolder: VirtualFile, sourceFile: VirtualFile): PsiDirectory {
@@ -516,6 +564,10 @@ object CodeWriter {
   private const val GENERATED_MODIFICATIONS_SUFFIX = "Modifications.kt"
 
   private const val GENERATED_METADATA_STORAGE_FILE = "MetadataStorageImpl.kt"
+
+  private const val GENERATED_CODE_API_VERSION_ANNOTATION = "GeneratedCodeApiVersion"
+
+  private const val GENERATED_CODE_IMPL_VERSION_ANNOTATION = "GeneratedCodeImplVersion"
 
   private val GENERATED_FILES = setOf(GENERATED_METADATA_STORAGE_FILE)
 

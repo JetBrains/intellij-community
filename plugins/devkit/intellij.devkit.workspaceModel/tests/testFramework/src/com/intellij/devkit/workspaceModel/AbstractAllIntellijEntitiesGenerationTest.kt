@@ -4,6 +4,7 @@ package com.intellij.devkit.workspaceModel
 import com.intellij.configurationStore.StoreReloadManager
 import com.intellij.copyright.CopyrightManager
 import com.intellij.copyright.IdeCopyrightManager
+import com.intellij.devkit.workspaceModel.AbstractAllIntellijEntitiesGenerationTest.Companion.WORKSPACE_STORAGE_MODULE
 import com.intellij.devkit.workspaceModel.WorkspaceModelGenerator.Companion.RIDER_MODULES_PREFIX
 import com.intellij.devkit.workspaceModel.WorkspaceModelGenerator.Companion.modulesWithAbstractTypes
 import com.intellij.devkit.workspaceModel.codegen.writer.CodeWriter
@@ -30,6 +31,7 @@ import com.intellij.platform.backend.workspace.storeAndGet
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.JpsProjectConfigLocation
 import com.intellij.platform.workspace.jps.entities.ContentRootEntity
+import com.intellij.platform.workspace.jps.entities.ModuleDependency
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.platform.workspace.jps.entities.ModuleSourceDependency
 import com.intellij.platform.workspace.jps.entities.SourceRootEntity
@@ -64,7 +66,6 @@ import com.intellij.workspaceModel.ide.impl.jps.serialization.SerializationConte
 import com.intellij.workspaceModel.ide.impl.jps.serialization.saveAffectedEntities
 import com.intellij.workspaceModel.ide.legacyBridge.impl.java.JAVA_SOURCE_ROOT_ENTITY_TYPE_ID
 import com.maddyhome.idea.copyright.CopyrightProfile
-import kotlinx.coroutines.runBlocking
 import org.editorconfig.Utils
 import org.editorconfig.configmanagement.extended.EditorConfigCodeStyleSettingsModifier
 import org.jetbrains.jps.model.serialization.PathMacroUtil
@@ -78,7 +79,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.opentest4j.AssertionFailedError
-import java.io.File
+import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.time.Duration.Companion.minutes
@@ -103,7 +104,7 @@ abstract class AbstractAllIntellijEntitiesGenerationTest {
     get() = VfsUtil.findFile(tempPath.get().resolve("gen").findOrCreateDirectory(), true)!!
 
   @BeforeEach
-  fun setUp(): Unit = runBlocking {
+  fun setUp(): Unit = timeoutRunBlocking(1.minutes) {
     setupCopyright()
     IntelliJProjectUtil.markAsIntelliJPlatformProject(project, true)
 
@@ -145,7 +146,6 @@ abstract class AbstractAllIntellijEntitiesGenerationTest {
     }
 
     suspendUntilIndexesAreReady(project)
-
     // Load codegen jar on warm-up phase
     CodegenJarLoader.getInstance(project).getClassLoader()
     PomManager.getModel(project) // initialize PostprocessReformattingAspectImpl to enable reformatting after PSI changes
@@ -164,7 +164,7 @@ abstract class AbstractAllIntellijEntitiesGenerationTest {
   }
 
   @AfterEach
-  fun tearDown(): Unit = runBlocking {
+  fun tearDown() {
     CodeGeneratorVersions.checkApiInInterface = true
     CodeGeneratorVersions.checkApiInImpl = true
     CodeGeneratorVersions.checkImplInImpl = true
@@ -187,7 +187,6 @@ abstract class AbstractAllIntellijEntitiesGenerationTest {
                                    ::compareIntellijWorkspaceCode)
   }
 
-  //@IJIgnore(issue = "IDEA-364751")
   @ParameterizedTest(name = "Module {0}")
   @MethodSource("modules")
   @DisplayName("test update code")
@@ -317,12 +316,6 @@ abstract class AbstractAllIntellijEntitiesGenerationTest {
                           ?: error("No generated source root for ${moduleEntity.name} ${ultimateSourceRoot.url.presentableUrl}")
     val genIsInsideSrc = ultimateGenPath.startsWith(ultimateSrcPath) && ultimateGenPath != ultimateSrcPath
 
-    //val expectedSrcDir = FileUtil.createTempDirectory(CodeGenerationTestBase::class.java.simpleName, "${testDirectoryName}_api", true)
-    //runWriteActionAndWait {
-    //  val vfExpectedSrcDir = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(expectedSrcDir.toPath())!!
-    //  VfsUtil.copyDirectory(this, newSrcRoot, vfExpectedSrcDir, null)
-    //}
-
     //transition from VFS to Path API: need to force VFS to flush pending updates
     PlatformTestUtil.flushAllPendingVFSUpdates()
     val filePathFilter: (String) -> Boolean = {
@@ -335,12 +328,6 @@ abstract class AbstractAllIntellijEntitiesGenerationTest {
         .assertMatches(directoryContentOf(dir = ultimateSrcPath), filePathFilter = filePathFilter, ignoreEmptyDirectories = true)
     }
     else {
-      //val expectedGenDir = FileUtil.createTempDirectory(CodeGenerationTestBase::class.java.simpleName, "${testDirectoryName}_impl", true)
-      //FileUtil.copyDir(ultimateGenPath.toFile(), expectedGenDir)
-      //runWriteActionAndWait {
-      //  val vfExpectedGenDir = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(expectedGenDir.toPath())!!
-      //  VfsUtil.copyDirectory(this, newGenRoot, vfExpectedGenDir, null)
-      //}
       Path.of(newSrcRoot.presentableUrl)
         .assertMatches(directoryContentOf(dir = ultimateSrcPath), filePathFilter = filePathFilter, ignoreEmptyDirectories = true)
       Path.of(newGenRoot.presentableUrl)
@@ -385,7 +372,7 @@ abstract class AbstractAllIntellijEntitiesGenerationTest {
     private const val GENERATION_MODULES_PROPERTY_KEY = "intellij.workspace.model.generation.modules"
 
     @JvmStatic
-    fun modules(): List<Arguments> = runBlocking {
+    fun modules(): List<Arguments> = timeoutRunBlocking(2.minutes) {
       val [storage, jpsProjectSerializer] = loadProjectIntellijProject()
 
       val modulesToCheck = findModulesWhichRequireWorkspace(storage)
@@ -394,32 +381,12 @@ abstract class AbstractAllIntellijEntitiesGenerationTest {
       }
     }
 
-    private fun mergePatterns(vararg patterns: String): String {
-      return patterns.joinToString("|") { "($it)" }
-    }
+    private const val WORKSPACE_STORAGE_MODULE = "intellij.platform.workspace.storage"
 
-    // TODO :: Fix detection of entities in modules
-    private val regexToDetectWsmClasses = Regex(mergePatterns(
-      // Regex for searching entities that implements `ModuleSettingsFacetBridgeEntity`
-      "interface [a-zA-Z0-9]+\\s*:\\s*ModuleSettingsFacetBridgeEntity[a-zA-Z0-9]*",
-      // Regex for searching entities that implements `SwiftPackageProjectEntity`
-      "interface [a-zA-Z0-9]+\\s*:\\s*SwiftPackageProjectEntity[a-zA-Z0-9]*",
-      // Regex for searching regular entities in modules
-      "interface [a-zA-Z0-9]+\\s*:\\s*WorkspaceEntity[a-zA-Z0-9]*",
-      // Regex for searching entity source implementations in modules
-      "(class|object) [a-zA-Z0-9]+\\s*(\\(.*\\))?\\s*:\\s*EntitySource",
-      // Regex for searching symbolic id implementations in modules
-      "(class|object) [a-zA-Z0-9]+\\s*(\\(.*\\))?\\s*:\\s*SymbolicEntityId<[a-zA-Z0-9]*>"
-    ))
+    private const val GENERATED_METADATA_STORAGE_FILE = "MetadataStorageImpl.kt"
 
     private val ModuleEntity.withAbstractTypes: Boolean
       get() = name in modulesWithAbstractTypes || name.startsWith(RIDER_MODULES_PREFIX)
-
-    private fun processFileIfMatch(file: File, regex: Regex, function: (File) -> Unit) {
-      if (regex.containsMatchIn(file.readText())) {
-        function.invoke(file)
-      }
-    }
 
     private fun findModulesWhichRequireWorkspace(storage: EntityStorage): List<Pair<ModuleEntity, SourceRootEntity>> {
       val modulesToCheck = mutableListOf<Pair<ModuleEntity, SourceRootEntity>>()
@@ -430,24 +397,49 @@ abstract class AbstractAllIntellijEntitiesGenerationTest {
         ?.toSet()
         ?.takeIf { it.isNotEmpty() }
 
-      srcRoots@ for (sourceRoot in storage.entities<SourceRootEntity>()) {
+      val modulesWithWorkspaceStorage = findModulesWhichDependOnWorkspaceStorage(storage)
+      for (sourceRoot in storage.entities<SourceRootEntity>()) {
         val moduleEntity = sourceRoot.contentRoot.module
 
         if (moduleScope != null && moduleEntity.name !in moduleScope) continue
+        if (moduleEntity.name !in modulesWithWorkspaceStorage) continue
         if (sourceRoot.javaSourceRoots.none { !it.generated }) continue
 
-        var toCheck = false
-        for (file in File(sourceRoot.url.presentableUrl).walk()) {
-          if (file.isFile && file.extension == "kt") {
-            processFileIfMatch(file, regexToDetectWsmClasses) {
-              toCheck = true
-              modulesToCheck.add(moduleEntity to sourceRoot)
-            }
-          }
-          if (toCheck) continue@srcRoots
+        val genRoot = WorkspaceModelGenerator.findGenSourceRoot(sourceRoot) ?: continue
+        if (containsMetadataStorage(Path.of(genRoot.url.presentableUrl))) {
+          modulesToCheck.add(moduleEntity to sourceRoot)
         }
       }
       return modulesToCheck
+    }
+
+    /**
+     * Returns the names of the modules that can use `WorkspaceEntity` and `EntitySource`.
+     * Such a module depends on [WORKSPACE_STORAGE_MODULE] directly, or through a module that exports it.
+     */
+    private fun findModulesWhichDependOnWorkspaceStorage(storage: EntityStorage): Set<String> {
+      val modules = storage.entities<ModuleEntity>().toList()
+      val exportingModules = mutableSetOf(WORKSPACE_STORAGE_MODULE)
+      do {
+        val added = modules.filter { module ->
+          module.name !in exportingModules &&
+          module.dependencies.any { it is ModuleDependency && it.exported && it.module.name in exportingModules }
+        }
+        added.mapTo(exportingModules) { it.name }
+      }
+      while (added.isNotEmpty())
+
+      return modules.filter { module ->
+        module.name == WORKSPACE_STORAGE_MODULE ||
+        module.dependencies.any { it is ModuleDependency && it.module.name in exportingModules }
+      }.mapTo(HashSet()) { it.name }
+    }
+
+    private fun containsMetadataStorage(genRoot: Path): Boolean {
+      if (!Files.isDirectory(genRoot)) return false
+      return Files.walk(genRoot).use { paths ->
+        paths.anyMatch { it.fileName.toString() == GENERATED_METADATA_STORAGE_FILE && Files.isRegularFile(it) }
+      }
     }
   }
 }
