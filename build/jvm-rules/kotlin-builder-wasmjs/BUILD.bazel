@@ -1,14 +1,17 @@
 load("@bazel_skylib//rules:common_settings.bzl", "string_list_flag")
-load("@rules_java//java:defs.bzl", "java_binary")
+load("@rules_java//java:java_single_jar.bzl", "java_single_jar")
 load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library")
 load("//:jvm-args.bzl", "get_jvm_flags")
 load("//:jvm.bzl", "jvm_import")
 
-java_binary(
+java_single_jar(
     name = "kotlin-builder-wasmjs",
-    main_class = "org.jetbrains.bazel.kotlin.builder.wasmjs.WasmJsBuildWorker",
+    compress = "yes",
+    deploy_manifest_lines = ["Main-Class: org.jetbrains.bazel.kotlin.builder.wasmjs.WasmJsBuildWorker"],
+    output = "kotlin-builder-wasmjs_deploy.jar",
+    tags = ["manual"],
     visibility = ["//visibility:public"],
-    runtime_deps = [":kotlin-builder-wasmjs-lib"],
+    deps = [":kotlin-builder-wasmjs-lib"],
 )
 
 kt_jvm_library(

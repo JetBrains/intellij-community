@@ -45,5 +45,10 @@ jvm_platform_transition = _jvm_platform_transition
 # builds the worker once per execution platform, free of the Starlark flags of the configurations that use it; a
 # transition applied directly on the attribute keeps those flags, and the worker is then built once per
 # configuration that differs in a flag it does not read. `//:jvm-builder-scrubbed_host_tool` is the reference.
+#
+# Build the deploy jar with `java_single_jar`. The deploy jar of a `java_binary` also resolves the C++ toolchain for the
+# launcher of the binary, and Bazel then configures that toolchain once more for the scrubbed host platform.
+# Tag the `java_single_jar` target `manual`: the jar is its default output, so a wildcard pattern would build a second
+# copy of the worker in the target configuration.
 scrubbed_host_platform_transition = _scrubbed_host_platform_transition
 scrubbed_host_tool = _scrubbed_host_tool

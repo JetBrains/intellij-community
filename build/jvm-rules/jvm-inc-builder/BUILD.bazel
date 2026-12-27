@@ -1,5 +1,6 @@
 load("@bazel_skylib//rules:common_settings.bzl", "string_list_flag")
-load("@rules_java//java:defs.bzl", "java_binary", "java_library", "java_test")
+load("@rules_java//java:defs.bzl", "java_library", "java_test")
+load("@rules_java//java:java_single_jar.bzl", "java_single_jar")
 load("@rules_jvm//:jvm.bzl", "jvm_import")
 load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_files", "strip_prefix")
@@ -19,12 +20,14 @@ pkg_files(
     visibility = ["//visibility:public"],
 )
 
-java_binary(
+java_single_jar(
     name = "jvm-inc-builder",
-    #     jvm_flags = [],  -- Note(k15tfu): ignored w/ deploy jar, use :jvm-inc-builder-jvm_flags
-    main_class = "com.intellij.tools.build.bazel.jvmIncBuilder.BazelIncExecutor",
+    compress = "yes",
+    deploy_manifest_lines = ["Main-Class: com.intellij.tools.build.bazel.jvmIncBuilder.BazelIncExecutor"],
+    output = "jvm-inc-builder_deploy.jar",
+    tags = ["manual"],
     visibility = ["//visibility:public"],
-    runtime_deps = [":jvm-inc-builder-lib"],
+    deps = [":jvm-inc-builder-lib"],
 )
 
 java_library(

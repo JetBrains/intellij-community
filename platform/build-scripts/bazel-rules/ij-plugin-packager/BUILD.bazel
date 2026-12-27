@@ -1,16 +1,19 @@
 load("@bazel_skylib//rules:common_settings.bzl", "string_list_flag")
-load("@rules_java//java:defs.bzl", "java_binary")
+load("@rules_java//java:java_single_jar.bzl", "java_single_jar")
 load("@rules_jvm//:jvm-args.bzl", "get_jvm_flags")
 load("@rules_jvm//:jvm.bzl", "scrubbed_host_tool")
 load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library")
 
-# The packager runs as a Bazel persistent worker: `ij_plugin.bzl` launches the `ij-plugin-packager_deploy.jar` implicit output of this
-# target, so JVM options are specified in `:ij-plugin-packager-jvm_flags` below instead of `jvm_flags` here.
-java_binary(
+# The packager runs as a Bazel persistent worker: `ij_plugin.bzl` launches the `ij-plugin-packager_deploy.jar` output of this
+# target with the JVM options of `:ij-plugin-packager-jvm_flags` below.
+java_single_jar(
     name = "ij-plugin-packager",
-    main_class = "com.intellij.tools.build.bazel.ijPluginPackager.IjPluginPackager",
+    compress = "yes",
+    deploy_manifest_lines = ["Main-Class: com.intellij.tools.build.bazel.ijPluginPackager.IjPluginPackager"],
+    output = "ij-plugin-packager_deploy.jar",
+    tags = ["manual"],
     visibility = ["//visibility:public"],
-    runtime_deps = [":ij-plugin-packager-lib"],
+    deps = [":ij-plugin-packager-lib"],
 )
 
 # `ij_plugin.bzl` names this target in an attribute with `cfg = "exec"`: the packager is built once per execution
