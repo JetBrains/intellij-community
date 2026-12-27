@@ -177,7 +177,6 @@ async fn the_run_request_body_carries_every_key_and_empty_lists() {
             "lane": "ui",
             "laneInputs": {
                 "fakeAgent": digest("fakeAgent"),
-                "genuiFixtureJar": digest("genuiFixtureJar"),
                 "laneDocuments": digest("laneDocuments"),
                 "suiteDocuments": digest("suiteDocuments"),
             },
@@ -318,7 +317,6 @@ async fn the_lane_daemon_gets_the_lane_and_the_digests_of_the_lane_inputs() {
         verb.lane_inputs,
         Some(LaneInputs {
             fake_agent: digest("fakeAgent"),
-            genui_fixture_jar: digest("genuiFixtureJar"),
             lane_documents: digest("laneDocuments"),
             suite_documents: digest("suiteDocuments"),
         })

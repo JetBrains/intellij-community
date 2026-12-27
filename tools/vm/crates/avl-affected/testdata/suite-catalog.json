@@ -7,8 +7,7 @@
     "intellij.air.integrationTests.bridge.plugin": [],
     "intellij.air.integrationTests.bridge.resident": [],
     "intellij.air.integrationTests.bridge.resident.plugin": [],
-    "intellij.air.integrationTests.bridge.acpControl": [],
-    "intellij.air.integrationTests.testSupport": []
+    "intellij.air.integrationTests.bridge.acpControl": []
   },
   "laneWidePaths": {
     "community/tools/vm": [],

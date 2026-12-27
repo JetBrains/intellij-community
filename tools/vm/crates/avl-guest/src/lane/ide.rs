@@ -17,9 +17,8 @@
 //! A reload that fails is a `relaunch`, with the failure as its reason ([`super::reload`]). Each decision is a
 //! `decision` record of the run stream.
 //!
-//! No decision reads the lane inputs. A decision other than `fresh` refreshes the copies of the fake agent and of the
-//! GenUI fixture jar in the context of the IDE, and the registry of the lane services serves the package of the pushed
-//! fake agent. So an edit of the fake agent reaches the next agent process, and the IDE keeps running. A suite installs
+//! No decision reads the lane inputs. A decision other than `fresh` refreshes the copy of the fake agent in the context
+//! of the IDE, and the registry of the lane services serves the package of the pushed fake agent. So an edit of the fake agent reaches the next agent process, and the IDE keeps running. A suite installs
 //! a registry agent again after its reset, so the install downloads the new package.
 //!
 //! A suite of the launch profile `bare` gets an IDE of its own: the owner quits the IDE of the lane and keeps its record,
@@ -345,14 +344,6 @@ impl Records<'_> {
     }
 }
 
-/// The two process files that the lane pushed beside the documents, by their path in the store of the daemon.
-pub(crate) struct AgentFiles {
-    /// The fake agent binary of the guest.
-    pub fake_agent: PathBuf,
-    /// The jar of the GenUI fixture app server.
-    pub genui_fixture_jar: PathBuf,
-}
-
 /// What one iteration asks of the IDE: the lane, its vocabulary, its identity, and the context plugins.
 pub(crate) struct LaneLaunch<'a> {
     pub document: &'a LaneDocument,
@@ -360,7 +351,8 @@ pub(crate) struct LaneLaunch<'a> {
     pub vocabulary_digest: &'a str,
     pub identity: &'a LaneIdentity,
     pub product_stamp: &'a str,
-    pub agent_files: &'a AgentFiles,
+    /// The fake agent binary of the guest that the lane pushed, by its path in the store of the daemon.
+    pub fake_agent: &'a Path,
     pub plugins: &'a [ContextPlugin],
     /// The live run of the iteration, for the live lane alone. The context writer seeds the lane home with it.
     pub live: Option<&'a super::live::LiveRun>,
@@ -498,13 +490,10 @@ impl IdeOwner {
         let (key, role) = target(launch, variant)?;
         let lane_key = launch.identity.key().to_owned();
         let runtimes = self.inputs.runtimes_named(&launch.document.cli_runtimes)?;
-        let java = self.inputs.java();
         let context = LaneContext {
             document: launch.document,
             identity: launch.identity,
-            java: &java,
-            fake_agent: &launch.agent_files.fake_agent,
-            genui_fixture_jar: &launch.agent_files.genui_fixture_jar,
+            fake_agent: launch.fake_agent,
             runtimes: &runtimes,
             live: launch.live,
         };
@@ -539,7 +528,7 @@ impl IdeOwner {
         }
         let decision = self.decide(launch, &key);
         records.decide(&decision);
-        self.refresh_lane_inputs(launch, &context, decision.action, records)?;
+        self.refresh_fake_agent(launch, &context, decision.action, records)?;
         let bridge = Bridge::new(BRIDGE_PORT, &launch.identity.secret(BRIDGE_TOKEN_PURPOSE))?;
         let decision = match decision.action {
             IdeAction::Reuse => decision,
@@ -576,12 +565,11 @@ impl IdeOwner {
         Ok(decision)
     }
 
-    /// Gives the pushed lane inputs of `context` to the IDE before the decision `action` runs, and notes each change. The
-    /// registry of the lane services serves the package of the pushed fake agent. Each action but `fresh` also refreshes
-    /// the copies of the held IDE: the fake agent on the machine of its project, and the jar in its context. In a run
-    /// with a remote container, the launcher of the context logs into it first, as before each run. A fresh launch
-    /// writes the copies with the other context files.
-    fn refresh_lane_inputs(
+    /// Gives the pushed fake agent of `context` to the IDE before the decision `action` runs, and notes each change. The
+    /// registry of the lane services serves its package. Each action but `fresh` also refreshes the copy of the held IDE
+    /// on the machine of its project. In a run with a remote container, the launcher of the context logs into it first,
+    /// as before each run. A fresh launch writes the copy with the other context files.
+    fn refresh_fake_agent(
         &self,
         launch: &LaneLaunch<'_>,
         context: &LaneContext<'_>,
@@ -601,14 +589,8 @@ impl IdeOwner {
         };
         let mut ssh = ProcessSsh;
         let mut project = held_project(launch.remote, &held.paths, &held.key, &self.inputs, &mut ssh, records)?;
-        let refreshed = context.refresh_inputs(Path::new(&held.paths.home_dir), &mut project)?;
-        for (replaced, what) in [
-            (refreshed.fake_agent, "the fake agent"),
-            (refreshed.genui_fixture_jar, "the jar of the GenUI fixture app server"),
-        ] {
-            if replaced {
-                records.note(replaced_copy_note(what, &held.key));
-            }
+        if context.refresh_fake_agent(Path::new(&held.paths.home_dir), &mut project)? {
+            records.note(replaced_copy_note(&held.key));
         }
         Ok(())
     }
@@ -1369,9 +1351,9 @@ fn held_project<'a>(
     })
 }
 
-/// The line of a copy of a lane input that a refresh replaced for the IDE of `key`.
-fn replaced_copy_note(what: &str, key: &str) -> String {
-    format!("{what} changed: the copy of the IDE of '{key}' is replaced, and the next process runs it")
+/// The line of a copy of the fake agent that a refresh replaced for the IDE of `key`.
+fn replaced_copy_note(key: &str) -> String {
+    format!("the fake agent changed: the copy of the IDE of '{key}' is replaced, and the next process runs it")
 }
 
 /// Makes the context `paths` of the IDE of `key` name the remote container of `access` after a login, and notes a

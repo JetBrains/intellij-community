@@ -84,11 +84,6 @@ pub(crate) struct TraceInputs {
 }
 
 impl LaunchInputs {
-    /// The `bin/java` of the JBR, which also runs the fake agent.
-    pub(crate) fn java(&self) -> PathBuf {
-        self.java_home.join("bin").join("java")
-    }
-
     /// The `jcmd` of the JBR, which writes the thread dump of an IDE before a kill, or `None` when the JBR has none.
     pub(crate) fn jcmd(&self) -> Option<PathBuf> {
         Some(self.java_home.join("bin").join("jcmd")).filter(|jcmd| is_executable(jcmd))

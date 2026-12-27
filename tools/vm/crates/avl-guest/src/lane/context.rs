@@ -10,7 +10,6 @@
 //! | `config/air-ui-test/lane-services.json` | the lane-service token and the base URL of each lane service |
 //! | `config/air-ui-test/control.json` | the control server in the IDE and its credentials, when the IDE owns an agent |
 //! | `home/.air-lane/acp-fake-agent` | the copy of the fake agent binary, executable by the owner |
-//! | `home/.air-lane/genui-fixture-app.jar` | the copy of the jar of the GenUI fixture app server |
 //! | `home/.jetbrains/acp.json` | one entry for each local agent, when the lane has one |
 //! | `bin/<runtime>` | one launcher for each declared CLI runtime |
 //! | `home/.codex/config.toml` | the Codex mock model, when the lane serves it |
@@ -36,9 +35,9 @@
 //! change. Only a launch writes the files. An IDE that a later generation adopts keeps its installs, because it runs
 //! its agents from them.
 //!
-//! Each iteration on a held IDE refreshes the two copies of the lane inputs, see [`LaneContext::refresh_inputs`]. The
-//! IDE starts each agent process and each GenUI fixture app server from these paths, so the next process runs the
-//! pushed input, and the IDE keeps running.
+//! Each iteration on a held IDE refreshes the copy of the fake agent, see [`LaneContext::refresh_fake_agent`]. The IDE
+//! starts each agent process and each GenUI fixture app server from this path, so the next process runs the pushed
+//! binary, and the IDE keeps running.
 //!
 //! A bare IDE gets the option files, the files of [`BARE_OPTION_FILES`] and the token of the bridge only, see
 //! [`write_bare`].
@@ -104,9 +103,6 @@ pub(crate) const NEXT_START_CONTROL_FILE: &str = "control-next-start.json";
 
 /// The copy of the fake agent binary below the home of the context.
 pub(crate) const FAKE_AGENT: &str = ".air-lane/acp-fake-agent";
-
-/// The copy of the jar of the GenUI fixture app server below the home of the context.
-pub(crate) const GENUI_FIXTURE_JAR: &str = ".air-lane/genui-fixture-app.jar";
 
 /// The directory of the ACP agent installs below the system directory of the context, `AcpPaths.AGENTS_DIR`. The Kotlin
 /// bridge test `AirLaneInstallsContractTest` holds this name and [AGENT_DOWNLOADS_DIR] to the constants of `AcpPaths`.
@@ -240,16 +236,14 @@ struct LaneServicesFile {
     codex: Option<String>,
 }
 
-/// `control.json`: the control server in the IDE, the fake agent binary of a terminal launcher, the `java` and the jar of
-/// the GenUI fixture app server, and the credentials.
+/// `control.json`: the control server in the IDE, the fake agent binary of a terminal launcher and of the GenUI fixture
+/// app server, and the credentials.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ControlFile {
     schema_version: u32,
     port: u16,
     agent_binary: String,
-    agent_java: String,
-    genui_fixture_jar: String,
     credentials: Vec<Credential>,
 }
 
@@ -269,13 +263,8 @@ struct Credential {
 pub(crate) struct LaneContext<'a> {
     pub document: &'a LaneDocument,
     pub identity: &'a LaneIdentity,
-    /// The `java` that runs the GenUI fixture app server: `bin/java` of the JBR that the lane IDE runs on, an absolute
-    /// guest path.
-    pub java: &'a Path,
     /// The fake agent binary of the guest that the lane pushed.
     pub fake_agent: &'a Path,
-    /// The jar of the GenUI fixture app server that the lane pushed.
-    pub genui_fixture_jar: &'a Path,
     /// The declared CLI runtimes. Their names are the `cliRuntimes` of the document.
     pub runtimes: &'a [CliRuntime],
     /// The live run of the iteration, for the live lane alone.
@@ -328,12 +317,6 @@ impl LaneContext<'_> {
                 return Err(refused(format!("two local agents of the lane state the acp.json entry '{name}'")));
             }
         }
-        if !self.java.is_absolute() {
-            return Err(refused(format!(
-                "the java of the GenUI fixture app server is not absolute: {}",
-                self.java.display()
-            )));
-        }
         let requires_feedback = document
             .requirements
             .iter()
@@ -365,11 +348,11 @@ impl LaneContext<'_> {
         write_private(&bridge.join(LANE_SERVICES_FILE), &json_document(&self.lane_services(ports))?)?;
         let control = bridge.join(CONTROL_FILE);
         let agent = project.fake_agent(home);
-        match self.control_file(home, &agent) {
+        match self.control_file(&agent) {
             Some(file) => write_private(&control, &json_document(&file)?)?,
             None => remove_file_if_present(&control)?,
         }
-        self.refresh_inputs(home, project)?;
+        self.refresh_fake_agent(home, project)?;
         if let Some(acp_json) = self.acp_json(&project.acp_fake_agent(home)) {
             write_file(&home.join(ACP_JSON), acp_json.as_bytes())?;
         }
@@ -400,29 +383,20 @@ impl LaneContext<'_> {
         Ok(ports)
     }
 
-    /// Replaces each copy of a lane input whose bytes differ from the pushed input, and answers which copies it
-    /// replaced. The copy of the fake agent is on the machine of `project` and executable by the owner. A run with a
-    /// remote container has a second copy below `home`, which a session with its workspace on the machine of the IDE
-    /// runs. The copy of the jar is below `home`, the home of the context.
-    pub(crate) fn refresh_inputs(&self, home: &Path, project: &mut Project<'_>) -> Result<RefreshedInputs, AgentRefusal> {
+    /// Replaces each copy of the fake agent whose bytes differ from the pushed binary, and answers whether it replaced
+    /// one. The copy is on the machine of `project` and executable by the owner. A run with a remote container has a
+    /// second copy below `home`, the home of the context, which a session with its workspace on the machine of the IDE
+    /// runs.
+    pub(crate) fn refresh_fake_agent(&self, home: &Path, project: &mut Project<'_>) -> Result<bool, AgentRefusal> {
         let agent = project.fake_agent(home);
-        let fake_agent = match project {
-            Project::Local(_) => replace_copy(self.fake_agent, Path::new(&agent), 0o755, "the fake agent")?,
+        match project {
+            Project::Local(_) => replace_copy(self.fake_agent, Path::new(&agent), 0o755, "the fake agent"),
             Project::Remote { machine, .. } => {
                 let remote = machine.replace_copy(self.fake_agent, &agent, 0o755, "the fake agent")?;
                 let local = replace_copy(self.fake_agent, &home.join(FAKE_AGENT), 0o755, "the fake agent")?;
-                remote || local
+                Ok(remote || local)
             }
-        };
-        Ok(RefreshedInputs {
-            fake_agent,
-            genui_fixture_jar: replace_copy(
-                self.genui_fixture_jar,
-                &home.join(GENUI_FIXTURE_JAR),
-                0o644,
-                "the jar of the GenUI fixture app server",
-            )?,
-        })
+        }
     }
 
     /// The `home_config` of the declared Codex runtime, which ends the Codex configuration. A lane without the Codex
@@ -453,7 +427,7 @@ impl LaneContext<'_> {
 
     /// The control file of the agents that the IDE owns, each with its credential and the one of its terminal sign-in.
     /// `agent_binary` is the fake agent on the machine of the project. `None` when the IDE owns no agent.
-    fn control_file(&self, home: &Path, agent_binary: &str) -> Option<ControlFile> {
+    fn control_file(&self, agent_binary: &str) -> Option<ControlFile> {
         let credentials: Vec<Credential> = self
             .document
             .agents
@@ -472,8 +446,6 @@ impl LaneContext<'_> {
             schema_version: SCHEMA_VERSION,
             port: self.identity.control_port(),
             agent_binary: agent_binary.to_owned(),
-            agent_java: self.java.display().to_string(),
-            genui_fixture_jar: home.join(GENUI_FIXTURE_JAR).display().to_string(),
             credentials,
         })
     }
@@ -574,13 +546,6 @@ impl Project<'_> {
             Self::Remote { .. } => Ok(vec![self.ide_dir()]),
         }
     }
-}
-
-/// Which copies of the lane inputs a refresh replaced.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct RefreshedInputs {
-    pub fake_agent: bool,
-    pub genui_fixture_jar: bool,
 }
 
 /// Replaces `copy` with the bytes of the pushed lane input `input`, which `what` names, with the mode `mode`. A copy

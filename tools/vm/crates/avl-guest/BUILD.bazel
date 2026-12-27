@@ -7,8 +7,8 @@ avl_crate(
     test_data = [":testdata"],
 )
 
-# The goldens of the lane services and the fixture files of the fake agent and of the GenUI fixture app server. Public, because the Kotlin test of the Codex mock model
-# holds its event stream to the same golden.
+# The goldens of the lane services and the fixture file of the fake agent. Public, because the Kotlin test of the Codex
+# mock model holds its event stream to the same golden.
 filegroup(
     name = "testdata",
     srcs = glob(["testdata/**"]),

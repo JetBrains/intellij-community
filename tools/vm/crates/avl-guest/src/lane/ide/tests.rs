@@ -261,16 +261,12 @@ fn a_restart_reports_each_part_that_it_ran_and_the_refusal_that_ended_one() {
     let bytes = fs::read(avl_testkit::crate_path!("testdata/lane-context/ui.json")).unwrap();
     let document = avl_wire::program::lane::parse_lane_document(&bytes).unwrap();
     let identity = LaneIdentity::new("air-ui-lane", 0);
-    let agent_files = AgentFiles {
-        fake_agent: root.path().join("acp-fake-agent"),
-        genui_fixture_jar: root.path().join("genui-fixture-app.jar"),
-    };
     let launch = LaneLaunch {
         document: &document,
         vocabulary_digest: "digest",
         identity: &identity,
         product_stamp: "stamp",
-        agent_files: &agent_files,
+        fake_agent: &root.path().join("acp-fake-agent"),
         // No context plugin, so the install refuses the launch.
         plugins: &[],
         live: None,
@@ -482,11 +478,11 @@ fn a_switch_keeps_the_record_of_the_ide_that_it_quits_and_holds_the_kept_record_
 
 /// The owner gives a changed fake agent to a held IDE before each decision. The copy in the context of the IDE becomes
 /// the new binary by a rename, so a running agent process keeps its file, and the registry serves the new package. A
-/// `fresh` decision leaves the copies to the launch, and the same inputs again change nothing.
+/// `fresh` decision leaves the copy to the launch, and the same binary again changes nothing.
 #[test]
 fn a_held_ide_gets_a_changed_fake_agent_before_each_decision_but_fresh() {
     use crate::lane::context::{FAKE_AGENT, LaneContext};
-    use crate::lane::services::testing::{FIXTURE_JAVA, fixture_genui_jar, get};
+    use crate::lane::services::testing::get;
     use crate::lane::testing::lane_context_testdata;
     use avl_wire::program::lane::parse_lane_document;
 
@@ -497,7 +493,6 @@ fn a_held_ide_gets_a_changed_fake_agent_before_each_decision_but_fresh() {
     fs::write(&new_agent, "the new fake agent").unwrap();
     let document = parse_lane_document(&fs::read(lane_context_testdata("ui.json")).unwrap()).unwrap();
     let identity = LaneIdentity::new("air-ui-lane", 27_100);
-    let genui = fixture_genui_jar();
     let mut owner = IdeOwner::new(launch_inputs(root.path()));
     owner.services = Some(LaneServices {
         key: "air-ui-lane".to_owned(),
@@ -516,16 +511,12 @@ fn a_held_ide_gets_a_changed_fake_agent_before_each_decision_but_fresh() {
     });
     owner.held = Some(held_ide(&context_dir, "start-mve37si6"));
     let copy = context_dir.join("home").join(FAKE_AGENT);
-    let agent_files = AgentFiles {
-        fake_agent: old_agent.clone(),
-        genui_fixture_jar: genui.clone(),
-    };
     let launch = LaneLaunch {
         document: &document,
         vocabulary_digest: "digest",
         identity: &identity,
         product_stamp: "stamp",
-        agent_files: &agent_files,
+        fake_agent: &old_agent,
         plugins: &[],
         live: None,
         remote: None,
@@ -534,14 +525,12 @@ fn a_held_ide_gets_a_changed_fake_agent_before_each_decision_but_fresh() {
     let mut refresh = |agent: &Path, action: IdeAction| {
         let mut noted = Vec::new();
         owner
-            .refresh_lane_inputs(
+            .refresh_fake_agent(
                 &launch,
                 &LaneContext {
                     document: &document,
                     identity: &identity,
-                    java: Path::new(FIXTURE_JAVA),
                     fake_agent: agent,
-                    genui_fixture_jar: &genui,
                     runtimes: &[],
                     live: None,
                 },
@@ -557,7 +546,7 @@ fn a_held_ide_gets_a_changed_fake_agent_before_each_decision_but_fresh() {
     };
 
     refresh(&old_agent, IdeAction::Fresh);
-    assert!(!copy.exists(), "a fresh launch writes the copies with the other context files");
+    assert!(!copy.exists(), "a fresh launch writes the copy with the other context files");
     refresh(&old_agent, IdeAction::Reuse);
     let mut running = fs::File::open(&copy).unwrap();
     refresh(&new_agent, IdeAction::Relaunch);
@@ -583,19 +572,17 @@ fn a_held_ide_gets_a_changed_fake_agent_before_each_decision_but_fresh() {
         lines,
         [
             "the fake agent changed: the copy of the IDE of 'air-ui-lane' is replaced, and the next process runs it",
-            "the jar of the GenUI fixture app server changed: the copy of the IDE of 'air-ui-lane' is replaced, and the \
-             next process runs it",
             "the fake agent changed: the registry of 'air-ui-lane' serves its new package",
             "the fake agent changed: the copy of the IDE of 'air-ui-lane' is replaced, and the next process runs it",
         ]
     );
 }
 
-/// What a launch of the fixture borrows: the lane document of the lane `UI`, an identity, and the pushed agent files.
+/// What a launch of the fixture borrows: the lane document of the lane `UI`, an identity, and the pushed fake agent.
 struct LaunchParts {
     document: LaneDocument,
     identity: LaneIdentity,
-    agent_files: AgentFiles,
+    fake_agent: PathBuf,
 }
 
 impl LaunchParts {
@@ -604,10 +591,7 @@ impl LaunchParts {
         Self {
             document: avl_wire::program::lane::parse_lane_document(&bytes).unwrap(),
             identity: LaneIdentity::new("air-ui-lane", 0),
-            agent_files: AgentFiles {
-                fake_agent: root.join("acp-fake-agent"),
-                genui_fixture_jar: root.join("genui-fixture-app.jar"),
-            },
+            fake_agent: root.join("acp-fake-agent"),
         }
     }
 
@@ -618,7 +602,7 @@ impl LaunchParts {
             vocabulary_digest: "digest",
             identity: &self.identity,
             product_stamp: "stamp",
-            agent_files: &self.agent_files,
+            fake_agent: &self.fake_agent,
             plugins: &[],
             live: None,
             remote,

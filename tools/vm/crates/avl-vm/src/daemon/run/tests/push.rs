@@ -11,10 +11,9 @@ async fn push_jars_uploads_only_missing_digests() {
     let (fixture, prep, state) = executing().await;
     let ctx = Ctx::background();
     assert_eq!(push_jars(&ctx, fixture.host.daemon(), &state, &prep, &[]).await.unwrap(), 0);
-    let documents = prep.lane_inputs[2].host.sha256.clone();
+    let documents = prep.lane_inputs[1].host.sha256.clone();
     let plugin = prep.plugin_files[0].host.sha256.clone();
     let agent = prep.lane_inputs[0].host.sha256.clone();
-    let genui = prep.lane_inputs[1].host.sha256.clone();
     fixture.daemon.script().missing = vec![documents.clone()];
     assert_eq!(push_jars(&ctx, fixture.host.daemon(), &state, &prep, &[]).await.unwrap(), 1);
     {
@@ -22,7 +21,7 @@ async fn push_jars_uploads_only_missing_digests() {
         assert_eq!(script.uploads.len(), 1);
         assert!(script.uploads[0].contains(&documents), "the upload names the digest");
         let body: Value = serde_json::from_slice(&script.jars_body).unwrap();
-        assert_eq!(body, json!({ "jars": [plugin, agent, genui, documents] }));
+        assert_eq!(body, json!({ "jars": [plugin, agent, documents] }));
     }
     fixture.daemon.script().missing = vec![plugin.clone()];
     assert_eq!(push_jars(&ctx, fixture.host.daemon(), &state, &prep, &[]).await.unwrap(), 1);
@@ -46,10 +45,9 @@ async fn push_jars_uploads_only_missing_digests() {
 #[tokio::test]
 async fn a_digest_that_two_files_share_is_offered_once() {
     let (fixture, mut prep, state) = executing().await;
-    prep.plugin_files[0].host = prep.lane_inputs[2].host.clone();
-    prep.lane_inputs[0].host = prep.lane_inputs[2].host.clone();
-    prep.lane_inputs[1].host = prep.lane_inputs[2].host.clone();
-    let sha = prep.lane_inputs[2].host.sha256.clone();
+    prep.plugin_files[0].host = prep.lane_inputs[1].host.clone();
+    prep.lane_inputs[0].host = prep.lane_inputs[1].host.clone();
+    let sha = prep.lane_inputs[1].host.sha256.clone();
     fixture.daemon.script().missing = vec![sha.clone()];
     assert_eq!(
         push_jars(&Ctx::background(), fixture.host.daemon(), &state, &prep, &[])

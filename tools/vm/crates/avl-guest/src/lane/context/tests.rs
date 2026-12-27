@@ -15,7 +15,7 @@ use super::remote::Machine;
 use super::remote::testing::{LocalHome, access, has_program};
 use super::*;
 use crate::lane::identity::{KeyInputs, LaneIdentity};
-use crate::lane::services::testing::{FIXTURE_JAVA, fixture_agent, fixture_genui_jar};
+use crate::lane::services::testing::fixture_agent;
 use crate::lane::testing::lane_context_testdata;
 
 /// The daemon port of the default lane daemon, `AIR_VM_DAEMON_PORT`.
@@ -183,9 +183,7 @@ fn written(document: &LaneDocument) -> (Prepared, LaneIdentity, ServicePorts) {
     let ports = LaneContext {
         document,
         identity: &identity,
-        java: Path::new(FIXTURE_JAVA),
         fake_agent: &fixture_agent(),
-        genui_fixture_jar: &fixture_genui_jar(),
         runtimes: &runtimes,
         live: None,
     }
@@ -315,13 +313,11 @@ fn a_second_write_keeps_the_general_settings_and_the_next_start_file_and_drops_a
     let (owned, none, runtimes) = (document(), document_without_controlled_agents(), runtimes());
     let identity = identity(&none, &runtimes);
     let prepared = prepared();
-    let (agent, genui) = (fixture_agent(), fixture_genui_jar());
+    let agent = fixture_agent();
     let context = |document| LaneContext {
         document,
         identity: &identity,
-        java: Path::new(FIXTURE_JAVA),
         fake_agent: &agent,
-        genui_fixture_jar: &genui,
         runtimes: &runtimes,
         live: None,
     };
@@ -449,13 +445,11 @@ fn a_lane_with_a_cloud_agent_makes_its_project_a_repository_with_an_origin() {
     fs::write(project.join("README.md"), "plain\n").unwrap();
     fs::create_dir_all(project.join("src")).unwrap();
     fs::write(project.join("src/Main.kt"), "fun main() {}\n").unwrap();
-    let (agent, genui) = (fixture_agent(), fixture_genui_jar());
+    let agent = fixture_agent();
     let context = LaneContext {
         document: &cloud,
         identity: &identity,
-        java: Path::new(FIXTURE_JAVA),
         fake_agent: &agent,
-        genui_fixture_jar: &genui,
         runtimes: &runtimes,
         live: None,
     };
@@ -513,14 +507,12 @@ fn a_lane_with_a_cloud_agent_makes_its_project_a_repository_with_an_origin() {
 fn a_document_that_the_daemon_cannot_launch_as_it_states_is_refused() {
     let (document, runtimes) = (document(), runtimes());
     let identity = identity(&document, &runtimes);
-    let (agent, genui) = (fixture_agent(), fixture_genui_jar());
-    let refusal = |document: &LaneDocument, runtimes: &[CliRuntime], java: &str| {
+    let agent = fixture_agent();
+    let refusal = |document: &LaneDocument, runtimes: &[CliRuntime]| {
         let refusal = LaneContext {
             document,
             identity: &identity,
-            java: Path::new(java),
             fake_agent: &agent,
-            genui_fixture_jar: &genui,
             runtimes,
             live: None,
         }
@@ -531,12 +523,11 @@ fn a_document_that_the_daemon_cannot_launch_as_it_states_is_refused() {
     };
     let mut live = document.clone();
     live.lane = "UI_LIVE".to_owned();
-    assert!(refusal(&live, &runtimes, FIXTURE_JAVA).contains("launches only in a live run"));
-    assert!(refusal(&document, &runtimes[..1], FIXTURE_JAVA).contains("CLI runtimes"));
-    let mut services = document.clone();
+    assert!(refusal(&live, &runtimes).contains("launches only in a live run"));
+    assert!(refusal(&document, &runtimes[..1]).contains("CLI runtimes"));
+    let mut services = document;
     services.services.remove("codexModel");
-    assert!(refusal(&services, &runtimes, FIXTURE_JAVA).contains("services"));
-    assert!(refusal(&document, &runtimes, "jbr/bin/java").contains("not absolute"));
+    assert!(refusal(&services, &runtimes).contains("services"));
 }
 
 // The Codex configuration ends with the home configuration of the declared Codex runtime. A Codex runtime that declares
@@ -556,9 +547,7 @@ fn the_codex_configuration_ends_with_the_home_configuration_of_the_runtime() {
     let refusal = LaneContext {
         document: &document,
         identity: &identity,
-        java: Path::new(FIXTURE_JAVA),
         fake_agent: &fixture_agent(),
-        genui_fixture_jar: &fixture_genui_jar(),
         runtimes: &runtimes,
         live: None,
     }
@@ -592,13 +581,11 @@ fn a_write_deletes_the_installs_of_the_registry_agents_of_the_lane() {
         "disabledAgents": [],
     });
     fs::write(&installed, before.to_string()).unwrap();
-    let (agent, genui) = (fixture_agent(), fixture_genui_jar());
+    let agent = fixture_agent();
     LaneContext {
         document: &document,
         identity: &identity,
-        java: Path::new(FIXTURE_JAVA),
         fake_agent: &agent,
-        genui_fixture_jar: &genui,
         runtimes: &runtimes,
         live: None,
     }
@@ -631,13 +618,10 @@ fn a_changed_input_replaces_its_copy_and_a_running_process_keeps_the_old_file() 
     let (old_agent, new_agent) = (inputs.path().join("old-agent"), inputs.path().join("new-agent"));
     fs::write(&old_agent, "the old fake agent").unwrap();
     fs::write(&new_agent, "the new fake agent").unwrap();
-    let genui = fixture_genui_jar();
     let context = |agent| LaneContext {
         document: &document,
         identity: &identity,
-        java: Path::new(FIXTURE_JAVA),
         fake_agent: agent,
-        genui_fixture_jar: &genui,
         runtimes: &runtimes,
         live: None,
     };
@@ -652,18 +636,11 @@ fn a_changed_input_replaces_its_copy_and_a_running_process_keeps_the_old_file() 
     assert_eq!(seen, "the old fake agent", "the running process keeps the file it opened");
     assert_eq!(fs::read_to_string(&copy).unwrap(), "the new fake agent");
     assert_eq!(fs::metadata(&copy).unwrap().permissions().mode() & 0o777, 0o755);
-    assert_eq!(
-        context(&new_agent).refresh_inputs(home, &mut prepared.project()).unwrap(),
-        RefreshedInputs::default(),
-        "the copies hold the pushed bytes already"
+    assert!(
+        !context(&new_agent).refresh_fake_agent(home, &mut prepared.project()).unwrap(),
+        "the copy holds the pushed bytes already"
     );
-    assert_eq!(
-        context(&old_agent).refresh_inputs(home, &mut prepared.project()).unwrap(),
-        RefreshedInputs {
-            fake_agent: true,
-            genui_fixture_jar: false
-        }
-    );
+    assert!(context(&old_agent).refresh_fake_agent(home, &mut prepared.project()).unwrap());
     let staged: Vec<String> = fs::read_dir(copy.parent().unwrap())
         .unwrap()
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
@@ -695,13 +672,10 @@ fn a_run_with_a_remote_container_names_the_fake_agent_below_the_home_and_keeps_a
     let (old_agent, new_agent) = (inputs.path().join("old-agent"), inputs.path().join("new-agent"));
     fs::write(&old_agent, "the old fake agent").unwrap();
     fs::write(&new_agent, "the new fake agent").unwrap();
-    let genui = fixture_genui_jar();
     let context = |agent| LaneContext {
         document: &document,
         identity: &identity,
-        java: Path::new(FIXTURE_JAVA),
         fake_agent: agent,
-        genui_fixture_jar: &genui,
         runtimes: &[],
         live: None,
     };
@@ -738,24 +712,17 @@ fn a_run_with_a_remote_container_names_the_fake_agent_below_the_home_and_keeps_a
     }
 
     let refreshed = context(&new_agent)
-        .refresh_inputs(home, &mut remote_project(&prepared.paths, &access, &mut ssh, &dir))
+        .refresh_fake_agent(home, &mut remote_project(&prepared.paths, &access, &mut ssh, &dir))
         .unwrap();
-    assert_eq!(
-        refreshed,
-        RefreshedInputs {
-            fake_agent: true,
-            genui_fixture_jar: false
-        }
-    );
+    assert!(refreshed);
     for copy in &copies {
         assert_eq!(held(copy), ("the new fake agent".to_owned(), 0o755), "{}", copy.display());
     }
     if has_program("sha256sum") {
-        assert_eq!(
-            context(&new_agent)
-                .refresh_inputs(home, &mut remote_project(&prepared.paths, &access, &mut ssh, &dir))
+        assert!(
+            !context(&new_agent)
+                .refresh_fake_agent(home, &mut remote_project(&prepared.paths, &access, &mut ssh, &dir))
                 .unwrap(),
-            RefreshedInputs::default(),
             "both copies hold the pushed bytes already"
         );
     } else {

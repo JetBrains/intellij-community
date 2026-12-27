@@ -10,8 +10,6 @@ exec '/runtimes/node/bin/node' '/runtimes/pi/it'"'"'s/cli.js' "$@"
   "schemaVersion": 1,
   "port": 30161,
   "agentBinary": "<ctx>/home/.air-lane/acp-fake-agent",
-  "agentJava": "/home/admin/air-lane/jbr/bin/java",
-  "genuiFixtureJar": "<ctx>/home/.air-lane/genui-fixture-app.jar",
   "credentials": [
     {
       "agentKey": "workflow-source",
@@ -136,8 +134,6 @@ exec '/runtimes/node/bin/node' '/runtimes/pi/it'"'"'s/cli.js' "$@"
 #!/bin/sh
 # The fixture of the fake agent binary, which the package tests pack.
 exit 0
-== home/.air-lane/genui-fixture-app.jar
-genui fixture app jar fixture
 == home/.codex/config.toml
 model = "mock-model"
 model_provider = "mock_provider"

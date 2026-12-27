@@ -648,7 +648,6 @@ pub(crate) fn run_request(
     };
     let lane_inputs = LaneInputs {
         fake_agent: digest("fakeAgent")?,
-        genui_fixture_jar: digest("genuiFixtureJar")?,
         lane_documents: digest("laneDocuments")?,
         suite_documents: digest("suiteDocuments")?,
     };

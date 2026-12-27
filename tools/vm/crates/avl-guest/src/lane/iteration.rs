@@ -30,7 +30,7 @@ use super::channel::{Daemon, log};
 use super::context::option_files_digest;
 use super::early_stop::{self, EarlyStop};
 use super::evidence;
-use super::ide::{AgentFiles, ContextPlugin, KillTarget, LaneLaunch, Records, Relaunch, RelaunchParts};
+use super::ide::{ContextPlugin, KillTarget, LaneLaunch, Records, Relaunch, RelaunchParts};
 use super::identity::{BRIDGE_PORT, BRIDGE_TOKEN_PURPOSE, KeyInputs, LaneIdentity};
 use super::inputs::TraceInputs;
 use super::live::LiveRun;
@@ -466,10 +466,7 @@ fn execute(
     let (Some(lane), Some(lane_inputs)) = (&request.lane, &request.lane_inputs) else {
         return Err("the run request names no lane and no lane inputs, which the lane daemon needs".to_owned());
     };
-    let agent_files = AgentFiles {
-        fake_agent: daemon.stored(&lane_inputs.fake_agent)?,
-        genui_fixture_jar: daemon.stored(&lane_inputs.genui_fixture_jar)?,
-    };
+    let fake_agent = daemon.stored(&lane_inputs.fake_agent)?;
     let selection = selection_of(daemon, lane, lane_inputs, request, split, request.remote_container.is_some())?;
     for note in selection.notes(lane) {
         stream.note(note);
@@ -481,7 +478,7 @@ fn execute(
         stream,
         iteration_dir,
         iteration_id,
-        &agent_files,
+        &fake_agent,
         &selection,
         live.as_ref(),
         rerun,
@@ -573,7 +570,7 @@ fn execute_selection(
     stream: &Stream<'_>,
     iteration_dir: &Path,
     iteration_id: &str,
-    agent_files: &AgentFiles,
+    fake_agent: &Path,
     selection: &Selection,
     live: Option<&LiveRun>,
     rerun: Option<&Rerun>,
@@ -606,7 +603,7 @@ fn execute_selection(
         vocabulary_digest: &selection.vocabulary_digest,
         identity: &identity,
         product_stamp: &request.product_stamp,
-        agent_files,
+        fake_agent,
         plugins: &plugins,
         live,
         remote: request.remote_container.as_ref(),

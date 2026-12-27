@@ -13,14 +13,6 @@ use crate::lane::package::Packages;
 /// The lane-service token of every test.
 pub(crate) const TOKEN: &str = "lane-service-test-token";
 
-/// The `java` of the distribution's JBR that the fixture contexts name for the GenUI fixture app server.
-pub(crate) const FIXTURE_JAVA: &str = "/home/admin/air-lane/jbr/bin/java";
-
-/// The fixture jar of the GenUI fixture app server of `testdata/lane-services`.
-pub(crate) fn fixture_genui_jar() -> PathBuf {
-    avl_testkit::crate_path!("testdata/lane-services/genui-fixture-app.jar")
-}
-
 /// The fixture fake agent of `testdata/lane-services`: a few bytes that stand in for the binary.
 pub(crate) fn fixture_agent() -> PathBuf {
     avl_testkit::crate_path!("testdata/lane-services/acp-fake-agent")
