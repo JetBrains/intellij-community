@@ -5,7 +5,8 @@
 //! of a `code-gates.json`, relative to the checkout root.
 //!
 //! The copy-paste check, the default, runs `accio duplicates --match exact` over the scope of the facts file, see the
-//! `scope` module, with the `guide` of the facts. `--check` runs `accio check` with the rules file of the system,
+//! `scope` module, with the `guide` of the facts. When the facts have `duplicateRenamed`, a second scan with
+//! `--match renamed` reads the production code of its languages, and the check passes only when both scans pass. `--check` runs `accio check` with the rules file of the system,
 //! `code-rules.toml` in its directory, over the `checkScopes` of the facts. accio decides each failure and prints it:
 //! TeamCity tests when `TEAMCITY_VERSION` is set, and text otherwise. The command passes the exit code of accio on.
 //! Under TeamCity, a violation fails a test and accio exits 0. In text, a violation exits 4 and an answer without a
@@ -159,7 +160,13 @@ pub(crate) fn run(args: &[String]) -> Result<i32, Box<dyn Error>> {
     let duplicates = |base: Option<&str>| -> Result<i32, Box<dyn Error>> {
         let scope = Scope::of(&system, &facts)?;
         let accio = Accio::of_duplicates(&wrapper, &root, index, &facts, scope.closure(&root));
-        accio.run(&duplicates_args(&scope, &facts.guide, base, format))
+        let exact = accio.run(&duplicates_args(&scope, None, &facts.guide, base, format))?;
+        let Some(renamed) = &facts.duplicate_renamed else {
+            return Ok(exact);
+        };
+        let scope = Scope::of_languages(&system, &facts, &renamed.languages)?;
+        let renamed = accio.run(&duplicates_args(&scope, Some(renamed.min_tokens), &facts.guide, base, format))?;
+        Ok(combine_exit_codes(exact, renamed))
     };
     match &request.gate {
         Gate::CopyPaste => duplicates(None),
@@ -190,11 +197,25 @@ pub(crate) fn run(args: &[String]) -> Result<i32, Box<dyn Error>> {
 }
 
 /// The arguments of `accio duplicates` for the scope `scope`: exact clones without a baseline, the guide `guide` in
-/// each failure, and the change since `base` when there is one. A text answer exits 4 on a clone or a broken marker.
-pub(crate) fn duplicates_args(scope: &Scope, guide: &str, base: Option<&str>, format: Format) -> Vec<String> {
+/// each failure, and the change since `base` when there is one. With `renamed_min_tokens`, the clones are the ones of
+/// production code with at least that many tokens, whose names and literals can differ. A text answer exits 4 on a clone or
+/// a broken marker.
+pub(crate) fn duplicates_args(
+    scope: &Scope,
+    renamed_min_tokens: Option<u32>,
+    guide: &str,
+    base: Option<&str>,
+    format: Format,
+) -> Vec<String> {
     let mut args = vec!["duplicates".to_owned()];
     args.extend(scope.args());
-    args.extend(["--match", "exact", "--no-baseline"].map(str::to_owned));
+    if let Some(min_tokens) = renamed_min_tokens {
+        args.extend(["--match", "renamed", "--no-tests", "--min-tokens"].map(str::to_owned));
+        args.push(min_tokens.to_string());
+    } else {
+        args.extend(["--match", "exact"].map(str::to_owned));
+    }
+    args.push("--no-baseline".to_owned());
     if !guide.is_empty() {
         args.extend(["--guide".to_owned(), guide.to_owned()]);
     }

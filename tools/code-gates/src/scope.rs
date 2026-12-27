@@ -34,8 +34,13 @@ pub(crate) struct Scope {
 }
 
 impl Scope {
-    /// The scope of the system in the directory `system` with the facts `facts`.
+    /// The scope of the system in the directory `system` with the facts `facts`, for their `duplicateLanguages`.
     pub(crate) fn of(system: &Path, facts: &Facts) -> io::Result<Self> {
+        Self::of_languages(system, facts, &facts.duplicate_languages)
+    }
+
+    /// [`Self::of`] for `languages`. An empty list is every language.
+    pub(crate) fn of_languages(system: &Path, facts: &Facts, languages: &[String]) -> io::Result<Self> {
         let mut dirs = Vec::new();
         let mut patterns = Vec::new();
         for entry in &facts.duplicate_scopes {
@@ -52,12 +57,12 @@ impl Scope {
             )));
         }
         let mut globs = Vec::new();
-        let languages: Vec<&str> = if facts.duplicate_languages.is_empty() {
+        let names: Vec<&str> = if languages.is_empty() {
             EXTENSIONS.iter().map(|(name, _)| *name).collect()
         } else {
-            facts.duplicate_languages.iter().map(String::as_str).collect()
+            languages.iter().map(String::as_str).collect()
         };
-        for language in languages {
+        for language in names {
             let (_, known) = EXTENSIONS
                 .iter()
                 .find(|(name, _)| *name == language)
@@ -68,7 +73,7 @@ impl Scope {
             dirs,
             patterns,
             globs,
-            languages: facts.duplicate_languages.clone(),
+            languages: languages.to_vec(),
         })
     }
 

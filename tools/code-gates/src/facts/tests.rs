@@ -32,6 +32,7 @@ fn every_key_is_read() {
             guide: "a".to_owned(),
             duplicate_scopes: vec![".".to_owned(), "!**/gen/**".to_owned()],
             duplicate_languages: vec!["kotlin".to_owned()],
+            duplicate_renamed: None,
             unused_guide: "b".to_owned(),
             unused_scopes: vec!["../x".to_owned(), "!**/gen/**".to_owned()],
             unused_languages: vec!["kotlin".to_owned(), "rust".to_owned()],
@@ -77,4 +78,12 @@ fn an_unknown_key_is_an_error() {
 fn an_unknown_key_of_the_index_is_an_error() {
     let error = Facts::parse(r#"{"index": {"closures": "a/"}}"#).expect_err("a typo");
     assert!(error.to_string().starts_with("unknown field `closures`"), "{error}");
+}
+
+#[test]
+fn a_system_without_the_renamed_scan_has_none_and_a_scan_states_its_languages_and_its_threshold() {
+    assert_eq!(Facts::parse("{}").expect("facts").duplicate_renamed, None);
+    for wrong in [r#"{"languages": ["rust"]}"#, r#"{"minTokens": 80}"#] {
+        assert!(Facts::parse(&format!(r#"{{"duplicateRenamed": {wrong}}}"#)).is_err(), "{wrong}");
+    }
 }

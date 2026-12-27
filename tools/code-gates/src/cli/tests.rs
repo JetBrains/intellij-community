@@ -80,7 +80,7 @@ fn the_copy_paste_check_runs_accio_with_the_guide_and_the_format_of_the_build() 
     .expect("a scope");
     let common = "duplicates --scope /c/plugins/x/ --scope !**/gen/** --scope *.java --lang java --match exact --no-baseline";
     assert_eq!(
-        duplicates_args(&scope, "See the guide.", None, Format::TeamCity),
+        duplicates_args(&scope, None, "See the guide.", None, Format::TeamCity),
         args(&[
             "duplicates",
             "--scope",
@@ -101,7 +101,7 @@ fn the_copy_paste_check_runs_accio_with_the_guide_and_the_format_of_the_build() 
         ])
     );
     assert_eq!(
-        duplicates_args(&scope, "", Some("abc"), Format::Text).join(" "),
+        duplicates_args(&scope, None, "", Some("abc"), Format::Text).join(" "),
         format!("{common} --changed --base abc --limit 100000 --format text --exit-code")
     );
 }
@@ -148,4 +148,16 @@ fn the_wrappers_are_in_community_tools_of_an_ultimate_checkout() {
     assert_eq!(tools_dir(ultimate.path()), ultimate.path().join("community/tools"));
     let community = tempfile::tempdir().expect("a directory");
     assert_eq!(tools_dir(community.path()), community.path().join("tools"));
+}
+
+#[test]
+fn the_renamed_scan_reads_the_production_code_of_its_languages_from_its_threshold() {
+    let facts = facts(r#"{"duplicateLanguages": ["java", "rust"], "duplicateRenamed": {"languages": ["rust"], "minTokens": 80}}"#);
+    let renamed = facts.duplicate_renamed.as_ref().expect("the renamed scan");
+    let scope = Scope::of_languages(Path::new("/c/plugins/x"), &facts, &renamed.languages).expect("a scope");
+    assert_eq!(
+        duplicates_args(&scope, Some(renamed.min_tokens), "", Some("abc"), Format::Text).join(" "),
+        "duplicates --scope /c/plugins/x/ --scope *.rs --lang rust --match renamed --no-tests --min-tokens 80 \
+         --no-baseline --changed --base abc --limit 100000 --format text --exit-code"
+    );
 }

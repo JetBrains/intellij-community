@@ -35,6 +35,8 @@ pub(crate) struct Facts {
     /// The languages of the copy-paste check, as accio names them, such as `kotlin`, `tsx` or `rust`. Empty: every
     /// language that the runner knows the extensions of, see the `scope` module.
     pub(crate) duplicate_languages: Vec<String>,
+    /// The second scan of the copy-paste check, for copies with other names. Without it, the check finds exact copies alone.
+    pub(crate) duplicate_renamed: Option<RenamedFacts>,
     /// One sentence that a failure of the unused check prints, such as the guide to removing dead code.
     pub(crate) unused_guide: String,
     /// The scope entries of the unused check, relative to the directory of the system, or patterns of accio.
@@ -49,6 +51,16 @@ pub(crate) struct Facts {
     pub(crate) check_languages: Vec<String>,
     /// The accio index that CI builds for the system, see the `index` module.
     pub(crate) index: IndexFacts,
+}
+
+/// The scan for copies whose names or literals differ. It reads production code alone, because tests repeat their form.
+#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct RenamedFacts {
+    /// The languages of the scan, some of [`Facts::duplicate_languages`].
+    pub(crate) languages: Vec<String>,
+    /// The tokens of the shortest copy that the scan finds.
+    pub(crate) min_tokens: u32,
 }
 
 /// The accio index of a system on CI: `code-gates.cmd <system> --index` builds it, and a test with
@@ -69,6 +81,7 @@ impl Default for Facts {
             guide: String::new(),
             duplicate_scopes: vec![".".to_owned()],
             duplicate_languages: Vec::new(),
+            duplicate_renamed: None,
             unused_guide: String::new(),
             unused_scopes: vec![".".to_owned()],
             unused_languages: Vec::new(),
