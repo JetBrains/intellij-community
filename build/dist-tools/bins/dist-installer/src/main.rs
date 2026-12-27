@@ -2,6 +2,7 @@
 
 //! The installer validation checks for distribution exports and JPS homes.
 
+mod archive_signatures;
 mod check_archive;
 mod class_files;
 mod commands;

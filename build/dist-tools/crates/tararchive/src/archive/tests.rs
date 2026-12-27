@@ -13,7 +13,7 @@ use testkit::{TempDir, require_error, write_file};
 
 use crate::archive::{
     DirectoryTarGz, ExtractTarGzOptions, ROOT_MODE, ReadTarEntry, StripPath, TarEntry, TarEntryKind, extract_tar_gz, pax_record,
-    visit_tar_gz_entries, write_directory_tar_gz, write_tar_gz,
+    visit_tar_gz_entries, visit_tar_gz_files, write_directory_tar_gz, write_tar_gz,
 };
 
 const MTIME: u64 = 1_767_225_600;
@@ -116,6 +116,48 @@ fn write_tar_gz_refuses_a_bad_root() {
     let out = temporary.path().join("light.tar.gz");
     for root in ["", ".", "..", "a/b", "a\\b"] {
         require_error(write_tar_gz(&out, root, 0, &[]), "is not one path element");
+    }
+}
+
+fn visited_files(gzip: &[u8]) -> anyhow::Result<Vec<(String, String)>> {
+    let mut files = Vec::new();
+    visit_tar_gz_files(gzip, |path, reader| {
+        let mut text = String::new();
+        reader.read_to_string(&mut text)?;
+        files.push((path.to_owned(), text));
+        Ok(())
+    })?;
+    Ok(files)
+}
+
+fn gzip(data: &[u8]) -> Vec<u8> {
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+    std::io::Write::write_all(&mut encoder, data).unwrap();
+    encoder.finish().unwrap()
+}
+
+#[test]
+fn visit_tar_gz_files_reads_the_regular_files_and_skips_a_hard_link() {
+    let mut builder = Builder::new(Vec::new());
+    let mut header = Header::new_ustar();
+    header.set_size(4);
+    header.set_mode(0o644);
+    builder.append_data(&mut header, "bin/tool", &b"tool"[..]).unwrap();
+    let mut link = Header::new_ustar();
+    link.set_entry_type(EntryType::Link);
+    link.set_size(0);
+    builder.append_link(&mut link, "bin/alias", "bin/tool").unwrap();
+    let tar = builder.into_inner().unwrap();
+
+    assert_eq!(visited_files(&gzip(&tar)).unwrap(), [("bin/tool".to_owned(), "tool".to_owned())]);
+    // The payload of the first entry ends early.
+    require_error(visited_files(&gzip(&tar[..514])).map(drop), "unexpected");
+}
+
+#[test]
+fn visit_tar_gz_files_finds_no_file_in_a_gzip_without_a_tar() {
+    for content in [&b""[..], b"a man page", &[b'x'; 2048]] {
+        assert_eq!(visited_files(&gzip(content)).unwrap(), []);
     }
 }
 

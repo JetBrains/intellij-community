@@ -21,7 +21,10 @@ use crate::primitives::{
     BuildNumberSource, HelpPluginRequest, NsisAppInfoSource, NsisCommandRequest, NsisUninstallerSigningRequest, ProductSource,
     SignNativeJarRequest, SignNativeJarTarget, SignUninstallerCommandRequest, SignUninstallerOptions,
 };
-use crate::{check_archive, class_files, cross_platform_zip, jar_checksums, junk_files, native_signatures, primitives, searchable_options};
+use crate::{
+    archive_signatures, check_archive, class_files, cross_platform_zip, jar_checksums, junk_files, native_signatures, primitives,
+    searchable_options,
+};
 
 const USAGE: &str = "usage: dist-installer <command> [options]
 
@@ -29,6 +32,8 @@ const USAGE: &str = "usage: dist-installer <command> [options]
                                                   check an installer home or resolved layout for junk files
   native-signatures (--dir=<dir> | --layout=<file>) [--out=<file>] [--format=text|json]
                                                   check the native files in the jars of an installer home or resolved layout for signatures
+  archive-signatures (--dir=<dir> | --layout=<file>) [--out=<file>] [--format=text|json]
+                                                  check the macOS files in the archives that the installer build does not sign
   check-class-files (--dir=<dir> | --layout=<file>) --rules=<file>... [--out=<file>] [--format=text|json]
                                                   check class files against version and path rules
   plugin-repository-xml --spec=<file> --dir=<dir> [--format=text|json]
@@ -101,6 +106,17 @@ Fails when a path below a directory or resolved layout has the name __MACOSX or 
   --layout=<file>       the resolved-layout.json to check without copying a home
   --out=<file>          optional: the empty file that the check writes when it passes
   --format=text|json    optional: output format, default text";
+
+const ARCHIVE_SIGNATURES_USAGE: &str =
+    "usage: dist-installer archive-signatures (--dir=<dir> | --layout=<file>) [--out=<file>] [--format=text|json]
+
+Fails when a zip or a tar.gz below a directory or resolved layout, also a nested one, has a macOS binary without a signature. It names
+each such binary. It leaves out the direct entries of a .jar and an .egg file, which native-signatures checks.
+
+  --dir=<dir>           the directory to check, such as an installer home
+  --layout=<file>       the resolved-layout.json to check without copying a home
+  --out=<file>          optional: the empty file that the check writes when it passes
+  --format=<text|json>  optional: the output format (default: text)";
 
 const NATIVE_SIGNATURES_USAGE: &str =
     "usage: dist-installer native-signatures (--dir=<dir> | --layout=<file>) [--out=<file>] [--format=text|json]
@@ -543,6 +559,33 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
                 |error| {
                     error
                         .downcast_ref::<native_signatures::Problems>()
+                        .map_or_default(|problems| problems.entries().to_vec())
+                },
+                output,
+            )
+        }
+        "archive-signatures" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                writeln!(output, "{ARCHIVE_SIGNATURES_USAGE}")?;
+                return Ok(Outcome::Passed);
+            }
+            let target = check_target(&mut options, ARCHIVE_SIGNATURES_USAGE)?;
+            let out = optional_path(&mut options, "--out", ARCHIVE_SIGNATURES_USAGE)?;
+            let format = output_format(&mut options, ARCHIVE_SIGNATURES_USAGE)?;
+            finish(options, ARCHIVE_SIGNATURES_USAGE)?;
+            let result = match &target {
+                CheckTarget::Dir(dir) => archive_signatures::check(dir),
+                CheckTarget::Layout(layout) => archive_signatures::check_layout(layout),
+            };
+            finish_check(
+                "archive-signatures",
+                format,
+                out.as_deref(),
+                result,
+                |error| {
+                    error
+                        .downcast_ref::<archive_signatures::Problems>()
                         .map_or_default(|problems| problems.entries().to_vec())
                 },
                 output,

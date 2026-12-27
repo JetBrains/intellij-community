@@ -15,6 +15,10 @@ This tool runs installer validation checks and self-contained distribution primi
   `nativesig::state` gives `Unsigned` or refuses it. The check reads only the head first, and the whole file or entry
   only when `nativesig::may_have_home_kind` / `nativesig::may_have_kind` accepts the head. It skips `.class` files and
   entries.
+- `archive-signatures` finds a macOS binary without a signature in an archive that the installer build does not sign. The
+  content decides the format: a zip, or a gzip file with a tar inside. The check opens nested archives. It leaves out the
+  direct entries of a `.jar` or an `.egg` file below the root, which `native-signatures` checks, and each Windows file.
+  A file that does not open as an archive passes. It does not open `xz`, `zstd`, `7z` and `bzip2` files.
 - `check-class-files` checks `.class`, `.jar`, and `.zip` files below a directory. It follows symbolic links and reads
   nested archives.
 - Each `--rules` value names one JSON file. The files are read in order.
@@ -75,7 +79,7 @@ This tool runs installer validation checks and self-contained distribution primi
 - `cross-platform-zip` reads a JSON specification (`--spec=<file>`) and writes a deterministic cross-platform portable `.zip` archive to `--out=<file>`.
   - The spec names `platforms` (`os`, `arch`, `dir`), `executableName`, optional `executableName64`, `productCode`, `fullProductName`, `distAllDir`, `crossPlatformPluginsDir`, `crossPlatformPluginDirNames`, `extraFiles`, `productInfoJson`, `canonicalizeSharedNativeFiles`, `distExecutableGlobs`, `pluginExecutableGlobs`, `compressionLevel`, and `mtime`.
   - It applies shared `bin/` and root filters, CLion non-conflicting `bin/` directories, Rider `tools/` filtering, shared native canonicalization, and byte or signed-jar deduplication.
-- `--out=<file>` is optional on the three check commands. When `--out` is given, the check writes an empty output file
+- `--out=<file>` is optional on the four check commands. When `--out` is given, the check writes an empty output file
   only after it passes.
 - `--format=text|json` is optional and defaults to `text`. With `--format=json`, the command writes one JSON object to
   stdout with `"ok": true|false` and `"command": "<name>"` (plus command-specific fields on success, or `"error"` and
@@ -111,6 +115,8 @@ legacy Kotlin generator:
 | An invalid class file, a damaged archive, or a class path with a forbidden sub-path | `check-class-files` | The error names the file or class path. |
 | A root that is not a directory, a jar that is not a ZIP archive, or an entry that cannot be read | `native-signatures` | The error names the path. |
 | A loose file or jar entry that is a macOS, Windows or `bin/**/*.ps1` file without a signature, or a signable file that `nativesig` refuses | `native-signatures` | The error lists each loose file as `<path>` and each jar entry as `<jar>!/<entry>`, sorted, relative to the root. A refused entry has the reason. |
+| A macOS binary without a signature, or one that `nativesig` refuses, in a zip or a tar.gz | `archive-signatures` | The error lists each binary as `<archive>!/<nested archive>!/<entry>`, sorted, relative to the root. A refused binary has the reason. |
+| A root that is not a directory, or an archive that opens but has an entry that cannot be read | `archive-signatures` | The error names the path. |
 | A root or entry named `__MACOSX` or `.DS_Store`, in any ASCII case | `junk-files` | The error lists every matching path. |
 | Invalid JSON spec, empty `buildNumber`, missing `pluginXml`/`pluginXmlFile`, missing zip, or invalid bundle definition | `plugin-repository-xml` | The error names the offending path or field. |
 | Missing or unreadable archive file | `blockmap` | The error names the archive path. |

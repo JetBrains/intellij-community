@@ -12,7 +12,7 @@ use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
-use flate2::read::GzDecoder;
+use flate2::read::{GzDecoder, MultiGzDecoder};
 use tar::{Archive, Builder, EntryType, Header};
 use walkdir::WalkDir;
 
@@ -114,6 +114,28 @@ pub fn visit_tar_gz_entries(archive: &Path, mut on_entry: impl FnMut(ReadTarEntr
             other => bail!("the entry {name} of {} has the type {other:?}", archive.display()),
         };
         on_entry(ReadTarEntry { path: name, kind, size }, &mut item)?;
+    }
+    Ok(())
+}
+
+/// Passes the path and the payload reader of each regular file of the `.tar.gz` stream `input` to `on_file`, in archive
+/// order. It skips each entry of another type.
+///
+/// A gzip stream that does not start with a tar header has no files. An error after the first header fails the visit.
+pub fn visit_tar_gz_files(input: impl Read, mut on_file: impl FnMut(&str, &mut dyn Read) -> Result<()>) -> Result<()> {
+    let mut reader = Archive::new(MultiGzDecoder::new(input));
+    let mut is_tar = false;
+    for item in reader.entries().context("cannot read the archive")? {
+        let mut item = match item {
+            Ok(item) => item,
+            Err(_) if !is_tar => return Ok(()),
+            Err(error) => return Err(error).context("cannot read an entry of the archive"),
+        };
+        is_tar = true;
+        if item.header().entry_type().is_file() {
+            let path = item.path()?.to_string_lossy().into_owned();
+            on_file(&path, &mut item)?;
+        }
     }
     Ok(())
 }
