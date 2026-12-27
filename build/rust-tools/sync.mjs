@@ -90,6 +90,7 @@ export const clippyCrateCopies = {
       "shared/air-presets",
       "shared/air-prompt-queue",
       "shared/air-requests",
+      "shared/air-session-activity",
       "shared/air-session-drafts",
       "shared/air-session-facts",
       "shared/air-terminal-state",
