@@ -10,7 +10,7 @@ use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread::{self, JoinHandle};
@@ -65,8 +65,9 @@ fn read_to_end(mut stream: impl Read + Send + 'static) -> JoinHandle<Vec<u8>> {
     })
 }
 
-/// Starts the agent with `args` and the control variables of `control`, or none, plus `env`.
-fn start(args: &[&str], control: Option<&Control>, env: &[(&str, &str)]) -> Agent {
+/// Starts the binary with `args` and the control variables of `control`, or none, plus `env`. Each standard stream is a
+/// pipe.
+fn spawn(args: &[&str], control: Option<&Control>, env: &[(&str, &str)]) -> Child {
     let mut command = Command::new(agent_binary());
     command
         .args(args)
@@ -82,7 +83,12 @@ fn start(args: &[&str], control: Option<&Control>, env: &[(&str, &str)]) -> Agen
             .env("ACP_FAKE_AGENT_CONTROL_URL", control.url())
             .env("ACP_FAKE_AGENT_CONTROL_KEY", AGENT);
     }
-    let mut process = command.spawn().unwrap();
+    command.spawn().unwrap()
+}
+
+/// Starts the agent with `args` and the control variables of `control`, or none, plus `env`.
+fn start(args: &[&str], control: Option<&Control>, env: &[(&str, &str)]) -> Agent {
+    let mut process = spawn(args, control, env);
     let stdout = read_to_end(process.stdout.take().unwrap());
     let stderr = read_to_end(process.stderr.take().unwrap());
     Agent {
@@ -863,4 +869,221 @@ fn the_terminal_login_reports_its_launch_and_prints_what_the_test_says() {
     session.exit(5);
     let (exit, stdout, _) = finish(child);
     assert_eq!((exit, stdout.as_str()), (Some(5), "Signed in\n"));
+}
+
+/// The GenUI app server, whose answers a test reads one by one while the server runs.
+struct GenUiServer {
+    agent: Agent,
+    stdin: ChildStdin,
+    answers: mpsc::Receiver<Value>,
+}
+
+impl GenUiServer {
+    fn start() -> Self {
+        // The variable of the deterministic agent does not select the mode when the argument is there.
+        let mut process = spawn(
+            &["--genui-app-server"],
+            None,
+            &[("ACP_FAKE_AGENT_STANDALONE_RESPONSE_PREFIX", "ignored")],
+        );
+        let (sender, answers) = mpsc::channel();
+        let stdout = BufReader::new(process.stdout.take().unwrap());
+        thread::spawn(move || {
+            for line in stdout.lines() {
+                if sender.send(serde_json::from_str(&line.unwrap()).unwrap()).is_err() {
+                    return;
+                }
+            }
+        });
+        let stdin = process.stdin.take().unwrap();
+        let stderr = read_to_end(process.stderr.take().unwrap());
+        Self {
+            agent: Agent {
+                process,
+                stdout: None,
+                stderr,
+            },
+            stdin,
+            answers,
+        }
+    }
+
+    fn send(&mut self, message: &Value) {
+        writeln!(self.stdin, "{message}").unwrap();
+    }
+
+    fn next(&self) -> Value {
+        self.answers.recv_timeout(WAIT).expect("an answer of the GenUI app server")
+    }
+
+    /// Sends the request `id`, and answers its result.
+    fn request(&mut self, id: u32, method: &str, params: &Value) -> Value {
+        self.send(&json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
+        let mut answer = self.next();
+        assert_eq!((&answer["jsonrpc"], &answer["id"]), (&json!("2.0"), &json!(id)), "{answer}");
+        answer["result"].take()
+    }
+
+    /// Ends the input, and answers the exit code and the standard error.
+    fn finish(self) -> (Option<i32>, String) {
+        drop(self.stdin);
+        let (code, _, stderr) = finish(self.agent);
+        (code, stderr)
+    }
+}
+
+/// The parameters of a call of `tool` from a view with the surface of `revision` and the data model `data_model`.
+fn call_from_view(tool: &str, arguments: &Value, revision: u32, data_model: &Value) -> Value {
+    let session = json!({
+        "viewId": "view-1",
+        "revision": revision,
+        "status": "RENDERED",
+        "surface": {},
+        "tail": [],
+        "dataModel": data_model,
+    });
+    json!({ "name": tool, "arguments": arguments, "_meta": { "x-air-app": { "origin": "view", "session": session } } })
+}
+
+#[test]
+fn the_genui_server_lists_its_tools_and_serves_its_page() {
+    let mut server = GenUiServer::start();
+    let initialized = server.request(1, "initialize", &json!({ "protocolVersion": "2025-11-25" }));
+    assert_eq!(initialized["protocolVersion"], "2025-11-25");
+    assert_eq!(initialized["serverInfo"], json!({ "name": "genui-fixture", "version": "1" }));
+    // The server answers neither a notification nor a line that is no JSON object.
+    server.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+    server.send(&json!([]));
+
+    let tools = server.request(2, "tools/list", &json!({}));
+    let views: Vec<(&str, &Value)> = tools["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tool| (tool["name"].as_str().unwrap(), &tool["_meta"]["ui"]["resourceUri"]))
+        .collect();
+    assert_eq!(
+        views,
+        [
+            ("show", &json!("ui://air/a2ui")),
+            ("bump", &json!("ui://air/a2ui")),
+            ("refresh", &json!("ui://air/a2ui")),
+            ("page", &json!("ui://fixture/page")),
+            ("ping", &Value::Null),
+            ("slow", &Value::Null),
+            ("die", &Value::Null),
+        ]
+    );
+
+    let page = server.request(3, "tools/call", &json!({ "name": "page" }));
+    assert_eq!(
+        page["structuredContent"],
+        json!({ "greeting": "Hello from the fixture page", "count": 1 })
+    );
+    let resource = server.request(4, "resources/read", &json!({ "uri": "ui://fixture/page" }));
+    assert_eq!(resource["contents"][0]["mimeType"], "text/html");
+    let html = resource["contents"][0]["text"].as_str().unwrap();
+    assert!(html.starts_with("<!doctype html>") && html.contains("ui/initialize"), "{html}");
+
+    server.send(&json!({ "jsonrpc": "2.0", "id": "five", "method": "resources/read", "params": { "uri": "ui://other" } }));
+    assert_eq!(
+        server.next(),
+        json!({ "jsonrpc": "2.0", "id": "five", "error": { "code": -32602, "message": "Unknown resource ui://other" } })
+    );
+    server.send(&json!({ "jsonrpc": "2.0", "id": 6, "method": "prompts/list" }));
+    assert_eq!(server.next()["error"]["code"], -32601);
+
+    let (exit, stderr) = server.finish();
+    assert_eq!(exit, Some(0));
+    assert!(stderr.starts_with("[genui-fixture] started pid="), "{stderr}");
+    assert!(stderr.contains("[genui-fixture] a line that is not a JSON object: "), "{stderr}");
+    assert!(stderr.ends_with("[genui-fixture] the input ended\n"), "{stderr}");
+}
+
+/// A call from a view that shows a revision gets a patch of that view. Every other call gets the whole document, with
+/// the state that the call names.
+#[test]
+fn the_genui_server_patches_a_view_and_sends_the_document_without_one() {
+    let mut server = GenUiServer::start();
+    let shown = server.request(1, "tools/call", &json!({ "name": "show" }));
+    let mut model = shown["structuredContent"]["messages"][0]["createSurface"]["dataModel"].clone();
+    assert_eq!(
+        model,
+        json!({
+            "counter": 0,
+            "status": "From the cache",
+            "rows": [
+                { "id": "r1", "name": "Row 1", "clicks": 0 },
+                { "id": "r2", "name": "Row 2", "clicks": 0 },
+                { "id": "r3", "name": "Row 3", "clicks": 0 },
+            ],
+        })
+    );
+
+    model["counter"] = json!(5);
+    model["rows"][1]["clicks"] = json!(2);
+    let update =
+        |path: &str, value: Value| json!({ "version": "1.0", "updateDataModel": { "surfaceId": "fixture", "path": path, "value": value } });
+    let bump = json!({ "id": "r2" });
+    let patch = server.request(2, "tools/call", &call_from_view("bump", &bump, 1, &model));
+    assert_eq!(patch["content"][0]["text"], "Row r2 has 3 clicks.");
+    assert_eq!(
+        patch["structuredContent"]["messages"],
+        json!([update("/counter", json!(6)), update("/rows/1/clicks", json!(3))])
+    );
+    let patch = server.request(3, "tools/call", &call_from_view("refresh", &json!({}), 2, &model));
+    assert_eq!(patch["structuredContent"]["messages"], json!([update("/status", json!("Fresh"))]));
+
+    let full = server.request(4, "tools/call", &call_from_view("bump", &bump, 0, &model));
+    let full = &full["structuredContent"]["messages"][0]["createSurface"]["dataModel"];
+    assert_eq!((&full["counter"], &full["rows"][1]["clicks"]), (&json!(6), &json!(3)));
+
+    let unknown = server.request(5, "tools/call", &call_from_view("bump", &json!({ "id": "r9" }), 1, &model));
+    assert_eq!(
+        unknown,
+        json!({ "content": [{ "type": "text", "text": "No row r9" }], "isError": true })
+    );
+
+    let (exit, stderr) = server.finish();
+    assert_eq!(exit, Some(0));
+    let line = "[genui-fixture] call tool=bump origin=view view=view-1 revision=1 status=RENDERED base=true answer=patch\n";
+    assert!(stderr.contains(line), "{stderr}");
+    let line = "[genui-fixture] call tool=show origin=null view=null revision=0 status=null base=false answer=full\n";
+    assert!(stderr.contains(line), "{stderr}");
+}
+
+#[test]
+fn the_genui_server_answers_other_calls_while_slow_waits() {
+    let mut server = GenUiServer::start();
+    server.send(&json!({
+        "jsonrpc": "2.0",
+        "id": "slow",
+        "method": "tools/call",
+        "params": { "name": "slow", "arguments": { "ms": 2000 } },
+    }));
+    let pong = server.request(2, "tools/call", &json!({ "name": "ping" }));
+    assert_eq!(pong["content"][0]["text"], "pong 1");
+    let slow = server.next();
+    assert_eq!(
+        (&slow["id"], &slow["result"]["content"][0]["text"]),
+        (&json!("slow"), &json!("The slow tool answered after 2000 ms."))
+    );
+    assert_eq!(server.finish().0, Some(0));
+}
+
+/// The process ends on the call after `die`, with no answer. Its input is still open then.
+#[test]
+fn the_genui_server_ends_on_the_call_after_die() {
+    let mut server = GenUiServer::start();
+    let armed = server.request(1, "tools/call", &json!({ "name": "die" }));
+    assert_eq!(armed["content"][0]["text"], "The next call ends the process.");
+    assert_eq!(server.request(2, "ping", &json!({})), json!({}));
+    server.send(&json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "name": "ping" } }));
+    let (exit, _, stderr) = finish(server.agent);
+    assert_eq!(exit, Some(3));
+    assert!(
+        stderr.ends_with("[genui-fixture] the process ends in this call, as die asked\n"),
+        "{stderr}"
+    );
+    assert!(server.answers.recv().is_err(), "the call after die has no answer");
 }

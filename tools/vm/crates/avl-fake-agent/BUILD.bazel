@@ -2,12 +2,14 @@ load("//tools/vm:avl.bzl", "avl_crate")
 
 avl_crate(
     closure = True,
+    # The page of the GenUI app server, which `genui_server` embeds (`include_str!`).
+    compile_data = ["src/genui_server/page.html"],
     portable = True,
     test_data = [":testdata"],
 )
 
-# The goldens of the deterministic agent. Public, because a Kotlin test of the authored agents holds its texts to the
-# answers of the deterministic agent.
+# The goldens of the deterministic agent and of the GenUI app server. Public, because Kotlin tests hold the texts of the
+# scenarios to them.
 filegroup(
     name = "testdata",
     srcs = glob(["testdata/**"]),

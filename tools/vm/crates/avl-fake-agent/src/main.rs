@@ -1,15 +1,17 @@
 //! `acp-fake-agent`: the fake ACP agent that the Air tests start as the process of an agent.
 //!
-//! The binary has four modes. The arguments and the environment select the mode, in this order:
+//! The binary has five modes. The arguments and the environment select the mode, in this order:
 //!
 //! | selector | mode |
 //! | --- | --- |
 //! | the argument `--air-terminal-login` | the terminal sign-in process ([terminal::login]) |
 //! | the argument `--air-terminal-tui` | the terminal TUI process ([terminal::tui]) |
+//! | the argument `--genui-app-server` | the GenUI app server of a scenario ([genui_server]) |
 //! | a non-blank `ACP_FAKE_AGENT_STANDALONE_RESPONSE_PREFIX` | the deterministic agent ([deterministic]) |
 //! | none of these | the controlled proxy ([controlled]) |
 //!
-//! Every mode but the deterministic agent reaches the control server in the IDE under test through
+//! The GenUI app server is no agent: it is an MCP server, and the binary holds it because each lane already has the
+//! binary. The proxy and the two terminal modes reach the control server in the IDE under test through
 //! `ACP_FAKE_AGENT_CONTROL_URL` and `ACP_FAKE_AGENT_CONTROL_KEY`. Then the test process decides what the agent writes and
 //! when it exits. Standard error carries the diagnostic lines only.
 //!
@@ -22,6 +24,7 @@ mod air_ide;
 mod controlled;
 mod deterministic;
 mod environment;
+mod genui_server;
 mod hold;
 mod json;
 mod lines;
@@ -40,6 +43,9 @@ pub(crate) const TERMINAL_LOGIN_ARG: &str = "--air-terminal-login";
 /// terminal command.
 pub(crate) const TERMINAL_TUI_ARG: &str = "--air-terminal-tui";
 
+/// The argument that selects the GenUI app server. A scenario writes it into the registry entry of the fixture app.
+pub(crate) const GENUI_APP_SERVER_ARG: &str = "--genui-app-server";
+
 /// The variable that selects the deterministic agent. Its value is the prefix of each answer.
 pub(crate) const STANDALONE_RESPONSE_PREFIX_ENV: &str = "ACP_FAKE_AGENT_STANDALONE_RESPONSE_PREFIX";
 
@@ -57,6 +63,9 @@ fn run(args: impl IntoIterator<Item = OsString>, environment: &Environment) -> i
     }
     if args.iter().any(|arg| arg == TERMINAL_TUI_ARG) {
         return terminal::tui(&args, environment);
+    }
+    if args.iter().any(|arg| arg == GENUI_APP_SERVER_ARG) {
+        return genui_server::run();
     }
     if let Some(prefix) = environment.non_blank(STANDALONE_RESPONSE_PREFIX_ENV) {
         return deterministic::run_standalone(prefix, environment);

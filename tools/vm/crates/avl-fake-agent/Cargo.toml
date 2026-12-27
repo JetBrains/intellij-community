@@ -1,6 +1,6 @@
 [package]
 name = "avl-fake-agent"
-description = "The fake ACP agent of the Air tests, `acp-fake-agent`: the controlled proxy, the deterministic agent, and the terminal sign-in and TUI modes."
+description = "The fake ACP agent of the Air tests, `acp-fake-agent`: the controlled proxy, the deterministic agent, the terminal sign-in and TUI modes, and the GenUI app server."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Fixture page</title></head><body>
+<h1 id="greeting">no result</h1><p id="count">none</p>
+<button id="ping" type="button">Ping the server</button><p id="answer">no answer</p>
+<script>
+let next = 1;
+const pending = new Map();
+const send = (message) => window.parent.postMessage(message, "*");
+const request = (method, params) => new Promise((resolve) => {
+  const id = next++;
+  pending.set(id, resolve);
+  send({ jsonrpc: "2.0", id, method, params });
+});
+window.addEventListener("message", (event) => {
+  const message = event.data;
+  if (message === null || typeof message !== "object") return;
+  if (message.method === undefined && pending.has(message.id)) {
+    pending.get(message.id)(message.result ?? message.error);
+    pending.delete(message.id);
+    return;
+  }
+  if (message.method === "ui/notifications/tool-result") {
+    const content = message.params.structuredContent ?? {};
+    document.getElementById("greeting").textContent = String(content.greeting);
+    document.getElementById("count").textContent = String(content.count);
+  }
+  if (message.method !== undefined && message.id !== undefined) send({ jsonrpc: "2.0", id: message.id, result: {} });
+});
+document.getElementById("ping").addEventListener("click", () => {
+  request("tools/call", { name: "ping", arguments: {} }).then((result) => {
+    const text = result?.content?.[0]?.text ?? JSON.stringify(result);
+    document.getElementById("answer").textContent = text;
+  });
+});
+const appInfo = { name: "genui-fixture-page", version: "1" };
+request("ui/initialize", { protocolVersion: "2026-01-26", appInfo, appCapabilities: {} })
+  .then(() => send({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} }));
+</script></body></html>

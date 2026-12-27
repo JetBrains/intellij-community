@@ -1,0 +1,21 @@
+{
+  "a2uiUri": "ui://air/a2ui",
+  "bumpLabel": "Bump",
+  "bumpPatchMessages": 2,
+  "deathLine": "[genui-fixture] the process ends in this call, as die asked",
+  "dieLabel": "Die",
+  "documentMessages": 1,
+  "freshStatus": "Fresh",
+  "pageGreeting": "Hello from the fixture page",
+  "pageUri": "ui://fixture/page",
+  "pongPrefix": "pong",
+  "refreshPatchMessages": 1,
+  "rowIds": [
+    "r1",
+    "r2",
+    "r3"
+  ],
+  "serverArgument": "--genui-app-server",
+  "slowButtonMs": 4000,
+  "slowLabel": "Slow"
+}
