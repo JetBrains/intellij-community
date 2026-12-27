@@ -250,7 +250,7 @@ pub(crate) fn write_cross_platform_zip_from_spec(spec_path: &Path, out: &Path) -
     }
 
     for (archive_path, candidates) in clion_bin_candidates {
-        let (source, mode) = resolve_dedup_file(&archive_path, &candidates, false, &temp_dir, mtime)?;
+        let (source, mode) = resolve_dedup_file(&archive_path, &candidates, spec.canonicalize_shared_native_files, &temp_dir, mtime)?;
         insert_unique_file(&mut entries, archive_path, source, mode & 0o777)?;
     }
     for (archive_path, candidates) in clion_bin_links {

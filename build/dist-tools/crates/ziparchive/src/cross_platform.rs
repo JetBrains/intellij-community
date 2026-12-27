@@ -583,7 +583,7 @@ pub fn preferred_os_for_shared_native_file(rel_path: &str, file: &Path) -> Optio
     let file_name = rel_path.rsplit('/').next().unwrap_or(rel_path);
     let ext = file_name.rsplit_once('.').map_or("", |(_, ext)| ext).to_ascii_lowercase();
     match ext.as_str() {
-        "dll" | "exe" => Some(TargetOs::Windows),
+        "dll" | "exe" | "ps1" => Some(TargetOs::Windows),
         "dylib" | "jnilib" => Some(TargetOs::Macos),
         "so" => Some(if is_macho_binary(file) { TargetOs::Macos } else { TargetOs::Linux }),
         other if NON_NATIVE_EXTENSIONS.contains(&other) => None,

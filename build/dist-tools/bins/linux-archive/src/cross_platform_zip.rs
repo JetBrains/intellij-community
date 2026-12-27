@@ -211,8 +211,9 @@ pub(crate) fn write_cross_platform_zip(options: &CrossPlatformZipOptions<'_>) ->
     fs::create_dir_all(&temp_dir).with_context(|| format!("cannot create {}", temp_dir.display()))?;
     let _guard = TempDirGuard(temp_dir.clone());
 
+    // `sign_home` signs the native files of each platform apart, so a shared native file has another signature in each one.
     for (archive_path, candidates) in clion_bin_candidates {
-        let (source, mode) = resolve_dedup_file(&archive_path, &candidates, false, &temp_dir, options.mtime)?;
+        let (source, mode) = resolve_dedup_file(&archive_path, &candidates, true, &temp_dir, options.mtime)?;
         insert_file_entry(&mut entries, archive_path, source, mode & 0o777);
     }
     for (archive_path, candidates) in clion_bin_links {
@@ -772,6 +773,64 @@ mod tests {
         assert_eq!(launch[2]["vmOptionsFilePath"], "bin/mac/demo.vmoptions");
         assert_eq!(launch[2]["additionalJvmArguments"][0], "-Dhome=$APP_PACKAGE/bin");
         assert!(launch[2].get("customCommands").is_none());
+    }
+
+    #[test]
+    fn takes_one_of_the_separately_signed_files_of_a_shared_clion_bin_directory() {
+        let temp = TempDir::new();
+        let launch_model = temp.path().join("launch.json");
+        fs::write(&launch_model, r#"{"baseFileName": "demo", "productCode": "CL"}"#).unwrap();
+        let write = |cfg_of_arm: &[u8]| {
+            let platforms: Vec<PlatformInput> = ALL_PLATFORMS
+                .into_iter()
+                .map(|p| {
+                    let is_arm = p.arch == TargetArch::Aarch64;
+                    let mut extra: Vec<(&str, &[u8], u32)> =
+                        vec![("bin/gdb/share/gdb.cfg", if is_arm { cfg_of_arm } else { b"cfg" }, 0o644)];
+                    let (exe, script, dylib): (&[u8], &[u8], &[u8]) = if is_arm {
+                        (b"MZ signed for arm64", b"script signed for arm64", b"\xcf\xfa\xed\xfe arm64")
+                    } else {
+                        (b"MZ signed for x64", b"script signed for x64", b"\xcf\xfa\xed\xfe x64")
+                    };
+                    match p.os {
+                        TargetOs::Windows => {
+                            extra.push(("bin/gdb/win/x64/bin/addr2line.exe", exe, 0o644));
+                            extra.push(("bin/mingw/lib/Activate.ps1", script, 0o644));
+                        }
+                        TargetOs::Macos => extra.push(("bin/lldb/mac/tool", dylib, 0o755)),
+                        TargetOs::Linux => {}
+                    }
+                    write_fixture_platform(temp.path(), p, &extra)
+                })
+                .collect();
+            let out = temp.path().join("demo.zip");
+            write_cross_platform_zip(&CrossPlatformZipOptions {
+                platforms: &platforms,
+                launch_model: &launch_model,
+                dependencies: &[],
+                mtime: 1_700_000_000,
+                compression_level: 6,
+                out: &out,
+            })
+            .map(|()| out)
+        };
+
+        let out = write(b"cfg").unwrap();
+        let mut archive = fs::File::open(&out).unwrap();
+        let contents: std::collections::BTreeMap<String, Vec<u8>> = list_zip_entries(&out)
+            .unwrap()
+            .into_iter()
+            .map(|entry| (entry.name.clone(), ziparchive::read_zip_entry(&mut archive, &out, &entry).unwrap()))
+            .collect();
+        assert_eq!(contents["bin/gdb/win/x64/bin/addr2line.exe"], b"MZ signed for x64");
+        assert_eq!(contents["bin/mingw/lib/Activate.ps1"], b"script signed for x64");
+        assert_eq!(contents["bin/lldb/mac/tool"], b"\xcf\xfa\xed\xfe arm64");
+
+        let error = write(b"another cfg").unwrap_err();
+        assert!(
+            format!("{error:#}").contains("conflicting content for bin/gdb/share/gdb.cfg"),
+            "{error:#}"
+        );
     }
 
     #[test]
