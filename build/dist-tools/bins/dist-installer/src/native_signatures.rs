@@ -8,7 +8,7 @@ use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
-use nativeoverlay::{JAR_ENTRY_SEPARATOR, visit_jar_entries};
+use nativeoverlay::{JAR_ENTRY_SEPARATOR, is_jar_path, visit_jar_entries};
 use nativesig::State;
 use rayon::prelude::*;
 use walkdir::WalkDir;
@@ -42,7 +42,7 @@ impl fmt::Display for Problems {
 
 impl std::error::Error for Problems {}
 
-/// Refuses `home` when a loose file or an entry of a `.jar` file below it is a macOS, Windows or `bin/**/*.ps1` file
+/// Refuses `home` when a loose file or an entry of a `.jar` or `.egg` file below it is a macOS, Windows or `bin/**/*.ps1` file
 /// without a signature, as [`nativesig::home_kind`], [`nativesig::kind`] and [`nativesig::state`] decide it.
 ///
 /// The error names each unsigned loose file relative to `home`, and each unsigned jar entry as `<jar>!/<entry>`, sorted.
@@ -67,7 +67,7 @@ pub(crate) fn check(home: &Path) -> Result<()> {
             .expect("the walk stays below the home")
             .to_string_lossy()
             .replace('\\', "/");
-        if relative.ends_with(".jar") {
+        if is_jar_path(&relative) {
             jars.push((relative, path));
         } else if !relative.ends_with(".class") {
             loose.push((relative, path));
@@ -90,7 +90,7 @@ pub(crate) fn check_layout(layout_file: &Path) -> Result<()> {
         else {
             continue;
         };
-        if path.ends_with(".jar") {
+        if is_jar_path(&path) {
             jars.push((path, source));
         } else if !path.ends_with(".class") {
             loose.push((path, source));

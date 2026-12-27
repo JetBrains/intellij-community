@@ -3,7 +3,7 @@
 //! Shared signed native overlay reading, jar entry visiting, and jar rewriting.
 //!
 //! A candidate index has one `<path>\t<candidate>` line per signed native file. `<path>` is either a relative slash
-//! path of a loose file, or `<jar>!/<entry>` for an entry inside a `.jar`. The paired signed overlay zip stores each
+//! path of a loose file, or `<jar>!/<entry>` for an entry inside a jar, see [`is_jar_path`]. The paired signed overlay zip stores each
 //! signed candidate under `<candidate>`.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -19,6 +19,14 @@ use zip::{ZipArchive, ZipWriter};
 
 /// The separator between a jar path and its entry path in a candidate index: `<jar>!/<entry>`.
 pub const JAR_ENTRY_SEPARATOR: &str = "!/";
+
+/// Whether the file at the slash path `path` is an archive whose native entries get a signature: a `.jar` file, or a
+/// Python `.egg` file, which is a zip too.
+///
+/// The Apple notarization opens both, and it refuses each unsigned Mach-O entry.
+pub fn is_jar_path(path: &str) -> bool {
+    path.ends_with(".jar") || path.ends_with(".egg")
+}
 
 /// Signed native entries loaded from one or more `(candidate index, signed overlay zip)` pairs, split into loose
 /// files and jar entry replacements.

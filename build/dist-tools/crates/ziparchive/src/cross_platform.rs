@@ -327,7 +327,8 @@ pub fn resolve_dedup_file(
         return Ok((first_source.clone(), mode));
     };
 
-    if canonicalize_shared_native && rel_path.ends_with(".jar") {
+    // `sign_home` signs the native entries of each platform apart, in a Python `.egg` file as in a `.jar` file.
+    if canonicalize_shared_native && (rel_path.ends_with(".jar") || rel_path.ends_with(".egg")) {
         if jar_differs_only_in_native_entries(candidates)? {
             return Ok((first_source.clone(), mode));
         }
@@ -385,7 +386,7 @@ fn try_pick_superset_manifest(candidates: &[(PlatformKey, PathBuf, u32)]) -> Opt
     }
 }
 
-/// Returns `true` when every candidate `.jar` has the same non-`__index__` entry set and differs only in native binary
+/// Returns `true` when every candidate jar or egg has the same non-`__index__` entry set and differs only in native binary
 /// entries (e.g. `.dll`/`.jnilib` re-signed separately per platform by `sign_home`). Compares central directory
 /// `(uncompressed_size, crc32)` metadata without decompressing matching entries.
 fn jar_differs_only_in_native_entries(candidates: &[(PlatformKey, PathBuf, u32)]) -> Result<bool> {
@@ -839,6 +840,31 @@ mod tests {
         .unwrap();
         assert_eq!(chosen, linux_jar);
         assert_eq!(mode, 0o644);
+    }
+
+    #[test]
+    fn dedups_shared_egg_only_when_native_entries_differ() {
+        let temp = TempDir::new();
+        let platform = |os| PlatformKey { os, arch: TargetArch::X64 };
+        let egg = |name: &str, code: &[u8], library: &[u8]| {
+            let entries: [(&str, &[u8]); 2] = [("pydevd.py", code), ("_pydevd_bundle/cython.cpython-39-darwin.so", library)];
+            write_test_jar(temp.path(), name, &entries)
+        };
+        let linux = egg("linux.egg", b"same", b"unsigned");
+        let mac = egg("mac.egg", b"same", b"signed on macOS");
+        let other = egg("other.egg", b"other", b"signed on macOS");
+        let resolve = |second: PathBuf| {
+            let candidates = [
+                (platform(TargetOs::Linux), linux.clone(), 0o644),
+                (platform(TargetOs::Macos), second, 0o644),
+            ];
+            let path = "plugins/python/debugger-eggs-output/pydevd-pycharm.egg";
+            resolve_dedup_file(path, &candidates, true, temp.path(), 1_700_000_000)
+        };
+
+        assert_eq!(resolve(mac).unwrap(), (linux.clone(), 0o644));
+        let error = resolve(other).unwrap_err();
+        assert!(error.to_string().contains("conflicting content"), "unexpected error: {error}");
     }
 
     #[test]

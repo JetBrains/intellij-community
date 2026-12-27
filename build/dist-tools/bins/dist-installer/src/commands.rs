@@ -389,7 +389,7 @@ const SIGN_HOME_USAGE: &str =
 Signs unsigned (and forced) native binaries in place across one or more installer directories.
 
   --dir=<dir>                 repeatable: directory to scan and sign in place
-  --kinds=mac|windows         native binary kinds to sign (mac: loose Mach-O and .jar/.zip; windows: loose .exe/.dll and bin/**/*.ps1)
+  --kinds=mac|windows         native binary kinds to sign (mac: loose Mach-O and .jar/.egg/.zip; windows: loose .exe/.dll and bin/**/*.ps1)
   --force-path=<path>         optional repeatable: file or directory inside --dir to re-sign even if already signed
   --mtime=<seconds>           optional: modification time in seconds since the Unix epoch applied to rewritten files
   --sign-client=<exe>         path to the JetBrains signing client executable

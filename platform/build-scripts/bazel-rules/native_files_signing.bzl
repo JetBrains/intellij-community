@@ -389,7 +389,7 @@ def sign_home(ctx, signing, home, home_path, prefix, runtime_files = None, resig
     """Declares the signing of the native files of an installer home and materializes a replacement tree.
 
     One local action selects the unsigned native files below `home_path`. It selects loose Mach-O binaries, `.exe`,
-    `.dll`, and `bin/**/*.ps1` files, and unsigned native entries inside `.jar` files, without following links or
+    `.dll`, and `bin/**/*.ps1` files, and unsigned native entries inside `.jar` and `.egg` files, without following links or
     opening nested jars. Below a `*.framework/` directory, it selects only loose Mach-O binaries, because a Windows
     signature makes the signature of the framework invalid. It writes two content-addressed candidate zips:
     - `bin` (`bin/` and `MacOS/`): holds launchers whose bytes change on each build number;

@@ -173,6 +173,44 @@ fn home_selection_splits_bin_and_stable_buckets_and_selects_unsigned_jar_entries
     assert_eq!(entries(&dir.path().join("bin.zip")), expected_bin);
 }
 
+/// The Apple notarization opens a Python egg, and it refuses each unsigned library in it.
+#[test]
+fn home_selection_selects_the_unsigned_native_entries_of_an_egg() {
+    let dir = TempDir::new();
+    let home = dir.path().join("home");
+    let library = mach_o(MH_DYLIB, &MachOSignature::AdHoc);
+    write_jar(
+        &home.join("plugins/python/debugger-eggs-output/pydevd-pycharm.egg"),
+        &[
+            ("pydevd.py", b"import sys\n"),
+            ("_pydevd_bundle/cython.cpython-39-darwin.so", &library),
+            (
+                "pydevd_attach_to_process/attach.dylib",
+                &mach_o(MH_DYLIB, &MachOSignature::Cms(&mac_signature())),
+            ),
+        ],
+    );
+
+    testkit::run_tool(
+        run,
+        &[
+            format!("--home={}", home.display()),
+            format!("--candidates={}", dir.join("stable.zip")),
+            format!("--candidate-index={}", dir.join("stable.tsv")),
+            format!("--bin-candidates={}", dir.join("bin.zip")),
+            format!("--bin-candidate-index={}", dir.join("bin.tsv")),
+        ],
+    )
+    .assert_success();
+
+    let candidate = content_name(&library, "cython.cpython-39-darwin.so");
+    assert_eq!(
+        fs::read_to_string(dir.path().join("stable.tsv")).unwrap(),
+        format!("plugins/python/debugger-eggs-output/pydevd-pycharm.egg!/_pydevd_bundle/cython.cpython-39-darwin.so\t{candidate}\n")
+    );
+    assert_eq!(entries(&dir.path().join("stable.zip")), vec![(candidate, library)]);
+}
+
 /// A Windows signature in a signed framework breaks the seal of the framework, so only its Mach-O binaries are candidates.
 #[test]
 fn home_selection_skips_the_windows_files_of_a_framework() {

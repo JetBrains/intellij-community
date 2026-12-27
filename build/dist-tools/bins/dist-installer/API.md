@@ -8,7 +8,7 @@ This tool runs installer validation checks and self-contained distribution primi
 - Use `--key=value` for values and `--flag` for flags.
 - `junk-files` checks the root path and its entries for `__MACOSX` and `.DS_Store`, in any ASCII case. It does not
   follow symbolic links.
-- `native-signatures` reads each loose file and each `.jar` file below the root. It does not follow symbolic links and
+- `native-signatures` reads each loose file and each `.jar` or `.egg` file below the root. It does not follow symbolic links and
   does not open a jar inside a jar. A loose file is a problem when `nativesig::home_kind` gives it a kind (Mach-O,
   `*.exe`, `*.dll`, or `bin/**/*.ps1`) and `nativesig::state` gives `Unsigned` or refuses it. Below a `*.framework/`
   directory, only a loose Mach-O file has a kind. A jar entry is a problem when `nativesig::kind` gives it a kind and
@@ -68,7 +68,7 @@ This tool runs installer validation checks and self-contained distribution primi
 - `unzip` extracts a `.zip` or `.sit` archive (`--archive=<file>`) into `--out=<dir>` in parallel. Optional `--strip-prefix=<prefix>` removes a leading directory prefix. It restores symbolic links and POSIX permissions and refuses path traversal.
 - `untar` extracts a `.tar.gz` archive (`--archive=<file>`) into `--out=<dir>`. It accepts optional `--strip-prefix=<prefix>` or `--strip-components=<n>`, restores symbolic links and POSIX permissions, and refuses path traversal.
 - `sign-home` signs unsigned and forced native binaries in place across one or more `--dir=<dir>` roots.
-  - `--kinds=mac` scans loose Mach-O files and `.jar`/`.zip` archives. `--kinds=windows` scans loose `.exe`/`.dll` files and `bin/**/*.ps1`, except below a `*.framework/` directory.
+  - `--kinds=mac` scans loose Mach-O files and `.jar`/`.egg`/`.zip` archives. `--kinds=windows` scans loose `.exe`/`.dll` files and `bin/**/*.ps1`, except below a `*.framework/` directory.
   - Repeatable `--force-path=<path>` re-signs matching files or directories inside `--dir` even when already signed. It also signs the Windows files of a framework.
   - Unique candidates are deduplicated by SHA-256 and signed in parallel with retries and optional `--cache-dir=<dir>`.
   - Rewritten files are replaced atomically, preserve original Unix permissions, and apply optional `--mtime=<seconds>`. Signed outputs must pass `nativesig::state` unless `--allow-unsigned` is set.

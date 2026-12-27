@@ -94,6 +94,22 @@ fn every_unsigned_native_entry_and_loose_file_is_named() {
 }
 
 #[test]
+fn the_check_reads_the_entries_of_an_egg() {
+    let temporary = TempDir::new();
+    let home = signed_home(&temporary);
+    write_jar(
+        &home.join("plugins/python/debugger-eggs-output/pydevd-pycharm.egg"),
+        &[
+            ("pydevd.py", b"import sys\n"),
+            ("_pydevd_bundle/cython.so", &mach_o(MH_DYLIB, &MachOSignature::AdHoc)),
+        ],
+    );
+    let error = format!("{:#}", check(&home).unwrap_err());
+    let expected = "has 1 unsigned native file(s):\nplugins/python/debugger-eggs-output/pydevd-pycharm.egg!/_pydevd_bundle/cython.so";
+    assert!(error.ends_with(expected), "{error}");
+}
+
+#[test]
 fn only_an_unsigned_mach_o_binary_of_a_framework_is_named() {
     let temporary = TempDir::new();
     let home = signed_home(&temporary);
