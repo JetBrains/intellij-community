@@ -188,22 +188,23 @@ public final class GitBranchUtil {
     }
 
     GitBranch branch = repository.getCurrentBranch();
-    String branchName = (branch == null ? "" : branchNameTruncator.apply(branch.getName()));
+    String headName = branch == null ? getDetachedStatePresentableText(repository, branchNameTruncator)
+                                     : branchNameTruncator.apply(branch.getName());
 
     if (state == GitRepository.State.MERGING) {
-      return GitBundle.message("git.status.bar.widget.text.merge", branchName);
+      return GitBundle.message("git.status.bar.widget.text.merge", headName);
     }
     else if (state == GitRepository.State.REBASING) {
-      return GitBundle.message("git.status.bar.widget.text.rebase", branchName);
+      return GitBundle.message("git.status.bar.widget.text.rebase", headName);
     }
     else if (state == GitRepository.State.GRAFTING) {
-      return GitBundle.message("git.status.bar.widget.text.cherry.pick", branchName);
+      return GitBundle.message("git.status.bar.widget.text.cherry.pick", headName);
     }
     else if (state == GitRepository.State.REVERTING) {
-      return GitBundle.message("git.status.bar.widget.text.revert", branchName);
+      return GitBundle.message("git.status.bar.widget.text.revert", headName);
     }
     else {
-      return branchName;
+      return headName;
     }
   }
 

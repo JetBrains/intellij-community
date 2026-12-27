@@ -246,13 +246,13 @@ private class GitRepositoryStateImpl(
   override fun getTrackingInfo(branch: GitStandardLocalBranch): GitStandardRemoteBranch? = trackingInfo[branch.name]
 
   override fun getDisplayableBranchText(): @Nls String {
-    val branchOrEmpty = currentBranch?.name ?: ""
+    val headName = currentBranch?.name ?: getDetachedHeadDisplayableText()
     return when (operationState) {
-      GitOperationState.NORMAL -> branchOrEmpty
-      GitOperationState.REBASE -> GitBundle.message("git.status.bar.widget.text.rebase", branchOrEmpty)
-      GitOperationState.MERGE -> GitBundle.message("git.status.bar.widget.text.merge", branchOrEmpty)
-      GitOperationState.CHERRY_PICK -> GitBundle.message("git.status.bar.widget.text.cherry.pick", branchOrEmpty)
-      GitOperationState.REVERT -> GitBundle.message("git.status.bar.widget.text.revert", branchOrEmpty)
+      GitOperationState.NORMAL -> headName
+      GitOperationState.REBASE -> GitBundle.message("git.status.bar.widget.text.rebase", headName)
+      GitOperationState.MERGE -> GitBundle.message("git.status.bar.widget.text.merge", headName)
+      GitOperationState.CHERRY_PICK -> GitBundle.message("git.status.bar.widget.text.cherry.pick", headName)
+      GitOperationState.REVERT -> GitBundle.message("git.status.bar.widget.text.revert", headName)
       GitOperationState.DETACHED_HEAD -> getDetachedHeadDisplayableText()
     }
   }
