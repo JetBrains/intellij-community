@@ -15,7 +15,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use anyhow::{Context as _, bail};
 use codesign::{ClientOptions, Credentials};
-use nativeoverlay::{JAR_ENTRY_SEPARATOR, OverlayEntries, is_jar_path};
+use nativeoverlay::{JAR_ENTRY_SEPARATOR, OverlayEntries, is_signable_archive};
 use nativesig::{Kind, State};
 use sha2::{Digest as _, Sha256};
 
@@ -304,7 +304,7 @@ fn sign_home_with_sleep(request: &SignHomeRequest, sleep: &(impl Fn(Duration) + 
     for (relative, file_path, resolved_path) in visited_files {
         let forced = force_matcher.matches(&resolved_path, &relative);
         let name = relative.rsplit('/').next().unwrap_or(&relative);
-        if request.kinds != KindFilter::Windows && (is_jar_path(name) || name.ends_with(".zip")) {
+        if request.kinds != KindFilter::Windows && (is_signable_archive(name) || name.ends_with(".zip")) {
             let entries = scan_archive_entries(&relative, &file_path, request.kinds, forced)?;
             if !entries.is_empty() {
                 let mut target_entries = Vec::with_capacity(entries.len());

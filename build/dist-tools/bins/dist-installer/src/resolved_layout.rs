@@ -36,6 +36,23 @@ pub(crate) enum ResolvedLayoutEntry {
     },
 }
 
+impl ResolvedLayout {
+    /// The path and the source of each file entry, without the metadata files.
+    pub(crate) fn into_content_files(self) -> Vec<(String, PathBuf)> {
+        self.entries
+            .into_iter()
+            .filter_map(|entry| match entry {
+                ResolvedLayoutEntry::File {
+                    path,
+                    source,
+                    metadata: false,
+                } => Some((path, source)),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
 impl ResolvedLayoutEntry {
     pub(crate) fn path(&self) -> &str {
         match self {

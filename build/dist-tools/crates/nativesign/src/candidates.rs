@@ -10,7 +10,7 @@ use std::path::Path;
 
 use anyhow::Context as _;
 use jarpack::Writer;
-use nativeoverlay::{JAR_ENTRY_SEPARATOR, is_jar_path};
+use nativeoverlay::{JAR_ENTRY_SEPARATOR, is_signable_archive};
 use nativesig::{Kind, State};
 use sha2::{Digest as _, Sha256};
 
@@ -54,13 +54,13 @@ pub(crate) enum LooseKindMode {
 }
 
 /// Returns the unsigned native files of `file` at `destination`: either the loose file itself, or the unsigned entries
-/// of a jar ([`is_jar_path`]) in archive order as `<destination>!/<entry>`.
+/// of a jar ([`is_signable_archive`]) in archive order as `<destination>!/<entry>`.
 pub(crate) fn unsigned_files(destination: &str, file: &Path, mode: LooseKindMode) -> anyhow::Result<Vec<(String, Vec<u8>)>> {
     let name = destination.rsplit('/').next().unwrap_or(destination);
     if name.ends_with(".class") {
         return Ok(Vec::new());
     }
-    if is_jar_path(name) {
+    if is_signable_archive(name) {
         return unsigned_jar_entries(destination, file);
     }
     let at_file = || file.display().to_string();

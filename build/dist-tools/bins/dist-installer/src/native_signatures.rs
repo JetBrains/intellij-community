@@ -8,12 +8,12 @@ use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
-use nativeoverlay::{JAR_ENTRY_SEPARATOR, is_jar_path, visit_jar_entries};
+use nativeoverlay::{JAR_ENTRY_SEPARATOR, is_signable_archive, visit_jar_entries};
 use nativesig::State;
 use rayon::prelude::*;
 use walkdir::WalkDir;
 
-use crate::resolved_layout::{self, ResolvedLayoutEntry};
+use crate::resolved_layout;
 
 /// The unsigned native entries of a check, sorted. The error of [`check`] is this type when the check found a problem.
 #[derive(Debug)]
@@ -51,11 +51,20 @@ impl std::error::Error for Problems {}
 /// The walk does not follow links and does not open a jar inside a jar. It skips `.class` files and entries: a class
 /// file starts with the magic of a universal binary, and no signing client signs one.
 pub(crate) fn check(home: &Path) -> Result<()> {
+    check_files(home, home_files(home)?)
+}
+
+/// Checks loose files and jar entries named in `layout_file` for missing native signatures.
+pub(crate) fn check_layout(layout_file: &Path) -> Result<()> {
+    check_files(layout_file, resolved_layout::read(layout_file)?.into_content_files())
+}
+
+/// The slash path relative to `home` and the path of each regular file below `home`. The walk does not follow links.
+pub(crate) fn home_files(home: &Path) -> Result<Vec<(String, PathBuf)>> {
     if !home.is_dir() {
         bail!("{} is not a directory", home.display());
     }
-    let mut jars = Vec::new();
-    let mut loose = Vec::new();
+    let mut files = Vec::new();
     for entry in WalkDir::new(home).sort_by_file_name() {
         let entry = entry.with_context(|| format!("cannot walk {}", home.display()))?;
         if !entry.file_type().is_file() {
@@ -67,36 +76,15 @@ pub(crate) fn check(home: &Path) -> Result<()> {
             .expect("the walk stays below the home")
             .to_string_lossy()
             .replace('\\', "/");
-        if is_jar_path(&relative) {
-            jars.push((relative, path));
-        } else if !relative.ends_with(".class") {
-            loose.push((relative, path));
-        }
+        files.push((relative, path));
     }
-    check_entries(home, &jars, &loose)
+    Ok(files)
 }
 
-/// Checks loose files and jar entries named in `layout_file` for missing native signatures.
-pub(crate) fn check_layout(layout_file: &Path) -> Result<()> {
-    let layout = resolved_layout::read(layout_file)?;
-    let mut jars = Vec::new();
-    let mut loose = Vec::new();
-    for entry in layout.entries {
-        let ResolvedLayoutEntry::File {
-            path,
-            source,
-            metadata: false,
-        } = entry
-        else {
-            continue;
-        };
-        if is_jar_path(&path) {
-            jars.push((path, source));
-        } else if !path.ends_with(".class") {
-            loose.push((path, source));
-        }
-    }
-    check_entries(layout_file, &jars, &loose)
+fn check_files(root: &Path, files: Vec<(String, PathBuf)>) -> Result<()> {
+    let (jars, mut loose): (Vec<_>, Vec<_>) = files.into_iter().partition(|(path, _)| is_signable_archive(path));
+    loose.retain(|(path, _)| !path.ends_with(".class"));
+    check_entries(root, &jars, &loose)
 }
 
 fn check_entries(root: &Path, jars: &[(String, PathBuf)], loose: &[(String, PathBuf)]) -> Result<()> {

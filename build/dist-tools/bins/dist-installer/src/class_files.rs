@@ -20,7 +20,7 @@ use serde::Deserialize;
 use walkdir::WalkDir;
 use zip::ZipArchive;
 
-use crate::resolved_layout::{self, ResolvedLayoutEntry};
+use crate::resolved_layout;
 
 /// The form of one rule file. Each key is optional, and another key is an error. `API.md` of this tool documents the
 /// keys.
@@ -136,20 +136,7 @@ pub(crate) fn check(rules: &Rules, root: &Path) -> Result<()> {
 
 /// Checks the `.class` files named in `layout_file`, including in `.jar` and `.zip` files and nested jars, against `rules`.
 pub(crate) fn check_layout(rules: &Rules, layout_file: &Path) -> Result<()> {
-    let layout = resolved_layout::read(layout_file)?;
-    let files: Vec<(String, PathBuf)> = layout
-        .entries
-        .into_iter()
-        .filter_map(|entry| match entry {
-            ResolvedLayoutEntry::File {
-                path,
-                source,
-                metadata: false,
-            } => Some((path, source)),
-            _ => None,
-        })
-        .collect();
-    check_files(rules, layout_file, &files)
+    check_files(rules, layout_file, &resolved_layout::read(layout_file)?.into_content_files())
 }
 
 fn check_files(rules: &Rules, root: &Path, files: &[(String, PathBuf)]) -> Result<()> {
