@@ -134,10 +134,35 @@ register_toolchains(
     "//build/native/platforms:windows_x86_64_gnullvm_test_toolchain",
 )
 
-register_toolchains(
-    "@llvm//toolchain:all",
-    dev_dependency = True,
-)  # `dev_dependency = True` to avoid registering toolchains in modules using that module, see https://github.com/bazel-contrib/toolchains_llvm/issues/569
+# Not `@llvm//toolchain:all`. It also has the toolchains of hosts, targets and bootstrap stages that this build does not
+# use, 676 in all. Bazel configures each registered toolchain again in nearly every configuration.
+# `dev_dependency = True` avoids registering the toolchains in modules that use this module, see
+# https://github.com/bazel-contrib/toolchains_llvm/issues/569
+[
+    register_toolchains(
+        "@llvm//toolchain:{}_to_{}".format(host, target),
+        dev_dependency = True,
+    )
+    for host in [
+        "linux_aarch64",
+        "linux_x86_64",
+        "macos_aarch64",
+        "macos_x86_64",
+        "windows_aarch64",
+        "windows_x86_64",
+    ]
+    for target in [
+        "linux_aarch64",
+        "linux_armv7",
+        "linux_x86_64",
+        "macos_aarch64",
+        "macos_x86_64",
+        "windows_aarch64",
+        "windows_aarch64_msvc",
+        "windows_x86_64",
+        "windows_x86_64_msvc",
+    ]
+]
 
 # The macOS frameworks that the `#[link]` attributes of the Rust crates link, on top of the default list of `llvm`. A
 # tag replaces that default, so it is repeated here. The ultimate root has its own tags, so these are dev dependencies.
