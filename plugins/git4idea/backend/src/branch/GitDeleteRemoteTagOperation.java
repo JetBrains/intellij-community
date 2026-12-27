@@ -62,6 +62,7 @@ class GitDeleteRemoteTagOperation extends GitBranchOperation {
           myGit.lsRemoteRefs(myProject, repository.getRoot(), remote, singletonList(tagFullName), "--tags"); //NON-NLS
         if (!lsRemoteResult.success()) {
           result.append(repository, lsRemoteResult);
+          failureRemotes++;
           continue;
         }
 
@@ -82,7 +83,7 @@ class GitDeleteRemoteTagOperation extends GitBranchOperation {
       repository.update();
     }
 
-    int remotesCount = ContainerUtil.exists(repositories, it -> it.getRemotes().size() > 1) ? 1 : 2;
+    int remotesCount = repositories.stream().mapToInt(it -> it.getRemotes().size()).sum();
 
     if (successRemotes > 0) {
       String message = GitBundle.message("delete.remote.tag.operation.deleted.tag.on.remotes",
