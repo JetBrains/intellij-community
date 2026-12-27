@@ -226,7 +226,7 @@ fn an_attachment_outside_a_recorded_scenario_goes_to_the_loose_directory() {
     assert!(trace.attach("IDE dump", "text/plain", b"in the scenario", "txt"));
     trace.finish_scenario(None);
     let mut off = Trace::off().keep_loose_attachments_in(Some(loose.clone()), MAX_LOOSE_BYTES);
-    assert!(!off.attach("Codex daemon ledger.json", "application/json", b"{}", "json"));
+    assert!(!off.attach("A record.json", "application/json", b"{}", "json"));
     assert!(!Trace::off().attach("dropped", "text/plain", b"nowhere", "txt"));
 
     let mut files: Vec<String> = fs::read_dir(&loose)
@@ -234,10 +234,7 @@ fn an_attachment_outside_a_recorded_scenario_goes_to_the_loose_directory() {
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     files.sort();
-    assert_eq!(
-        files,
-        ["001-codex-daemon-ledger-json.json", "001-ide-dump-of-the-slow-step-lane-launch.txt"]
-    );
+    assert_eq!(files, ["001-a-record-json.json", "001-ide-dump-of-the-slow-step-lane-launch.txt"]);
     assert_eq!(
         fs::read_to_string(loose.join("001-ide-dump-of-the-slow-step-lane-launch.txt")).unwrap(),
         "threads"
