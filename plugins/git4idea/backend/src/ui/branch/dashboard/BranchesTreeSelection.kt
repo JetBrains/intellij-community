@@ -48,7 +48,14 @@ internal class BranchesTreeSelection(selectionPaths: Array<TreePath>?) {
     }
 
   val repositoriesOfSelectedBranches: Set<GitRepository>
-    get() = selectedBranches.flatMapTo(mutableSetOf()) { getSelectedRepositories(it) }
+    get() = selectedBranchNamesByRepository.keys
+
+  /** The names of the selected branches of each repository. */
+  val selectedBranchNamesByRepository: Map<GitRepository, List<String>>
+    get() = selectedRefsToRepositories
+      .filter { (refInfo, _) -> refInfo is BranchInfo }
+      .flatMap { (refInfo, repositories) -> repositories.map { it to refInfo.refName } }
+      .groupBy({ (repository, _) -> repository }, { (_, branchName) -> branchName })
 
   val selectedRefsToRepositories: List<Pair<RefInfo, List<GitRepository>>>
     get() = selectedNodes.mapNotNull { node ->
@@ -86,14 +93,11 @@ internal class BranchesTreeSelection(selectionPaths: Array<TreePath>?) {
 
   private fun getParentRepository(node: BranchTreeNode): GitRepository? = getSelectedRepositories(node).firstOrNull()
 
-  fun getSelectedRepositories(branchInfo: BranchInfo): List<GitRepository> {
-    val branchNode = selectedNodes.find { node ->
-      val nodeDescriptor = node.getNodeDescriptor()
-      nodeDescriptor is BranchNodeDescriptor.Branch && nodeDescriptor.branchInfo == branchInfo
-    } ?: return emptyList()
-
-    return getSelectedRepositories(branchNode)
-  }
+  /** The repositories of all selected rows of the branch. A tree grouped by repository has one row for each repository. */
+  fun getSelectedRepositories(branchInfo: BranchInfo): List<GitRepository> =
+    selectedNodes
+      .filter { node -> (node.getNodeDescriptor() as? BranchNodeDescriptor.Branch)?.branchInfo == branchInfo }
+      .flatMap { node -> getSelectedRepositories(node) }
 
   companion object {
     fun getSelectedRepositories(node: BranchTreeNode): List<GitRepository> {

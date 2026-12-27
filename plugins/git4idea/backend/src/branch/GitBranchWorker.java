@@ -22,6 +22,8 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -130,8 +132,17 @@ public final class GitBranchWorker {
   }
 
   public void deleteRemoteBranches(@NotNull List<String> branchNames, @NotNull List<? extends GitRepository> repositories) {
+    var branchesToRepositories = new LinkedHashMap<String, List<? extends GitRepository>>();
+    for (String branchName : branchNames) {
+      branchesToRepositories.put(branchName, repositories);
+    }
+    deleteRemoteBranches(branchesToRepositories);
+  }
+
+  void deleteRemoteBranches(@NotNull Map<String, List<? extends GitRepository>> branchesToRepositories) {
+    var repositories = new LinkedHashSet<GitRepository>(ContainerUtil.flatten(branchesToRepositories.values()));
     updateInfo(repositories);
-    new GitDeleteRemoteBranchOperation(myProject, myGit, myUiHandler, repositories, branchNames).execute();
+    new GitDeleteRemoteBranchOperation(myProject, myGit, myUiHandler, repositories, branchesToRepositories).execute();
   }
 
   /**

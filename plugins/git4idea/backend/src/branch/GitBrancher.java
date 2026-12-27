@@ -4,6 +4,7 @@ package git4idea.branch;
 import com.intellij.openapi.project.Project;
 import git4idea.GitReference;
 import git4idea.repo.GitRepository;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -187,6 +188,14 @@ public interface GitBrancher {
    * @see #deleteRemoteBranch
    */
   void deleteRemoteBranches(@NotNull List<String> branchNames, @NotNull List<? extends @NotNull GitRepository> repositories);
+
+  /**
+   * Deletes each remote branch in its own repositories.
+   *
+   * @see #deleteRemoteBranch
+   */
+  @ApiStatus.Internal
+  void deleteRemoteBranches(@NotNull Map<String, List<? extends GitRepository>> branchesToContainingRepositories);
 
   /**
    * Compares commits from the HEAD with the specified branch.

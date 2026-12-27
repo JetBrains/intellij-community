@@ -189,12 +189,11 @@ internal object BranchesDashboardActions {
         return
       }
 
-      val selectedRepositories = selection.repositoriesOfSelectedBranches
-
-      val branchNames = branches.map(BranchInfo::branchName)
       val updateMethodName = GitVcsSettings.getInstance(project).updateMethod.name.lowercase(Locale.getDefault())
       presentation.description = message("action.Git.Update.Selected.description", branches.size, updateMethodName)
-      val trackingInfosExist = isTrackingInfosExist(branchNames, selectedRepositories)
+      val trackingInfosExist = selection.selectedBranchNamesByRepository.any { (repository, branchNames) ->
+        isTrackingInfosExist(branchNames, listOf(repository))
+      }
       presentation.isEnabled = trackingInfosExist
       if (!trackingInfosExist) {
         presentation.description = message("action.Git.Update.Selected.description.tracking.not.configured", branches.size)
@@ -205,11 +204,7 @@ internal object BranchesDashboardActions {
       val project = e.project ?: return
       val selection = e.getData(GIT_BRANCHES_TREE_SELECTION) ?: return
 
-      val branches = selection.selectedBranches
-      val repositories = selection.repositoriesOfSelectedBranches
-      val branchNames = branches.map(BranchInfo::branchName)
-
-      updateBranches(project, repositories, branchNames)
+      updateBranches(project, selection.selectedBranchNamesByRepository)
     }
   }
 
@@ -250,29 +245,19 @@ internal object BranchesDashboardActions {
     private fun delete(project: Project, selection: BranchesTreeSelection) {
       val gitBrancher = GitBrancher.getInstance(project)
 
-      val remoteBranchesNames = mutableSetOf<String>()
-      val remoteBranchesRepos = mutableSetOf<GitRepository>()
+      val remoteBranches = mutableMapOf<String, List<GitRepository>>()
       val localBranches = mutableMapOf<String, List<GitRepository>>()
       val tags = mutableMapOf<String, List<GitRepository>>()
       selection.selectedRefsToRepositories.forEach { (refInfo, repos) ->
-        when (refInfo) {
-          is BranchInfo -> {
-            if (refInfo.isLocalBranch) {
-              localBranches[refInfo.branchName] = repos
-            }
-            else {
-              remoteBranchesNames.add(refInfo.branchName)
-              remoteBranchesRepos.addAll(repos)
-            }
-          }
-          is TagInfo -> {
-            tags[refInfo.ref.name] = repos
-          }
+        val refsToRepositories = when (refInfo) {
+          is BranchInfo -> if (refInfo.isLocalBranch) localBranches else remoteBranches
+          is TagInfo -> tags
         }
+        refsToRepositories[refInfo.refName] = refsToRepositories[refInfo.refName].orEmpty() + repos
       }
 
       val deleteRemoteBranches = {
-        gitBrancher.deleteRemoteBranches(remoteBranchesNames.toList(), remoteBranchesRepos.toList())
+        gitBrancher.deleteRemoteBranches(remoteBranches)
       }
 
       if (tags.isNotEmpty()) {
