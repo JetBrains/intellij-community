@@ -13,12 +13,13 @@ import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vcs.VcsNotifier;
 import com.intellij.util.containers.ContainerUtil;
 import git4idea.GitNotificationIdsHolder;
-import git4idea.GitRevisionNumber;
 import git4idea.GitTag;
 import git4idea.GitUtil;
 import git4idea.commands.Git;
+import git4idea.commands.GitCommand;
 import git4idea.commands.GitCommandResult;
 import git4idea.commands.GitCompoundResult;
+import git4idea.commands.GitLineHandler;
 import git4idea.i18n.GitBundle;
 import git4idea.repo.GitRepository;
 import org.jetbrains.annotations.NotNull;
@@ -51,8 +52,7 @@ class GitDeleteTagOperation extends GitBranchOperation {
   public void execute() {
     for (GitRepository repository: getRepositories()) {
       try {
-        GitRevisionNumber revisionNumber = GitRevisionNumber.resolve(myProject, repository.getRoot(), GitTag.REFS_TAGS_PREFIX + myTagName);
-        myDeletedTagTips.put(repository, revisionNumber.asString());
+        myDeletedTagTips.put(repository, readTagTip(repository));
       }
       catch (VcsException e) {
         String title;
@@ -80,6 +80,16 @@ class GitDeleteTagOperation extends GitBranchOperation {
       }
     }
     notifySuccess();
+  }
+
+  /**
+   * Returns the hash that the tag points to: the tag object of an annotated tag, or the commit of a lightweight tag.
+   */
+  private @NotNull String readTagTip(@NotNull GitRepository repository) throws VcsException {
+    var handler = new GitLineHandler(myProject, repository.getRoot(), GitCommand.REV_PARSE);
+    handler.setSilent(true);
+    handler.addParameters("--verify", GitTag.REFS_TAGS_PREFIX + myTagName);
+    return myGit.runCommand(handler).getOutputOrThrow().trim();
   }
 
   @Override

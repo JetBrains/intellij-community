@@ -289,7 +289,7 @@ public interface GitBrancher {
   /**
    * Deletes tag on all remotes
    *
-   * @param repositories map from repository to expected tag commit for --force-with-lease
+   * @param repositories map from repository to the hash that the tag is expected to point to, for --force-with-lease
    *                     null will delete tag without explicit check
    */
   void deleteRemoteTag(@NotNull String name, @NotNull @Unmodifiable Map<GitRepository, String> repositories);
