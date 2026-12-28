@@ -263,6 +263,7 @@ class JavaApiUsageGenerator {
     if (LANGUAGE_LEVEL.isPreview) {
       VfsUtilCore.iterateChildrenRecursively(srcFile, VirtualFileFilter.ALL, previewContentIterator)
     }
+    val signatures = HashSet<String>()
     val contentIterator = ContentIterator { fileOrDir ->
       val file = PsiManager.getInstance(project).findFile(fileOrDir) as? PsiJavaFile
       file?.accept(object : JavaRecursiveElementVisitor() {
@@ -276,7 +277,7 @@ class JavaApiUsageGenerator {
             }
             if (isDocumentedSinceApi(element) && !previews.contains(signature)) {
               checkParametersAreFullyQualified(signature, element)
-              println(signature)
+              signatures.add(signature)
             } else if (element is PsiMethod && element.docComment == null) { // find inherited doc
               val sinceSuperVersions = element.findDeepestSuperMethods().map { superMethod ->
                 val text = (superMethod.navigationElement as PsiMethod).docComment
@@ -286,7 +287,7 @@ class JavaApiUsageGenerator {
               val sinceVersion = sinceSuperVersions.filterNotNull().minOrNull()
               if (sinceVersion == LANGUAGE_LEVEL.toJavaVersion()) {
                 checkParametersAreFullyQualified(signature, element)
-                println(signature)
+                signatures.add(signature)
               }
             }
           }
@@ -306,6 +307,11 @@ class JavaApiUsageGenerator {
       true
     }
     VfsUtilCore.iterateChildrenRecursively(srcFile, VirtualFileFilter.ALL, contentIterator)
+    val list = ArrayList(signatures)
+    list.sort()
+    for (signature in list) {
+      println(signature)
+    }
   }
 
   private fun isValidTypeName(element: PsiMember, name: String): Boolean {
