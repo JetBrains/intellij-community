@@ -29,28 +29,12 @@ internal object RequestFullHeavyScanningToken : ScanningRequestToken() {
     get() = throw IllegalStateException("This token is a marker. It should not be used.")
 }
 
-
 @ApiStatus.Internal
 @VisibleForTesting
-class WriteOnlyScanningRequestTokenImpl(override val appIndexingDependencies: AppIndexingDependenciesToken, private val forceCheckingForOutdatedIndexesUsingFileModCount: Boolean) : ScanningRequestToken() {
-  override fun getFileIndexingStamp(file: VirtualFile): FileIndexingStamp {
-    if (file !is VirtualFileWithId) return ProjectIndexingDependenciesService.NULL_STAMP
-    val fileStamp = PersistentFS.getInstance().getModificationCount(file)
-    return getFileIndexingStamp(fileStamp)
-  }
-
-  @VisibleForTesting
-  fun getFileIndexingStamp(fileStamp: Int): FileIndexingStamp {
-    return WriteOnlyFileIndexingStampImpl.create(appIndexingDependencies.toInt(), fileStamp, forceCheckingForOutdatedIndexesUsingFileModCount)
-  }
-}
-
-
-@ApiStatus.Internal
-@VisibleForTesting
-class ReadWriteScanningRequestTokenImpl(
+class ScanningRequestTokenImpl(
   override val appIndexingDependencies: AppIndexingDependenciesToken,
-  private val forceCheckingForOutdatedIndexesUsingFileModCount: Boolean
+  private val allowReadingExistingStamp: Boolean,
+  private val forceCheckingForOutdatedIndexesUsingFileModCount: Boolean,
 ) : ScanningRequestToken() {
   override fun getFileIndexingStamp(file: VirtualFile): FileIndexingStamp {
     if (file !is VirtualFileWithId) return ProjectIndexingDependenciesService.NULL_STAMP
@@ -60,6 +44,11 @@ class ReadWriteScanningRequestTokenImpl(
 
   @VisibleForTesting
   fun getFileIndexingStamp(fileStamp: Int): FileIndexingStamp {
-    return ReadWriteFileIndexingStampImpl.create(appIndexingDependencies.toInt(), fileStamp, forceCheckingForOutdatedIndexesUsingFileModCount)
+    return FileIndexingStampImpl.create(
+      appIndexingDependencies.toInt(),
+      fileStamp,
+      allowReadingExistingStamp,
+      forceCheckingForOutdatedIndexesUsingFileModCount,
+    )
   }
 }

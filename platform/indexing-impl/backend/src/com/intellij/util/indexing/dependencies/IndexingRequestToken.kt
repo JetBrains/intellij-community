@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.indexing.dependencies
 
 import com.intellij.openapi.vfs.VirtualFile
@@ -27,6 +27,11 @@ data class IndexingRequestTokenImpl(val appIndexingDependencies: AppIndexingDepe
     // we assume that appIndexingRequestId and file.modificationStamp never decrease => their sum only grow up
     // in the case of overflow we hope that new value does not match any previously used value
     // (which is hopefully true in most cases, because (new value)==(old value) was used veeeery long time ago)
-    return WriteOnlyFileIndexingStampImpl.create(appIndexingRequestId, fileStamp, true)
+    return FileIndexingStampImpl.create(
+      appIndexingRequestId,
+      fileStamp,
+      allowReadingExistingStamp = false,
+      forceCheckingForOutdatedIndexesUsingFileModCount = true,
+    )
   }
 }

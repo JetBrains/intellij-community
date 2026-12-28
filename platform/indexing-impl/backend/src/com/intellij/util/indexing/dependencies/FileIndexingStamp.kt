@@ -64,13 +64,17 @@ private fun isFileChanged(i: IndexingRequestIdAndFileModCount, stamp: Long): IsF
 
 @ApiStatus.Internal
 @VisibleForTesting
-data class ReadWriteFileIndexingStampImpl(val stamp: Long, private val forceCheckingForOutdatedIndexesUsingFileModCount: Boolean = false) : FileIndexingStamp {
+data class FileIndexingStampImpl(
+  val stamp: Long,
+  private val allowReadingExistingStamp: Boolean,
+  private val forceCheckingForOutdatedIndexesUsingFileModCount: Boolean = false,
+) : FileIndexingStamp {
   override fun store(storage: LongConsumer) {
     storage.accept(stamp)
   }
 
   override fun isSame(i: IndexingRequestIdAndFileModCount): Boolean {
-    return i != NULL_INDEXING_STAMP && i == stamp
+    return allowReadingExistingStamp && i != NULL_INDEXING_STAMP && i == stamp
   }
 
   override fun isFileChanged(i: IndexingRequestIdAndFileModCount): IsFileChangedResult {
@@ -79,29 +83,19 @@ data class ReadWriteFileIndexingStampImpl(val stamp: Long, private val forceChec
   }
 
   companion object {
-    fun create(requestId: Int, fileStamp: Int, expectIndexesWereNotRemoved: Boolean): FileIndexingStamp {
-      return ReadWriteFileIndexingStampImpl(fileStamp.withIndexingRequestId(requestId), expectIndexesWereNotRemoved)
-    }
-  }
-}
-
-@ApiStatus.Internal
-@VisibleForTesting
-data class WriteOnlyFileIndexingStampImpl(val stamp: Long, private val forceCheckingForOutdatedIndexesUsingFileModCount: Boolean = false) : FileIndexingStamp {
-  override fun store(storage: LongConsumer) {
-    storage.accept(stamp)
-  }
-
-  override fun isSame(i: IndexingRequestIdAndFileModCount): Boolean = false
-
-  override fun isFileChanged(i: IndexingRequestIdAndFileModCount): IsFileChangedResult {
-    return if (forceCheckingForOutdatedIndexesUsingFileModCount) isFileChanged(i, stamp)
-    else IsFileChangedResult.UNKNOWN
-  }
-
-  companion object {
-    fun create(requestId: Int, fileStamp: Int, forceCheckingForOutdatedIndexesUsingFileModCount: Boolean): FileIndexingStamp {
-      return WriteOnlyFileIndexingStampImpl(requestId.toLong().shl(32) + fileStamp, forceCheckingForOutdatedIndexesUsingFileModCount)
+    fun create(
+      requestId: Int,
+      fileStamp: Int,
+      allowReadingExistingStamp: Boolean,
+      forceCheckingForOutdatedIndexesUsingFileModCount: Boolean,
+    ): FileIndexingStamp {
+      val stamp = if (allowReadingExistingStamp) {
+        fileStamp.withIndexingRequestId(requestId)
+      }
+      else {
+        (requestId.toLong() shl 32) + fileStamp
+      }
+      return FileIndexingStampImpl(stamp, allowReadingExistingStamp, forceCheckingForOutdatedIndexesUsingFileModCount)
     }
   }
 }

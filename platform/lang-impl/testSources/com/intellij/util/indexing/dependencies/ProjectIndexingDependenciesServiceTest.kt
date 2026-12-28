@@ -103,12 +103,12 @@ class ProjectIndexingDependenciesServiceTest {
     val inst = factory.newProjectIndexingDependenciesService(file)
 
     val oldStamp = inst.newScanningTokenOnProjectOpen(true)
-    assertTrue(oldStamp is ReadWriteScanningRequestTokenImpl, oldStamp.toString())
+    assertTrue(oldStamp.canReadExistingStamp(), oldStamp.toString())
 
     inst.requestHeavyScanningOnProjectOpen("test requestHeavyScanningOnProjectOpen in project")
 
     val newStamp = inst.newScanningTokenOnProjectOpen(true)
-    assertTrue(newStamp is WriteOnlyScanningRequestTokenImpl, oldStamp.toString())
+    assertFalse(newStamp.canReadExistingStamp(), newStamp.toString())
   }
 
   @Test
@@ -184,6 +184,12 @@ class ProjectIndexingDependenciesServiceTest {
     val fileIndexingStampBefore = indexingRequest.getFileIndexingStamp(42)
     val fileIndexingStampAfter = indexingRequest.getFileIndexingStamp(43)
     assertNotEquals(fileIndexingStampBefore, fileIndexingStampAfter)
+  }
+
+  private fun ScanningRequestToken.canReadExistingStamp(): Boolean {
+    val fileModCount = 42
+    val storedStamp = fileModCount.withIndexingRequestId(appIndexingDependencies.toInt())
+    return (this as ScanningRequestTokenImpl).getFileIndexingStamp(fileModCount).isSame(storedStamp)
   }
 
   fun Int.asByteArray(): ByteArray {

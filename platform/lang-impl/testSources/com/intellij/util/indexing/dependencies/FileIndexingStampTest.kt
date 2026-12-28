@@ -45,4 +45,20 @@ class FileIndexingStampTest {
     Assertions.assertNotEquals(ReadWriteFileIndexingStampImpl(42), ProjectIndexingDependenciesService.NULL_STAMP)
     Assertions.assertNotEquals(WriteOnlyFileIndexingStampImpl(42), ProjectIndexingDependenciesService.NULL_STAMP)
   }
+
+  // Note that this test asserts that read-write and write-only stamps produce different persistent value for the same input parameters.
+  // This is not the intended behavior - this is a bug that we will fix in one of the following commits (IJPL-266379)
+  @Test
+  fun `test storing a stamp with a negative file modification count`() {
+    val readableStamp = FileIndexingStampImpl.create(
+      requestId = 1, fileStamp = -1, allowReadingExistingStamp = true, forceCheckingForOutdatedIndexesUsingFileModCount = true,
+    )
+    val writeOnlyStamp = FileIndexingStampImpl.create(
+      requestId = 1, fileStamp = -1, allowReadingExistingStamp = false, forceCheckingForOutdatedIndexesUsingFileModCount = true,
+    )
+    val storedStamps = mutableListOf<Long>()
+    readableStamp.store { storedStamps.add(it) }
+    writeOnlyStamp.store { storedStamps.add(it) }
+    assertThat(storedStamps).containsExactly(0x1_FFFF_FFFFL, 0xFFFF_FFFFL)
+  }
 }

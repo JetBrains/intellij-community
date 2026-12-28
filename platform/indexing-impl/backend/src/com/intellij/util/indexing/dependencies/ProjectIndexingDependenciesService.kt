@@ -133,7 +133,11 @@ class ProjectIndexingDependenciesService @NonInjectable @VisibleForTesting const
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
   fun newScanningToken(): ScanningRequestToken {
     val appCurrent = appIndexingDependenciesService.getCurrent()
-    val token = WriteOnlyScanningRequestTokenImpl(appCurrent, false)
+    val token = ScanningRequestTokenImpl(
+      appCurrent,
+      allowReadingExistingStamp = false,
+      forceCheckingForOutdatedIndexesUsingFileModCount = false,
+    )
     registerIssuedToken(token)
     return token
   }
@@ -142,14 +146,16 @@ class ProjectIndexingDependenciesService @NonInjectable @VisibleForTesting const
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
   fun newScanningTokenOnProjectOpen(forceCheckingForOutdatedIndexesUsingFileModCount: Boolean): ScanningRequestToken {
     val appCurrent = appIndexingDependenciesService.getCurrent()
-    val token = if (heavyScanningOnProjectOpen || issuedScanningTokens.contains(RequestFullHeavyScanningToken)) {
+    val needsHeavyScanning = heavyScanningOnProjectOpen || issuedScanningTokens.contains(RequestFullHeavyScanningToken)
+    if (needsHeavyScanning) {
       thisLogger().info("Heavy scanning on startup because of incomplete scanning from previous IDE session")
       heavyScanningOnProjectOpen = false
-      WriteOnlyScanningRequestTokenImpl(appCurrent, forceCheckingForOutdatedIndexesUsingFileModCount)
     }
-    else {
-      ReadWriteScanningRequestTokenImpl(appCurrent, forceCheckingForOutdatedIndexesUsingFileModCount)
-    }
+    val token = ScanningRequestTokenImpl(
+      appCurrent,
+      allowReadingExistingStamp = !needsHeavyScanning,
+      forceCheckingForOutdatedIndexesUsingFileModCount = forceCheckingForOutdatedIndexesUsingFileModCount,
+    )
     registerIssuedToken(token)
     completeTokenOrFutureToken(RequestFullHeavyScanningToken, null, true)
     return token
@@ -229,6 +235,10 @@ class ProjectIndexingDependenciesService @NonInjectable @VisibleForTesting const
   @TestOnly
   fun getReadOnlyTokenForTest(): ScanningRequestToken {
     val appCurrent = appIndexingDependenciesService.getCurrent()
-    return ReadWriteScanningRequestTokenImpl(appCurrent, true)
+    return ScanningRequestTokenImpl(
+      appCurrent,
+      allowReadingExistingStamp = true,
+      forceCheckingForOutdatedIndexesUsingFileModCount = true,
+    )
   }
 }
