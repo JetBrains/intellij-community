@@ -8,7 +8,11 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaClassLikeSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaDeclarationSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaTypeParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.typeParameters
+import org.jetbrains.kotlin.analysis.api.types.KaCapturedType
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
+import org.jetbrains.kotlin.analysis.api.types.KaDefinitelyNotNullType
+import org.jetbrains.kotlin.analysis.api.types.KaFlexibleType
+import org.jetbrains.kotlin.analysis.api.types.KaIntersectionType
 import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.analysis.api.types.KaTypeParameterType
 import org.jetbrains.kotlin.analysis.api.types.createSubtypingUnificationSubstitutor
@@ -78,6 +82,35 @@ private fun KaType.replaceErrorTypeArgumentsWithStarProjections(): KaType {
 context(_: KaSession, _: K2CompletionSectionContext<*>)
 internal fun KaClassLikeSymbol.isUnifiableSubtypeOf(expectedType: KaType): Boolean =
     defaultType.isUnifiableSubtypeOf(expectedType, declaration = this)
+
+/**
+ * Returns all type parameters that [this] type refers to, including the ones appearing
+ * in the upper bounds of type parameters.
+ */
+context(_: KaSession)
+internal fun KaType.collectTypeParameters(): Set<KaTypeParameterSymbol> = buildSet {
+    collectTypeParametersTo(this)
+}
+
+context(_: KaSession)
+private fun KaType.collectTypeParametersTo(result: MutableSet<KaTypeParameterSymbol>) {
+    when (this) {
+        is KaTypeParameterType -> if (result.add(symbol)) {
+            symbol.upperBounds.forEach { it.collectTypeParametersTo(result) }
+        }
+
+        is KaClassType -> typeArguments.forEach { it.type?.collectTypeParametersTo(result) }
+        is KaCapturedType -> projection.type?.collectTypeParametersTo(result)
+        is KaDefinitelyNotNullType -> original.collectTypeParametersTo(result)
+        is KaIntersectionType -> conjuncts.forEach { it.collectTypeParametersTo(result) }
+        is KaFlexibleType -> {
+            lowerBound.collectTypeParametersTo(result)
+            upperBound.collectTypeParametersTo(result)
+        }
+
+        else -> {}
+    }
+}
 
 /**
  * The type parameters that can be used at the position.

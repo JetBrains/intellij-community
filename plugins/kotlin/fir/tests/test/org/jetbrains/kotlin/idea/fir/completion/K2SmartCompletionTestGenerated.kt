@@ -951,6 +951,66 @@ abstract class K2SmartCompletionTestGenerated {
             fun testGenericObjectTypeArgumentMismatch() {
                 runTest("../../completion/testData/smart/inheritors/GenericObjectTypeArgumentMismatch.kt")
             }
+
+            @Test
+            @TestMetadata("TypeParameterExpected.kt")
+            fun testTypeParameterExpected() {
+                runTest("../../completion/testData/smart/inheritors/TypeParameterExpected.kt")
+            }
+
+            @Test
+            @TestMetadata("TypeParameterExpectedFromEnclosingFunction.kt")
+            fun testTypeParameterExpectedFromEnclosingFunction() {
+                runTest("../../completion/testData/smart/inheritors/TypeParameterExpectedFromEnclosingFunction.kt")
+            }
+
+            @Test
+            @TestMetadata("TypeParameterExpectedGenericBound.kt")
+            fun testTypeParameterExpectedGenericBound() {
+                runTest("../../completion/testData/smart/inheritors/TypeParameterExpectedGenericBound.kt")
+            }
+
+            @Test
+            @TestMetadata("TypeParameterExpectedMultipleBounds.kt")
+            fun testTypeParameterExpectedMultipleBounds() {
+                runTest("../../completion/testData/smart/inheritors/TypeParameterExpectedMultipleBounds.kt")
+            }
+
+            @Test
+            @TestMetadata("TypeParameterExpectedMultipleBoundsOverload.kt")
+            fun testTypeParameterExpectedMultipleBoundsOverload() {
+                runTest("../../completion/testData/smart/inheritors/TypeParameterExpectedMultipleBoundsOverload.kt")
+            }
+
+            @Test
+            @TestMetadata("TypeParameterExpectedNullable.kt")
+            fun testTypeParameterExpectedNullable() {
+                runTest("../../completion/testData/smart/inheritors/TypeParameterExpectedNullable.kt")
+            }
+
+            @Test
+            @TestMetadata("TypeParameterExpectedTransitiveBound.kt")
+            fun testTypeParameterExpectedTransitiveBound() {
+                runTest("../../completion/testData/smart/inheritors/TypeParameterExpectedTransitiveBound.kt")
+            }
+
+            @Test
+            @TestMetadata("TypeParameterExpectedUnavailableNestedTypeArgument.kt")
+            fun testTypeParameterExpectedUnavailableNestedTypeArgument() {
+                runTest("../../completion/testData/smart/inheritors/TypeParameterExpectedUnavailableNestedTypeArgument.kt")
+            }
+
+            @Test
+            @TestMetadata("TypeParameterExpectedUnavailableTypeArgument.kt")
+            fun testTypeParameterExpectedUnavailableTypeArgument() {
+                runTest("../../completion/testData/smart/inheritors/TypeParameterExpectedUnavailableTypeArgument.kt")
+            }
+
+            @Test
+            @TestMetadata("TypeParameterExpectedWithoutBound.kt")
+            fun testTypeParameterExpectedWithoutBound() {
+                runTest("../../completion/testData/smart/inheritors/TypeParameterExpectedWithoutBound.kt")
+            }
         }
     }
 

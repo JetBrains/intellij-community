@@ -20,8 +20,10 @@ import org.jetbrains.kotlin.analysis.api.symbols.findClassLike
 import org.jetbrains.kotlin.analysis.api.symbols.samConstructor
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
+import org.jetbrains.kotlin.analysis.api.types.KaDefinitelyNotNullType
 import org.jetbrains.kotlin.analysis.api.types.KaStandardTypeClassIds
 import org.jetbrains.kotlin.analysis.api.types.KaStarTypeProjection
+import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.analysis.api.types.KaTypeArgumentWithVariance
 import org.jetbrains.kotlin.analysis.api.types.KaTypeParameterType
 import org.jetbrains.kotlin.analysis.api.types.KaTypeProjection
@@ -42,8 +44,10 @@ import org.jetbrains.kotlin.idea.completion.impl.k2.K2CompletionContributor
 import org.jetbrains.kotlin.idea.completion.impl.k2.K2CompletionSectionContext
 import org.jetbrains.kotlin.idea.completion.impl.k2.K2CompletionSetupScope
 import org.jetbrains.kotlin.idea.completion.impl.k2.K2ContributorSectionPriority
+import org.jetbrains.kotlin.idea.completion.impl.k2.LazyCompletionSessionProperty
 import org.jetbrains.kotlin.idea.completion.impl.k2.allowsOnlyNamedArguments
 import org.jetbrains.kotlin.idea.completion.impl.k2.availableTypeParameters
+import org.jetbrains.kotlin.idea.completion.impl.k2.collectTypeParameters
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.K2TypeInstantiationContributor.InheritanceSubstitutionResult.SubstitutionNotPossible
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.K2TypeInstantiationContributor.InheritanceSubstitutionResult.SuccessfulSubstitution
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.K2TypeInstantiationContributor.InheritanceSubstitutionResult.UnresolvedParameter
@@ -113,13 +117,60 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
     }
 
     /**
-     * Returns the expected types that are class types, without their nullability.
+     * Contains information about the expected class type.
+     * In case of the expected type being a type parameter, the first class super type is used for [classType]
+     * and the original type parameter is stored as the [typeParameterType].
+     * In other cases, [typeParameterType] is null and [classType] is the class type.
      */
-    context(_: KaSession, context: K2CompletionSectionContext<KotlinNameReferencePositionContext>)
-    private fun getExpectedClassTypes(): List<KaClassType> = context.expectedTypes
-        .map { it.upperBoundIfFlexible().withNullability(false) }
-        .filterIsInstance<KaClassType>()
-        .distinct()
+    private data class ExpectedClassType(
+        val classType: KaClassType,
+        val typeParameterType: KaTypeParameterType? = null,
+    )
+
+    /**
+     * The expected types that are class types, without their nullability.
+     * Type parameters are replaced with an upper bound class type if the user can choose a type for them.
+     */
+    private val K2CompletionSectionContext<*>.expectedClassTypes: List<ExpectedClassType> by LazyCompletionSessionProperty {
+        contextOf<K2CompletionSectionContext<*>>().expectedTypes
+            .mapNotNull { expectedType ->
+                when (val type = expectedType.upperBoundIfFlexible().withNullability(false).unwrapDefinitelyNotNull()) {
+                    is KaClassType -> ExpectedClassType(type)
+                    is KaTypeParameterType -> type.symbol.findClassUpperBound()?.let {
+                        ExpectedClassType(it, type)
+                    }
+
+                    else -> null
+                }
+            }.distinct()
+    }
+
+    /**
+     * Searches super types of this type parameter for the first upper bound that is a class type.
+     * Returns `null` if the only upper bound is `Any` to avoid too many matches.
+     * Also returns `null` if the type parameter is available at the position, because no concrete class matches it.
+     * This also excludes recursive calls, where the user could choose a type.
+     */
+    context(_: KaSession, context: K2CompletionSectionContext<*>)
+    private fun KaTypeParameterSymbol.findClassUpperBound(
+        visited: MutableSet<KaTypeParameterSymbol> = mutableSetOf()
+    ): KaClassType? {
+        if (this in context.availableTypeParameters || !visited.add(this)) return null
+
+        return upperBounds.firstNotNullOfOrNull { upperBound ->
+            val type = upperBound.upperBoundIfFlexible()
+                .withNullability(false)
+                .unwrapDefinitelyNotNull()
+
+            when (type) {
+                is KaClassType -> type.takeUnless { it.classId == KaStandardTypeClassIds.ANY }
+                is KaTypeParameterType -> type.symbol.findClassUpperBound(visited)
+                else -> null
+            }
+        }
+    }
+
+    private fun KaType.unwrapDefinitelyNotNull(): KaType = (this as? KaDefinitelyNotNullType)?.original ?: this
 
     /**
      * Returns a key that is equal for all [PsiElement]s of the same class.
@@ -135,7 +186,7 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
     context(_: KaSession, context: K2CompletionSectionContext<KotlinNameReferencePositionContext>)
     private fun completeExactExpectedTypeMatch() {
         val completedClasses = mutableSetOf<Any>()
-        for (expectedType in getExpectedClassTypes()) {
+        for ((expectedType, typeParameterType) in context.expectedClassTypes) {
             val expectedSymbol = expectedType.symbol as? KaNamedClassSymbol ?: continue
             val symbolPsi = expectedSymbol.psi ?: continue
 
@@ -146,6 +197,7 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
                 symbolPsi = symbolPsi,
                 expectedType = expectedType,
                 expectedTypeParamMap = expectedType.getTypeParameterMapping(),
+                typeParameterType = typeParameterType,
                 alreadyResolvedSymbol = expectedSymbol,
             )
             if (isCompleted) completedClasses += classKey
@@ -157,12 +209,18 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
      */
     context(_: KaSession, context: K2CompletionSectionContext<KotlinNameReferencePositionContext>)
     private fun completeSubtypes() {
-        val expectedTypes = getExpectedClassTypes()
+        val expectedTypes = context.expectedClassTypes
 
-        // An expected type can be a subtype of another expected type. [completeExactExpectedTypeMatch] already completes it.
-        val completedClasses = expectedTypes.mapNotNullTo(mutableSetOf()) { type -> type.symbol.psi?.let { getClassKey(it) } }
+        // An expected type can be a subtype of another expected type.
+        // [completeExactExpectedTypeMatch] already completes it, unless its class does not match all upper bounds of the type parameter.
+        val completedClasses = expectedTypes
+            .filter { (classType, typeParameterType) ->
+                typeParameterType == null || classType.symbol.isUnifiableSubtypeOf(typeParameterType)
+            }.mapNotNullTo(mutableSetOf()) { type ->
+                type.classType.symbol.psi?.let { getClassKey(it) }
+            }
 
-        for (expectedType in expectedTypes) {
+        for ((expectedType, typeParameterType) in expectedTypes) {
             // There would be too many results as every class would match
             if (expectedType.classId == KaStandardTypeClassIds.ANY) continue
 
@@ -178,6 +236,7 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
                     symbolPsi = inheritor,
                     expectedType = expectedType,
                     expectedTypeParamMap = expectedTypeParamMap,
+                    typeParameterType = typeParameterType,
                     isFromIndex = true,
                 )
                 if (isCompleted) completedClasses += classKey
@@ -187,6 +246,7 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
 
     /**
      * Completes the type instantiation items of the class [symbolPsi] that match the [expectedType].
+     * If [typeParameterType] is not `null`, the class must also match the upper bounds of the type parameter.
      *
      * @return `true` if the class matches the [expectedType], so other expected types do not need to be checked for it
      */
@@ -195,6 +255,7 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
         symbolPsi: PsiElement,
         expectedType: KaClassType,
         expectedTypeParamMap: Map<KaTypeParameterSymbol, KaTypeProjection>,
+        typeParameterType: KaTypeParameterType?,
         isFromIndex: Boolean = false,
         alreadyResolvedSymbol: KaNamedClassSymbol? = null
     ): Boolean {
@@ -223,6 +284,8 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
         }
 
         val kotlinAliasSymbolOrSelf = symbol.mapJavaToKotlinAliasOrSelf()
+        if (typeParameterType != null && !kotlinAliasSymbolOrSelf.isUnifiableSubtypeOf(typeParameterType)) return false
+
         val substitutionResult = substituteTypeArgumentsToMatchExpectedSupertype(
             inheritorSymbol = kotlinAliasSymbolOrSelf,
             expectedSuperTypeParameterMapping = expectedTypeParamMap,
@@ -307,12 +370,7 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
         if (expectedSuperType.expandedSymbol == inheritorSymbol.expandedSymbolOrSelf) {
             val typeArguments = expectedSuperType.typeArguments
 
-            // If the expected type contains some type parameters, then we have to let the user fill them in,
-            // unless the type parameters are also available in the same scope.
-            val potentiallyUnresolvedTypeParameters = typeArguments.mapNotNull { it.type }.filterIsInstance<KaTypeParameterType>()
-            val hasUnresolvedArguments = potentiallyUnresolvedTypeParameters.any { it.symbol !in context.availableTypeParameters }
-
-            if (hasUnresolvedArguments) return UnresolvedParameter
+            if (typeArguments.any { it.hasUnavailableTypeParameter() }) return UnresolvedParameter
 
             return SuccessfulSubstitution(typeArguments.map { it.upperBoundIfFlexible() })
         }
@@ -347,9 +405,19 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
             singleMappedType?.upperBoundIfFlexible() ?: return UnresolvedParameter
         }
 
+        if (mappedTypeArgs.any { it.hasUnavailableTypeParameter() }) return UnresolvedParameter
+
         // Return the types that will be used to instantiate the type parameters in symbol.
         return SuccessfulSubstitution(mappedTypeArgs)
     }
+
+    /**
+     * Returns whether [this] type argument contains a type parameter that cannot be used at the current position.
+     * The user has to fill in such a type argument.
+     */
+    context(_: KaSession, context: K2CompletionSectionContext<*>)
+    private fun KaTypeProjection.hasUnavailableTypeParameter(): Boolean =
+        type?.collectTypeParameters().orEmpty().any { it !in context.availableTypeParameters }
 
     /**
      * Given the type, returns a map of how the corresponding symbol's type arguments are mapped
