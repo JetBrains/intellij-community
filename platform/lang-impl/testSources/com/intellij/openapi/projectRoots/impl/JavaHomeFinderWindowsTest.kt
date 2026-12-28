@@ -1,4 +1,4 @@
-// Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:Suppress("SpellCheckingInspection")
 
 package com.intellij.openapi.projectRoots.impl
@@ -33,6 +33,24 @@ class JavaHomeFinderWindowsTest {
     val paths = JavaHomeFinderWindows.gatherHomePaths(text)
 
     assertThat(paths).containsExactly("""C:\Java\1.9""", """D:\Java\11.0.6""", """F:\AnotherFolder\OracleJava\13.0.2""")
+  }
+
+  @Test
+  fun `start reg by its System32 path`() {
+    val commands = mutableListOf<List<String>>()
+    val systemInfo = object : JavaHomeFinder.SystemInfoProvider() {
+      override fun getEnvironmentVariable(name: String): String? = when (name) {
+        "SystemRoot" -> """D:\Win"""
+        "ProgramFiles(x86)" -> """D:\Program Files (x86)"""
+        else -> null
+      }
+      override fun getUserHome(): Path = tempDir.resolve("home")
+      override fun getFsRoots(): Collection<Path> = emptyList()
+    }
+    JavaHomeFinderWindows(registeredJdks = true, systemInfoProvider = systemInfo, processRunner = { commands += it; "" })
+      .findExistingJdks()
+
+    assertThat(commands).isNotEmpty.allSatisfy { assertThat(it.first()).isEqualTo("""D:\Win\System32\reg.exe""") }
   }
 
   @Test

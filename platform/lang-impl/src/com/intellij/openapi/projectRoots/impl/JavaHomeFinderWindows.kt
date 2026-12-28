@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:Suppress("ConvertSecondaryConstructorToPrimary")
 package com.intellij.openapi.projectRoots.impl
 
@@ -21,7 +21,7 @@ class JavaHomeFinderWindows : JavaHomeFinderBasic {
     const val defaultJavaLocation: String = "C:\\Program Files"
 
     @Suppress("SpellCheckingInspection")
-    private val regCommand = listOf("reg", "query", """HKLM\SOFTWARE\JavaSoft\JDK""", "/s", "/v", "JavaHome")
+    private val regQueryArgs = listOf("query", """HKLM\SOFTWARE\JavaSoft\JDK""", "/s", "/v", "JavaHome")
 
     /**
      * Vendor directories under `Program Files` where JDK installers put their JDKs.
@@ -58,6 +58,8 @@ class JavaHomeFinderWindows : JavaHomeFinderBasic {
 
   private val processRunner: (cmd: List<String>) -> CharSequence
 
+  private val regCommand: List<String>
+
   @JvmOverloads
   constructor(
     registeredJdks: Boolean,
@@ -65,6 +67,8 @@ class JavaHomeFinderWindows : JavaHomeFinderBasic {
     processRunner: (cmd: List<String>) -> CharSequence = { cmd -> WindowsRegistryUtil.readRegistry(cmd.joinToString(" ")) },
   ) : super(systemInfoProvider) {
     this.processRunner = processRunner
+    val systemRoot = systemInfoProvider.getEnvironmentVariable("SystemRoot").takeUnless { it.isNullOrBlank() } ?: "C:\\Windows"
+    this.regCommand = listOf("$systemRoot\\System32\\reg.exe") + regQueryArgs
 
     if (registeredJdks) {
       /** Whether the OS is 64-bit (**important**: it's not the same as [com.intellij.util.system.CpuArch]). */
