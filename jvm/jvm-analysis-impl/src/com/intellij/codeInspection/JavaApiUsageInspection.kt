@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInspection
 
 import com.intellij.analysis.JvmAnalysisBundle
@@ -225,12 +225,18 @@ class JavaApiUsageInspection : AbstractBaseUastLocalInspectionTool() {
         val outOfPreviewLevel = info.outOfPreviewLevel()
         if (outOfPreviewLevel != null) {
           val sdkLevel = JavaVersionService.getInstance().getJavaSdkVersion(file)?.maxLanguageLevel
-          if (sdkLevel != null && sdkLevel.isAtLeast(level) &&
-              (sdkLevel == languageLevel || languageLevel.isPreview)) {
-            // At current SDK level, the API is usable but in preview, so we should not report it
-            return
+          if (sdkLevel != null && sdkLevel.isAtLeast(level)) {
+            if (sdkLevel == languageLevel || languageLevel.isPreview) {
+              // At current SDK level, the API is usable but in preview, so we should not report it
+              return
+            }
+            if (sdkLevel.isAtLeast(outOfPreviewLevel)) {
+              level = outOfPreviewLevel
+            }
           }
-          level = outOfPreviewLevel
+          else {
+            level = outOfPreviewLevel
+          }
         }
         if (sourcePsi is PsiJavaCodeReferenceElement) {
           val previewFeatureUsage = JavaPreviewFeatureUtil.getPreviewFeatureUsage(sourcePsi, target)

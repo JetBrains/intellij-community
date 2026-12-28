@@ -33,7 +33,7 @@ class JavaJavaApiUsageInspectionTest {
   fun `test ignored`() {
     myFixture.setLanguageLevel(LanguageLevel.JDK_1_6)
     myFixture.addClass("""
-      package java.awt.geom; 
+      package java.awt.geom;
       
       public class GeneralPath {
         public void moveTo(int x, int y) { }
@@ -375,7 +375,7 @@ class JavaJavaApiUsageInspectionTest {
 
         class Main {
           static void main() {
-              <error descr="java.util.concurrent.StructuredTaskScope is a preview API and is disabled by default">StructuredTaskScope</error> a; // JEP 505
+              <error descr="Usage of preview API documented as @since 21+"><error descr="java.util.concurrent.StructuredTaskScope is a preview API and is disabled by default">StructuredTaskScope</error></error> a; // JEP 505
               <error descr="Usage of preview API documented as @since 25+"><error descr="java.lang.StableValue is a preview API and is disabled by default">StableValue<String></error></error> b = <error descr="Usage of preview API documented as @since 25+"><error descr="java.lang.StableValue is a preview API and is disabled by default"><caret>StableValue</error></error>.<error descr="Usage of API documented as @since 25+">of</error>("foo");
           }
       }
