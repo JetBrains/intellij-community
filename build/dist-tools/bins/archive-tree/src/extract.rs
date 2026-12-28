@@ -42,6 +42,9 @@ pub(crate) struct ArchiveItem {
     /// A component refuses such a link, and the frameworks of macOS have them.
     #[serde(default)]
     pub(crate) shorten_links: bool,
+    /// Replaces each link of the archive by a copy of its target. An installer of Windows holds no links.
+    #[serde(default)]
+    pub(crate) copy_links: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -285,6 +288,57 @@ impl TreePlanner {
         Ok(())
     }
 
+    /// Replaces the links of `names` by their targets, see [`ArchiveItem::copy_links`]. Returns the source and the destination of
+    /// each file to copy.
+    fn copy_links(&mut self, names: &[String]) -> Result<Vec<(String, String)>> {
+        let planned: BTreeMap<String, TreeNode> = self.claimed.iter().map(|(name, node)| (name.clone(), node.clone())).collect();
+        let mut copies = Vec::new();
+        for name in names {
+            if let Some(TreeNode::Symlink(_)) = planned.get(name) {
+                self.claimed.remove(name);
+                self.copy_node(&planned, name, name, &mut copies)?;
+            }
+        }
+        Ok(copies)
+    }
+
+    fn copy_node(
+        &mut self,
+        planned: &BTreeMap<String, TreeNode>,
+        source: &str,
+        destination: &str,
+        copies: &mut Vec<(String, String)>,
+    ) -> Result<()> {
+        match planned.get(source) {
+            None => bail!("the target {source:?} of the layout asset link {destination:?} is not in its archives"),
+            Some(TreeNode::Symlink(target)) => {
+                let target = distpath::join(&distpath::dir(source), target);
+                if target == "." || format!("{destination}/").starts_with(&format!("{target}/")) {
+                    bail!("the target {target:?} of the layout asset link {destination:?} holds the link");
+                }
+                self.copy_node(planned, &target, destination, copies)
+            }
+            Some(TreeNode::File { executable }) => {
+                self.claimed
+                    .insert(destination.to_owned(), TreeNode::File { executable: *executable });
+                copies.push((source.to_owned(), destination.to_owned()));
+                Ok(())
+            }
+            Some(TreeNode::Directory) => {
+                self.claimed.insert(destination.to_owned(), TreeNode::Directory);
+                let prefix = format!("{source}/");
+                for name in planned.keys() {
+                    if let Some(child) = name.strip_prefix(&prefix)
+                        && !child.contains('/')
+                    {
+                        self.copy_node(planned, name, &format!("{destination}/{child}"), copies)?;
+                    }
+                }
+                Ok(())
+            }
+        }
+    }
+
     fn into_entries(self) -> Vec<(String, TreeNode)> {
         let mut entries: Vec<(String, TreeNode)> = self.claimed.into_iter().collect();
         entries.sort_by(|(first, _), (second, _)| first.split('/').cmp(second.split('/')));
@@ -305,6 +359,7 @@ pub(crate) fn run(spec: &Spec, output_dir: &Path, metadata_file: &Path) -> Resul
     // Pass 1: plan all entries and validate link graph before writing.
     let mut planner = TreePlanner::default();
     let mut long_links: Vec<String> = Vec::new();
+    let mut copied_links: Vec<String> = Vec::new();
     let mut selected_mappings: Vec<Option<(usize, JavaGlob)>> = Vec::with_capacity(spec.items.len());
     let mut compiled_includes: Vec<Vec<IncludeRule>> = Vec::with_capacity(spec.items.len());
     let mut compiled_executables: Vec<Vec<JavaGlob>> = Vec::with_capacity(spec.items.len());
@@ -390,8 +445,14 @@ pub(crate) fn run(spec: &Spec, output_dir: &Path, metadata_file: &Path) -> Resul
                 EntryKind::Symlink => {
                     let link_target = normalize_layout_link_target(&entry.target);
                     validate_layout_link(&target, &link_target)?;
-                    if planner.claim(&target, TreeNode::Symlink(link_target))? && item.shorten_links {
-                        long_links.push(target);
+                    if planner.claim(&target, TreeNode::Symlink(link_target))? {
+                        // Without the short links, a copy cannot find a target that goes through another link.
+                        if item.shorten_links || item.copy_links {
+                            long_links.push(target.clone());
+                        }
+                        if item.copy_links {
+                            copied_links.push(target);
+                        }
                     }
                 }
             }
@@ -403,6 +464,7 @@ pub(crate) fn run(spec: &Spec, output_dir: &Path, metadata_file: &Path) -> Resul
     }
 
     planner.shorten_links(&long_links)?;
+    let copies = planner.copy_links(&copied_links)?;
     let entries = planner.into_entries();
     let mut directories_map: BTreeMap<String, bool> = BTreeMap::from([(".".to_owned(), true)]);
     let mut links_map: BTreeMap<String, String> = BTreeMap::new();
@@ -483,6 +545,11 @@ pub(crate) fn run(spec: &Spec, output_dir: &Path, metadata_file: &Path) -> Resul
             fscopy::set_mode(&destination, filemeta::file_mode(executable))?;
             Ok(())
         })?;
+    }
+
+    for (source, destination) in &copies {
+        let destination = host_path(output_dir, destination);
+        fs::copy(host_path(output_dir, source), &destination).with_context(|| destination.display().to_string())?;
     }
 
     let mut inventory = Vec::with_capacity(entries.len() + 1);

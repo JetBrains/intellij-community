@@ -17,6 +17,7 @@ def _dist_extracted_tree_impl(ctx):
     ctx.actions.write(spec, json.encode({"items": [
         {
             "archive": archive.path,
+            "copyLinks": ctx.attr.copy_links,
             "executables": ctx.attr.executables,
             "includes": ctx.attr.includes,
             "shortenLinks": True,
@@ -53,6 +54,7 @@ dist_extracted_tree = rule(
         "archives": attr.label_list(allow_files = True, mandatory = True),
         "includes": attr.string_list(doc = "The rules that select the entries. A rule with a leading `!` excludes. No rule selects each entry."),
         "executables": attr.string_list(doc = "The patterns of the paths that get the executable bit."),
+        "copy_links": attr.bool(doc = "Whether each link becomes a copy of its target. An installer of Windows holds no links."),
         "strip_components": attr.int(doc = "The number of leading path elements that each entry loses before `includes` applies."),
         "_archive_tree": attr.label(default = "//platform/build-scripts/bazel-rules:archive_tree", executable = True, cfg = "exec"),
     },
