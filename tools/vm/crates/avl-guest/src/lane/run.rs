@@ -330,6 +330,7 @@ fn run_lane(args: &LaneRunArgs, variable: &dyn Fn(&str) -> Option<String>) -> Re
         state_dir: root.join("state"),
         port: NO_CHANNEL_PORT,
         bind: IpAddr::V4(Ipv4Addr::LOCALHOST),
+        socket: None,
         launch_digest: LAUNCH_DIGEST.to_owned(),
         descriptor: args.descriptor.clone(),
         runfiles_root: runfiles_root.clone(),

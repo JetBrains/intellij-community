@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use avl_base::config::GUEST_DAEMON_SOCKET;
 use avl_base::format::{clip, words};
 use avl_base::{Backend, Config, Exit, Refusal, Scope};
 use avl_host_sys::guest::{GUEST_COMMAND_TIMEOUT, Guest, ShareMount, SupervisorOptions, guest_join, user_argv};
@@ -702,6 +703,9 @@ pub(crate) fn daemon_command(settings: &Config, prep: &PreparedBuild, state_dir:
     if settings.backend == Backend::ContainerLinux {
         // A published port forwards to the address of the container, not to its loopback.
         command.extend(words(["--bind", "0.0.0.0"]));
+    }
+    if settings.runs_container_engine() {
+        command.extend(words(["--socket", GUEST_DAEMON_SOCKET]));
     }
     command
 }

@@ -449,6 +449,9 @@ env -u DOCKER_HOST ./community/tools/vm.cmd run AgentSessionToolWindowComposerUi
 - **The nameserver.** The DNS proxy of the engine does not answer on every host. So each build and each container
   gets `--dns`: `AIR_VM_DNS`, else the first nameserver of the host outside the loopback, else `1.1.1.1`. A guest
   that needs a name that only a VPN resolver knows needs `AIR_VM_DNS`.
+- **The way in.** The controller never runs `container exec -i`, because the engine keeps the pipe of each call open.
+  It reaches the daemon through the socket `~/Library/Caches/JetBrains/air-vm/<worker>.sock`, and it passes the stdin of
+  a guest command as a file ([a worker on Apple container is reached without `exec -i`](../openspec/changes/archive/2026-12-28-a-worker-on-apple-container-is-reached-without-exec-i/design.md)).
 - **The image.** This engine does not pull from the registry, because the registry answers its anonymous layer
   requests with `406 Not Acceptable`. It downloads the image archive
   `<AIR_VM_IMAGE_MIRROR>/air-ui-worker/<tag digest>-linux-arm64.tar` from the JetBrains file mirror and loads it. It
@@ -800,6 +803,8 @@ spawns `prlctl exec <worker> "'<agent>' 'relay' '<port>'"`. The `relay` verb of 
 stdin and stdout to `127.0.0.1:<port>` inside the guest. The daemon binds only that loopback address.
 So the host needs no route to the guest and no permission for one. Each relay spawn costs about 0.65 s.
 [The controller reaches the guest daemon and the image-build SSH through the exec channel](../openspec/changes/archive/2026-11-08-the-controller-reaches-the-guest-through-the-exec-channel/design.md) records the decision.
+On Apple `container` the controller spawns no relay. It connects to the socket that the container publishes.
+
 On the `container-linux` backend the controller spawns no relay. `start --publish` maps the daemon's guest port to a
 host loopback port derived from the checkout (`AIR_VM_DAEMON_HOST_PORT`), and the controller connects to it with
 plain TCP. The daemon binds the container's interfaces for that, because a published port forwards to the

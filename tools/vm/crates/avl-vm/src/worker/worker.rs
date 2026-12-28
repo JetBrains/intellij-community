@@ -43,7 +43,7 @@ use avl_wire::verb::AgentVerb;
 use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 
-use crate::worker::channel::ControlPortChannel;
+use crate::worker::channel::{ContainerChannel, ControlPortChannel};
 use crate::worker::container_linux::ContainerLinux;
 use crate::worker::docker::{Docker, validate_argv};
 use crate::worker::hypervisor::Machine;
@@ -392,13 +392,22 @@ impl Manager {
 
     // --- the guest channel -----------------------------------------------------------------------------------
 
-    /// The exec channel into one worker: the hypervisor exec, or the control port of the testing-ui container.
+    /// The exec channel into one worker: the hypervisor exec, the control port of the testing-ui container, or the
+    /// channel of the Apple `container` engine.
     pub(crate) fn channel(&self, worker: &str) -> Arc<dyn Channel> {
         if let Some(factory) = &self.channel {
             return factory(worker);
         }
         if let Machine::ContainerLinux(_) = self.machine.as_ref() {
             return Arc::new(ControlPortChannel::new(Arc::clone(&self.settings), worker));
+        }
+        if self.settings.runs_container_engine() {
+            return Arc::new(ContainerChannel::new(
+                Arc::clone(&self.machine),
+                self.runner.clone(),
+                Arc::clone(&self.settings),
+                worker,
+            ));
         }
         Arc::new(HypervisorChannel {
             machine: Arc::clone(&self.machine),

@@ -97,6 +97,8 @@ targets:
   - ../crates/avl-vm/src/worker/docker.rs
   - ../crates/avl-vm/src/worker/docker/remote.rs
   - ../crates/avl-vm/src/worker/container.rs
+  - ../crates/avl-vm/src/worker/channel/container.rs
+  - ../crates/avl-vm/src/worker/channel/container/published.rs
   - ../crates/avl-vm/src/worker/container/install.rs
   - ../crates/avl-testkit/src/tartfake.rs
   - ../crates/avl-vm/src/worker/parallels.rs
@@ -380,6 +382,17 @@ The rest of the scenario matrix is in
   CPUs of one worker. A container that stops while it starts is refused with its log and its boot log.
   [@test] ../crates/avl-vm/src/worker/container/tests.rs (`a_start_speaks_the_apple_dialect`)
   [@test] ../crates/avl-vm/src/worker/container/tests.rs (`a_container_that_stops_while_starting_quotes_both_logs`)
+
+- On Apple `container`, the controller never runs `exec -i`, because the engine keeps its pipe open until the container
+  stops. A connection to the daemon goes through a Unix socket that the container publishes. The stdin of a guest
+  command is a private file in a directory that the container mounts read-only. The file goes when the command ends.
+  [@test] ../crates/avl-vm/src/worker/channel/container/tests.rs
+  [@test] ../crates/avl-guest/src/relay/tests.rs (`the_socket_bridges_each_connection_and_ends_an_unanswered_one`)
+
+- A published socket that no daemon answers is a refused connection. A socket path that macOS cannot use is refused
+  `unsafe_share_path` before the create.
+  [@test] ../crates/avl-vm/src/worker/channel/container/tests.rs (`a_daemon_that_does_not_listen_is_a_refused_connection`)
+  [@test] ../crates/avl-vm/src/worker/channel/container/tests.rs (`a_create_removes_a_stale_socket_and_refuses_a_path_it_cannot_declare`)
 
 - The daemon accepts declared directories as data inputs. A changed file, path, permission, or link changes their identity.
   [@test] ../crates/avl-report/src/digest/tests.rs
@@ -1068,7 +1081,8 @@ The daemon's half and the IDE's half of supervision are in
   [@test] ../crates/avl-vm/src/daemon/start/tests.rs
 
 - The controller reaches the daemon through the hypervisor exec channel and the `relay` verb of the guest
-  agent. It never connects to the network address of the guest.
+  agent. On Apple `container` it uses a published socket instead. It never connects to the network address of the
+  guest.
   [@test] ../crates/avl-vm/src/daemon/http/connector/tests.rs
   [@test] ../crates/avl-host-sys/src/proc/tests.rs
 
@@ -2617,6 +2631,7 @@ The [controller to-do list](../docs/ui-lane-controller-todo.md) holds the open w
 - [The UI-lane tooling is one Rust implementation in one cargo workspace that Bazel builds](../openspec/changes/archive/2026-09-26-the-ui-lane-tooling-is-rust/design.md)
 - [A lease release keeps a parked warm daemon, and an acquisition prefers the warm slot](../openspec/changes/archive/2026-10-10-a-warm-daemon-survives-a-lease-release/design.md)
 - [The controller reaches the guest daemon and the image-build SSH through the exec channel](../openspec/changes/archive/2026-11-08-the-controller-reaches-the-guest-through-the-exec-channel/design.md)
+- [A worker on Apple container is reached without `exec -i`](../openspec/changes/archive/2026-12-28-a-worker-on-apple-container-is-reached-without-exec-i/design.md)
 - [The lane IDE runs closed under the guest agent, and the HTTP bridge is the only way in](../../../../plugins/air/openspec/changes/archive/2026-10-09-the-lane-ide-is-a-closed-process-that-the-http-bridge-reaches/design.md)
 - [Flow UI Scenarios](../../../../plugins/air/spec/docs/flow-ui-scenarios.spec.md)
 - [Scenario Traces](scenario-trace.spec.md)

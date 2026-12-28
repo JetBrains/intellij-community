@@ -1,8 +1,9 @@
 //! The Docker backend: the `docker` CLI against containers the controller creates and owns by name.
 //!
 //! A Docker worker is the Linux guest, in a container. The guest agent, the parity layout, the guest paths and the
-//! relay over the exec channel (decision 2026-11-08-the-controller-reaches-the-guest-through-the-exec-channel) are those of a VM worker. What differs is how the worker is made and
-//! reached:
+//! relay over the exec channel (decision 2026-11-08-the-controller-reaches-the-guest-through-the-exec-channel) are those of a VM worker. On the
+//! Apple `container` engine, [`ContainerChannel`](crate::worker::channel::ContainerChannel) takes the place of the relay.
+//! What differs is how the worker is made and reached:
 //!
 //! - **the image** is built from `community/tools/vm/docker/Dockerfile` and its entrypoint `air-display`, both embedded here.
 //!   The tag is a digest of what the image is built from ([`tag_for`]), so a change to the Dockerfile, the
@@ -62,6 +63,7 @@ use avl_wire::image::{BASE_BUILD_ARG, REVISION_BUILD_ARG, REVISION_LABEL, regist
 use serde::{Deserialize, Serialize};
 use tokio::sync::OnceCell;
 
+use crate::worker::channel::container;
 use crate::worker::container::{AppleContainer, BUILDER_MEMORY, container_missing, is_not_found};
 use crate::worker::hypervisor::{host_argv, unsupported};
 use crate::worker::pin::{PinnedTool, PinnedTools};
@@ -1370,7 +1372,8 @@ impl Docker {
     ///
     /// The Apple dialect has no `--hostname`, because the hostname is the container name. Each container is a VM of its
     /// own, so it takes `-m` ([`Config::vm_memory_mib`]) and `-c` ([`Config::vm_cpu`]), and `--dns` with the
-    /// nameserver of [`AppleContainer::nameserver`].
+    /// nameserver of [`AppleContainer::nameserver`]. It also declares the socket and the inbox of
+    /// [`ContainerChannel`](crate::worker::channel::ContainerChannel).
     pub(crate) fn create_argv(&self, worker: &str) -> Result<Vec<String>, Refusal> {
         let settings = &self.settings;
         let mut argv = match &self.apple {
@@ -1390,6 +1393,9 @@ impl Docker {
         };
         argv.extend(["--shm-size", "2g", "--ulimit", "nofile=65536:65536"].map(str::to_owned));
         argv.extend(Self::share_arguments(&shares(settings)?, settings)?);
+        if self.apple.is_some() {
+            argv.extend(container::create_arguments(settings, worker)?);
+        }
         argv.extend([
             "--mount".to_owned(),
             format!("type=volume,source={},target={}", Self::volume_name(worker), settings.vm_data),
@@ -1440,6 +1446,9 @@ impl Docker {
     /// Creates the worker's container and records the argv it was created with.
     pub(crate) async fn create(&self, ctx: &Ctx, worker: &str) -> Result<(), Refusal> {
         let argv = self.create_argv(worker)?;
+        if self.apple.is_some() {
+            container::prepare_host(&self.settings, worker)?;
+        }
         self.note(Some(worker), format!("creating the container {worker} from {}", self.image_tag()));
         let created = self
             .runner

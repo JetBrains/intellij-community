@@ -6,9 +6,14 @@
 //!
 //! Stdout is the HTTP stream itself, so the verb writes no envelope there. A refusal is the failure envelope on
 //! stderr, as for every other verb.
+//!
+//! On the Apple `container` engine no relay process runs. The lane daemon serves the same bridge on a Unix socket
+//! ([`serve_socket`]), and the engine publishes that socket to the host.
 
 use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, Shutdown, SocketAddr, TcpStream};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::Path;
 use std::thread;
 
 use avl_wire::verb::AgentVerb;
@@ -68,6 +73,38 @@ pub(crate) fn bridge<W: Write + ?Sized>(socket: TcpStream, input: impl Read + Se
     });
     let mut from_socket = socket;
     copy(&mut from_socket, output)
+}
+
+/// Listens on the Unix socket `path` and bridges each connection to `127.0.0.1:<port>`, on threads that live as long as
+/// the process.
+///
+/// A socket file of an earlier daemon is removed first, because a bind refuses a path that exists. A connection that
+/// the port refuses ends without a byte, so the host reads it as a refused connection.
+pub(crate) fn serve_socket(path: &Path, port: u16) -> io::Result<()> {
+    match std::fs::remove_file(path) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+    let listener = UnixListener::bind(path)?;
+    thread::Builder::new().name("relay-accept".to_owned()).spawn(move || {
+        for client in listener.incoming().flatten() {
+            // A connection without a thread gets no answer, and its client sees the end of the connection.
+            let _ = thread::Builder::new()
+                .name("relay-connection".to_owned())
+                .spawn(move || bridge_client(&client, port));
+        }
+    })?;
+    Ok(())
+}
+
+/// Bridges one connection of [`serve_socket`], and ends both of its directions when the daemon side ends. That also
+/// ends the input thread of [`bridge`], which would block on a client that keeps its side open.
+fn bridge_client(client: &UnixStream, port: u16) {
+    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    if let (Ok(socket), Ok(input), Ok(mut output)) = (TcpStream::connect(address), client.try_clone(), client.try_clone()) {
+        let _ = bridge(socket, input, &mut output);
+    }
+    let _ = client.shutdown(Shutdown::Both);
 }
 
 /// Copies `from` into `to` until `from` ends or `to` takes no more bytes, and flushes `to` after each chunk.

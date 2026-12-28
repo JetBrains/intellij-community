@@ -325,6 +325,13 @@ fn the_lane_daemon_takes_the_arguments_that_the_controller_passes() {
         panic!("lane-daemon parsed as another verb");
     };
     assert!(args.bind.is_unspecified());
+    assert_eq!(args.socket, None);
+    let mut published = argv.to_vec();
+    published.extend(["--socket", "/vm/data/daemon.sock"]);
+    let Verb::LaneDaemon(args) = parsed(&published) else {
+        panic!("lane-daemon parsed as another verb");
+    };
+    assert_eq!(args.socket.as_deref(), Some(Path::new("/vm/data/daemon.sock")));
     let mut relative = argv.to_vec();
     relative[2] = "state";
     let argv: Vec<OsString> = std::iter::once("vm-guest-agent").chain(relative).map(OsString::from).collect();

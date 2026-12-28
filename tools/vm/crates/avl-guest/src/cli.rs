@@ -223,6 +223,9 @@ pub(crate) struct LaneDaemonArgs {
     /// The address of the control channel. A container-linux guest binds every interface.
     #[arg(long, value_name = "ADDRESS", default_value = "127.0.0.1")]
     pub bind: std::net::IpAddr,
+    /// A Unix socket that also reaches the control channel. The engine of an Apple container guest publishes it.
+    #[arg(long, value_name = "FILE", value_parser = absolute_path)]
+    pub socket: Option<PathBuf>,
     /// The launch digest that the controller prepared the daemon for. A run of another one is refused.
     #[arg(long, value_name = "DIGEST", value_parser = non_empty_string)]
     pub launch_digest: String,

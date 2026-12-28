@@ -103,6 +103,26 @@ async fn a_container_linux_launch_binds_every_interface_of_the_container() {
     assert!(call.contains(" lane-daemon ") && !call.contains("--bind"), "{call}");
 }
 
+/// On the Apple `container` engine the daemon also listens on the guest end of the published socket. The launch of the
+/// other engines names no socket.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_apple_container_launch_names_the_published_socket() {
+    let (_fixture, prep) = start_ready().await;
+    let command = |pool: avl_host_testkit::HostPoolBuilder| {
+        let pool = pool.build();
+        daemon_command(&pool.settings, &prep, "/vm/data/daemon", "/runfiles/ui_daemon.runtime.json")
+    };
+    let docker = || avl_host_testkit::HostPool::builder(Backend::Docker, avl_base::GuestOs::Linux, "2.0.0");
+    let published = command(docker().with_container_engine());
+    let socket = published
+        .iter()
+        .position(|word| word == "--socket")
+        .expect("the launch names a socket");
+    assert_eq!(published[socket + 1], GUEST_DAEMON_SOCKET);
+    assert!(!command(docker()).contains(&"--socket".to_owned()));
+}
+
 // The run slot holds the `lane-daemon` verb of the installed guest agent. It gets the state directory, the port, the
 // launch digest, the runtime descriptor, the runfiles root, the IDE root and the home in the state directory.
 #[tokio::test]

@@ -50,6 +50,8 @@ pub struct HostPool {
     /// The control port of a container-linux pool, and the guests behind it.
     #[cfg(unix)]
     control_port: Option<FakeControlPort>,
+    /// The directory of the published sockets of a pool on the Apple `container` engine.
+    _sockets: Option<TempDir>,
     root: TempDir,
 }
 
@@ -250,6 +252,7 @@ impl HostPoolBuilder {
         fake.answer(Answer::ListJson, "[]");
         let path = |relative: &str| root.path().join(relative).to_string_lossy().into_owned();
         let agent = stand_in_agent(root.path());
+        let mut sockets = None;
         let mut environment: Vec<(String, String)> = vec![
             ("HOME".to_owned(), path("")),
             ("PATH".to_owned(), std::env::var("PATH").unwrap_or_default()),
@@ -277,6 +280,13 @@ impl HostPoolBuilder {
                 environment.push(("DOCKER_HOST".to_owned(), "unix:///nonexistent/docker.sock".to_owned()));
             }
             if self.container_engine {
+                // The temporary root of macOS is too long for a socket path.
+                let directory = tempfile::tempdir_in("/tmp").expect("a short directory for the sockets");
+                environment.push((
+                    "AIR_VM_CONTAINER_SOCKET_DIR".to_owned(),
+                    directory.path().to_string_lossy().into_owned(),
+                ));
+                sockets = Some(directory);
                 let container = fake.install_beside(Binary::Container);
                 let curl = fake.install_beside(Binary::Curl);
                 environment.extend([
@@ -345,6 +355,7 @@ impl HostPoolBuilder {
             git,
             #[cfg(unix)]
             control_port,
+            _sockets: sockets,
             root,
         }
     }

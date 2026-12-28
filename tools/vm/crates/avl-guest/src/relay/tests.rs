@@ -3,6 +3,7 @@
 use std::io::{self, PipeReader, Read, Write};
 use std::net::{Ipv4Addr, Shutdown, TcpListener, TcpStream};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::thread;
 use std::time::Duration;
 
@@ -10,7 +11,7 @@ use avl_testkit::ClosedPipe;
 use nix::libc;
 use pretty_assertions::assert_eq;
 
-use super::relay;
+use super::{relay, serve_socket};
 use crate::reply::Streams;
 use crate::testing::run_agent;
 
@@ -196,4 +197,45 @@ fn relay_refuses_a_port_out_of_range() {
     let answered = run_agent(&["relay", "65536"], b"");
     assert_eq!((answered.exit, answered.code()), (64, "usage".to_owned()));
     assert_eq!(answered.stdout, "");
+}
+
+/// The socket replaces the socket file of an earlier daemon. Each connection reaches the port, a client that keeps its
+/// side open still gets the end of the reply, and a port that nothing listens on ends the connection without a byte.
+#[test]
+fn the_socket_bridges_each_connection_and_ends_an_unanswered_one() {
+    let root = tempfile::tempdir_in("/tmp").unwrap();
+    let path = root.path().join("daemon.sock");
+    drop(UnixListener::bind(&path).unwrap());
+    let (listener, port) = daemon();
+    serve_socket(&path, port).unwrap();
+    let request = payload(200 * 1024 + 3, 7);
+    let reply = payload(300 * 1024 + 5, 13);
+    let served = {
+        let (request, reply) = (request.clone(), reply.clone());
+        thread::spawn(move || {
+            for _ in 0..2 {
+                let mut socket = accept(&listener);
+                let mut received = vec![0; request.len()];
+                socket.read_exact(&mut received).unwrap();
+                assert!(received == request, "the request arrived changed");
+                socket.write_all(&reply).unwrap();
+            }
+        })
+    };
+    for _ in 0..2 {
+        let mut client = UnixStream::connect(&path).unwrap();
+        client.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
+        client.write_all(&request).unwrap();
+        let mut received = Vec::new();
+        client.read_to_end(&mut received).unwrap();
+        assert!(received == reply, "the reply arrived changed");
+    }
+    served.join().unwrap();
+
+    let (closed, _held) = closed_port();
+    let unanswered = root.path().join("closed.sock");
+    serve_socket(&unanswered, closed).unwrap();
+    let mut client = UnixStream::connect(&unanswered).unwrap();
+    client.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
+    assert_eq!(client.read(&mut [0; 1]).unwrap(), 0);
 }

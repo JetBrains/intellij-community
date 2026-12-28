@@ -30,6 +30,7 @@ fn daemon_args(root: &Path) -> LaneDaemonArgs {
         state_dir: root.join("state"),
         port: 1,
         bind: Ipv4Addr::LOCALHOST.into(),
+        socket: None,
         launch_digest: LAUNCH_DIGEST.to_owned(),
         descriptor: root.join("ui_daemon.runtime.json"),
         runfiles_root: root.join("runfiles"),

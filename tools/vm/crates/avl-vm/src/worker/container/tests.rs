@@ -479,6 +479,13 @@ mod lifecycle {
             "{create}"
         );
         assert!(!create.contains("--hostname"), "{create}");
+        let ways_in = format!(
+            " --publish-socket {}:/tmp/air-lane-daemon.sock --mount type=bind,source={},target=/mnt/air-inbox,readonly ",
+            fixture.settings.container_socket_path(worker).display(),
+            fixture.settings.container_inbox_dir(worker).display()
+        );
+        assert!(create.contains(&ways_in), "{create}");
+        assert!(fixture.settings.container_inbox_dir(worker).is_dir());
         assert!(position(&calls, "build ") < position(&calls, "builder stop"));
         assert!(position(&calls, "builder stop") < position(&calls, "create "));
         assert!(position(&calls, "create ") < position(&calls, &format!("start {worker}")));

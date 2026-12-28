@@ -33,6 +33,7 @@ use super::services::{Handler, Service};
 use super::watchdog::Watch;
 use crate::cli::LaneDaemonArgs;
 use crate::linux::validate::check_shared_objects;
+use crate::relay;
 use crate::reply::{AgentRefusal, AgentRefusalExt};
 use crate::step::{Runner, SystemRunner};
 
@@ -237,6 +238,10 @@ pub(crate) fn serve(args: &LaneDaemonArgs, variable: &dyn Fn(&str) -> Option<Str
     prove_shared_objects(&inputs, &mut SystemRunner, cfg!(target_os = "linux"))?;
     let daemon = Arc::new(boot(args, inputs, variable)?);
     let channel = bind(&daemon, SocketAddr::new(args.bind, args.port))?;
+    if let Some(socket) = &args.socket {
+        relay::serve_socket(socket, channel.address().port())
+            .map_err(|error| AgentRefusal::failure(BOOT_CODE, format!("cannot listen on {}: {error}", socket.display())))?;
+    }
     publish_state_file(&daemon, channel.address().port())?;
     log(&format!(
         "listening on {} (controller launch digest {})",
