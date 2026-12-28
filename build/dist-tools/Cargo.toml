@@ -156,6 +156,7 @@ windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Stor
 # Local crates
 appinfo = { path = "crates/appinfo" }
 checkout-files = { path = "crates/checkout-files" }
+checksums = { path = "crates/checksums" }
 cli = { path = "crates/cli" }
 codesign = { path = "crates/codesign" }
 component = { path = "crates/component" }

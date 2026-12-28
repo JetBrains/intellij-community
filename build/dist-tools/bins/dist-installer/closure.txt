@@ -3,6 +3,7 @@ anyhow
 appinfo
 block_buffer
 cfg_if
+checksums
 cli
 codesign
 const_oid

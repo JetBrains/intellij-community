@@ -4,20 +4,15 @@
 //! `resolved-layout.json`, so SBOM generation needs no copied `.dist` tree.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write as _;
-use std::fs::{self, File};
-use std::io::{BufReader, Read as _};
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
+use checksums::{Checksums, JarChecksums};
 use rayon::prelude::*;
-use serde::{Deserialize, Serialize};
-use sha2::{Digest as _, Sha256};
+use serde::Deserialize;
 
 use crate::resolved_layout::{self, ResolvedLayoutEntry};
-
-const JAR_CHECKSUMS_VERSION: u32 = 1;
-const BUFFER_SIZE: usize = 256 * 1024;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -41,20 +36,6 @@ struct RuntimePlugin {
 #[serde(rename_all = "camelCase")]
 struct RuntimeEntry {
     path: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct JarChecksum {
-    pub(crate) sha256: String,
-    pub(crate) sha1: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct JarChecksumsDocument {
-    pub(crate) version: u32,
-    pub(crate) jars: BTreeMap<String, JarChecksum>,
 }
 
 /// Computes SHA-256 and SHA-1 checksums for all jars named in `content_path` (`runtime-module-repository-layout.json`)
@@ -109,10 +90,10 @@ pub(crate) fn write(layout_path: &Path, content_path: &Path, out: &Path) -> Resu
         );
     }
 
-    let computed: Vec<(String, JarChecksum)> = jobs
+    let computed: Vec<(String, Checksums)> = jobs
         .into_par_iter()
         .map(|(jar_path, source)| {
-            let checksum = compute_file_checksums(&source).with_context(|| format!("cannot hash {jar_path} ({})", source.display()))?;
+            let checksum = Checksums::of_file(&source).with_context(|| format!("cannot hash {jar_path} ({})", source.display()))?;
             Ok((jar_path, checksum))
         })
         .collect::<Result<Vec<_>>>()?;
@@ -122,10 +103,7 @@ pub(crate) fn write(layout_path: &Path, content_path: &Path, out: &Path) -> Resu
         jars.insert(jar_path, checksum);
     }
     let count = jars.len();
-    let doc = JarChecksumsDocument {
-        version: JAR_CHECKSUMS_VERSION,
-        jars,
-    };
+    let doc = JarChecksums::new(jars);
     let encoded = serde_json::to_string_pretty(&doc).context("cannot serialize jar checksums")?;
     if let Some(parent) = out.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
@@ -134,169 +112,15 @@ pub(crate) fn write(layout_path: &Path, content_path: &Path, out: &Path) -> Resu
     Ok(count)
 }
 
-fn compute_file_checksums(path: &Path) -> Result<JarChecksum> {
-    let file = File::open(path).with_context(|| format!("cannot open {}", path.display()))?;
-    let mut reader = BufReader::with_capacity(BUFFER_SIZE, file);
-    let mut buffer = vec![0_u8; BUFFER_SIZE];
-    let mut sha256 = Sha256::new();
-    let mut sha1 = Sha1::new();
-    loop {
-        let read = reader
-            .read(&mut buffer)
-            .with_context(|| format!("cannot read {}", path.display()))?;
-        if read == 0 {
-            break;
-        }
-        let chunk = &buffer[..read];
-        sha256.update(chunk);
-        sha1.update(chunk);
-    }
-    let sha256_bytes = sha256.finalize();
-    let sha1_bytes = sha1.finalize();
-    Ok(JarChecksum {
-        sha256: hex_lower(&sha256_bytes),
-        sha1: hex_lower(&sha1_bytes),
-    })
-}
-
-fn hex_lower(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        let _ = write!(out, "{byte:02x}");
-    }
-    out
-}
-
-/// Minimal RFC 3174 SHA-1 hasher for SPDX file checksums without adding an external crate dependency.
-struct Sha1 {
-    state: [u32; 5],
-    block: [u8; 64],
-    block_len: usize,
-    total_bytes: u64,
-}
-
-impl Sha1 {
-    const fn new() -> Self {
-        Self {
-            state: [0x6745_2301, 0xEFCD_AB89, 0x98BA_DCFE, 0x1032_5476, 0xC3D2_E1F0],
-            block: [0; 64],
-            block_len: 0,
-            total_bytes: 0,
-        }
-    }
-
-    fn update(&mut self, mut data: &[u8]) {
-        self.total_bytes += data.len() as u64;
-        if self.block_len > 0 {
-            let need = 64 - self.block_len;
-            if data.len() < need {
-                self.block[self.block_len..self.block_len + data.len()].copy_from_slice(data);
-                self.block_len += data.len();
-                return;
-            }
-            self.block[self.block_len..64].copy_from_slice(&data[..need]);
-            let block = self.block;
-            self.compress(&block);
-            self.block_len = 0;
-            data = &data[need..];
-        }
-        while data.len() >= 64 {
-            let mut block = [0_u8; 64];
-            block.copy_from_slice(&data[..64]);
-            self.compress(&block);
-            data = &data[64..];
-        }
-        if !data.is_empty() {
-            self.block[..data.len()].copy_from_slice(data);
-            self.block_len = data.len();
-        }
-    }
-
-    fn finalize(mut self) -> [u8; 20] {
-        let total_bits = self.total_bytes.wrapping_mul(8);
-        self.block[self.block_len] = 0x80;
-        self.block_len += 1;
-        if self.block_len > 56 {
-            self.block[self.block_len..64].fill(0);
-            let block = self.block;
-            self.compress(&block);
-            self.block.fill(0);
-            self.block_len = 0;
-        } else {
-            self.block[self.block_len..56].fill(0);
-        }
-        self.block[56..64].copy_from_slice(&total_bits.to_be_bytes());
-        let block = self.block;
-        self.compress(&block);
-
-        let mut digest = [0_u8; 20];
-        for (index, word) in self.state.iter().enumerate() {
-            digest[index * 4..index * 4 + 4].copy_from_slice(&word.to_be_bytes());
-        }
-        digest
-    }
-
-    fn compress(&mut self, block: &[u8; 64]) {
-        let mut schedule = [0_u32; 80];
-        for (idx, slot) in schedule.iter_mut().take(16).enumerate() {
-            *slot = u32::from_be_bytes([block[idx * 4], block[idx * 4 + 1], block[idx * 4 + 2], block[idx * 4 + 3]]);
-        }
-        for idx in 16..80 {
-            schedule[idx] = (schedule[idx - 3] ^ schedule[idx - 8] ^ schedule[idx - 14] ^ schedule[idx - 16]).rotate_left(1);
-        }
-        let [mut h0, mut h1, mut h2, mut h3, mut h4] = self.state;
-        for (round, &word) in schedule.iter().enumerate() {
-            let (mix, round_const) = match round {
-                0..=19 => ((h1 & h2) | ((!h1) & h3), 0x5A82_7999_u32),
-                20..=39 => (h1 ^ h2 ^ h3, 0x6ED9_EBA1_u32),
-                40..=59 => ((h1 & h2) | (h1 & h3) | (h2 & h3), 0x8F1B_BCDC_u32),
-                _ => (h1 ^ h2 ^ h3, 0xCA62_C1D6_u32),
-            };
-            let temp = h0
-                .rotate_left(5)
-                .wrapping_add(mix)
-                .wrapping_add(h4)
-                .wrapping_add(round_const)
-                .wrapping_add(word);
-            h4 = h3;
-            h3 = h2;
-            h2 = h1.rotate_left(30);
-            h1 = h0;
-            h0 = temp;
-        }
-        self.state[0] = self.state[0].wrapping_add(h0);
-        self.state[1] = self.state[1].wrapping_add(h1);
-        self.state[2] = self.state[2].wrapping_add(h2);
-        self.state[3] = self.state[3].wrapping_add(h3);
-        self.state[4] = self.state[4].wrapping_add(h4);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
 
     use testkit::TempDir;
 
-    use super::{JarChecksumsDocument, Sha1, hex_lower, write};
+    use checksums::JarChecksums;
 
-    fn sha1_hex(input: &[u8]) -> String {
-        let mut hasher = Sha1::new();
-        hasher.update(input);
-        hex_lower(&hasher.finalize())
-    }
-
-    #[test]
-    fn sha1_matches_rfc_3174_vectors() {
-        assert_eq!(sha1_hex(b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
-        assert_eq!(sha1_hex(b"abc"), "a9993e364706816aba3e25717850c26c9cd0d89d");
-        assert_eq!(
-            sha1_hex(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
-            "84983e441c3bd26ebaae4aa1f95129e5e54670f1"
-        );
-        let million_a = vec![b'a'; 1_000_000];
-        assert_eq!(sha1_hex(&million_a), "34aa973cd4c4daa4f61eeb2bdbad27316534016f");
-    }
+    use super::write;
 
     #[test]
     fn writes_sha256_and_sha1_for_jars_from_resolved_layout() {
@@ -356,8 +180,7 @@ mod tests {
         let count = write(&layout, &content, &out).unwrap();
         assert_eq!(count, 2);
 
-        let doc: JarChecksumsDocument = serde_json::from_str(&fs::read_to_string(&out).unwrap()).unwrap();
-        assert_eq!(doc.version, 1);
+        let doc = JarChecksums::read(&out).unwrap();
         assert_eq!(doc.jars.len(), 2);
         let app = &doc.jars["lib/app.jar"];
         assert_eq!(app.sha1, "a9993e364706816aba3e25717850c26c9cd0d89d");

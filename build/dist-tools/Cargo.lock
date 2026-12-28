@@ -169,6 +169,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "checksums"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+ "sha2",
+ "testkit",
+]
+
+[[package]]
 name = "cli"
 version = "0.1.0"
 dependencies = [
@@ -439,6 +450,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "appinfo",
+ "checksums",
  "cli",
  "codesign",
  "crc32fast",
