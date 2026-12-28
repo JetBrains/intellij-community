@@ -690,6 +690,9 @@ def _extended_component_test_impl(ctx):
     asserts.equals(env, False, trees_by_dest["unpacked"]["skipIfEmpty"])
     asserts.equals(env, "native", trees_by_dest["lib/native"]["root"])
     asserts.equals(env, True, trees_by_dest["lib/native"]["skipIfEmpty"])
+
+    # An optional source tree without a file places nothing. A launch home cannot hold an empty directory.
+    asserts.equals(env, [], [value for value in spec.values() if "absent" in json.encode(value)])
     return analysistest.end(env)
 
 _extended_component_test = analysistest.make(_extended_component_test_impl)
@@ -1152,6 +1155,7 @@ def dev_plugin_test_suite(name):
         files = {"bin/run.sh": helper_token},
         file_modes = {"bin/run.sh": "0755"},
         archive_trees = [json.encode({"destination": "unpacked", "items": [{"target": _PACKAGE + ":foo-1.2.3.jar"}]})],
+        source_trees = [json.encode({"destination": "absent", "optional": True, "prefix": "nowhere/at/all", "target": helper_token})],
     )
     tests.append(extended + "_component_test")
     _extended_component_test(name = tests[-1], target_under_test = ":" + extended)

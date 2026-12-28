@@ -384,7 +384,6 @@ fn metadata_trees_collect_entries_and_respect_root_and_skip_if_empty() {
             "skipIfEmpty": true,
         },
     ]);
-    spec["emptyDirs"] = json!(["optional-dir"]);
     write_json("component-spec.json", &spec);
 
     run_collector(&plugin_component_args()).assert_success();
@@ -426,10 +425,6 @@ fn metadata_trees_collect_entries_and_respect_root_and_skip_if_empty() {
         })),
     );
     assert!(!entries.contains_key("plugins/json/lib/empty-native"));
-    assert_eq!(
-        entries.get("plugins/json/optional-dir"),
-        Some(&json!({"relativePath": "plugins/json/optional-dir", "type": "directory", "mode": 0o755})),
-    );
 }
 
 #[test]

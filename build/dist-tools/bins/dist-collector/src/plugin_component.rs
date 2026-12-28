@@ -49,7 +49,6 @@ struct SpecFile {
     jars: Option<Vec<PackedJarFile>>,
     files: Option<Vec<PackedFile>>,
     metadata_trees: Option<Vec<PackedMetadataTree>>,
-    empty_dirs: Option<Vec<String>>,
     executables: Option<Vec<String>>,
 }
 
@@ -202,7 +201,6 @@ pub(crate) struct PluginComponentSpec {
     pub(crate) jars: Vec<PackedJar>,
     pub(crate) files: Vec<PackedFile>,
     pub(crate) metadata_trees: Vec<PackedMetadataTree>,
-    pub(crate) empty_dirs: Vec<String>,
     pub(crate) executables: Executables,
     /// The descriptor module of the layout and the content modules that the layout merges into its main jar.
     pub(crate) main_jar_merge: Option<(String, Vec<String>)>,
@@ -316,7 +314,6 @@ impl PluginComponentSpec {
             jars,
             files: spec.files.unwrap_or_default(),
             metadata_trees: spec.metadata_trees.unwrap_or_default(),
-            empty_dirs: spec.empty_dirs.unwrap_or_default(),
             executables: Executables::compile(spec.executables.unwrap_or_default())?,
             main_jar_merge,
         };
@@ -336,7 +333,7 @@ impl PluginComponentSpec {
         let mut metadata = vec![file, spec.descriptor.as_str()];
         metadata.extend(spec.layout.as_deref());
         let mut payload = Vec::with_capacity(spec.jars.len() + spec.files.len() + spec.metadata_trees.len());
-        let mut destinations = Vec::with_capacity(spec.jars.len() + spec.files.len() + spec.empty_dirs.len());
+        let mut destinations = Vec::with_capacity(spec.jars.len() + spec.files.len());
         for jar in &spec.jars {
             destinations.push(jar.destination.as_str());
             metadata.push(&jar.metadata);
@@ -345,9 +342,6 @@ impl PluginComponentSpec {
         for copied in &spec.files {
             destinations.push(copied.destination.as_str());
             payload.push(copied.source.as_str());
-        }
-        for empty_dir in &spec.empty_dirs {
-            destinations.push(empty_dir.as_str());
         }
         for tree in &spec.metadata_trees {
             if !tree.destination.is_empty() {
@@ -718,10 +712,6 @@ fn collect_packed(spec: &PluginComponentSpec) -> anyhow::Result<Vec<SourcedFile>
         });
     }
     collect_copied_files(&spec.plugin_directory, &spec.files, &mut files)?;
-    for empty_dir in &spec.empty_dirs {
-        let destination = component_destination(&spec.plugin_directory, empty_dir);
-        files.push(CopiedTree::directory("", &destination));
-    }
     for tree in &spec.metadata_trees {
         if tree.source.rsplit('/').next() != Some(tree.root.as_str()) {
             bail!("metadata tree {} is not named {}", tree.source, tree.root);

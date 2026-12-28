@@ -409,13 +409,13 @@ _REUSED = "reused from a content module jar"
 _COPIED = "copied by `files`"
 
 def _copies(ctx, inputs, extra_files, destinations):
-    """The copied files as `struct(destination, file, tree, mode)`, plus `empty_dirs`, sorted by destination.
+    """The copied files as `struct(destination, file, tree, mode)`, sorted by destination.
 
     A destination in `file_prefixes` is a directory copy: every file of the label below the prefix lands at
     `<destination>/<entry>`. A destination in `tree_files` copies the one directory artifact of its label, and the
     collector walks it. Any other destination copies the one file its label produces.
     `source_trees` lists JSON-encoded `{destination, target, prefix, optional, mode}` specs, allowing multiple source
-    trees per destination and optional empty directories.
+    trees per destination. An optional tree without a file places nothing, not even its directory.
     """
     for destination, mode in ctx.attr.file_modes.items():
         if destination not in ctx.attr.files:
@@ -438,7 +438,6 @@ def _copies(ctx, inputs, extra_files, destinations):
         _claim_copied_directory(destinations, destination, "tree_files")
 
     copies = []
-    empty_dirs = []
     for destination in sorted(ctx.attr.files):
         token = ctx.attr.files[destination]
         sources = extra_files.get(token)
@@ -486,16 +485,12 @@ def _copies(ctx, inputs, extra_files, destinations):
         if sources == None:
             fail("source_trees '%s' names %s, which is not declared" % (destination, token), attr = "source_trees")
         entries = source_tree_entries(sources, source_tree_prefix(prefix, destination or "."), destination or ".", token, optional = optional)
-        if not entries and optional:
-            if destination and destination not in empty_dirs:
-                empty_dirs.append(destination)
-            continue
         for entry in sorted(entries):
             path = (destination + "/" + entry) if destination else entry
             _claim_destination(destinations, path, _COPIED, "source_trees")
             copies.append(struct(destination = path, file = entries[entry], tree = False, mode = mode))
 
-    return struct(copies = copies, empty_dirs = empty_dirs)
+    return copies
 
 def _extract_archive_trees(ctx, inputs, extra_files):
     """Declares one `ExtractPluginArchiveTree` action per `archive_trees` entry."""
@@ -725,9 +720,7 @@ def _dev_plugin_impl(ctx):
         layout_jars = [layout_by_destination[destination] for destination in classpath_jars]
 
     extra_files = {token: tuple(target[DefaultInfo].files.to_list()) for target, token in ctx.attr.extra_file_targets.items()}
-    copy_result = _copies(ctx, inputs, extra_files, destinations)
-    copies = copy_result.copies
-    empty_dirs = copy_result.empty_dirs
+    copies = _copies(ctx, inputs, extra_files, destinations)
     copied_files = [copy.file for copy in copies]
 
     extracted = _extract_archive_trees(ctx, inputs, extra_files)
@@ -768,8 +761,6 @@ def _dev_plugin_impl(ctx):
             }
             for tree in metadata_trees
         ]
-    if empty_dirs:
-        spec_content["emptyDirs"] = empty_dirs
     if ctx.attr.executables:
         spec_content["executables"] = ctx.attr.executables
     ctx.actions.write(spec, json.encode(spec_content) + "\n")
