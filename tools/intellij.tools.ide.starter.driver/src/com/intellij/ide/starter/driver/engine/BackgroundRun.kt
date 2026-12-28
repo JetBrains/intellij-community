@@ -36,9 +36,6 @@ open class BackgroundRun(
 
   internal open val ownedProcesses: List<IDEHandle> get() = listOf(process)
 
-  /** The run whose IDE runs the setup script. In split mode, it is the run of the backend. */
-  internal open val setupScriptRun: BackgroundRun get() = this
-
   val driver: Driver by lazy {
     if (!driverWithoutAwaitedConnection.isConnected) {
       runCatching {
@@ -55,6 +52,17 @@ open class BackgroundRun(
     }
     CurrentTestLogSynchronizer(driverWithoutAwaitedConnection, runContext).start()
     driverWithoutAwaitedConnection
+  }
+
+  /**
+   * Waits until the IDE can take the first step of a test. [useDriverAndCloseIde] and a reused IDE call it once after the IDE start.
+   *
+   * It does not wait for a project, because a test can start with a dialog or with the Welcome screen.
+   * A reused IDE also waits for its projects, see `IdeStateRecovery.awaitReady`.
+   */
+  @ApiStatus.Internal
+  open fun awaitReady() {
+    waitForSetupScript()
   }
 
   /**
@@ -76,11 +84,11 @@ open class BackgroundRun(
     block: Driver.() -> R,
   ): IDEStartResult {
     val testError = runCatching {
-      setupScriptRun.waitForSetupScript()
+      awaitReady()
       driver.withContext { block(this) }
     }.exceptionOrNull()
     catchAll { shutdownHook(driver) }
-    val closeResult = runCatching { driver.closeIdeAndWait(closeIdeTimeout, takeScreenshot) }
+    val closeResult = runCatching { closeIdeAndAwaitResult(closeIdeTimeout, takeScreenshot) }
     if (testError == null) return closeResult.getOrThrow()
     closeResult.exceptionOrNull()?.let(testError::addSuppressed)
     throw testError
@@ -90,11 +98,11 @@ open class BackgroundRun(
    * Same as [useDriverAndCloseIde] but waits for the IDE to close itself after the run.
    *
    * The IDE is closed on any exception, or if it doesn't close automatically after the block execution completes.
+   * It does not call [awaitReady], because [block] can start with a dialog that the frontend shows before it connects to the backend.
    */
   open fun <R> useDriverAndWaitIdeIsClosed(closeIdeTimeout: Duration = 1.minutes, block: Driver.() -> R): IDEStartResult {
     lateinit var ideStartResult: IDEStartResult
     runCatching {
-      setupScriptRun.waitForSetupScript()
       driver.withContext {
         block(this)
         if (isConnected) takeShutdownScreenshot("beforeIdeClosed", closeIdeTimeout)
@@ -119,8 +127,12 @@ open class BackgroundRun(
   }
 
   open fun closeIdeAndWait(closeIdeTimeout: Duration = 1.minutes, takeScreenshot: Boolean = true) {
-    driver.closeIdeAndWait(closeIdeTimeout, takeScreenshot)
+    closeIdeAndAwaitResult(closeIdeTimeout, takeScreenshot)
   }
+
+  /** Closes each IDE of this run, and gives the result of the run. */
+  internal open fun closeIdeAndAwaitResult(closeIdeTimeout: Duration, takeScreenshot: Boolean): IDEStartResult =
+    driver.closeIdeAndWait(closeIdeTimeout, takeScreenshot)
 
   /**
    * Closes this run with [close], and starts a replacement from the same launch recipe.

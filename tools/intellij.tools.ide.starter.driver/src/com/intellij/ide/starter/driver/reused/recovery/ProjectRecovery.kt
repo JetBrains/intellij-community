@@ -15,7 +15,7 @@ import com.intellij.driver.sdk.ui.IdeEventQueue
 import com.intellij.driver.sdk.ui.ProjectUtil
 import com.intellij.driver.sdk.waitFor
 import com.intellij.driver.sdk.waitForOne
-import com.intellij.ide.starter.driver.engine.CommandsRunner
+import com.intellij.ide.starter.driver.engine.waitForSetupScript
 import com.intellij.tools.ide.util.common.logOutput
 import java.nio.file.Path
 import kotlin.time.Duration
@@ -79,7 +79,7 @@ internal fun Driver.saveAndStabilizeStateForReuse() {
     updateLastProjectPath()
     saveSettings(forceSavingAllSettings = true, rdTargets = settingsReloadTargets())
     // Saving documents and Actions on Save can enqueue indexing after the project already looked idle.
-    waitForProjectsWithNoPendingIndexingWork("reading reused IDE state")
+    waitForProjectsSettled()
   }
 }
 
@@ -140,23 +140,11 @@ private fun Driver.waitForActionsOnSave() {
   }
 }
 
-internal fun Driver.waitForProjectsInitialized(projects: Array<Project>) {
-  if (projects.isEmpty()) {
-    logOutput("[ReusedRecovery] No open projects; skipping project initialization wait")
-    return
-  }
-
-  logOutput("[ReusedRecovery] Waiting for open projects to initialize: ${projects.contentToString()}")
-  projects.forEach { project ->
-    waitForProjectInitialized(project)
-  }
-}
-
 private fun Driver.waitForProjectInitialized(project: Project) {
   val basePath = project.getBasePath()
   waitFor(
     message = "Project is initialized: $basePath",
-    timeout = INDEXES_TIMEOUT,
+    timeout = PROJECT_LOAD_TIMEOUT,
     errorMessage = { "Project is not initialized: $basePath" },
   ) {
     runCatching { project.isOpen() && project.isInitialized() }.getOrDefault(false)
@@ -173,7 +161,7 @@ private fun Driver.waitForProjectModelFilesLoaded(project: Project) {
   val basePath = project.getBasePath()
   waitFor(
     message = "Project model files are loaded: $basePath",
-    timeout = INDEXES_TIMEOUT,
+    timeout = PROJECT_LOAD_TIMEOUT,
     errorMessage = { "Project model files are not loaded: $basePath" },
   ) {
     utility<JpsProjectLoadingManager>().getInstance(project).isProjectLoaded()
@@ -189,7 +177,7 @@ private fun Driver.waitForProjectModelFilesLoaded(project: Project) {
 private fun Driver.waitForGlobalModelFilesLoaded() {
   waitFor(
     message = "Global model files are loaded",
-    timeout = INDEXES_TIMEOUT,
+    timeout = PROJECT_LOAD_TIMEOUT,
     errorMessage = { "Global model files are not loaded" },
   ) {
     service<GlobalWorkspaceModelRegistry>(RdTarget.BACKEND).getGlobalModels().all { it.getJpsSyncJob().isCompleted() }
@@ -197,107 +185,21 @@ private fun Driver.waitForGlobalModelFilesLoaded() {
 }
 
 /**
- * Waits until the commands of the startup script have finished.
+ * Waits until the setup script has ended, and until each open project is loaded and configured.
  *
- * The script runs again on each IDE start, for example `%setupSDK` of the test case SDK. A command that ends after
- * this wait would change the IDE during a test or after the baseline capture.
+ * The script comes first, because its `%setupSDK` changes the global model and starts the indexing.
+ * The platform decides when a project is configured: it has no build system sync, VFS refresh, scanning, or indexing.
+ * The start of a reused IDE and its live recovery both end with this wait.
  */
-private fun Driver.waitForStartupCommandsFinished() {
-  waitFor(
-    message = "Startup script commands have finished",
-    timeout = INDEXES_TIMEOUT,
-    errorMessage = { "Startup script commands have not finished" },
-  ) {
-    utility<CommandsRunner>().haveCommandsFinished()
-  }
-}
-
-/**
- * Waits until the startup script commands have finished and no open project has startup work.
- *
- * Call it once after each IDE start. The startup work is a configuration activity such as a Maven or Gradle sync, a VFS
- * refresh, or indexing. The end of a sync starts a background VFS refresh, and the refresh can start indexing. Each step
- * starts a short time after the previous step ends, so the wait needs two idle polls in a row.
- */
-internal fun Driver.waitForStartupWorkFinished() {
-  waitForStartupCommandsFinished()
+internal fun Driver.waitForProjectsSettled() {
   val projects = getOpenProjects(RdTarget.BACKEND)
-  logOutput("[ReusedRecovery] Waiting for open projects to finish the startup work: ${projects.joinToString(", ")}")
-  val refreshQueue = utility<RefreshQueueImpl>()
-  projects.forEach { project ->
-    val basePath = project.getBasePath()
-    val configurationFlow = utility<Observation>().configurationFlow(project)
-    val pendingIndexingWork = pendingIndexingWorkProbe(project)
-    var idlePolls = 0
-    var lastState = "not checked"
-    waitFor(
-      message = "Project has no startup work: $basePath",
-      timeout = INDEXES_TIMEOUT,
-      errorMessage = { "Project still has startup work: $basePath. Last state: $lastState" },
-    ) {
-      val configuring = configurationFlow.getValue()
-      val refreshing = refreshQueue.isRefreshInProgress()
-      val indexing = pendingIndexingWork()
-      lastState = "configuring=$configuring, refreshing=$refreshing, indexing=${indexing ?: "none"}"
-      idlePolls = if (configuring || refreshing || indexing != null) 0 else idlePolls + 1
-      idlePolls >= 2
-    }
-  }
-}
-
-internal fun Driver.waitForProjectsWithNoPendingIndexingWork(reason: String) {
-  waitForStartupCommandsFinished()
+  if (projects.isNotEmpty()) waitForSetupScript()
   waitForGlobalModelFilesLoaded()
-  val projects = getOpenProjects(RdTarget.BACKEND)
-  if (projects.isEmpty()) {
-    logOutput("[ReusedRecovery] No open projects; skipping pending indexing work wait before $reason")
-    return
-  }
-
-  logOutput("[ReusedRecovery] Waiting for open projects to have no pending indexing work before $reason: ${projects.joinToString(", ")}")
+  logOutput("[ReusedRecovery] Waiting for open projects to settle: ${projects.joinToString(", ")}")
   projects.forEach { project ->
     waitForProjectInitialized(project)
     waitForProjectModelFilesLoaded(project)
-    val basePath = project.getBasePath()
-    val pendingIndexingWork = pendingIndexingWorkProbe(project)
-    var lastReadiness = "not checked"
-    waitFor(
-      message = "Project has no pending indexing work before $reason: $basePath",
-      timeout = INDEXES_TIMEOUT,
-      errorMessage = { "Project still has indexing work before $reason: $basePath. Last state: $lastReadiness" },
-    ) {
-      if (!project.isOpen()) {
-        lastReadiness = "projectOpen=false"
-        return@waitFor false
-      }
-
-      val indexing = pendingIndexingWork()
-      lastReadiness = indexing ?: "no pending indexing work"
-      indexing == null
-    }
-  }
-}
-
-/**
- * Returns a probe for the pending indexing work of [project].
- *
- * The probe returns the indexing state while the work is pending, and `null` when there is no work.
- */
-private fun Driver.pendingIndexingWorkProbe(project: Project): () -> String? {
-  val dumbService = utility<DumbServiceImpl>().getInstance(project)
-  // Smart mode can be observed before required startup dumb tasks are submitted, so force submission before inspecting queues.
-  dumbService.ensureInitialDumbTaskRequiredForSmartModeSubmitted()
-  val scanner = utility<UnindexedFilesScannerExecutorImpl>().getInstance(project)
-  val smartModeScheduler = service<SmartModeScheduler>(project)
-  return {
-    val scannerQueued = scanner.getHasQueuedTasks()
-    val dumbScheduled = dumbService.hasScheduledTasks()
-    val dumbRunning = dumbService.isRunning()
-    // SmartModeScheduler folds scanner-running and dumb-state signals; this catches gaps left by a plain DumbService.isDumb check.
-    val smartModeSchedulerMode = smartModeScheduler.getCurrentMode()
-    if (!scannerQueued && !dumbScheduled && !dumbRunning && smartModeSchedulerMode == 0) null
-    else "scannerQueued=$scannerQueued, dumbScheduled=$dumbScheduled, dumbRunning=$dumbRunning, " +
-         "smartModeSchedulerMode=$smartModeSchedulerMode"
+    utility<Observation>().awaitConfiguration(project, messageCallback = null)
   }
 }
 
@@ -308,17 +210,8 @@ private fun Driver.updateLastProjectPath() {
 
 @Remote("com.intellij.platform.backend.observation.Observation", rdTarget = RdTarget.BACKEND)
 private interface Observation {
-  fun configurationFlow(project: Project): ConfigurationFlow
-}
-
-@Remote("kotlinx.coroutines.flow.StateFlow", rdTarget = RdTarget.BACKEND)
-private interface ConfigurationFlow {
-  fun getValue(): Boolean
-}
-
-@Remote("com.intellij.openapi.vfs.newvfs.RefreshQueueImpl", rdTarget = RdTarget.BACKEND)
-private interface RefreshQueueImpl {
-  fun isRefreshInProgress(): Boolean
+  /** A `suspend` function. The Driver runs it in `runBlocking`, so the caller must limit the time. */
+  fun awaitConfiguration(project: Project, messageCallback: Any?): Boolean
 }
 
 @Remote("com.intellij.workspaceModel.ide.impl.GlobalWorkspaceModelRegistry", rdTarget = RdTarget.BACKEND)
@@ -359,33 +252,13 @@ private interface ActionsOnSaveManager {
   fun waitForTasks()
 }
 
-@Remote("com.intellij.openapi.project.DumbServiceImpl", rdTarget = RdTarget.BACKEND)
-private interface DumbServiceImpl {
-  fun getInstance(project: Project): DumbServiceImpl
-  fun ensureInitialDumbTaskRequiredForSmartModeSubmitted()
-  fun hasScheduledTasks(): Boolean
-  fun isRunning(): Boolean
-}
-
-@Remote("com.intellij.openapi.project.SmartModeScheduler", rdTarget = RdTarget.BACKEND)
-private interface SmartModeScheduler {
-  fun getCurrentMode(): Int
-}
-
-@Remote("com.intellij.util.indexing.UnindexedFilesScannerExecutorImpl", plugin = "com.intellij/intellij.platform.indexing.impl.backend",
-        rdTarget = RdTarget.BACKEND)
-private interface UnindexedFilesScannerExecutorImpl {
-  fun getInstance(project: Project): UnindexedFilesScannerExecutorImpl
-  fun getHasQueuedTasks(): Boolean
-}
-
 @Remote("com.intellij.ide.RecentProjectsManagerBase", rdTarget = RdTarget.BACKEND)
 private interface RecentProjectsManagerBase {
   fun getInstanceEx(): RecentProjectsManagerBase
   fun updateLastProjectPath()
 }
 
-private val INDEXES_TIMEOUT = 5.minutes
+private val PROJECT_LOAD_TIMEOUT = 5.minutes
 private val PROJECT_OPEN_TIMEOUT = 30.seconds
 /** A fresh IDE also starts up, and a split frontend must connect to the backend before it holds the project. */
 internal val INITIAL_PROJECT_OPEN_TIMEOUT = 2.minutes

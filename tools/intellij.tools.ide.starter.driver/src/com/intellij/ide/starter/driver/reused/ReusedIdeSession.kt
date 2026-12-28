@@ -64,10 +64,7 @@ internal class ReusedIdeSession(
     currentRun.close()
     currentRun = recovery.startReplacement(context, currentRun)
     try {
-      withoutPauseOnIndicators {
-        recovery.waitForStartedIde(currentRun)
-        strategy.waitUntilReady(context, currentRun)
-      }
+      withoutPauseOnIndicators { recovery.awaitReady(context, currentRun) }
     }
     catch (failure: Throwable) {
       runCatching { this.close() }.onFailure(failure::addSuppressed)

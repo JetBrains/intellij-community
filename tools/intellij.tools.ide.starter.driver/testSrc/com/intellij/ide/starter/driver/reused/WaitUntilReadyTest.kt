@@ -13,6 +13,7 @@ import com.intellij.ide.starter.runner.IDEHandle
 import com.intellij.ide.starter.runner.IDERunContext
 import com.intellij.ide.starter.testContextCache.CachedProjectConfiguration
 import com.intellij.ide.starter.testContextCache.createDummyTestContext
+import com.intellij.tools.ide.performanceTesting.commands.SdkObject
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -45,6 +46,15 @@ class WaitUntilReadyTest {
     assertEquals(1, summary.testsFailedCount)
     assertEquals(NOT_READY, summary.failures.single().exception.message)
     assertFalse(checkNotNull(FailingReadinessStrategy.startedRun).process.isAlive)
+  }
+
+  @Test
+  fun `a failed setup script fails the first start with its reason`() {
+    val summary = executeReusedIdeRecoveryScenario(FailingSetupScriptScenario::class.java)
+
+    // The Driver wraps an exception of the IDE.
+    val reason = generateSequence(summary.failures.single().exception) { it.cause }.last().message
+    assertEquals("The setup script failed: java.lang.IllegalArgumentException: Failed to find SdkType: $UNKNOWN_SDK_TYPE", reason)
   }
 
   @Test
@@ -177,6 +187,22 @@ class FailingReadinessScenario {
   }
 }
 
+@ReusedRun
+@Disabled("Executed only through WaitUntilReadyTest")
+class FailingSetupScriptScenario {
+  companion object {
+    @ReusedProject
+    private val project: CachedProjectConfiguration =
+      cachedProjectConfiguration(Files.createTempDirectory("reused-failed-setup-project")).let {
+        CachedProjectConfiguration(it.testCase.copy(sdk = SdkObject("sdk", UNKNOWN_SDK_TYPE, Path.of("no-such-sdk"))), it.setup)
+      }
+  }
+
+  @Test
+  fun `the test does not run`() {
+  }
+}
+
 internal class FailingReadinessStrategy : ReusedSessionStrategy {
   override fun waitUntilReady(context: ExtensionContext, bgRun: BackgroundRun) {
     startedRun = bgRun
@@ -275,7 +301,7 @@ private class IdleIdeDriver(private val onProjectOpen: () -> Unit) {
         }
         "getOpenProjects" -> if (projectPath == null) emptyArray() else arrayOf(project)
         "getBasePath" -> projectPath
-        "isOpen", "isInitialized", "haveCommandsFinished" -> true
+        "isOpen", "isInitialized", "hasSetupScriptFinished", "isProjectLoaded" -> true
         "toString" -> clazz.simpleName
         else -> when (method.returnType) {
           Void.TYPE -> null
@@ -292,4 +318,5 @@ private inline fun <reified T> unusedProxy(): T =
     error("Unexpected call: ${method.name}")
   } as T
 
+private const val UNKNOWN_SDK_TYPE = "NoSuchSdkType"
 private const val NOT_READY = "The IDE of the test is not ready"

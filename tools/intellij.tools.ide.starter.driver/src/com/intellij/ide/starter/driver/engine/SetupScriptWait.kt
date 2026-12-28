@@ -32,7 +32,8 @@ internal fun BackgroundRun.waitForSetupScript() {
   driver.waitForSetupScript()
 }
 
-private fun Driver.waitForSetupScript() {
+/** Waits until the setup script has ended. The script starts only when a project opens. */
+internal fun Driver.waitForSetupScript() {
   val commandsRunner = utility<CommandsRunner>()
   try {
     if (commandsRunner.hasSetupScriptFinished()) return

@@ -1,7 +1,7 @@
 package com.intellij.ide.starter.driver.reused.recovery
 
+import com.intellij.driver.client.Driver
 import com.intellij.driver.model.RdTarget
-import com.intellij.driver.sdk.Project
 import com.intellij.driver.sdk.getOpenProjects
 import com.intellij.driver.sdk.reloadChangedSettings
 import com.intellij.driver.sdk.step
@@ -125,8 +125,8 @@ internal class IdeStateRecovery(
     bgRun.driver.rollBackCacheState(settingsRecoveryPlan.cacheStateChanges, cacheStateAtStart)
 
     bgRun.driver.reopenProjects(baseline.openedProjectPaths)
-    bgRun.driver.waitForProjectsWithNoPendingIndexingWork("starting the next reused IDE test")
     bgRun.waitForIdeFrameIfNeeded()
+    bgRun.driver.waitForProjectsSettled()
     bgRun.driver.checkNoUnexpectedWindows(baseline.visibleWindows)
     bgRun.focusReopenedIdeFrameIfNeeded()
     return settingsRecoveryPlan
@@ -242,20 +242,15 @@ internal class IdeStateRecovery(
    * capture closes the run.
    */
   private fun startFromBaseline(context: ExtensionContext, start: () -> BackgroundRun): BackgroundRun = withoutPauseOnIndicators {
-    val hasBaseline = baseline.isCaptured
     // the IDE takes in the rewound files before `%setupSDK`, as in `newTestContextFromCache`
     testContext.syncProjectFilesOnStart = baseline.restoreBeforeStart(testContext)
     val bgRun = start()
     startedRuns.add(bgRun)
     try {
-      waitForStartedIde(bgRun)
-      strategy.waitUntilReady(context, bgRun)
-      if (!hasBaseline) {
+      awaitReady(context, bgRun)
+      settleOrKill(bgRun) { saveAndStabilizeStateForReuse() }
+      if (!baseline.isCaptured) {
         captureBaseline(bgRun)
-      }
-      else {
-        bgRun.driver.waitForProjectsWithNoPendingIndexingWork("starting the first test on the reused IDE")
-        bgRun.driver.saveAndStabilizeStateForReuse()
       }
       cacheStateAtStart = bgRun.driver.captureCacheState()
       bgRun
@@ -267,17 +262,27 @@ internal class IdeStateRecovery(
     }
   }
 
-  /** Waits until [bgRun] has opened the configured project and has no startup work. Call it once after each IDE start. */
-  fun waitForStartedIde(bgRun: BackgroundRun) {
-    val projects = getOrOpenInitialProjects(bgRun)
+  /**
+   * Waits until [bgRun] is ready for a test of the session. Call it once after each IDE start.
+   *
+   * The project comes first, because a headless IDE opens it only here and runs the setup script after that.
+   */
+  fun awaitReady(context: ExtensionContext, bgRun: BackgroundRun) {
+    openInitialProject(bgRun)
+    bgRun.awaitReady()
     bgRun.waitForIdeFrameIfNeeded()
-    bgRun.driver.waitForProjectsInitialized(projects)
-    bgRun.driver.waitForStartupWorkFinished()
+    settleOrKill(bgRun) { waitForProjectsSettled() }
+    strategy.waitUntilReady(context, bgRun)
+  }
+
+  /** A stuck call of [settle] holds the lock of the Driver client. A graceful close would then hang, so a failure kills the IDE. */
+  private fun settleOrKill(bgRun: BackgroundRun, settle: Driver.() -> Unit) {
+    runCatching {
+      callWithTimeout(10.minutes, "Wait until the open projects settle") { withoutPauseOnIndicators { bgRun.driver.settle() } }
+    }.onFailure { bgRun.forceKill() }.getOrThrow()
   }
 
   private fun captureBaseline(bgRun: BackgroundRun) {
-    bgRun.driver.waitForProjectsWithNoPendingIndexingWork("capturing live recovery baseline")
-    bgRun.driver.saveAndStabilizeStateForReuse()
     baseline.capture(
       testContext,
       bgRun.driver.getOpenProjects(RdTarget.BACKEND).map { project -> project.getBasePath() },
@@ -285,18 +290,16 @@ internal class IdeStateRecovery(
     )
   }
 
-  private fun getOrOpenInitialProjects(bgRun: BackgroundRun): Array<Project> {
-    if (testContext.testCase.projectInfo == NoProject) {
-      return emptyArray()
-    }
+  private fun openInitialProject(bgRun: BackgroundRun) {
+    if (testContext.testCase.projectInfo == NoProject) return
     openInitialProjectIfNeeded(bgRun)
 
-    return bgRun.driver.step("Ensure configured project is open") {
+    bgRun.driver.step("Ensure configured project is open") {
       val projectPath = testContext.resolvedProjectHome.toAbsolutePath().toString()
       if (bgRun is RemoteDevBackgroundRun) {
         bgRun.driver.waitForOpenedProject(projectPath, RdTarget.FRONTEND, INITIAL_PROJECT_OPEN_TIMEOUT)
       }
-      arrayOf(bgRun.driver.waitForOpenedProject(projectPath, RdTarget.BACKEND, INITIAL_PROJECT_OPEN_TIMEOUT))
+      bgRun.driver.waitForOpenedProject(projectPath, RdTarget.BACKEND, INITIAL_PROJECT_OPEN_TIMEOUT)
     }
   }
 

@@ -34,14 +34,36 @@ A framework with its own launch flow passes a `ReusedSessionStrategy` with `@Reu
 
 ## Lifecycle
 
-1. The first test starts the IDE on a current test context. That context gets a copy of `config` and `plugins` from
-   the cached context, and it shares the `system` directory of the cached context.
-2. Before the first start, the project files go back to the prepared state of the cache entry. A test that starts
-   its own IDE can share the cache entry and leave its files behind.
-3. When the project has opened and indexed, and `ReusedSessionStrategy.waitUntilReady` has returned, the first start
-   captures the baseline from that same IDE. The baseline holds `config`, `plugins`, `system/projects`, the open
-   projects, the visible windows, and the project files. Every session over one cache entry shares the baseline.
-4. Before each next test, recovery restores the baseline. A class with one test has no recovery.
+An IDE run has these phases, in this order. A test that starts its own IDE has only the start, the readiness, and the
+close.
+
+1. **Start.** `DriverRunner.runIdeWithDriver` starts the IDE process. In split mode, it starts the backend and then the
+   frontend. When the frontend does not start, it kills the backend.
+   - A reused IDE starts through `ReusedSessionStrategy.startIde`. The current test context gets a copy of `config` and
+     `plugins` from the cached context, and it shares the `system` directory of the cached context.
+   - Before the first start of a session, the project files go back to the prepared state of the cache entry. A test
+     that starts its own IDE can share the cache entry and leave its files behind.
+2. **Readiness.** It ends before the first step of the test. A failure closes the IDE and fails the test. A failed setup
+   script, for example a failed `%setupSDK`, is such a failure.
+   - **The IDE is ready.** In split mode, `BackgroundRun.awaitReady` waits for the frontend and Lux. After a restore of
+     the project files, it waits for the setup script. A test that starts its own IDE waits only for this. A test with
+     `useDriverAndWaitIdeIsClosed` waits only for the connection, as each first use of `BackgroundRun.driver` does.
+   - **The projects are settled.** `waitForProjectsSettled` waits for the setup script. Then it waits until each open
+     project is loaded, and `Observation.awaitConfiguration` of the platform sees no sync, no VFS refresh, and no
+     indexing. Only a reused IDE waits for this: after each start and after each live recovery. Both have a time limit.
+     After it, the IDE is killed, because the stuck call blocks each other Driver call.
+   - **The product is ready.** `ReusedSessionStrategy.waitUntilReady` runs after each start of a reused IDE.
+   - After a restore of the project files, the setup script syncs them before its other commands. A later sync would
+     undo `%setupSDK`.
+3. **Baseline capture.** The first start over a cache entry captures the baseline from that same IDE. The baseline holds
+   `config`, `plugins`, `system/projects`, the open projects, the visible windows, and the project files. Every session
+   over one cache entry shares the baseline. A failure closes the IDE.
+4. **Restore.** Before each next test, recovery restores the baseline. A failure restarts the IDE. A class with one test
+   has no recovery.
+5. **Restart.** It closes the IDE, and the start and the readiness run again with the context of the current test. A
+   restart of recovery starts from the baseline. A restart in the middle of a test keeps the files as they are.
+6. **Close.** The session closes the IDE after the last test of the class. A closed IDE gets no IDE-side `afterEach` or
+   `afterAll`.
 
 Recovery tries the cheapest safe option first:
 
