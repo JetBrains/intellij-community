@@ -1096,6 +1096,12 @@ abstract class K2SmartCompletionTestGenerated {
         }
 
         @Test
+        @TestMetadata("GenericConstructorTypeParameter.kt")
+        fun testGenericConstructorTypeParameter() {
+            runTest("../../completion/testData/smart/multipleArgsItem/GenericConstructorTypeParameter.kt")
+        }
+
+        @Test
         @TestMetadata("GenericFunction.kt")
         fun testGenericFunction() {
             runTest("../../completion/testData/smart/multipleArgsItem/GenericFunction.kt")
@@ -1117,6 +1123,30 @@ abstract class K2SmartCompletionTestGenerated {
         @TestMetadata("GenericFunctionTypeMismatch.kt")
         fun testGenericFunctionTypeMismatch() {
             runTest("../../completion/testData/smart/multipleArgsItem/GenericFunctionTypeMismatch.kt")
+        }
+
+        @Test
+        @TestMetadata("GenericFunctionTypeParameter.kt")
+        fun testGenericFunctionTypeParameter() {
+            runTest("../../completion/testData/smart/multipleArgsItem/GenericFunctionTypeParameter.kt")
+        }
+
+        @Test
+        @TestMetadata("GenericFunctionTypeParameterBound.kt")
+        fun testGenericFunctionTypeParameterBound() {
+            runTest("../../completion/testData/smart/multipleArgsItem/GenericFunctionTypeParameterBound.kt")
+        }
+
+        @Test
+        @TestMetadata("GenericFunctionTypeParameterBoundMismatch.kt")
+        fun testGenericFunctionTypeParameterBoundMismatch() {
+            runTest("../../completion/testData/smart/multipleArgsItem/GenericFunctionTypeParameterBoundMismatch.kt")
+        }
+
+        @Test
+        @TestMetadata("GenericFunctionTypeParameterRecursiveCall.kt")
+        fun testGenericFunctionTypeParameterRecursiveCall() {
+            runTest("../../completion/testData/smart/multipleArgsItem/GenericFunctionTypeParameterRecursiveCall.kt")
         }
 
         @Test
