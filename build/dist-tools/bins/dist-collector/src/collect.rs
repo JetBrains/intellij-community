@@ -20,6 +20,9 @@ struct Record {
     source: String,
     #[serde(default)]
     relative_path: String,
+    /// The destination of a tree in the home, in place of `relative_path` below `lib/`. Only a tree record can state it.
+    #[serde(default)]
+    home_path: Option<String>,
     #[serde(default)]
     executable: Option<bool>,
     #[serde(default)]
@@ -58,6 +61,17 @@ pub(crate) fn platform_jars(file: &str) -> anyhow::Result<Vec<JarRecord>> {
     let mut files = Vec::with_capacity(records.len());
     for (index, record) in records.into_iter().enumerate() {
         let number = index + 1;
+        if let Some(home_path) = record.home_path {
+            if !record.tree || record.source.trim().is_empty() || !record.relative_path.is_empty() {
+                bail!("{file}: record {number} states homePath, which only a tree record without relativePath can");
+            }
+            distpath::validate_path(&home_path).with_context(|| format!("{file}: record {number}"))?;
+            files.push(JarRecord::Tree {
+                source: record.source,
+                relative_path: home_path,
+            });
+            continue;
+        }
         if record.source.trim().is_empty() || record.relative_path.trim().is_empty() {
             bail!("{file}: record {number} requires source and relativePath");
         }
@@ -114,8 +128,8 @@ pub(crate) fn explicit_files(file: &str, os: &str) -> anyhow::Result<Vec<Sourced
         if record.source.trim().is_empty() || record.relative_path.trim().is_empty() {
             bail!("{file}: record {number} requires source, relativePath and executable");
         }
-        if record.tree || record.core_class_path {
-            bail!("{file}: record {number} states tree or coreClassPath, which only a packed jar record can");
+        if record.tree || record.core_class_path || record.home_path.is_some() {
+            bail!("{file}: record {number} states tree, homePath or coreClassPath, which only a packed jar record can");
         }
         distpath::validate_path(&record.relative_path).with_context(|| format!("{file}: record {number}"))?;
         let mut link_target = None;

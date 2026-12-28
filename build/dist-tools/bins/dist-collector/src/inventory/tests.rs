@@ -53,6 +53,7 @@ fn record(source: &str, metadata: &str, relative_path: &str) -> MetadataRecord {
         metadata: metadata.into(),
         relative_path: relative_path.into(),
         tree: false,
+        links: false,
     }
 }
 
@@ -666,8 +667,8 @@ fn tree_records_must_agree_with_the_catalogue() {
         ),
         (
             "a link in the tree",
-            vec![jar_record, tree_record(&native, &linked_metadata, "native")],
-            vec![jar_file, native_file],
+            vec![jar_record.clone(), tree_record(&native, &linked_metadata, "native")],
+            vec![jar_file.clone(), native_file.clone()],
             "symbolic link in tree native".into(),
         ),
     ];
@@ -678,6 +679,18 @@ fn tree_records_must_agree_with_the_catalogue() {
             Err(error) => assert!(format!("{error:#}").contains(&message), "{name}: {error:#}, expected {message:?}"),
         }
     }
+
+    // A tree of an extracted archive can hold a link, and the manifest lists it.
+    let linked = MetadataRecord {
+        links: true,
+        ..tree_record(&native, &linked_metadata, "native")
+    };
+    let files = attach_metadata(&[jar_file, native_file], &write_catalogue(&directory, &[jar_record, linked])).unwrap();
+    let (entries, _) = inventory(&files).unwrap();
+    assert!(
+        entries.iter().any(|entry| matches!(entry, ComponentEntry::Symlink { .. })),
+        "{entries:?}"
+    );
 }
 
 #[cfg(unix)]

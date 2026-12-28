@@ -219,6 +219,9 @@ pub(crate) struct MetadataRecord {
     pub(crate) relative_path: String,
     #[serde(default)]
     pub(crate) tree: bool,
+    /// Whether a tree can hold links. The producer of an extracted archive keeps the links of the archive.
+    #[serde(default)]
+    pub(crate) links: bool,
 }
 
 /// The inventory of one native tree. Each entry has a path below the root of the tree. `metadata` names the inventory
@@ -230,11 +233,11 @@ struct TreeMetadata {
 }
 
 impl TreeMetadata {
-    /// Places the regular files of the tree below `destination`, one file each. It places no directory, because the
-    /// composer creates the parents of a file.
+    /// Places the regular files and the links of the tree below `destination`, one entry each. It places no directory,
+    /// because the composer creates the parents of a file.
     fn files(&self, source: &str, destination: &str) -> Vec<SourcedFile> {
         let mut files = Vec::with_capacity(self.entries.len());
-        for entry in self.entries.iter().filter(|entry| entry.entry_type == EntryType::File) {
+        for entry in self.entries.iter().filter(|entry| entry.entry_type != EntryType::Directory) {
             let source = format!("{source}/{}", entry.relative_path);
             let relative_path = format!("{destination}/{}", entry.relative_path);
             let mut metadata = entry.clone();
@@ -242,7 +245,7 @@ impl TreeMetadata {
             files.push(SourcedFile {
                 source: PathBuf::from(source),
                 relative_path,
-                executable: entry.executable,
+                executable: entry.entry_type == EntryType::File && entry.executable,
                 mode: Some(entry.mode),
                 metadata: Some(metadata),
                 ..SourcedFile::default()
@@ -342,8 +345,8 @@ pub(crate) fn attach_metadata(records: &[JarRecord], catalogue: &Path) -> Result
     Ok(attached)
 }
 
-/// The inventory of a tree. The root must be a directory entry, and every entry below it is a file or a directory.
-/// The packer writes a native tree from archive entries, so a link there means that the producer changed.
+/// The inventory of a tree. The root must be a directory entry. A link below it needs `links` of the record: the packer
+/// writes a native tree without links, so a link there means that the producer changed.
 fn tree_entries(entries: &HashMap<String, Entry>, record: &MetadataRecord, metadata_path: &Path) -> Result<TreeMetadata> {
     let root = entries.get(&record.relative_path);
     if root.is_none_or(|root| root.entry_type != EntryType::Directory) {
@@ -363,7 +366,7 @@ fn tree_entries(entries: &HashMap<String, Entry>, record: &MetadataRecord, metad
         let Some(relative_path) = entry.relative_path.strip_prefix(&prefix) else {
             continue;
         };
-        if entry.entry_type == EntryType::Symlink {
+        if entry.entry_type == EntryType::Symlink && !record.links {
             bail!(
                 "metadata {} lists a symbolic link in tree {}: {}",
                 record.metadata,

@@ -11,6 +11,7 @@ load("//build:host_platforms.bzl", "platform_parts")
 load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INSTALLER_STAMPS_ATTRS", "installer_stamps_execution_requirements")
 load(":dist_archive_tree.bzl", "DistArchiveTreeInfo")
 load(":dist_content.bzl", "DistPlatformPayloadInfo")
+load(":dist_extracted_tree.bzl", "DistExtractedTreeInfo")
 load(":dist_plugin_descriptor.bzl", "dist_stamp_class_consumer_transition")
 load(":ij_plugin_component.bzl", "IJ_PLUGIN_COMPONENTS_ATTR", "ij_plugin_component")
 
@@ -383,6 +384,48 @@ def _place_archive_trees(ctx, files, records, destinations, executables):
             records.append(record)
     return lists.values()
 
+def _home_trees_component(ctx):
+    """Places the directory of each `home_trees` target. The collector takes the hashes and the modes from its inventory."""
+    if ctx.attr.files or ctx.attr.executable_files or ctx.attr.unpacked_archives or ctx.attr.directory_files or ctx.attr.archive_trees:
+        fail("%s: only_home_trees excludes files, executable_files, directory_files, unpacked_archives and archive_trees" % ctx.label)
+    placed = {}
+    metadata = []
+    destinations = []
+    catalogue_records = []
+    for target, directory in ctx.attr.home_trees.items():
+        if not directory or directory.startswith("/") or directory.endswith("/"):
+            fail("%s: %s needs a relative directory without a final '/', not '%s'" % (ctx.label, target.label, directory))
+        if directory in placed:
+            fail("%s: duplicate destination: %s" % (ctx.label, directory))
+        info = target[DistExtractedTreeInfo]
+        placed[directory] = info.tree
+        metadata.append(info.metadata)
+        destinations.append({"source": info.tree.path, "homePath": directory, "tree": True})
+        catalogue_records.append({"source": info.tree.path, "metadata": info.metadata.path, "relativePath": info.tree.basename, "tree": True, "links": True})
+    args = ctx.actions.args()
+    if placed:
+        catalogue = ctx.actions.declare_file(ctx.label.name + ".metadata-catalogue.json")
+        ctx.actions.write(catalogue, json.encode(catalogue_records))
+        records = ctx.actions.declare_file(ctx.label.name + ".jars.json")
+        ctx.actions.write(records, json.encode(destinations))
+        args.add("--metadata-catalogue=" + catalogue.path)
+        args.add("--jars-file=" + records.path)
+        inputs = [catalogue, records] + metadata
+    else:
+        records = ctx.actions.declare_file(ctx.label.name + ".files.json")
+        ctx.actions.write(records, "[]")
+        args.add("--files-file=" + records.path)
+        inputs = [records]
+    return _collect_component(
+        ctx,
+        files = placed.values(),
+        collection_args = [args],
+        inputs = inputs,
+        mnemonic = "IntellijDevFiles",
+        progress_message = "Naming the files of %d directories for %%{label}" % len(placed),
+        placement = DistPlacementInfo(files = {}, trees = placed, executables = []),
+    )
+
 def _packed_jars_component_impl(ctx):
     if ctx.attr.plugin_classpath_prefix and not ctx.attr.platform_payload:
         fail("%s: plugin_classpath_prefix needs platform_payload" % ctx.label)
@@ -418,6 +461,11 @@ def _packed_jars_component_impl(ctx):
             plugin_classpath_prefix = ctx.file.plugin_classpath_prefix,
             main_class = ctx.attr.main_class,
         )
+
+    if ctx.attr.only_home_trees:
+        return _home_trees_component(ctx)
+    if ctx.attr.home_trees:
+        fail("%s: home_trees needs only_home_trees" % ctx.label)
 
     if not ctx.attr.files and not ctx.attr.executable_files and not ctx.attr.unpacked_archives and not ctx.attr.archive_trees:
         fail("%s: either platform_payload or nonempty files, executable_files, unpacked_archives or archive_trees is required" % ctx.label)
@@ -521,6 +569,13 @@ intellij_packed_jars_component = rule(
             providers = [DistArchiveTreeInfo],
             doc = "Maps a `dist_archive_tree` target to a distribution directory. Each file goes to " +
                   "`<directory>/<path in the archive>`. Two targets can map to one directory.",
+        ),
+        "home_trees": attr.label_keyed_string_dict(
+            providers = [DistExtractedTreeInfo],
+            doc = "Maps a `dist_extracted_tree` target to a distribution directory. Only with `only_home_trees`.",
+        ),
+        "only_home_trees": attr.bool(
+            doc = "Whether the component holds only `home_trees`. Then `home_trees` can be empty, as in a build without the resource of a `select`.",
         ),
         "plugin_classpath_prefix": attr.label(
             allow_single_file = True,

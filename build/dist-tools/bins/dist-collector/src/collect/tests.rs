@@ -70,6 +70,18 @@ fn platform_jars_go_below_lib() {
             jar_record("inputs/other.jar", "lib/other.jar"),
         ]
     );
+    // A tree record can state its destination from the home.
+    write_file(
+        "jars.json",
+        r#"[{"source":"inputs/tree", "homePath":"tools/profiler", "tree":true}]"#,
+    );
+    assert_eq!(
+        platform_jars("jars.json").unwrap(),
+        [JarRecord::Tree {
+            source: "inputs/tree".into(),
+            relative_path: "tools/profiler".into()
+        }]
+    );
     // A jar of the core classpath says so, and the manifest lists it below `coreClassPath`.
     write_file(
         "jars.json",
@@ -103,6 +115,12 @@ fn invalid_platform_jars() {
             "states executable",
         ),
         (r#"[{"source":"in","relativePath":"../jna","tree":true}]"#, "invalid relative path"),
+        (r#"[{"source":"in","homePath":"../jna","tree":true}]"#, "invalid relative path"),
+        (r#"[{"source":"in","homePath":"tools"}]"#, "states homePath"),
+        (
+            r#"[{"source":"in","relativePath":"jna","homePath":"tools","tree":true}]"#,
+            "states homePath",
+        ),
         (r#"[{"source":"in","relativePath":"jna","tree":"true"}]"#, "invalid type"),
         (r#"[{"source":"in","relativePath":"../a.jar"}]"#, "invalid relative path"),
         (r#"[{"source":"in","relativePath":"/a.jar"}]"#, "invalid relative path"),
