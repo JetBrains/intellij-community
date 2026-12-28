@@ -236,7 +236,8 @@ public class ExternalSystemRunnableState extends UserDataHolderBase implements R
 
     attachExecutionConsole(myProject, consoleView, processHandler);
 
-    var buildDescriptor = createBuildDescriptor(task, processHandler, consoleManager, consoleView);
+    var restartActions = consoleView == null ? AnAction.EMPTY_ARRAY : consoleManager.getRestartActions(consoleView);
+    var buildDescriptor = createBuildDescriptor(task, processHandler, consoleManager, consoleView, restartActions);
 
     var runViewManager = myProject.getService(ExternalSystemRunConfigurationViewManager.class);
     var customViewManager = ObjectUtils.doIfNotNull(task.getUserData(PROGRESS_LISTENER_KEY), it -> myProject.getService(it));
@@ -265,7 +266,7 @@ public class ExternalSystemRunnableState extends UserDataHolderBase implements R
       }
     });
 
-    return getExecutionResult(executor, buildView, consoleView, processHandler, buildDescriptor);
+    return getExecutionResult(executor, buildView, consoleView, processHandler, restartActions);
   }
 
   private @NotNull DefaultExecutionResult getExecutionResult(
@@ -273,7 +274,7 @@ public class ExternalSystemRunnableState extends UserDataHolderBase implements R
     @Nullable BuildView buildView,
     @Nullable ExecutionConsole consoleView,
     @NotNull ExternalSystemProcessHandler processHandler,
-    @NotNull DefaultBuildDescriptor buildDescriptor
+    AnAction @NotNull [] restartActions
   ) {
     var executionConsole = ObjectUtils.chooseNotNull(buildView, consoleView);
 
@@ -288,7 +289,7 @@ public class ExternalSystemRunnableState extends UserDataHolderBase implements R
     }
 
     var executionResult = new DefaultExecutionResult(executionConsole, processHandler, actions.toArray(AnAction.EMPTY_ARRAY));
-    executionResult.setRestartActions(buildDescriptor.getRestartActions().toArray(AnAction.EMPTY_ARRAY));
+    executionResult.setRestartActions(restartActions);
     return executionResult;
   }
 
@@ -296,7 +297,8 @@ public class ExternalSystemRunnableState extends UserDataHolderBase implements R
     @NotNull ExternalSystemExecuteTaskTask task,
     @NotNull ExternalSystemProcessHandler processHandler,
     @NotNull ExternalSystemExecutionConsoleManager<ExecutionConsole, ProcessHandler> consoleManager,
-    @Nullable ExecutionConsole consoleView
+    @Nullable ExecutionConsole consoleView,
+    AnAction @NotNull [] restartActions
   ) {
     var taskId = task.getId();
     var externalProjectPath = task.getExternalProjectPath();
@@ -307,7 +309,7 @@ public class ExternalSystemRunnableState extends UserDataHolderBase implements R
       .withContentDescriptor(() -> myContentDescriptor)
       .withRestartAction(new TaskRerunAction(task))
       .withActions(consoleView == null ? AnAction.EMPTY_ARRAY : consoleManager.getCustomActions(myProject, task, myEnv))
-      .withRestartActions(consoleView == null ? AnAction.EMPTY_ARRAY : consoleManager.getRestartActions(consoleView))
+      .withRestartActions(restartActions)
       .withContextActions(consoleView == null ? AnAction.EMPTY_ARRAY : consoleManager.getCustomContextActions(myProject, task, myEnv))
       .withExecutionEnvironment(myEnv);
   }
