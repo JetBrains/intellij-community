@@ -26,6 +26,7 @@ import java.lang.reflect.Proxy
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.reflect.KClass
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -102,6 +103,21 @@ class WaitUntilReadyTest {
   }
 
   @Test
+  fun `the IDE of a recovery gets the context of the next test`(@TempDir tempDir: Path) {
+    val strategy = RecordingStrategy(isReady = false)
+    val session = session(strategy, tempDir)
+    session.beforeTestOnIde(extensionContext)
+    session.markRecoveryNeeded()
+    session.currentRun.process.kill()
+    val nextTest = unusedProxy<ExtensionContext>()
+
+    assertThrows(IllegalStateException::class.java) { session.recoverForNextTest(nextTest) }
+
+    assertEquals(2, strategy.startContexts.size)
+    strategy.startContexts.forEach { assertSame(nextTest, it) }
+  }
+
+  @Test
   fun `an IDE that a failed recovery closed gets no after-callback`(@TempDir tempDir: Path) {
     val strategy = RecordingStrategy(isReady = false)
     val session = session(strategy, tempDir)
@@ -110,7 +126,7 @@ class WaitUntilReadyTest {
     session.markRecoveryNeeded()
     session.currentRun.process.kill()
 
-    assertThrows(IllegalStateException::class.java) { session.recoverForNextTest() }
+    assertThrows(IllegalStateException::class.java) { session.recoverForNextTest(extensionContext) }
 
     assertEquals("old", session.currentRun.process.id)
     assertNoAfterCallback(session, strategy)
@@ -142,11 +158,9 @@ class WaitUntilReadyTest {
     val testContext = createDummyTestContext("wait-until-ready", tempDir)
     testContext.ide.vmOptions.inHeadlessMode()
     val recovery = IdeStateRecovery(
-      strategy, extensionContext, testContext, runTimeout = 1.minutes, baseline = ReusedSessionBaseline(cachedTestContextOf(testContext)),
+      strategy, testContext, runTimeout = 1.minutes, baseline = ReusedSessionBaseline(cachedTestContextOf(testContext)),
     )
-    val oldRun = backgroundRun("old", testContext, unusedProxy())
-    oldRun.restarter = { backgroundRun("new", testContext, IdleIdeDriver { strategy.events += "openProject:new" }.proxy) }
-    return ReusedIdeSession(strategy, recovery, oldRun)
+    return ReusedIdeSession(strategy, recovery, backgroundRun("old", testContext, unusedProxy()))
   }
 }
 
@@ -177,12 +191,26 @@ internal class FailingReadinessStrategy : ReusedSessionStrategy {
 private class RecordingStrategy(private val isReady: Boolean = true) : ReusedSessionStrategy {
   val events = mutableListOf<String>()
 
+  /** The contexts of [startIde] and [waitUntilReady]. */
+  val startContexts = mutableListOf<ExtensionContext>()
+
+  override fun startIde(
+    context: ExtensionContext,
+    testContext: IDETestContext,
+    ideRunTimeout: Duration,
+    launchName: String,
+  ): BackgroundRun {
+    startContexts += context
+    return backgroundRun("new", testContext, IdleIdeDriver { events += "openProject:new" }.proxy)
+  }
+
   override fun waitUntilReady(context: ExtensionContext, bgRun: BackgroundRun) {
+    startContexts += context
     events += "waitUntilReady:${bgRun.process.id}"
     check(isReady) { NOT_READY }
   }
 
-  override fun closeIde(context: ExtensionContext, bgRun: BackgroundRun) {
+  override fun closeIde(bgRun: BackgroundRun) {
     events += "closeIde:${bgRun.process.id}"
   }
 

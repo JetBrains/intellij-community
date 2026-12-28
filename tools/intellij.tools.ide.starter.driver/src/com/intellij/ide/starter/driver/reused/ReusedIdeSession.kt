@@ -30,11 +30,11 @@ internal class ReusedIdeSession(
   private var beforeEachRun: BackgroundRun? = null
 
   /** Restores what the previous test left. A class with one test has no next test, and [close] runs instead. */
-  fun recoverForNextTest() {
+  fun recoverForNextTest(context: ExtensionContext) {
     if (!recoveryNeeded) {
       return
     }
-    currentRun = step("Recovering IDE state...") { recovery.recoverForNextTest(currentRun) }
+    currentRun = step("Recovering IDE state...") { recovery.recoverForNextTest(context, currentRun) }
     recoveryNeeded = false
   }
 
@@ -61,7 +61,8 @@ internal class ReusedIdeSession(
    * @return the new IDE, which is now [currentRun]
    */
   fun restartInTest(context: ExtensionContext, close: BackgroundRun.() -> Unit): BackgroundRun {
-    currentRun = currentRun.restart(close = close)
+    currentRun.close()
+    currentRun = recovery.startReplacement(context, currentRun)
     try {
       withoutPauseOnIndicators {
         recovery.waitForStartedIde(currentRun)

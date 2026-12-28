@@ -46,9 +46,12 @@ open class LambdaReusedSessionStrategy : ReusedSessionStrategy {
 
   override fun injectedParameterTypes(): Set<Class<*>> = super.injectedParameterTypes() + IdeWithLambda::class.java
 
-  override fun startIde(context: ExtensionContext, testContext: IDETestContext, ideRunTimeout: Duration): BackgroundRun {
-    return LambdaIdeSession.startIde(context, testContext, ideRunTimeout)
-  }
+  override fun startIde(
+    context: ExtensionContext,
+    testContext: IDETestContext,
+    ideRunTimeout: Duration,
+    launchName: String,
+  ): BackgroundRun = LambdaIdeSession.startIde(context, testContext, ideRunTimeout, launchName)
 
   override fun beforeAllOnIde(context: ExtensionContext, bgRun: BackgroundRun) {
     runLambdaLifecycleCallback(context, LambdaLifecycleCallback.BEFORE_ALL)

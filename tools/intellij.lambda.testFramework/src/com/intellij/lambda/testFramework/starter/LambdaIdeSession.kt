@@ -46,12 +46,12 @@ internal object LambdaIdeSession {
     }
   }
 
-  /** Starts this session's IDE on [testContext]. [BackgroundRun.restart] of the run starts the next IDE of the session. */
+  /** Starts an IDE of this session on [testContext]. */
   fun startIde(
     context: ExtensionContext,
     testContext: IDETestContext,
     ideRunTimeout: Duration,
-    launchName: String = "",
+    launchName: String,
   ): BackgroundRun {
     val mode = getCurrentRunMode(context)
     val setup = lambdaTestSetup(context)
@@ -64,7 +64,6 @@ internal object LambdaIdeSession {
       }.getOrThrow()
     }
     ideStore(context).put(ideKey(context), ide)
-    ide.backgroundRun.restarter = { restartLaunchName -> startIde(context, testContext, ideRunTimeout, restartLaunchName) }
     return ide.backgroundRun
   }
 

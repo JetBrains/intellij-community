@@ -42,7 +42,7 @@ class ReusedExtension : BeforeAllCallback,
 
   override fun beforeEach(extensionContext: ExtensionContext) {
     val session = ReusedIdeSession.getOrStart(extensionContext) { startReusedIdeSession(extensionContext) }
-    session.recoverForNextTest()
+    session.recoverForNextTest(extensionContext)
     session.beforeTestOnIde(extensionContext)
   }
 
@@ -135,7 +135,6 @@ class ReusedExtension : BeforeAllCallback,
     val contextDirName = testContextDirName(strategy.currentRunMode(extensionContext), extensionContext.requiredTestClass.simpleName)
     val recovery = IdeStateRecovery(
       strategy = strategy,
-      extensionContext = extensionContext,
       testContext = cachedTestContext.createCurrentTestContext(contextDirName).applyVMOptionsPatch {
         // Recovery waits until the IDE loads the project and global model files, which by default starts 5 s late.
         addSystemProperty("ide.background.post.startup.activity.delay", 0)
@@ -144,7 +143,7 @@ class ReusedExtension : BeforeAllCallback,
       runTimeout = ideRunTimeout(extensionContext.requiredTestClass),
       baseline = ReusedSessionBaseline.of(cachedTestContext),
     )
-    return ReusedIdeSession(ReusedExtensionStore.sessionStrategy(extensionContext), recovery, recovery.startIde())
+    return ReusedIdeSession(strategy, recovery, recovery.startIde(extensionContext))
   }
 
 }
