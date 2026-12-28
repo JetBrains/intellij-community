@@ -200,6 +200,7 @@ fn item(archive: &Path) -> ArchiveItem {
         executables: Vec::new(),
         mappings: Vec::new(),
         overlay: None,
+        shorten_links: false,
     }
 }
 
@@ -612,6 +613,39 @@ fn a_hard_link_without_a_file_target_fails() {
     let outside = dir.path().join("outside.tar.gz");
     write_tar_gz(&outside, &[TarFixture::hard_link("bin/ld.bfd", "../outside")]);
     assert_refused(&dir, vec![item(&outside)], "has the unsafe target");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_chain_of_a_framework_becomes_short_on_request() {
+    let root = TempDir::new().unwrap();
+    let archive = root.path().join("framework.tar.gz");
+    write_tar_gz(
+        &archive,
+        &[
+            TarFixture::file("Versions/A/Tool", "tool", 0o755),
+            TarFixture::symlink("Versions/Current", "A"),
+            TarFixture::symlink("Tool", "Versions/Current/Tool"),
+        ],
+    );
+    assert_refused(&root, vec![item(&archive)], "unsupported symbolic link chain");
+
+    let (output, metadata) = extract(
+        &root,
+        vec![ArchiveItem {
+            shorten_links: true,
+            ..item(&archive)
+        }],
+    )
+    .unwrap();
+    assert_eq!(fs::read_link(output.join("Tool")).unwrap(), Path::new("Versions/A/Tool"));
+    assert_eq!(fs::read_link(output.join("Versions/Current")).unwrap(), Path::new("A"));
+    assert!(
+        metadata
+            .iter()
+            .any(|(name, entry)| name.ends_with("/Tool") && entry.symlink_target == "Versions/A/Tool"),
+        "{metadata:?}"
+    );
 }
 
 #[test]

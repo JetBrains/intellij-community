@@ -38,6 +38,10 @@ pub(crate) struct ArchiveItem {
     pub(crate) mappings: Vec<Mapping>,
     #[serde(default)]
     pub(crate) overlay: Option<String>,
+    /// Points each link of the archive to the place that its target resolves to, when the target goes through another link.
+    /// A component refuses such a link, and the frameworks of macOS have them.
+    #[serde(default)]
+    pub(crate) shorten_links: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -150,6 +154,48 @@ fn validate_layout_link(name: &str, target: &str) -> Result<()> {
     Ok(())
 }
 
+/// The target of the link `name` without another link of `links` on its way.
+fn shorten_link(name: &str, target: &str, links: &HashMap<String, String>) -> Result<String> {
+    const MAX_LINKS: usize = 40;
+
+    let mut resolved: Vec<String> = segments(&distpath::dir(name));
+    let mut pending: Vec<String> = segments(target);
+    pending.reverse();
+    let mut followed = 0;
+    while let Some(part) = pending.pop() {
+        if part == ".." {
+            if resolved.pop().is_none() {
+                bail!("layout asset link {name:?} escapes its tree: {target}");
+            }
+            continue;
+        }
+        resolved.push(part);
+        if let Some(next) = links.get(&resolved.join("/")) {
+            followed += 1;
+            if followed > MAX_LINKS {
+                bail!("layout asset link {name:?} is in a cycle: {target}");
+            }
+            resolved.pop();
+            pending.extend(segments(next).into_iter().rev());
+        }
+    }
+    if followed == 0 {
+        return Ok(target.to_owned());
+    }
+    let base = segments(&distpath::dir(name));
+    let common = base.iter().zip(&resolved).take_while(|(first, second)| first == second).count();
+    let mut parts = vec!["..".to_owned(); base.len() - common];
+    parts.extend_from_slice(&resolved[common..]);
+    Ok(if parts.is_empty() { ".".to_owned() } else { parts.join("/") })
+}
+
+fn segments(path: &str) -> Vec<String> {
+    path.split('/')
+        .filter(|part| !part.is_empty() && *part != ".")
+        .map(str::to_owned)
+        .collect()
+}
+
 fn host_path(root: &Path, relative: &str) -> PathBuf {
     let mut path = root.to_path_buf();
     for part in relative.split('/').filter(|part| !part.is_empty() && *part != ".") {
@@ -220,6 +266,25 @@ impl TreePlanner {
         Ok(())
     }
 
+    /// Shortens the links of `names`, see [`ArchiveItem::shorten_links`].
+    fn shorten_links(&mut self, names: &[String]) -> Result<()> {
+        let links: HashMap<String, String> = self
+            .claimed
+            .iter()
+            .filter_map(|(name, node)| match node {
+                TreeNode::Symlink(target) => Some((name.clone(), target.clone())),
+                _ => None,
+            })
+            .collect();
+        for name in names {
+            if let Some(target) = links.get(name) {
+                let short = shorten_link(name, target, &links)?;
+                self.claimed.insert(name.clone(), TreeNode::Symlink(short));
+            }
+        }
+        Ok(())
+    }
+
     fn into_entries(self) -> Vec<(String, TreeNode)> {
         let mut entries: Vec<(String, TreeNode)> = self.claimed.into_iter().collect();
         entries.sort_by(|(first, _), (second, _)| first.split('/').cmp(second.split('/')));
@@ -239,6 +304,7 @@ pub(crate) fn run(spec: &Spec, output_dir: &Path, metadata_file: &Path) -> Resul
 
     // Pass 1: plan all entries and validate link graph before writing.
     let mut planner = TreePlanner::default();
+    let mut long_links: Vec<String> = Vec::new();
     let mut selected_mappings: Vec<Option<(usize, JavaGlob)>> = Vec::with_capacity(spec.items.len());
     let mut compiled_includes: Vec<Vec<IncludeRule>> = Vec::with_capacity(spec.items.len());
     let mut compiled_executables: Vec<Vec<JavaGlob>> = Vec::with_capacity(spec.items.len());
@@ -324,7 +390,9 @@ pub(crate) fn run(spec: &Spec, output_dir: &Path, metadata_file: &Path) -> Resul
                 EntryKind::Symlink => {
                     let link_target = normalize_layout_link_target(&entry.target);
                     validate_layout_link(&target, &link_target)?;
-                    planner.claim(&target, TreeNode::Symlink(link_target))?;
+                    if planner.claim(&target, TreeNode::Symlink(link_target))? && item.shorten_links {
+                        long_links.push(target);
+                    }
                 }
             }
             Ok(())
@@ -334,6 +402,7 @@ pub(crate) fn run(spec: &Spec, output_dir: &Path, metadata_file: &Path) -> Resul
         compiled_executables.push(executables);
     }
 
+    planner.shorten_links(&long_links)?;
     let entries = planner.into_entries();
     let mut directories_map: BTreeMap<String, bool> = BTreeMap::from([(".".to_owned(), true)]);
     let mut links_map: BTreeMap<String, String> = BTreeMap::new();
