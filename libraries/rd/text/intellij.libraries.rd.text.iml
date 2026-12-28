@@ -9,21 +9,21 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="rd-text" type="repository">
-        <properties include-transitive-deps="false" maven-id="com.jetbrains.rd:rd-text:2027.1.0">
+        <properties include-transitive-deps="false" maven-id="com.jetbrains.rd:rd-text:2027.1.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-text/2027.1.0/rd-text-2027.1.0.jar">
-              <sha256sum>6721d9f197179489d0c2d437d8c9da76baeff229ab69b7d4093cb716c7b49638</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-text/2027.1.1/rd-text-2027.1.1.jar">
+              <sha256sum>80dd6ab1cf9a87c5b8511c4c025365c5753b3fd046e42a25fca2a5ca14da1ef6</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-text/2027.1.0/rd-text-2027.1.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-text/2027.1.1/rd-text-2027.1.1.jar!/" />
         </CLASSES>
         <JAVADOC>
-          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-text/2027.1.0/rd-text-2027.1.0-javadoc.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-text/2027.1.1/rd-text-2027.1.1-javadoc.jar!/" />
         </JAVADOC>
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-text/2027.1.0/rd-text-2027.1.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/rd/rd-text/2027.1.1/rd-text-2027.1.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
