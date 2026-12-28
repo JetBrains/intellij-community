@@ -35,7 +35,7 @@ internal class InlaySettingsPanelTest {
   private lateinit var disposable: Disposable
 
   private val language: Language = PlainTextLanguage.INSTANCE
-  private val first = FakeModel("first", language)
+  private var first = FakeModel("first", language)
   private val second = FakeModel("second", language)
   private var lastViewedProviderId: String? = null
 
@@ -119,11 +119,77 @@ internal class InlaySettingsPanelTest {
     assertThat(panel.isModified()).isFalse()
   }
 
+  @Test
+  fun `options of a disabled provider keep their values after reset`() = runInEdtAndWait {
+    val panel = panelWithDisabledProviderAndEnabledOptions()
+
+    assertThat(first.cases.map { panel.node(it).isChecked }).containsExactly(false, false)
+    assertThat(first.cases.map { it.value }).containsExactly(true, true)
+    assertThat(panel.isModified()).isFalse()
+  }
+
+  @Test
+  fun `apply of another change keeps the options of a disabled provider`() = runInEdtAndWait {
+    val panel = panelWithDisabledProviderAndEnabledOptions()
+    panel.tree.setNodeState(panel.node(second), false)
+
+    panel.apply()
+
+    assertThat(second.stored).isFalse()
+    assertThat(first.stored).isFalse()
+    assertThat(first.storedOptions).containsExactly(true, true)
+    assertThat(panel.isModified()).isFalse()
+  }
+
+  @Test
+  fun `checking one option of a disabled provider leaves the other option off`() = runInEdtAndWait {
+    val panel = panelWithDisabledProviderAndEnabledOptions()
+
+    panel.tree.setNodeState(panel.node(first.cases[0]), true)
+
+    assertThat(panel.node(first).isChecked).isTrue()
+    assertThat(panel.node(first.cases[1]).isChecked).isFalse()
+    assertThat(first.cases.map { it.value }).containsExactly(true, false)
+
+    panel.apply()
+    panel.reset()
+
+    assertThat(first.stored).isTrue()
+    assertThat(first.storedOptions).containsExactly(true, false)
+    assertThat(first.cases.map { panel.node(it).isChecked }).containsExactly(true, false)
+    assertThat(panel.isModified()).isFalse()
+  }
+
+  @Test
+  fun `checking a disabled provider checks all its options`() = runInEdtAndWait {
+    val panel = panelWithDisabledProviderAndEnabledOptions()
+
+    panel.tree.setNodeState(panel.node(first), true)
+    panel.apply()
+
+    assertThat(first.stored).isTrue()
+    assertThat(first.storedOptions).containsExactly(true, true)
+    assertThat(first.cases.map { panel.node(it).isChecked }).containsExactly(true, true)
+    assertThat(panel.isModified()).isFalse()
+  }
+
+  /** The state of a provider that is off by default and has options that are on by default, as `kotlin.lambdas.hints`. */
+  private fun panelWithDisabledProviderAndEnabledOptions(): InlaySettingsPanel {
+    first = FakeModel("first", language, optionCount = 2)
+    first.stored = false
+    second.stored = true
+    val panel = InlaySettingsPanel(project)
+    panel.reset()
+    return panel
+  }
+
   private fun InlaySettingsPanel.node(userObject: Any): CheckedTreeNode =
     TreeUtil.findNode(tree.model.root as DefaultMutableTreeNode) { it.userObject == userObject } as CheckedTreeNode
 
-  private class FakeModel(id: String, language: Language) : InlayProviderSettingsModel(true, id, language) {
+  private class FakeModel(id: String, language: Language, optionCount: Int = 0) : InlayProviderSettingsModel(true, id, language) {
     var stored: Boolean = true
+    val storedOptions: MutableList<Boolean> = MutableList(optionCount) { true }
+    private val options: MutableList<Boolean> = MutableList(optionCount) { true }
 
     override val name: String = id
     override val component: JComponent = JPanel()
@@ -131,7 +197,9 @@ internal class InlaySettingsPanelTest {
     override val previewText: String? = null
     @Deprecated("Not used in new UI")
     override val mainCheckBoxLabel: String = id
-    override val cases: List<ImmediateConfigurable.Case> = emptyList()
+    override val cases: List<ImmediateConfigurable.Case> = List(optionCount) { index ->
+      ImmediateConfigurable.Case("option $index", "$id.option$index", { options[index] }, { options[index] = it })
+    }
 
     override fun getCasePreview(case: ImmediateConfigurable.Case?): String? = null
     override fun getCasePreviewLanguage(case: ImmediateConfigurable.Case?): Language? = null
@@ -139,12 +207,14 @@ internal class InlaySettingsPanelTest {
 
     override fun apply() {
       stored = isEnabled
+      options.forEachIndexed { index, value -> storedOptions[index] = value }
     }
 
-    override fun isModified(): Boolean = isEnabled != stored
+    override fun isModified(): Boolean = isEnabled != stored || options != storedOptions
 
     override fun reset() {
       isEnabled = stored
+      storedOptions.forEachIndexed { index, value -> options[index] = value }
     }
   }
 }

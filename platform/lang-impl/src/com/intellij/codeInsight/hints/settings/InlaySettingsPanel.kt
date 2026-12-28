@@ -126,7 +126,11 @@ class InlaySettingsPanel(val project: Project) {
 
     tree = object : CheckboxTree(InlaySettingsTreeRenderer(), root, CheckPolicy(true, true, true, false)) {
       override fun onNodeStateChanged(node: CheckedTreeNode?) {
-        if (node == null || node.isChecked) return
+        if (node == null) return
+        if (node.isChecked) {
+          takeOptionsFromCheckboxes(node)
+          return
+        }
         var parent = node.parent as? CheckedTreeNode
         while (parent != null && parent.isChecked && isAggregateNode(parent) && !hasCheckedChild(parent)) {
           parent.isChecked = false
@@ -205,11 +209,23 @@ class InlaySettingsPanel(val project: Project) {
     private val model: InlayProviderSettingsModel
   ) : CheckedTreeNode(case) {
     override fun setChecked(checked: Boolean) {
-      super.setChecked(checked)
       case.value = checked
+      showChecked(checked)
+    }
+
+    /**
+     * Changes only the checkbox and keeps the value of the option.
+     * The checkbox of an option is cleared when its provider is disabled, but the option can still be on.
+     */
+    fun showChecked(checked: Boolean) {
+      super.setChecked(checked)
       if (PREVIEW_KEY.get(editorProvider()) == this) {
         model.onChangeListener?.settingsChanged()
       }
+    }
+
+    fun takeValueFromCheckbox() {
+      case.value = isChecked
     }
   }
 
@@ -375,6 +391,17 @@ class InlaySettingsPanel(val project: Project) {
   }
 
   /**
+   * Sets the options of a provider that the user has just enabled to the state of their checkboxes.
+   * Without this, an option that is on but was shown as cleared would become active with the provider.
+   */
+  private fun takeOptionsFromCheckboxes(node: CheckedTreeNode) {
+    if (node.userObject !is InlayProviderSettingsModel) return
+    for (child in node.children()) {
+      (child as? CaseCheckedNode)?.takeValueFromCheckbox()
+    }
+  }
+
+  /**
    * Tells whether the [node] only shows the state of its children.
    * Its own check state stores no setting.
    */
@@ -394,7 +421,12 @@ class InlaySettingsPanel(val project: Project) {
 
   private fun resetNode(node: CheckedTreeNode, value: Boolean) {
     if (node.isChecked == value) return
-    node.isChecked = value
+    if (node is CaseCheckedNode) {
+      node.showChecked(value)
+    }
+    else {
+      node.isChecked = value
+    }
     val treeModel = tree.model as DefaultTreeModel
     treeModel.nodeChanged(node)
     treeModel.nodeChanged(node.parent)
@@ -430,7 +462,6 @@ class InlaySettingsPanel(val project: Project) {
         }
       }
       is ImmediateConfigurable.Case -> {
-        item.value = node.isChecked
         if (node.isChecked) {
           settings.setEnabledGlobally(true)
         }
