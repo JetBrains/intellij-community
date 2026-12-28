@@ -35,6 +35,12 @@ class MySettingsConfigurable : ComposeSwingSearchableConfigurable() {
 
 Use it for forms and settings pages, and for anything you would otherwise write with `panel { }`.
 
+## Showcase
+
+The `Swing Compose UI Showcase` action shows the animations and the layouts in a running IDE. The action is
+internal, so enable internal mode and run it from Find Action. It is not available in remote development.
+The source is in [showcase/swing](../../../plugins/devkit/intellij.devkit.compose/src/showcase/swing).
+
 ## Threading
 
 Composable code runs on the EDT, and no read or write lock is held. Reach PSI, VFS, documents and the
