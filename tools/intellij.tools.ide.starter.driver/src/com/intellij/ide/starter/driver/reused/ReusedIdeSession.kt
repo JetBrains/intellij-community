@@ -26,7 +26,7 @@ internal class ReusedIdeSession(
   /** The IDE that got the IDE-side `beforeAll` of the class. Recovery can replace [currentRun] with an IDE that did not. */
   private var beforeAllRun: BackgroundRun? = null
 
-  /** The IDE that got the IDE-side `beforeEach` of the current test. It is `null` after the `afterEach` and during [restartInTest]. */
+  /** The IDE that got the IDE-side `beforeEach` of the current test. It is `null` after the `afterEach`. */
   private var beforeEachRun: BackgroundRun? = null
 
   /** Restores what the previous test left. A class with one test has no next test, and [close] runs instead. */
@@ -61,9 +61,6 @@ internal class ReusedIdeSession(
    * @return the new IDE, which is now [currentRun]
    */
   fun restartInTest(context: ExtensionContext, close: BackgroundRun.() -> Unit): BackgroundRun {
-    // A failed restart leaves a closed IDE in currentRun, and a closed IDE gets no after-callback.
-    beforeAllRun = null
-    beforeEachRun = null
     currentRun = currentRun.restart(close = close)
     try {
       withoutPauseOnIndicators {
@@ -79,18 +76,18 @@ internal class ReusedIdeSession(
     return currentRun
   }
 
-  /** Runs the IDE-side `afterEach` on [currentRun] when the IDE-side `beforeEach` of the test succeeded on it. */
+  /** Runs the IDE-side `afterEach` on [currentRun] when it is alive and the IDE-side `beforeEach` of the test succeeded on it. */
   fun afterTestOnIde(context: ExtensionContext) {
-    if (beforeEachRun !== currentRun) {
+    if (beforeEachRun !== currentRun || !currentRun.isAlive()) {
       return
     }
     beforeEachRun = null
     strategy.afterEachOnIde(context, currentRun)
   }
 
-  /** Runs the IDE-side `afterAll` on [currentRun] when the IDE-side `beforeAll` succeeded on it. */
+  /** Runs the IDE-side `afterAll` on [currentRun] when it is alive and the IDE-side `beforeAll` succeeded on it. */
   fun afterAllOnIde(context: ExtensionContext) {
-    if (beforeAllRun === currentRun) {
+    if (beforeAllRun === currentRun && currentRun.isAlive()) {
       strategy.afterAllOnIde(context, currentRun)
     }
   }
@@ -155,6 +152,9 @@ private class ReusedIdeSessions : LinkedHashMap<Any, ReusedIdeSession>(), AutoCl
     values.forEach { it.close() }
   }
 }
+
+/** In split mode, both the backend and the frontend must be alive. */
+private fun BackgroundRun.isAlive(): Boolean = ownedProcesses.all { it.isAlive }
 
 private fun Throwable?.addOrSuppress(failure: Throwable): Throwable =
   this?.also { it.addSuppressed(failure) } ?: failure

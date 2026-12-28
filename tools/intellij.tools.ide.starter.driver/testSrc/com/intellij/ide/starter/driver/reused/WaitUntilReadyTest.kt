@@ -90,7 +90,27 @@ class WaitUntilReadyTest {
     val session = session(strategy, tempDir)
     session.beforeTestOnIde(extensionContext)
 
-    assertThrows(IllegalStateException::class.java) { session.restartInTest(extensionContext) { error("The close failed") } }
+    assertThrows(IllegalStateException::class.java) {
+      session.restartInTest(extensionContext) {
+        process.kill()
+        error("The start failed")
+      }
+    }
+
+    assertEquals("old", session.currentRun.process.id)
+    assertNoAfterCallback(session, strategy)
+  }
+
+  @Test
+  fun `an IDE that a failed recovery closed gets no after-callback`(@TempDir tempDir: Path) {
+    val strategy = RecordingStrategy(isReady = false)
+    val session = session(strategy, tempDir)
+    session.beforeTestOnIde(extensionContext)
+    session.afterTestOnIde(extensionContext)
+    session.markRecoveryNeeded()
+    session.currentRun.process.kill()
+
+    assertThrows(IllegalStateException::class.java) { session.recoverForNextTest() }
 
     assertEquals("old", session.currentRun.process.id)
     assertNoAfterCallback(session, strategy)
@@ -188,8 +208,10 @@ private val extensionContext: ExtensionContext = unusedProxy()
 private fun backgroundRun(processId: String, testContext: IDETestContext, driver: Driver): BackgroundRun {
   val process = object : IDEHandle {
     override val id: String = processId
-    override val isAlive: Boolean = true
-    override fun kill() {}
+    override var isAlive: Boolean = true
+    override fun kill() {
+      isAlive = false
+    }
   }
   val runContext = IDERunContext(testContext, commandLine = { IDECommandLine.StartIdeWithoutProject })
   return BackgroundRun(CompletableDeferred(), driver, process, runContext)

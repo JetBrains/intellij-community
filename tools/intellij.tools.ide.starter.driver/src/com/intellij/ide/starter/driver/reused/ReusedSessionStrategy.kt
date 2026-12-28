@@ -79,11 +79,11 @@ interface ReusedSessionStrategy {
   /** Runs the IDE-side `beforeEach` of [context]'s test on [bgRun], after the recovery for that test. */
   fun beforeEachOnIde(context: ExtensionContext, bgRun: BackgroundRun) {}
 
-  /** Runs the IDE-side `afterEach` of [context]'s test on [bgRun]. The session calls it only after [beforeEachOnIde] succeeded. */
+  /** Runs the IDE-side `afterEach` of [context]'s test on [bgRun]. It runs only on a live IDE, after [beforeEachOnIde] succeeded. */
   fun afterEachOnIde(context: ExtensionContext, bgRun: BackgroundRun) {}
 
   /**
-   * Runs the IDE-side `afterAll` of [context]'s test class on [bgRun]. The session calls it only after [beforeAllOnIde] succeeded.
+   * Runs the IDE-side `afterAll` of [context]'s test class on [bgRun]. It runs only on a live IDE, after [beforeAllOnIde] succeeded.
    *
    * For a `@ClassTemplate` class, JUnit runs `afterAll` once, after all invocations of the template. A framework that
    * stops the session at the end of each invocation therefore never gets this call. A lambda IDE is such a case.
