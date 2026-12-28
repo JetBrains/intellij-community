@@ -96,10 +96,10 @@ suspend fun findAndKillLeftoverProcessesFromTestRuns(reportErrors: Boolean = fal
  * Whether the process [processName] is a shared daemon that goes on after the IDE and stops itself when it is idle.
  * The cleanup between tests kills such a daemon, but the daemon is not a leak of the IDE.
  *
- * `air-agent-host-<digest>` of the Air plugin starts with the IDE and keeps the agent sessions alive after its exit.
+ * `air-agent-host` of the Air plugin starts with the IDE and keeps the agent sessions alive after its exit.
  * Linux cuts a process name to 15 characters, so only the prefix is compared.
  */
-internal fun outlivesIdeByDesign(processName: String): Boolean = processName.startsWith("air-agent-host-")
+internal fun outlivesIdeByDesign(processName: String): Boolean = processName.startsWith("air-agent-host")
 
 private fun List<ProcessInfo>.reportEachOutdatedProcessSeparately(testClassWithLeftoverProcesses: String? = null) {
   groupBy { it.name }.apply {

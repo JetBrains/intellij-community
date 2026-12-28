@@ -6,9 +6,9 @@ import org.junit.jupiter.api.Test
 
 class OutlivesIdeByDesignTest {
   @Test
-  fun `the agent host of Air is no leak of the IDE under its cut and its full name`() {
-    assertTrue(outlivesIdeByDesign("air-agent-host-"))
-    assertTrue(outlivesIdeByDesign("air-agent-host-08ede0625bec7e99.exe"))
+  fun `the agent host of Air is no leak of the IDE under its name of each OS`() {
+    assertTrue(outlivesIdeByDesign("air-agent-host"))
+    assertTrue(outlivesIdeByDesign("air-agent-host.exe"))
   }
 
   @Test
