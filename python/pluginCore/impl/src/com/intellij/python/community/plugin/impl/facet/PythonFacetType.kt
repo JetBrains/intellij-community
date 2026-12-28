@@ -18,8 +18,9 @@ import javax.swing.Icon
  * The Python facet of the legacy flow: it holds the Python SDK of a module of another type, such as a Java module of
  * IntelliJ IDEA or a module of GoLand. IntelliJ IDEA and the other IDEs with the Python plugin share it. PyCharm has none.
  *
- * The interpreter library flow has no Python facet. The interpreter library entry of a module names its interpreter, and
- * the migration of an older project removes the facet, see `migrateSdkReferences`.
+ * In the interpreter library flow the interpreter library entry of a module names its interpreter, and the facet holds
+ * none. The user can still add the facet: its tab sets the interpreter of the module, see [PythonInterpreterEditorTab].
+ * The migration of an older project keeps the facet, unless its cleanup is on, see `migrateSdkReferences`.
  */
 @OptIn(PyInternalExecApi::class)
 @ApiStatus.Internal

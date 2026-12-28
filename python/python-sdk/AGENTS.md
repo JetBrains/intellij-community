@@ -42,10 +42,11 @@ keeps one flow.
      (`Pythonid.environmentUpdateStep`).
    - `PythonInterpreterUpdater` updates one interpreter in one project. Its steps are `PythonInterpreterUpdateStep`
      (`Pythonid.interpreterUpdateStep`).
-6. **Old projects migrate one way.** `migrateSdkReferences` (`python-pyproject`) replaces the Python SDK of each module
-   and the SDK name of each Python facet with an entry. Then it removes the SDK reference. It runs on each model pass,
-   after the JPS synchronization. Run configurations store the library name in the `INTERPRETER` field, see
-   `interpreterTextOf`. The old `SDK_NAME` and `SDK_HOME` fields are a fallback for reading only.
+6. **Old projects migrate one way.** `migrateSdkReferences` (`python-pyproject`) gives an entry to each module that
+   names a Python SDK, itself or in its Python facet. The SDK reference and the facet stay for an older build. The
+   registry key `python.interpreter.library.migration.cleanup` removes them, and it is off by default. The migration runs
+   on each change of the modules, after the JPS synchronization. Run configurations store the library name in the
+   `INTERPRETER` field, see `interpreterTextOf`. The old `SDK_NAME` and `SDK_HOME` fields are a fallback for reading only.
 
 ## Rules
 
