@@ -4,6 +4,7 @@ package com.intellij.python.sdk.backend
 import com.intellij.execution.Platform
 import com.intellij.execution.target.TargetEnvironmentConfiguration
 import com.intellij.execution.target.TargetEnvironmentsManager
+import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.util.io.toNioPathOrNull
@@ -274,6 +275,7 @@ fun replaceTarget(project: Project, target: TargetEnvironmentConfiguration) {
   stored?.let { manager.removeTarget(it) }
   addTargetCopy(project, target)
   PythonInterpreterRecords.getInstance(project).forgetBinariesOn(target.uuid)
+  project.serviceIfCreated<PythonInterpreterRegistry>()?.store?.forgetMissingOn(target.uuid)
 }
 
 private fun addTargetCopy(project: Project, target: TargetEnvironmentConfiguration) {

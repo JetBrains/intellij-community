@@ -63,6 +63,12 @@ interface FileSystem<P : PathHolder> {
   suspend fun validateExecutable(path: P): PyResult<Unit>
   suspend fun fileExists(path: P): Boolean
 
+  /**
+   * Whether [path] is a file on this machine. A failure when the machine does not answer, such as an SSH host that is
+   * offline. [fileExists] gives `false` for both.
+   */
+  suspend fun probeFileExists(path: P): PyResult<Boolean>
+
   /** Whether [path] is a directory on this machine. */
   suspend fun directoryExists(path: P): Boolean
 

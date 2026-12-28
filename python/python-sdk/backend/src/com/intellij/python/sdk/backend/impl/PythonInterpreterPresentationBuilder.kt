@@ -154,12 +154,16 @@ private fun PythonInterpreter.environmentRoot(): String = when (this) {
  * places the environment nowhere.
  *
  * The reason says that the environment is gone only when [resolvedBefore]: the record holds facts that only a resolve
- * writes. Otherwise the environment was never on this machine, as after a fresh checkout. The message of [cause], when
- * there is one, follows on its own line.
+ * writes. Otherwise the environment was never on this machine, as after a fresh checkout. For a target, the reason does
+ * not speak of this machine. The message of [cause], when there is one, follows on its own line.
  */
 internal fun PythonInterpreterKey.buildUnavailableItem(resolvedBefore: Boolean, cause: PyError?): PyInterpreterItem {
   val envRef = ref.env.envRef.value
-  val key = if (resolvedBefore) "python.sdk.problem.environment.gone" else "python.sdk.problem.environment.missing"
+  val key = when (ref.mode) {
+    is PyInterpreterRef.Mode.Target -> "python.sdk.problem.environment.on.target"
+    PyInterpreterRef.Mode.Native ->
+      if (resolvedBefore) "python.sdk.problem.environment.gone" else "python.sdk.problem.environment.missing"
+  }
   val reason = message(key, envRef, ref.manager.value)
   return PyInterpreterItem(
     ref = ref,

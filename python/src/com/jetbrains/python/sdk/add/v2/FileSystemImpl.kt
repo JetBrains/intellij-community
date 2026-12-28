@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.sdk.add.v2
 
+import com.intellij.execution.CommandLineUtil
 import com.intellij.execution.target.BrowsableTargetEnvironmentType
 import com.intellij.execution.target.TargetBrowserHints
 import com.intellij.execution.target.TargetEnvironmentConfiguration
@@ -284,6 +285,9 @@ data class EelFileSystem(
 
   override suspend fun fileExists(path: PathHolder.Eel): Boolean = path.path.exists()
 
+  override suspend fun probeFileExists(path: PathHolder.Eel): PyResult<Boolean> =
+    withContext(Dispatchers.IO) { PyResult.success(fileExists(path)) }
+
   override suspend fun directoryExists(path: PathHolder.Eel): Boolean = withContext(Dispatchers.IO) { path.path.isDirectory() }
 
   override fun resolveChild(dir: PathHolder.Eel, name: String): PathHolder.Eel = PathHolder.Eel(dir.path.resolve(name))
@@ -515,6 +519,9 @@ data class EelFileSystem(
   }
 }
 
+private const val FILE_EXISTS = "file-exists"
+private const val FILE_MISSING = "file-missing"
+
 /**
  * A [FileSystem] on a legacy target (see [TargetEnvironmentConfiguration]).
  *
@@ -656,6 +663,18 @@ internal data class TargetFileSystem(
 
   override suspend fun fileExists(path: PathHolder.Target): Boolean {
     return executeCommand("test -f ${path.pathString}").isSuccess
+  }
+
+  override suspend fun probeFileExists(path: PathHolder.Target): PyResult<Boolean> {
+    // The answer is the output, not the exit code: a lost connection can also give exit code 1.
+    val quoted = CommandLineUtil.posixQuote(path.pathString)
+    val output = executeCommand("if test -f $quoted; then echo $FILE_EXISTS; else echo $FILE_MISSING; fi").getOr { return it }
+    // A login shell can print its own lines before the answer.
+    return when (output.trim().lines().last()) {
+      FILE_EXISTS -> PyResult.success(true)
+      FILE_MISSING -> PyResult.success(false)
+      else -> PyResult.localizedError(PySdkBundle.message("python.sdk.target.no.answer", userReadableName))
+    }
   }
 
   override suspend fun directoryExists(path: PathHolder.Target): Boolean = executeCommand("test -d ${path.pathString}").isSuccess

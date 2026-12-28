@@ -52,6 +52,7 @@ import com.jetbrains.python.PYTHON_VERSION_ARG
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.PythonBinary
 import com.jetbrains.python.Result
+import com.jetbrains.python.errorProcessing.MessageError
 import com.jetbrains.python.errorProcessing.PyError
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.project.PyProject
@@ -84,6 +85,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -129,6 +131,12 @@ internal class PythonInterpreterStore(val project: Project, private val scope: C
 
   /** The keys whose binary [resolveOnTarget] looks for now. */
   private val resolvingOnTarget: MutableSet<PythonInterpreterKey> = ConcurrentHashMap.newKeySet()
+
+  /**
+   * The keys whose binary is not on their target, with the message for the user, see [checkOnTarget]. It lives as long
+   * as the project is open, so the next open checks again.
+   */
+  private val missingOnTarget = MutableStateFlow<Map<PythonInterpreterKey, PyError>>(emptyMap())
 
   init {
     // A change made outside the registry, for example by the platform Settings, reaches the list through this listener.
@@ -424,6 +432,8 @@ internal class PythonInterpreterStore(val project: Project, private val scope: C
       else edtWriteAction { sdk.sdkModificator.apply(rename).commitChanges() }
     }
     PythonInterpreterSdks.getInstance(project).put(key, sdk, fromRecord)
+    // The user selected the interpreter again, so an earlier answer of the target is out of date.
+    if (!fromRecord) missingOnTarget.update { it - key }
   }
 
   /** The interpreter of [sdk], when the list holds it. */
@@ -502,7 +512,12 @@ internal class PythonInterpreterStore(val project: Project, private val scope: C
       // nothing is adopted, and no change of the SDK data moves it.
       val records = PythonInterpreterRecords.getInstance(project)
       val sdks = PythonInterpreterSdks.getInstance(project)
+      val missing = missingOnTarget.value
       return records.keys().mapNotNull { key ->
+        missing[key]?.let { error ->
+          failures[key] = error
+          return@mapNotNull null
+        }
         val sdk = sdks.sdkOf(key) ?: when (val built = buildSdk(key, records.recordOf(key) ?: return@mapNotNull null)) {
           null -> return@mapNotNull null
           is Result.Failure -> {
@@ -549,6 +564,8 @@ internal class PythonInterpreterStore(val project: Project, private val scope: C
     applyRecord(data, record)
     val sdk = newSdk(homePath, data, suggestedName = null, knownVersion = record.version)
     holdSdk(key, sdk, fromRecord = true)
+    // A recorded version says that the interpreter ran before, so an open of the project asks the target nothing.
+    if (record.version == null && key.ref.mode is PyInterpreterRef.Mode.Target) checkOnTarget(key, sdk, fileSystem, homePath)
     return PyResult.success(sdk)
   }
 
@@ -581,6 +598,34 @@ internal class PythonInterpreterStore(val project: Project, private val scope: C
   }
 
   /**
+   * Asks the target whether [binary], the Python of [key], is there. When it is not, the list drops the interpreter and
+   * gives the path as the cause, see [unavailableReasonIfReady]. The interpreter stays when the target does not answer:
+   * that says nothing about it. As [resolveOnTarget], it is no part of the computation.
+   */
+  private fun checkOnTarget(key: PythonInterpreterKey, sdk: Sdk, fileSystem: FileSystem<*>, binary: String) {
+    scope.launch {
+      val exists = fileSystem.probeBinary(binary).getOr {
+        thisLogger().info("Cannot check $binary on ${fileSystem.userReadableName}: ${it.error.message}")
+        return@launch
+      }
+      val sdks = PythonInterpreterSdks.getInstance(project)
+      if (exists || sdks.sdkOf(key) !== sdk) return@launch
+      val message = PySdkBundle.message("python.sdk.target.python.missing", binary, fileSystem.userReadableName)
+      missingOnTarget.update { it + (key to MessageError(message)) }
+      awaitRemoved(sdk)
+      if (sdks.removeKeepingRecord(key, sdk)) edtWriteAction { sdks.dispose(sdk) }
+    }
+  }
+
+  private suspend fun <P : PathHolder> FileSystem<P>.probeBinary(binary: String): PyResult<Boolean> =
+    probeFileExists(parsePath(binary).getOr { return it })
+
+  /** Drops the answers of the target [targetId], after the user edited it: it can be another machine now. */
+  fun forgetMissingOn(targetId: String) {
+    missingOnTarget.update { missing -> missing.filterKeys { (it.ref.mode as? PyInterpreterRef.Mode.Target)?.targetId != targetId } }
+  }
+
+  /**
    * An event for each change of the data of an interpreter, see [PythonInterpreterDetails.changes], and for each change
    * of the Python projects: the SDK of a stored record is built once the PyProject that owns it is there, see [buildSdk].
    *
@@ -588,7 +633,7 @@ internal class PythonInterpreterStore(val project: Project, private val scope: C
    * target interpreter, or the owner that PythonSdkAdditionalDataMigrationActivity writes for an SDK of an older build.
    */
   private fun sdkTableChanges(): Flow<Unit> =
-    merge(PythonInterpreterDetails.getInstance(project).changes.map { }, project.pyProjectGraphChanges(), recordChanges())
+    merge(PythonInterpreterDetails.getInstance(project).changes.map { }, project.pyProjectGraphChanges(), recordChanges(), missingOnTarget.map { })
 
   /**
    * The changes of the records in the interpreter library flow. The details report them as events, and the loop of the
