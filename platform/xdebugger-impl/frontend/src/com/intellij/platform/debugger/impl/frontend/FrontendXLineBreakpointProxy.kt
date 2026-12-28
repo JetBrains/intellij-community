@@ -251,9 +251,11 @@ internal class FrontendXLineBreakpointProxy(
   }
 
   /**
-   * The range the highlighter tracks across document edits, or null for a whole-line highlighter.
+   * The range the highlighter tracks across document edits, or null for a whole-line or inter-line highlighter.
+   * An inter-line highlighter starts on the preceding line, so its range is not a location in the breakpoint line.
    */
   internal fun trackedHighlightRange(): TextRange? {
+    if (getPlacement() == XLineBreakpointVerticalPlacement.INTER_LINE) return null
     val highlighter = visualRepresentation.rangeMarker as? RangeHighlighter ?: return null
     if (!highlighter.isValid || highlighter.targetArea != HighlighterTargetArea.EXACT_RANGE) return null
     return highlighter.textRange
