@@ -197,6 +197,8 @@ impl Manager {
     /// `worker_leased`, as `pool stop` does. A container that does not run is made again for any caller: nothing runs
     /// in it, its volume stays, and the next start of the lease holder would bring it up the same way.
     ///
+    /// The network of the workers is made first, because both the create and the start of a container name it.
+    ///
     /// A paused, restarting or dead container is refused with its state word. The start cannot use it, and making it
     /// again would hide the state from the operator who has to look at it.
     pub(super) async fn reconcile_docker_container(
@@ -206,6 +208,7 @@ impl Manager {
         worker: &str,
         authorized: Option<&Lease>,
     ) -> Result<bool, Refusal> {
+        docker.ensure_network(ctx).await?;
         let state = docker.state(ctx, worker).await?;
         match &state {
             ContainerState::Absent => {}

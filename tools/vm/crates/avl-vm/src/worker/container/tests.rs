@@ -116,6 +116,7 @@ mod lifecycle {
     use crate::worker::worker::{PoolCommand, PoolTarget};
 
     const START: &str = "system start --enable-kernel-install";
+    const NETWORK_CREATE: &str = "network create --internal air-vm-host-only";
 
     /// The head of the download of the image archive, as the fake `curl` records it without its program.
     const DOWNLOAD: &str = "--fail --silent --show-error --location --output ";
@@ -451,8 +452,9 @@ mod lifecycle {
     }
 
     /// The whole start in the Apple dialect: the download of the image archive, which the mirror does not hold, then a
-    /// build that names the builder sizes and the nameserver, then the stop of the builder, then a create with the memory, the CPUs and the
-    /// nameserver of a worker and without `--hostname`, then the start. A second start keeps the running container.
+    /// build that names the builder sizes and the nameserver, then the stop of the builder, then the network, then a create
+    /// with the memory, the CPUs and the network of a worker, without a nameserver and without `--hostname`, then the
+    /// start. A second start keeps the running container.
     #[tokio::test]
     async fn a_start_speaks_the_apple_dialect() {
         let fixture = Fixture::docker_container();
@@ -473,7 +475,7 @@ mod lifecycle {
         let create = &calls[position(&calls, "create ")];
         assert!(
             create.starts_with(&format!(
-                "create --name {worker} --init -m {CONTAINER_WORKER_MEMORY_MIB}M -c {cpus} --dns 192.0.2.53 --shm-size 2g \
+                "create --name {worker} --init -m {CONTAINER_WORKER_MEMORY_MIB}M -c {cpus} --network air-vm-host-only --no-dns --shm-size 2g \
                  --ulimit nofile=65536:65536 --mount type=bind,"
             )),
             "{create}"
@@ -487,7 +489,8 @@ mod lifecycle {
         assert!(create.contains(&ways_in), "{create}");
         assert!(fixture.settings.container_inbox_dir(worker).is_dir());
         assert!(position(&calls, "build ") < position(&calls, "builder stop"));
-        assert!(position(&calls, "builder stop") < position(&calls, "create "));
+        assert!(position(&calls, "builder stop") < position(&calls, NETWORK_CREATE));
+        assert!(position(&calls, NETWORK_CREATE) < position(&calls, "create "));
         assert!(position(&calls, "create ") < position(&calls, &format!("start {worker}")));
         let record = docker(&fixture).read_create_record(worker).unwrap();
         assert_eq!(record.container_id, worker);
@@ -500,6 +503,56 @@ mod lifecycle {
                 .any(|call| call.starts_with("create ") || call.starts_with("start ") || call.starts_with("builder ")),
             "{after:#?}"
         );
+    }
+
+    /// The network of the workers is made once. A worker that an earlier controller made on the NAT network, which its
+    /// create record shows, is made again on the host-only one.
+    #[tokio::test]
+    async fn a_worker_on_the_nat_network_is_made_again_on_the_host_only_one() {
+        let fixture = Fixture::docker_container();
+        let worker = start_first(&fixture).await;
+        let path = fixture.settings.docker_create_record_path(worker);
+        let record = std::fs::read_to_string(&path).unwrap();
+        let earlier = record.replace(r#""--network","air-vm-host-only","--no-dns""#, r#""--dns","192.0.2.53""#);
+        assert_ne!(record, earlier);
+        std::fs::write(&path, earlier).unwrap();
+        fixture.fake.answer(Answer::ContainerState, "exited/0\n");
+        let before = fixture.fake.calls().len();
+
+        fixture.manager.start_without_lifecycle_lock(&ctx(), worker).await.unwrap();
+        let after = fixture.fake.calls().split_off(before);
+        assert!(position(&after, "delete ") < position(&after, "create "), "{after:#?}");
+        assert!(!after.iter().any(|call| call == NETWORK_CREATE), "{after:#?}");
+        assert!(docker(&fixture).container_is_current(&ctx(), worker).await.unwrap());
+    }
+
+    /// `AIR_VM_NETWORK=nat` keeps the default network of the engine with a nameserver, and asks for no other network.
+    #[tokio::test]
+    async fn an_explicit_nat_keeps_the_nameserver_and_makes_no_network() {
+        let fixture = Fixture::docker_builder().container_engine().env("AIR_VM_NETWORK", "nat").build();
+        start_first(&fixture).await;
+        let calls = fixture.fake.calls();
+        let create = &calls[position(&calls, "create ")];
+        assert!(create.contains(" --dns 192.0.2.53 --shm-size "), "{create}");
+        assert!(!create.contains("--network"), "{create}");
+        assert!(!calls.iter().any(|call| call.starts_with("network ")), "{calls:#?}");
+    }
+
+    /// A network of the name with another mode would hold DNS port 53 of the host, so no worker starts on it.
+    #[tokio::test]
+    async fn a_network_of_the_name_with_another_mode_is_refused() {
+        let fixture = Fixture::docker_container();
+        fixture.fake.answer(Answer::ContainerNetwork, "nat\n");
+        let worker = fixture.worker(0);
+        let refusal = fixture.manager.start_without_lifecycle_lock(&ctx(), worker).await.unwrap_err();
+        assert_eq!(refusal.code, "container_network_conflict", "{refusal:?}");
+        assert!(
+            refusal.message.contains("container network delete air-vm-host-only"),
+            "{}",
+            refusal.message
+        );
+        let calls = fixture.fake.calls();
+        assert!(!calls.iter().any(|call| call.starts_with("create ")), "{calls:#?}");
     }
 
     /// A container that stops during the boot poll is `container_exited`. The engine keeps no exit code, so the

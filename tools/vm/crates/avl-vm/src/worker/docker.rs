@@ -1371,14 +1371,14 @@ impl Docker {
     /// the X server on the display the IDE is told to use.
     ///
     /// The Apple dialect has no `--hostname`, because the hostname is the container name. Each container is a VM of its
-    /// own, so it takes `-m` ([`Config::vm_memory_mib`]) and `-c` ([`Config::vm_cpu`]), and `--dns` with the
-    /// nameserver of [`AppleContainer::nameserver`]. It also declares the socket and the inbox of
+    /// own, so it takes `-m` ([`Config::vm_memory_mib`]) and `-c` ([`Config::vm_cpu`]), and the network of
+    /// [`AppleContainer::network_arguments`]. It also declares the socket and the inbox of
     /// [`ContainerChannel`](crate::worker::channel::ContainerChannel).
     pub(crate) fn create_argv(&self, worker: &str) -> Result<Vec<String>, Refusal> {
         let settings = &self.settings;
         let mut argv = match &self.apple {
             None => self.command(&["create", "--name", worker, "--hostname", worker, "--init"]),
-            Some(apple) => self.command(&[
+            Some(_) => self.command(&[
                 "create",
                 "--name",
                 worker,
@@ -1387,10 +1387,11 @@ impl Docker {
                 &format!("{}M", settings.vm_memory_mib),
                 "-c",
                 &settings.vm_cpu.to_string(),
-                "--dns",
-                apple.nameserver(),
             ]),
         };
+        if let Some(apple) = &self.apple {
+            argv.extend(apple.network_arguments());
+        }
         argv.extend(["--shm-size", "2g", "--ulimit", "nofile=65536:65536"].map(str::to_owned));
         argv.extend(Self::share_arguments(&shares(settings)?, settings)?);
         if self.apple.is_some() {
@@ -1441,6 +1442,16 @@ impl Docker {
             return Ok(false);
         }
         Ok(self.container_id(ctx, worker).await?.as_deref() == Some(record.container_id.as_str()))
+    }
+
+    /// Makes the network of the workers when it is absent, before a create or a start names it. Only the Apple
+    /// `container` engine has one ([`AppleContainer::ensure_network`]).
+    pub(crate) async fn ensure_network(&self, ctx: &Ctx) -> Result<(), Refusal> {
+        let Some(apple) = &self.apple else {
+            return Ok(());
+        };
+        let program = self.resolve_executable(ctx).await?;
+        apple.ensure_network(ctx, program).await
     }
 
     /// Creates the worker's container and records the argv it was created with.

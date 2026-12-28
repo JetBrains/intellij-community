@@ -109,8 +109,9 @@ path is macOS-shaped, so `Config::load` rejects any other pairing. A Windows hos
 backend only ([Windows](#windows) below). Do not remove this
 backend. It has the longer demonstrated record, and its Peekaboo passthrough has no Tart equivalent.
 
-`AIR_VM_NETWORK` picks one of three network modes, and `nat` is the default because it asks nothing
-of the host.
+`AIR_VM_NETWORK` picks the network mode of a worker VM. A Tart worker has `nat`, `softnet` and `bridged`, and `nat` is
+the default because it asks nothing of the host. A worker on Apple `container` has `host-only`, its default, and `nat`
+([the network](#apple-container-network)).
 
 `softnet` confines a worker. On a host set up for it, Softnet limits the guest to globally routable
 IPv4 and its own bridge gateway: the real-agent CLIs still reach the internet, the local network does
@@ -446,9 +447,23 @@ env -u DOCKER_HOST ./community/tools/vm.cmd run AgentSessionToolWindowComposerUi
   The controller then runs a copy of the pinned install, `<runtime root>/apple-container/<pin>`, made once per pin
   (about 420 MB) and checked with `codesign --verify --strict`. A failed copy or check is `container_copy_failed`
   ([the pinned Apple container runs from the volume of the runtime root](../openspec/changes/archive/2026-11-18-the-docker-backend-runs-on-the-host-engine-or-apple-container/design.md)).
-- **The nameserver.** The DNS proxy of the engine does not answer on every host. So each build and each container
-  gets `--dns`: `AIR_VM_DNS`, else the first nameserver of the host outside the loopback, else `1.1.1.1`. A guest
-  that needs a name that only a VPN resolver knows needs `AIR_VM_DNS`.
+- <a id="apple-container-network"></a>**The network.** The workers share the host-only network `air-vm-host-only`. The
+  controller makes it when it is absent and never deletes it. A worker has no DNS and no way out, and a lookup fails at
+  once. The controller needs no guest network. The reason is DNS port 53 of the host: with a container on a NAT
+  network, `mDNSResponder` holds the port, and Cloudflare WARP cannot connect. With host-only workers, WARP connects
+  and reconnects in any order.
+- **When port 53 stays held.** Every container on the `default` network of the engine is on NAT. The builder VM is one
+  while an image build runs, and so are a container of the `testing-ui` skill, a worker of a checkout with an earlier
+  controller, and a Tart worker in the `nat` or `softnet` mode. When WARP reports `Port53Bound`, `container ls` shows
+  the addresses `192.168.64.*` of the NAT network. Stop those containers, wait until `warp-cli status` says
+  `Connected`, and start them again.
+- **NAT.** `AIR_VM_NETWORK=nat` puts the workers on the `default` network. A worker then gets `--dns`. On macOS 27.2.1
+  this network gives a guest no way to an external IPv4 address
+  ([apple/container#2590](https://github.com/apple/container/issues/2590)). A change of the mode makes the worker
+  again, and its volume stays.
+- **The nameserver.** The DNS proxy of the engine does not answer on every host. So each build, and each worker on NAT,
+  gets `--dns`: `AIR_VM_DNS`, else the first nameserver of the host outside the loopback, else `1.1.1.1`. A build that
+  needs a name that only a VPN resolver knows needs `AIR_VM_DNS`.
 - **The way in.** The controller never runs `container exec -i`, because the engine keeps the pipe of each call open.
   It reaches the daemon through the socket `~/Library/Caches/JetBrains/air-vm/<worker>.sock`, and it passes the stdin of
   a guest command as a file ([a worker on Apple container is reached without `exec -i`](../openspec/changes/archive/2026-12-28-a-worker-on-apple-container-is-reached-without-exec-i/design.md)).

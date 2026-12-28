@@ -105,6 +105,9 @@
 //!   `image save … -o <file> <ref>` writes `<ref>` into the file. `image inspect <ref>` exits as the `docker` one and
 //!   prints a JSON array whose variant labels hold [`Answer::ImageRevision`]. `image pull` and `image push` exit 3:
 //!   the controller pulls and publishes the image archive over the file mirror.
+//! - `network inspect <name>` prints a JSON array whose mode is [`Answer::ContainerNetwork`]. No such file is
+//!   `network not found`, exit 1. `network create` writes `hostOnly` there with `--internal`, else `nat`, and exits 1 when
+//!   the file exists.
 //! - `volume inspect` says `volume not found`, exit 1. `logs` prints [`Answer::ContainerLog`], and `logs --boot`
 //!   prints [`Answer::ContainerBootLog`]. `builder`, `volume delete` and anything else exit from [`Answer::Exit`].
 //! - The `exec` arms are the `tart` ones.
@@ -312,6 +315,8 @@ pub enum Answer {
     ContainerLog,
     /// What `container logs --boot` prints.
     ContainerBootLog,
+    /// The mode of the one network of the fake Apple `container`, such as `hostOnly`.
+    ContainerNetwork,
     /// The image archive that the file mirror holds, which a download of the fake `curl` copies: one image reference
     /// per line, which `container image load` adds. Absent is an archive the mirror does not hold.
     MirrorArchive,
@@ -377,6 +382,7 @@ impl Answer {
             Self::ContainerStartExit => "container-start-exit.txt",
             Self::ContainerLog => "container-log.txt",
             Self::ContainerBootLog => "container-boot-log.txt",
+            Self::ContainerNetwork => "container-network.txt",
             Self::MirrorArchive => "mirror-archive.txt",
             Self::ContainerLinuxState => "container-linux-state.txt",
             Self::ContainerLinuxPort => "container-linux-port.txt",
@@ -628,6 +634,21 @@ else
           delete)
             [ "$code" = 0 ] && drop_image "$ref"
             exit "$code" ;;
+        esac
+        exit "$code" ;;
+      network)
+        network="$dir/container-network.txt"
+        case "$2" in
+          inspect)
+            [ -f "$network" ] || { echo "Error: network not found: $3" >&2; exit 1; }
+            printf '[{"configuration":{"mode":"%s","name":"%s"},"id":"%s"}]\n' "$(cat "$network")" "$3" "$3"
+            exit 0 ;;
+          create)
+            [ -f "$network" ] && { echo "Error: network $ref already exists" >&2; exit 1; }
+            [ "$code" = 0 ] || exit "$code"
+            case " $* " in *" --internal "*) echo hostOnly ;; *) echo nat ;; esac > "$network"
+            echo "$ref"
+            exit 0 ;;
         esac
         exit "$code" ;;
       volume)

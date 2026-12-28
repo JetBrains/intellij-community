@@ -378,8 +378,18 @@ The rest of the scenario matrix is in
   of the session runs from the copy of this pin. A CLI that `CONTAINER_BIN` names runs as it is.
   [@test] ../crates/avl-vm/src/worker/container/install/tests.rs
 
-- On Apple `container`, each build and each container gets a nameserver, and each container gets the memory and the
-  CPUs of one worker. A container that stops while it starts is refused with its log and its boot log.
+- On Apple `container`, the workers share one host-only network, so a worker leaves DNS port 53 of the host free. The
+  controller makes the network when it is absent and never deletes it. A worker gets no nameserver. An explicit
+  `AIR_VM_NETWORK=nat` keeps the default network of the engine with a nameserver. The modes `softnet` and `bridged` are
+  refused `invalid_environment`. A network of that name with another mode is refused `container_network_conflict`. A
+  worker with another network in its create record is made again.
+  [@test] ../crates/avl-base/src/config/tests/container_backend.rs (`a_container_worker_is_host_only_by_default`)
+  [@test] ../crates/avl-vm/src/worker/container/tests.rs (`a_worker_on_the_nat_network_is_made_again_on_the_host_only_one`)
+  [@test] ../crates/avl-vm/src/worker/container/tests.rs (`an_explicit_nat_keeps_the_nameserver_and_makes_no_network`)
+  [@test] ../crates/avl-vm/src/worker/container/tests.rs (`a_network_of_the_name_with_another_mode_is_refused`)
+
+- On Apple `container`, each build gets a nameserver, and each container gets the memory and the CPUs of one worker. A
+  container that stops while it starts is refused with its log and its boot log.
   [@test] ../crates/avl-vm/src/worker/container/tests.rs (`a_start_speaks_the_apple_dialect`)
   [@test] ../crates/avl-vm/src/worker/container/tests.rs (`a_container_that_stops_while_starting_quotes_both_logs`)
 

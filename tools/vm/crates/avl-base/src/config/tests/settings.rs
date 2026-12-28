@@ -179,7 +179,7 @@ fn an_empty_variable_is_unset() {
         ]),
     );
     assert_eq!(config.vm_data, "/home/admin/WorkerData");
-    assert_eq!((config.vm_network.as_str(), config.vm_cpu, config.vm_suspendable), ("nat", 8, true));
+    assert_eq!((config.vm_network, config.vm_cpu, config.vm_suspendable), (VmNetwork::Nat, 8, true));
     assert_eq!(config.workers.len(), 2);
 }
 
@@ -191,12 +191,12 @@ fn bridged_networking_carries_its_interface() {
         &env(&[("AIR_VM_NETWORK", "bridged"), ("AIR_VM_BRIDGED_INTERFACE", "en0")]),
     );
     assert_eq!(
-        (config.vm_network.as_str(), config.vm_bridged_interface.as_deref()),
-        ("bridged", Some("en0"))
+        (config.vm_network, config.vm_bridged_interface.as_deref()),
+        (VmNetwork::Bridged, Some("en0"))
     );
     let unused = load(tart_macos(), &env(&[("AIR_VM_BRIDGED_INTERFACE", "en0")]));
     assert_eq!(
-        (unused.vm_network.as_str(), unused.vm_bridged_interface.as_deref()),
-        ("nat", Some("en0"))
+        (unused.vm_network, unused.vm_bridged_interface.as_deref()),
+        (VmNetwork::Nat, Some("en0"))
     );
 }

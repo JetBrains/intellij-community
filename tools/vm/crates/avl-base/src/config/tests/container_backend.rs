@@ -329,6 +329,31 @@ fn a_container_worker_has_its_own_memory_and_takes_a_nameserver() {
     assert_eq!(label_target(CONTAINER_LABEL), "air_container_darwin_arm64");
 }
 
+/// A worker on Apple `container` is host-only, because a NAT network makes macOS hold DNS port 53 of the host. An
+/// explicit `nat` is kept, and the two modes that only Tart has are refused. No other pool takes `host-only`.
+#[test]
+fn a_container_worker_is_host_only_by_default() {
+    let network = |environment: &Environment| load_on_release(HostOs::Macos, MACOS_26, docker(), environment).vm_network;
+    assert_eq!(network(&env(&[])), VmNetwork::HostOnly);
+    for mode in [VmNetwork::HostOnly, VmNetwork::Nat] {
+        assert_eq!(network(&env(&[("AIR_VM_NETWORK", mode.as_str())])), mode);
+    }
+    for mode in ["softnet", "bridged", "none"] {
+        let refusal = refuse_on_release(HostOs::Macos, MACOS_26, docker(), &env(&[("AIR_VM_NETWORK", mode)]));
+        assert_eq!(refusal.code, "invalid_environment");
+        assert!(refusal.message.contains(r#""host-only" or "nat""#), "{}", refusal.message);
+    }
+
+    let host_engine = env(&[("DOCKER_HOST", "unix:///var/run/docker.sock")]);
+    assert_eq!(network(&host_engine), VmNetwork::Nat);
+    assert_eq!(load(tart_macos(), &env(&[])).vm_network, VmNetwork::Nat);
+    for selection in [tart_macos(), docker()] {
+        let refusal = refuse(selection, &env(&[("AIR_VM_NETWORK", "host-only")]));
+        assert_eq!(refusal.code, "invalid_environment");
+        assert!(refusal.message.contains("softnet"), "{}", refusal.message);
+    }
+}
+
 /// The labels name the aliases of the repositories of `docker.MODULE.bazel`, one per host architecture, and the target
 /// of each alias is the repository name.
 #[test]

@@ -4,7 +4,8 @@
 //!
 //! Apple `container` runs each container in a VM of its own. Its CLI has the shape of the Docker CLI, so the backend
 //! keeps its lifecycle and renders each command in the dialect of this CLI (`Dialect` in the Docker module). This
-//! module owns what the engine adds: the API server of the login session, the builder VM, and the nameserver.
+//! module owns what the engine adds: the API server of the login session, the builder VM, the network of the workers,
+//! and the nameserver.
 //!
 //! - **One server per login session.** The label `com.apple.container.apiserver` is fixed, so the controller uses the
 //!   server that runs, with the default data root of the tool, and never passes `--app-root`. It never runs `system
@@ -13,8 +14,10 @@
 //! - **A foreign server.** `system start` exits 0 when another install holds the label. So every gate reads `system
 //!   status` and compares the install root of the server with the install root of this CLI, the grandparent of its
 //!   real path. A server of another install and of another major version is refused `container_engine_foreign`.
-//! - **The nameserver.** The DNS proxy of the engine does not answer on every host. Each build and each container
-//!   gets `--dns` ([`AppleContainer::nameserver`]).
+//! - **The network.** The workers share one host-only network ([`HOST_ONLY_NETWORK`]). With a container on a NAT network,
+//!   macOS holds DNS port 53 of the host, and a VPN client with a DNS proxy of its own cannot connect.
+//! - **The nameserver.** The DNS proxy of the engine does not answer on every host. Each build, and each container on
+//!   the NAT network, gets `--dns` ([`AppleContainer::nameserver`]).
 //! - **The install.** The pinned CLI runs from a copy under the runtime root when the pin is on another volume
 //!   ([`install`]).
 //!
@@ -28,7 +31,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use avl_base::config::CONTAINER_MACOS_MAJOR;
-use avl_base::{Config, Exit, GuestArch, Refusal, Reporter};
+use avl_base::{Config, Exit, GuestArch, Refusal, Reporter, VmNetwork};
 use avl_host_sys::lock::{LockGuard, LockManager};
 use avl_host_sys::{Captured, Ctx, ProbeExit, ProbeOutput, ProcError, Runner, SpawnOptions, probe_unanswered};
 use serde::Deserialize;
@@ -53,6 +56,13 @@ const SCUTIL_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The nameserver when `AIR_VM_DNS` names none and the host has no nameserver outside the loopback.
 pub(crate) const FALLBACK_NAMESERVER: &str = "1.1.1.1";
+
+/// The network of every worker with [`VmNetwork::HostOnly`]: one for the login session, shared by all checkouts. The
+/// controller makes it when it is absent and never deletes it, because a container of another pool may use it.
+pub(crate) const HOST_ONLY_NETWORK: &str = "air-vm-host-only";
+
+/// The mode of [`HOST_ONLY_NETWORK`] in the JSON of `network inspect`.
+const HOST_ONLY_MODE: &str = "hostOnly";
 
 /// The memory of the builder VM, which every build names: the builder of a build without it has 2 GiB.
 pub(crate) const BUILDER_MEMORY: &str = "4g";
@@ -101,6 +111,17 @@ impl SystemStatus {
     }
 }
 
+/// One network of `container network inspect`, the field the controller reads.
+#[derive(Deserialize)]
+struct NetworkInspect {
+    configuration: NetworkConfiguration,
+}
+
+#[derive(Deserialize)]
+struct NetworkConfiguration {
+    mode: String,
+}
+
 /// The major version of a `major.minor.patch` text, or `None`.
 pub(crate) fn major_version(version: &str) -> Option<u32> {
     version.trim().split('.').next()?.parse().ok()
@@ -138,7 +159,7 @@ pub(crate) struct AppleContainer {
     reporter: Reporter,
     /// The locks of this invocation, for the pool-wide image lock that a server start holds.
     locks: Arc<LockManager>,
-    /// The nameserver of every build and every container, derived once.
+    /// The nameserver of every build and of every container on the NAT network, derived once.
     nameserver: OnceCell<String>,
     /// Set once the note about a server of another install was given.
     foreign_noted: AtomicBool,
@@ -404,9 +425,77 @@ impl AppleContainer {
         Ok(())
     }
 
+    // --- the network -------------------------------------------------------------------------------------
+
+    /// Makes [`HOST_ONLY_NETWORK`] when the workers use it and it is absent. The create runs under the pool-wide image
+    /// lock, after a second look. A pool of another runtime root has another lock, so a create that fails because the
+    /// network exists by now is no error.
+    pub(crate) async fn ensure_network(&self, ctx: &Ctx, program: &Path) -> Result<(), Refusal> {
+        if self.settings.vm_network != VmNetwork::HostOnly || self.has_host_only_network(ctx, program).await? {
+            return Ok(());
+        }
+        let _held = self.lock(ctx).await?;
+        if self.has_host_only_network(ctx, program).await? {
+            return Ok(());
+        }
+        let create = command(program, &["network", "create", "--internal", HOST_ONLY_NETWORK]);
+        let created = self
+            .runner
+            .capture(ctx, &create, &SpawnOptions::within(SYSTEM_QUERY_TIMEOUT))
+            .await?;
+        if created.exit_code != 0 && !self.has_host_only_network(ctx, program).await? {
+            return Err(subprocess_failed(&create, &created));
+        }
+        Ok(())
+    }
+
+    /// Whether [`HOST_ONLY_NETWORK`] exists. A network of that name with another mode is refused
+    /// `container_network_conflict`: a worker on it would make macOS hold DNS port 53 with no word about it.
+    async fn has_host_only_network(&self, ctx: &Ctx, program: &Path) -> Result<bool, Refusal> {
+        let inspect = command(program, &["network", "inspect", HOST_ONLY_NETWORK]);
+        let answer = self
+            .runner
+            .capture(ctx, &inspect, &SpawnOptions::within(SYSTEM_QUERY_TIMEOUT))
+            .await?;
+        if answer.exit_code != 0 {
+            return if is_not_found(&answer) {
+                Ok(false)
+            } else {
+                Err(subprocess_failed(&inspect, &answer))
+            };
+        }
+        let networks: Vec<NetworkInspect> = serde_json::from_str(answer.stdout.trim()).unwrap_or_default();
+        let Some(network) = networks.first() else {
+            return Err(probe_unanswered(&inspect, &answer, ProbeOutput::Quoted));
+        };
+        let mode = &network.configuration.mode;
+        if mode == HOST_ONLY_MODE {
+            return Ok(true);
+        }
+        Err(Refusal::new(
+            "container_network_conflict",
+            Exit::UNAVAILABLE,
+            format!(
+                "the Apple container network {HOST_ONLY_NETWORK} has the mode {mode:?}, and the workers need {HOST_ONLY_MODE:?}; \
+                 delete it with `container network delete {HOST_ONLY_NETWORK}`, and the next start makes it again"
+            ),
+        ))
+    }
+
+    /// The arguments of `create` that give a worker its network. A host-only worker reaches no nameserver, so it gets
+    /// none, and a lookup fails at once.
+    pub(crate) fn network_arguments(&self) -> Vec<String> {
+        let words = match self.settings.vm_network {
+            VmNetwork::HostOnly => vec!["--network", HOST_ONLY_NETWORK, "--no-dns"],
+            // The load refuses the two Tart modes on this engine.
+            VmNetwork::Nat | VmNetwork::Softnet | VmNetwork::Bridged => vec!["--dns", self.nameserver()],
+        };
+        words.into_iter().map(str::to_owned).collect()
+    }
+
     // --- the nameserver ----------------------------------------------------------------------------------
 
-    /// The nameserver of every build and every container, derived once per invocation: `AIR_VM_DNS`, else the first
+    /// The nameserver of every build and of every container on the NAT network, derived once per invocation: `AIR_VM_DNS`, else the first
     /// nameserver of `scutil --dns` outside the loopback, else [`FALLBACK_NAMESERVER`].
     ///
     /// A host whose resolver answers on the loopback, such as a VPN client, has no nameserver a guest can reach, so the

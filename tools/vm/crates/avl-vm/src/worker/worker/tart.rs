@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use avl_base::SystemClock;
 use avl_base::format::words;
-use avl_base::{Exit, OrRefuse, Outcome, Refusal, SCHEMA_VERSION, validate_name};
+use avl_base::{Exit, OrRefuse, Outcome, Refusal, SCHEMA_VERSION, VmNetwork, validate_name};
 use avl_host_sys::guest::{ensure_host_paths, read_init_receipt};
 use avl_host_sys::share::shares;
 use avl_host_sys::{Backoff, Ctx, Poll, SpawnOptions};
@@ -65,18 +65,19 @@ impl Manager {
         }
         // The network mode. `nat` declares nothing and is the default; the other two are alternatives rather than
         // layers - Softnet runs on top of Apple's shared vmnet bridge, and bridged mode is the one way off it.
-        match settings.vm_network.as_str() {
+        match settings.vm_network {
             // Softnet confines the guest to globally routable IPv4 and its own bridge gateway: the real-agent CLIs
             // still reach the internet, the local network does not answer, and one worker cannot ARP-spoof another.
-            "softnet" => argv.push("--net-softnet".to_owned()),
+            VmNetwork::Softnet => argv.push("--net-softnet".to_owned()),
             // Bridged mode attaches the guest to a host interface instead of the shared vmnet bridge, whose
             // `InternetSharing` makes `mDNSResponder` hold DNS port 53 - so a VPN client that runs its own DNS proxy
             // cannot start while a worker is up.
-            "bridged" => argv.push(format!(
+            VmNetwork::Bridged => argv.push(format!(
                 "--net-bridged={}",
                 settings.vm_bridged_interface.as_deref().unwrap_or_default()
             )),
-            _ => {}
+            // The load refuses `host-only` for a Tart pool.
+            VmNetwork::Nat | VmNetwork::HostOnly => {}
         }
         // The worker's disk is disposable - a copy-on-write clone whose writable state is all rebuildable - so it is
         // worth trading crash durability for the fsync path. Recovery from a corrupt worker is `pool recycle`.
