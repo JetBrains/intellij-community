@@ -236,6 +236,7 @@ internal class WelcomeScreenRightTabImpl(
         placeDefaultBody(body)
       }
       isBodyPlaced = true
+      WelcomeScreenTabFocusState.getInstance(project).contentStatesFocusTarget = sectionContents.any { it.preferredFocusedComponent != null }
     }
 
     createFooter()
@@ -250,13 +251,15 @@ internal class WelcomeScreenRightTabImpl(
   }
 
   override fun getPreferredFocusedComponent(): JComponent {
+    val sectionTarget = sectionFocusTarget()
+    if (sectionTarget != null) {
+      return sectionTarget
+    }
     if (!WelcomeScreenTabFocusState.getInstance(project).contentFocusEnabled) {
       // The tab component itself takes no focus. This keeps the startup focus on the left project view (IJPL-248588).
       return component
     }
-    return sectionFocusTarget()
-           ?: IdeFocusTraversalPolicy.getPreferredFocusedComponent(component)
-           ?: component
+    return IdeFocusTraversalPolicy.getPreferredFocusedComponent(component) ?: component
   }
 
   /**

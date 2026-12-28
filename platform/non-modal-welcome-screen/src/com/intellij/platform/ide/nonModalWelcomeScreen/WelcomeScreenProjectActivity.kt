@@ -8,6 +8,7 @@ import com.intellij.openapi.extensions.ExtensionNotApplicableException
 import com.intellij.openapi.options.advanced.AdvancedSettingsChangeListener
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
+import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowId
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.impl.CloseProjectWindowHelper
@@ -37,6 +38,8 @@ internal class WelcomeScreenProjectActivity : ProjectActivity {
   /**
    * Puts the startup focus on the left project view, then lets the welcome tab content take focus again.
    *
+   * A tab content that names its own focus target keeps the focus, see [showProjectViewOnStartup].
+   *
    * The tab content becomes focusable only in a later EDT event, after the focus transfer to the project view has
    * been processed, so the passive startup open does not steal the focus first (the IJPL-248588 flicker). Later
    * user-driven activations (Esc from the project view, a click on the tab) then focus the content (IJPL-203369).
@@ -49,7 +52,7 @@ internal class WelcomeScreenProjectActivity : ProjectActivity {
       val toolWindowManager = project.serviceAsync<ToolWindowManager>()
       withContext(Dispatchers.EDT) {
         if ((toolWindowManager as? ToolWindowManagerImpl)?.isShownOnStartupAllowed(ToolWindowId.PROJECT_VIEW) != false) {
-          toolWindowManager.getToolWindow(ToolWindowId.PROJECT_VIEW)?.activate(null)
+          toolWindowManager.getToolWindow(ToolWindowId.PROJECT_VIEW)?.let { showProjectViewOnStartup(it, focusState) }
         }
       }
     }
@@ -85,5 +88,20 @@ internal class WelcomeScreenProjectActivity : ProjectActivity {
                      }
                    }
                  })
+  }
+}
+
+/**
+ * Shows the left project view, and focuses it only when no section of the welcome tab names a focus target.
+ *
+ * This step runs after the tab shows. The user can type in the prompt of the tab by then, and a focus move would send the
+ * rest of the text to the project search.
+ */
+internal fun showProjectViewOnStartup(projectView: ToolWindow, focusState: WelcomeScreenTabFocusState) {
+  if (focusState.contentStatesFocusTarget) {
+    projectView.show(null)
+  }
+  else {
+    projectView.activate(null)
   }
 }
