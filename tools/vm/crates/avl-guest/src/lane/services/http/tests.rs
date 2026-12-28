@@ -23,7 +23,7 @@ fn read_from(bytes: &'static [u8]) -> Result<Request, RequestError> {
         let mut rest = Vec::new();
         let _ = stream.read_to_end(&mut rest);
     });
-    let request = read_request(&stream, MAX_BODY_BYTES);
+    let request = read_request(&mut BufReader::new(&stream), MAX_BODY_BYTES);
     drop(stream);
     client.join().unwrap();
     request
@@ -60,7 +60,7 @@ fn an_expect_continue_gets_the_interim_answer_before_the_body() {
         stream.write_all(b"ok").unwrap();
         interim
     });
-    let request = read_request(&stream, MAX_BODY_BYTES).unwrap();
+    let request = read_request(&mut BufReader::new(&stream), MAX_BODY_BYTES).unwrap();
     assert_eq!(&client.join().unwrap(), b"HTTP/1.1 100 Continue\r\n\r\n");
     assert_eq!(request.body, b"ok");
 }
@@ -86,7 +86,7 @@ fn a_malformed_request_line_and_a_large_body_are_refused_and_a_closed_one_ends()
 fn written(response: Response, head_only: bool) -> String {
     let mut bytes = Vec::new();
     assert!(
-        write_response(&mut bytes, response, head_only).unwrap().is_none(),
+        write_response(&mut bytes, response, head_only, false).unwrap().is_none(),
         "an answer without an upgrade"
     );
     String::from_utf8(bytes).unwrap()
@@ -107,6 +107,17 @@ fn an_answer_has_its_status_line_headers_and_length_and_closes_the_connection() 
     assert_eq!(
         written(json(), true),
         "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n"
+    );
+}
+
+/// An answer on a kept connection says nothing about its end, and its length or its last chunk ends the body.
+#[test]
+fn an_answer_on_a_kept_connection_does_not_announce_its_end() {
+    let mut bytes = Vec::new();
+    write_response(&mut bytes, Response::with_body(200, "text/plain", "ok"), false, true).unwrap();
+    assert_eq!(
+        String::from_utf8(bytes).unwrap(),
+        "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\nok"
     );
 }
 
@@ -154,7 +165,7 @@ fn a_body_past_the_bound_of_the_server_is_too_large() {
     let (stream, client) = connected(|mut stream| {
         stream.write_all(b"PUT /jars/x HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello").unwrap();
     });
-    assert!(matches!(read_request(&stream, 4), Err(RequestError::TooLarge)));
+    assert!(matches!(read_request(&mut BufReader::new(&stream), 4), Err(RequestError::TooLarge)));
     client.join().unwrap();
 }
 

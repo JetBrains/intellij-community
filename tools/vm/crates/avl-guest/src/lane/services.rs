@@ -8,7 +8,7 @@
 //! its crate closure. The control channel of the lane daemon is a [Service] too, on the address that the controller
 //! names.
 
-use std::io::Write;
+use std::io::BufReader;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -40,6 +40,9 @@ const SOCKET_TIMEOUT: Duration = Duration::from_secs(60);
 pub(crate) trait Handler: Send + Sync + 'static {
     /// The largest request body that the service reads. A larger one gets a 413.
     const MAX_BODY_BYTES: usize = http::MAX_BODY_BYTES;
+
+    /// Whether a connection carries more than one request. A connection without a request for [`SOCKET_TIMEOUT`] ends.
+    const KEEP_ALIVE: bool = false;
 
     /// Answers one request of the IDE. A request of the control route goes to [`Handler::control`].
     fn handle(&self, request: &Request) -> Response;
@@ -163,26 +166,50 @@ fn answer<H: Handler>(handler: &H, route: Option<(&str, &str)>, request: &Reques
     }
 }
 
-fn serve<H: Handler>(mut stream: TcpStream, handler: &H, route: Option<(&str, &str)>) {
+/// Answers the requests of one connection: one request, or each one until the client ends the connection when the handler
+/// has [`Handler::KEEP_ALIVE`].
+fn serve<H: Handler>(stream: TcpStream, handler: &H, route: Option<(&str, &str)>) {
     let _ = stream.set_read_timeout(Some(SOCKET_TIMEOUT));
     let _ = stream.set_write_timeout(Some(SOCKET_TIMEOUT));
-    let (response, head_only) = match http::read_request(&stream, H::MAX_BODY_BYTES) {
-        Ok(request) => (answer(handler, route, &request), request.method == "HEAD"),
-        Err(RequestError::Closed) => return,
-        Err(RequestError::Malformed(message)) => (control::refuse(400, "bad_request", &message), false),
-        Err(RequestError::TooLarge) => (
-            control::refuse(
-                413,
-                "body_too_large",
-                &format!("a request body is at most {} bytes", H::MAX_BODY_BYTES),
+    if H::KEEP_ALIVE {
+        // The head and the body of an answer are two writes. Without this, the second one of a kept connection waits for
+        // the acknowledgement of the first.
+        let _ = stream.set_nodelay(true);
+    }
+    let mut reader = BufReader::new(&stream);
+    let mut writer = &stream;
+    let upgrade = loop {
+        let (response, head_only, keep) = match http::read_request(&mut reader, H::MAX_BODY_BYTES) {
+            Ok(request) => {
+                let response = answer(handler, route, &request);
+                let whole = !matches!(response.body, http::Body::Truncated { .. });
+                (
+                    response,
+                    request.method == "HEAD",
+                    H::KEEP_ALIVE && whole && request.keeps_connection(),
+                )
+            }
+            Err(RequestError::Closed) => return,
+            Err(RequestError::Malformed(message)) => (control::refuse(400, "bad_request", &message), false, false),
+            Err(RequestError::TooLarge) => (
+                control::refuse(
+                    413,
+                    "body_too_large",
+                    &format!("a request body is at most {} bytes", H::MAX_BODY_BYTES),
+                ),
+                false,
+                false,
             ),
-            false,
-        ),
+        };
+        match http::write_response(&mut writer, response, head_only, keep) {
+            Ok(None) if keep => {}
+            Ok(upgrade) => break upgrade,
+            Err(_broken) => break None,
+        }
     };
-    if let Ok(Some(upgraded)) = http::write_response(&mut stream, response, head_only) {
+    if let Some(upgraded) = upgrade {
         upgraded(stream);
         return;
     }
-    let _ = stream.flush();
     let _ = stream.shutdown(std::net::Shutdown::Both);
 }

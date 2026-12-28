@@ -1086,6 +1086,11 @@ The daemon's half and the IDE's half of supervision are in
   [@test] ../crates/avl-vm/src/daemon/http/connector/tests.rs
   [@test] ../crates/avl-host-sys/src/proc/tests.rs
 
+- The daemon answers each request of one connection, and the controller sends its next request on the connection that
+  is idle. So a warm run pays one relay, and not one for each request.
+  [@test] ../crates/avl-guest/src/lane/channel/tests.rs (`one_connection_carries_every_request_until_the_client_closes_it`)
+  [@test] ../crates/avl-vm/src/daemon/http/connector/tests.rs (`two_requests_to_one_worker_reuse_one_relay`)
+
 - The `relay` verb bridges its standard input and output to one port on the loopback address of the guest.
   [@test] ../crates/avl-guest/src/relay/tests.rs
 

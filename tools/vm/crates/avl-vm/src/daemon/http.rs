@@ -37,6 +37,10 @@ pub(crate) const TOKEN_HEADER: &str = "X-Air-Daemon-Token";
 /// every fixed route except `/run` carries its own number.
 pub(crate) const DEFAULT_ROUTE_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// How long an idle connection stays in the pool. The daemon ends a connection that is idle for 60 s, so the pool drops
+/// it first, and no request goes to a connection that the daemon is about to end.
+const POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
+
 /// How much of a body that is not a status a probe quotes.
 const QUOTED_BODY_BYTES: usize = 120;
 
@@ -134,6 +138,7 @@ impl DaemonClient {
     pub(crate) fn new(channels: ChannelFactory) -> Self {
         let client = Client::builder(TokioExecutor::new())
             .pool_timer(TokioTimer::new())
+            .pool_idle_timeout(POOL_IDLE_TIMEOUT)
             .build(RelayConnector::new(channels));
         Self { client }
     }

@@ -801,7 +801,8 @@ The controller reaches the daemon through the relay, never through the guest net
 HTTP connection, the controller spawns `tart exec -i <worker> <agent> relay <port>`. On Parallels, it
 spawns `prlctl exec <worker> "'<agent>' 'relay' '<port>'"`. The `relay` verb of the guest agent bridges its
 stdin and stdout to `127.0.0.1:<port>` inside the guest. The daemon binds only that loopback address.
-So the host needs no route to the guest and no permission for one. Each relay spawn costs about 0.65 s.
+So the host needs no route to the guest and no permission for one. Each relay spawn costs about 0.65 s, so the
+daemon keeps a connection open for the next request. A connection that is idle for 30 s ends.
 [The controller reaches the guest daemon and the image-build SSH through the exec channel](../openspec/changes/archive/2026-11-08-the-controller-reaches-the-guest-through-the-exec-channel/design.md) records the decision.
 On Apple `container` the controller spawns no relay. It connects to the socket that the container publishes.
 

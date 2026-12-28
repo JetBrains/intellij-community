@@ -1,9 +1,9 @@
-//! The HTTP/1.1 exchange of a lane service and of the control channel of the lane daemon: one request per connection,
-//! and one answer.
+//! The HTTP/1.1 exchange of a lane service and of the control channel of the lane daemon: one request, and one answer.
 //!
 //! A request body comes with a `Content-Length` or in the chunked encoding, because the IDE's clients send both. An
-//! `Expect: 100-continue` gets the interim answer before the body. Every answer closes the connection, except the
-//! WebSocket upgrade of the Agent Spawner, which gives the connection to its handler. An answer body has a
+//! `Expect: 100-continue` gets the interim answer before the body. Every answer of a lane service closes the connection,
+//! except the WebSocket upgrade of the Agent Spawner, which gives the connection to its handler. The control channel
+//! keeps the connection for the next request ([`Request::keeps_connection`]). An answer body has a
 //! `Content-Length`, except a chunked one. The Codex event stream is one chunk, and the run stream of the control channel
 //! is one chunk for each record, written while the run goes on.
 
@@ -37,6 +37,11 @@ impl Request {
             .iter()
             .find(|(key, _)| key.eq_ignore_ascii_case(name))
             .map(|(_, value)| value.as_str())
+    }
+
+    /// Whether the client can send another request on the connection after the answer.
+    pub(crate) fn keeps_connection(&self) -> bool {
+        !self.header("Connection").is_some_and(|value| value.eq_ignore_ascii_case("close"))
     }
 
     /// The request target as the client sent it: the path and the query.
@@ -177,11 +182,11 @@ pub(crate) enum RequestError {
     TooLarge,
 }
 
-/// Reads one request from `stream`, with a body of at most `max_body` bytes. It answers an `Expect: 100-continue` with
-/// the interim answer before it reads the body.
-pub(crate) fn read_request(stream: &TcpStream, max_body: usize) -> Result<Request, RequestError> {
-    let mut reader = BufReader::new(stream);
-    let (method, target, headers) = read_head(&mut reader)?;
+/// Reads one request from `reader`, with a body of at most `max_body` bytes. It answers an `Expect: 100-continue` with
+/// the interim answer before it reads the body. The reader can hold bytes of the next request, so one connection has one
+/// reader.
+pub(crate) fn read_request(reader: &mut BufReader<&TcpStream>, max_body: usize) -> Result<Request, RequestError> {
+    let (method, target, headers) = read_head(reader)?;
     let (path, query) = match target.split_once('?') {
         Some((path, query)) => (path.to_owned(), Some(query.to_owned())),
         None => (target, None),
@@ -197,7 +202,7 @@ pub(crate) fn read_request(stream: &TcpStream, max_body: usize) -> Result<Reques
         .header("Expect")
         .is_some_and(|value| value.eq_ignore_ascii_case("100-continue"))
     {
-        let mut writer = stream;
+        let mut writer = *reader.get_ref();
         writer
             .write_all(b"HTTP/1.1 100 Continue\r\n\r\n")
             .map_err(|_broken| RequestError::Closed)?;
@@ -206,7 +211,7 @@ pub(crate) fn read_request(stream: &TcpStream, max_body: usize) -> Result<Reques
         .header("Transfer-Encoding")
         .is_some_and(|value| value.to_ascii_lowercase().contains("chunked"));
     request.body = if chunked {
-        read_chunked(&mut reader, max_body)?
+        read_chunked(reader, max_body)?
     } else {
         let length = match request.header("Content-Length") {
             Some(value) => value
@@ -288,8 +293,14 @@ fn read_chunked(reader: &mut impl BufRead, max_body: usize) -> Result<Vec<u8>, R
 }
 
 /// Writes `response` to `stream`. A `head_only` answer to a `HEAD` request sends no body, and its writer does not run.
-/// An upgrade writes its head without `Connection: close`, and answers the handler that takes the connection.
-pub(crate) fn write_response(stream: &mut (impl Write + Send), response: Response, head_only: bool) -> io::Result<Option<Upgraded>> {
+/// The head says `Connection: close` unless `keep` is true. An upgrade never says it, and answers the handler that takes
+/// the connection.
+pub(crate) fn write_response(
+    stream: &mut (impl Write + Send),
+    response: Response,
+    head_only: bool,
+    keep: bool,
+) -> io::Result<Option<Upgraded>> {
     let mut head = format!("HTTP/1.1 {} {}\r\n", response.status, reason(response.status));
     if let Some(content_type) = &response.content_type {
         head.push_str(&format!("Content-Type: {content_type}\r\n"));
@@ -303,7 +314,7 @@ pub(crate) fn write_response(stream: &mut (impl Write + Send), response: Respons
         Body::Chunked(_) | Body::Streamed(_) => head.push_str("Transfer-Encoding: chunked\r\n"),
         Body::Upgrade(_) => {}
     }
-    if !matches!(response.body, Body::Upgrade(_)) {
+    if !keep && !matches!(response.body, Body::Upgrade(_)) {
         head.push_str("Connection: close\r\n");
     }
     head.push_str("\r\n");

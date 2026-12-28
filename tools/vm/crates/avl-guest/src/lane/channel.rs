@@ -358,6 +358,7 @@ pub(crate) struct Channel {
 
 impl Handler for Channel {
     const MAX_BODY_BYTES: usize = MAX_JAR_BYTES;
+    const KEEP_ALIVE: bool = true;
 
     fn handle(&self, request: &Request) -> Response {
         if request.header(TOKEN_HEADER) != Some(self.daemon.token.as_str()) {

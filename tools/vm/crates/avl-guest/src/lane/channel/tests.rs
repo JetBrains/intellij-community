@@ -1,5 +1,5 @@
 use std::fs;
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -122,6 +122,28 @@ fn the_boot_on_a_linux_guest_refuses_a_distribution_whose_library_is_missing() {
     let mut macos = Transcript::default();
     prove_shared_objects(&inputs, &mut macos, false).unwrap();
     assert!(macos.steps.is_empty(), "{:?}", macos.lines());
+}
+
+/// The channel answers each request of one connection, also a request that came with the one before it, and it ends the
+/// connection after a request with `Connection: close`. So the controller pays one relay for all its requests.
+#[test]
+fn one_connection_carries_every_request_until_the_client_closes_it() {
+    let booted = booted();
+    let mut client = TcpStream::connect(booted.channel.address()).unwrap();
+    client.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
+    let request = |close: &str| {
+        format!(
+            "GET /status HTTP/1.1\r\nHost: daemon\r\n{TOKEN_HEADER}: {}\r\n{close}\r\n",
+            booted.state.token
+        )
+    };
+    let twice = [request(""), request("")].concat();
+    client.write_all(twice.as_bytes()).unwrap();
+    client.write_all(request("Connection: close\r\n").as_bytes()).unwrap();
+    let mut answers = String::new();
+    client.read_to_string(&mut answers).unwrap();
+    assert_eq!(answers.matches("HTTP/1.1 200 OK").count(), 3, "{answers}");
+    assert_eq!(answers.matches("Connection: close").count(), 1, "{answers}");
 }
 
 impl Booted {
