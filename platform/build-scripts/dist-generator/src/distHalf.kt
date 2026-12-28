@@ -189,8 +189,8 @@ data class SplitDistribution(
   /**
    * Whether the installer of the product takes its content from the distribution. The plan then has the runtime module
    * repository component without a row that asks for it, as `BuildContext.generateRuntimeModuleRepository` gives one to
-   * every installer, and the platform set of each installer platform asks for the component. The plan also has the table
-   * of the third-party libraries, as `createBuildThirdPartyLibraryListJob` writes it for every installer.
+   * every installer, and the platform set of each installer platform asks for the component. The platform set of the
+   * installer also has the license files of the third-party libraries, as every installer of the build scripts has them.
    */
   val installer: Boolean
     get() = installerTargetPrefix.isNotEmpty()
@@ -440,9 +440,8 @@ interface DistAssetBinder {
 
   /**
    * The label of the license entries that the target of [source] writes, or `null` when it writes none. The build scripts
-   * add such entries to `allLibraryLicenses` when they prepare the source, so the table of the third-party libraries of
-   * an installer product that bundles the source holds them. The file has the fields of `LibraryLicense` that the table
-   * writes.
+   * add such entries to `allLibraryLicenses` when they prepare the source, so the license files of an installer product
+   * that bundles the source hold them. The file has the fields of `LibraryLicense` that the license files have.
    */
   fun bindLicenseEntries(source: LayoutAssetSource, index: DistBazelIndex): String? = null
 

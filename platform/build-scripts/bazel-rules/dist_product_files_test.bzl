@@ -1,4 +1,5 @@
-"""Analysis tests of the arguments that `dist_product_files` gives to its tool: the installer flags and the runtime module repository."""
+"""Analysis tests of the arguments that `dist_product_files` gives to its tool: the installer flags, the runtime module
+repository and the license files."""
 
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 load(":dist_product_files.bzl", "dist_product_files")
@@ -48,6 +49,17 @@ _installer_arguments_test = analysistest.make(
         str(Label(_BUILD_SETTINGS + "ide_plugin_repository_artifacts_url")): _ARTIFACTS_URL,
     },
 )
+
+def _license_arguments_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    for action in analysistest.target_actions(env):
+        if action.mnemonic == "DistProductFiles":
+            names = [argument.split("=")[0] for argument in action.argv]
+            asserts.equals(env, ctx.attr.expected, [name for name in names if name in ctx.attr.expected])
+            asserts.equals(env, 2, len([file for file in action.outputs.to_list() if file.basename.startswith("third-party-libraries.")]))
+    return analysistest.end(env)
+
+_license_arguments_test = analysistest.make(_license_arguments_test_impl, attrs = _ATTRS)
 
 def dist_product_files_test_suite(name):
     """Declares the tests over one product files target whose inputs and tool are empty fixture files."""
@@ -128,4 +140,29 @@ def dist_product_files_test_suite(name):
         target_under_test = ":" + repository_files,
         expected = ["--build-date-seconds=1767225600", "--runtime-module-repository"],
     )
-    native.test_suite(name = name, tests = [name + "_without_flags", name + "_with_flags", name + "_ide_run", name + "_runtime_module_repository"])
+    license_files = name + "_license_files"
+    dist_product_files(
+        name = license_files,
+        tags = ["manual"],
+        tool = ":" + name + "_tool",
+        model = ":" + name + "_model.json",
+        platform = "linux_x64",
+        application_info = ":" + name + "_ApplicationInfo.xml",
+        idea_properties = ":" + name + "_idea.properties",
+        opened_packages = ":" + name + "_OpenedPackages.txt",
+        common_vm_options = ":" + name + "_common.vmoptions",
+        library_metadata = ":" + name + "_model.json",
+        license_entries = [":" + name + "_model.json"],
+        build_txt = license_files + "/build.txt",
+        idea_properties_out = license_files + "/idea.properties",
+        vmoptions = license_files + "/vmoptions",
+        product_info = license_files + "/product-info.json",
+        third_party_libraries_html = license_files + "/third-party-libraries.html",
+        third_party_libraries_json = license_files + "/third-party-libraries.json",
+    )
+    _license_arguments_test(
+        name = name + "_licenses",
+        target_under_test = ":" + license_files,
+        expected = ["--library-metadata", "--third-party-libraries-html-out", "--third-party-libraries-json-out", "--license-entries"],
+    )
+    native.test_suite(name = name, tests = [name + "_without_flags", name + "_with_flags", name + "_ide_run", name + "_runtime_module_repository", name + "_licenses"])

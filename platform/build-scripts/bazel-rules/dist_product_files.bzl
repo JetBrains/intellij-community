@@ -265,22 +265,18 @@ def _dist_product_files_impl(ctx):
     if ctx.attr.runtime_module_repository:
         args.add("--runtime-module-repository")
     licenses = [ctx.outputs.third_party_libraries_html, ctx.outputs.third_party_libraries_json]
-    if ctx.file.third_party_libraries:
-        if None in licenses or not ctx.file.third_party_libraries_catalog:
-            fail("%s: third_party_libraries needs third_party_libraries_catalog, third_party_libraries_html and third_party_libraries_json" % ctx.label)
-        args.add("--third-party-libraries=" + ctx.file.third_party_libraries.path)
-        args.add("--third-party-libraries-catalog=" + ctx.file.third_party_libraries_catalog.path)
+    if ctx.file.library_metadata:
+        if None in licenses:
+            fail("%s: library_metadata needs third_party_libraries_html and third_party_libraries_json" % ctx.label)
+        args.add("--library-metadata=" + ctx.file.library_metadata.path)
         args.add("--third-party-libraries-html-out=" + ctx.outputs.third_party_libraries_html.path)
         args.add("--third-party-libraries-json-out=" + ctx.outputs.third_party_libraries_json.path)
-        args.add_all(ctx.files.library_declarations, format_each = "--library-declaration=%s")
         args.add_all(ctx.files.license_entries, format_each = "--license-entries=%s")
-        inputs.append(ctx.file.third_party_libraries)
-        inputs.append(ctx.file.third_party_libraries_catalog)
-        inputs.extend(ctx.files.library_declarations)
+        inputs.append(ctx.file.library_metadata)
         inputs.extend(ctx.files.license_entries)
         outputs.extend(licenses)
-    elif licenses != [None, None] or ctx.file.third_party_libraries_catalog or ctx.files.library_declarations or ctx.attr.license_entries:
-        fail("%s: third_party_libraries_catalog, third_party_libraries_html, third_party_libraries_json, library_declarations and license_entries need third_party_libraries" % ctx.label)
+    elif licenses != [None, None] or ctx.attr.license_entries:
+        fail("%s: third_party_libraries_html, third_party_libraries_json and license_entries need library_metadata" % ctx.label)
     if ctx.file.builtin_modules:
         args.add("--builtin-modules=" + ctx.file.builtin_modules.path)
         inputs.append(ctx.file.builtin_modules)
@@ -433,25 +429,16 @@ dist_product_files = rule(
             doc = "`product-info.json` of the home without the bundled runtime: the launch has no `javaExecutablePath`. " +
                   "The installer artifacts without a runtime take it.",
         ),
-        "third_party_libraries": attr.label(
+        "library_metadata": attr.label(
             allow_single_file = [".json"],
-            doc = "The table of the third-party libraries that the plan generator writes for an installer product: the keys " +
-                  "of its entries in `third_party_libraries_catalog`. The tool writes `license/third-party-libraries.json` " +
-                  "and `license/third-party-libraries.html` from it.",
-        ),
-        "third_party_libraries_catalog": attr.label(
-            allow_single_file = [".json"],
-            doc = "The entries of the tables of all installer products, each one once, by key. Set it with `third_party_libraries`.",
-        ),
-        "library_declarations": attr.label_list(
-            allow_files = [".iml", ".xml"],
-            doc = "The `.iml` files and the project library files that declare the libraries that the table names in place " +
-                  "of a version. The tool reads the version of each such library from its declaration.",
+            doc = "The `library_metadata` of an installer product. The tool writes `license/third-party-libraries.json` and " +
+                  "`license/third-party-libraries.html` from its license entries.",
         ),
         "license_entries": attr.label_list(
             allow_files = [".json"],
             doc = "The license entries that a prepared layout asset source writes, such as the npm packages of the Jupyter " +
-                  "frontend. The tool adds them to the table, as the build scripts add them to `allLibraryLicenses`. A " +
+                  "frontend. The tool adds them to the entries of `library_metadata`, as the build scripts add them to " +
+                  "`allLibraryLicenses`. A " +
                   "target without a file adds nothing.",
         ),
         "builtin_modules": attr.label(
@@ -464,8 +451,8 @@ dist_product_files = rule(
             doc = "The Marketplace list `brokenPlugins.json`, or a filegroup without a file. `@broken_plugins//:list` gives " +
                   "the list that a CI build provides.",
         ),
-        "third_party_libraries_html": attr.output(doc = "`license/third-party-libraries.html`. Set it with `third_party_libraries`."),
-        "third_party_libraries_json": attr.output(doc = "`license/third-party-libraries.json`. Set it with `third_party_libraries`."),
+        "third_party_libraries_html": attr.output(doc = "`license/third-party-libraries.html`. Set it with `library_metadata`."),
+        "third_party_libraries_json": attr.output(doc = "`license/third-party-libraries.json`. Set it with `library_metadata`."),
         "frontend_vmoptions": attr.output(
             doc = "The vmoptions file of the embedded frontend. Set it when the launch model states `frontendVmOptions`, and only then.",
         ),
@@ -555,15 +542,6 @@ def _dist_launch_model_impl(ctx):
 dist_launch_model = rule(
     implementation = _dist_launch_model_impl,
     doc = "Writes a product launch model JSON file synthesized from `DIST_PLANS[product].launch.model`.",
-    attrs = {
-        "out": attr.string(mandatory = True),
-        "content": attr.string(mandatory = True),
-    },
-)
-
-dist_third_party_libraries_table = rule(
-    implementation = _dist_launch_model_impl,
-    doc = "Writes a product third-party libraries key table JSON file synthesized from `DIST_PLANS[product].third_party_library_keys`.",
     attrs = {
         "out": attr.string(mandatory = True),
         "content": attr.string(mandatory = True),

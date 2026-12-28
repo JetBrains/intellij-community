@@ -16,7 +16,8 @@ DistContentInfo = provider(
         "module_jars": "depset of File: the jars of the modules this content declares as its own members.",
         # Not bare `File`s, unlike the module halves: a library is named by the label of its container target, which is
         # not derivable from the files. The producer expands the container into its jars.
-        "library_jars": "depset of struct(label, jars): `label` being the container target's own label.",
+        "library_jars": """depset of struct(label, jars, maven): `label` being the container target's own label, and `maven`
+        the `MavenJarInfo` of each jar that comes from a Maven repository.""",
     },
 )
 
@@ -51,6 +52,8 @@ def _dist_platform_payload_impl(ctx):
     packed_metadata = []
     packed_destinations = []
     layout = []
+    member_jars = []
+    library_jars = []
     core_classpath_jar_names = []
     native_dir_owners = {}
     for target in ctx.attr.packed:
@@ -90,6 +93,8 @@ def _dist_platform_payload_impl(ctx):
             native_lib_dir = native_lib_dir,
             core_classpath = core_classpath,
         ))
+        member_jars.extend(info.member_jars)
+        library_jars.extend(info.library_jars)
         layout.append(struct(destination = info.relative_path, member_modules = info.member_modules, library_jars = info.library_jars, runtime_facts = info.runtime_facts))
 
     packed = depset(packed_jars)
@@ -116,6 +121,7 @@ def _dist_platform_payload_impl(ctx):
             core_classpath_jar_names = sorted({name: True for name in core_classpath_jar_names}.keys()),
             layout = sorted(layout, key = lambda entry: entry.destination),
         ),
+        DistContentInfo(module_jars = depset(member_jars), library_jars = depset(library_jars)),
     ]
 
 dist_platform_payload = rule(
@@ -127,6 +133,8 @@ dist_platform_payload = rule(
       the jars of the core classpath;
     * `core_classpath_jar_names` go to `dist_product_files`;
     * `layout` goes to `dist_runtime_module_repository` as the layout of the core plugin.
+
+    `DistContentInfo` holds the raw module and library jars that the packed jars merge. `library_metadata` reads it.
     """,
     implementation = _dist_platform_payload_impl,
     attrs = {

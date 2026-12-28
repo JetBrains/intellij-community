@@ -1,6 +1,0 @@
-# The catalog of third-party library license entries for community installer products, which the community half of
-# the dist generator writes. Launch models and per-product key tables are synthesized from `community/build/dist_plan.bzl`.
-exports_files(
-    ["third-party-libraries.catalog.json"],
-    visibility = ["//visibility:public"],
-)

@@ -20,9 +20,10 @@ component; `dev_plugin_platforms` declares the per-platform components and a `se
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@rules_java//java:defs.bzl", "JavaInfo")
 load("@rules_jvm//:jvm.bzl", _jvm_platform_transition = "jvm_platform_transition")
+load("@rules_jvm//:maven-jar.bzl", "maven_jars_aspect")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load("//build:host_platforms.bzl", "HOST_PLATFORMS")
-load(":content_module_jar.bzl", "ContentModuleJarInfo", "content_module_jar_aspect", "declare_spans", "library_entries", "merge_order_jars", "module_output_jar", "pack_jar")
+load(":content_module_jar.bzl", "ContentModuleJarInfo", "content_module_jar_aspect", "declare_spans", "library_entries", "library_entry", "merge_order_jars", "module_output_jar", "pack_jar")
 load(":dev_plugin_source_tree.bzl", "source_tree_entries", "source_tree_prefix")
 load(":dist_content.bzl", "DistContentInfo")
 load(":dist_plugin_descriptor.bzl", "DIST_STAMP_CLASS_ATTRS", "DIST_STAMP_CLASS_FLAG_ATTR", "DistPluginDescriptorInfo", "dist_check_stamp_class", "dist_mode_refusals", "dist_neutral_product_transition", "dist_stamp_class_transition")
@@ -50,7 +51,7 @@ DevPluginInputsInfo = provider(
     doc = "The compiled inputs of one simple plugin, resolved in the neutral product configuration.",
     fields = {
         "module_jars": "dict of JPS module name to its output jar `File`. A test-only module maps to its test jar.",
-        "libraries": "dict of library token to `struct(label, jars)`. The token is the label string the plugin's `BUILD.bazel` writes.",
+        "libraries": "dict of library token to `struct(label, jars, maven)`. The token is the label string the plugin's `BUILD.bazel` writes.",
         "content_jars": """dict of JPS module name to `struct(jar, metadata, member_modules, library_jars)`: the jar a
         `content_module_jar` target packed, and what it merges, see `ContentModuleJarInfo`.""",
         "files": """dict of label token to the tuple of `File`s the label produces: regular files, or one directory artifact
@@ -144,7 +145,7 @@ def _dev_plugin_inputs_impl(ctx):
         files = target[DefaultInfo].files.to_list()
         if len(files) != 1 or not files[0].basename.endswith(".jar"):
             fail("%s is neither a library container nor one jar file" % target.label, attr = "libraries")
-        libraries[token] = struct(label = str(target.label), jars = tuple(files))
+        libraries[token] = library_entry(target, files)
 
     # A library container reaches its jars through `library_overlay_aspect`, as in `content_module_jar`. A jar file label
     # has no library target, so this rule signs it.
@@ -254,7 +255,7 @@ the component.""",
             # As in `libraries` of `content_module_jar`: one configured library target, so the plugin shares the
             # `SignNativeFiles` action of each jar with every content module jar.
             cfg = _jvm_platform_transition,
-            aspects = [library_overlay_aspect],
+            aspects = [library_overlay_aspect, maven_jars_aspect],
         ),
         "content_module_jars": attr.label_list(
             doc = "The `content_module_jar` or module targets of the content modules no `jars` entry merges.",

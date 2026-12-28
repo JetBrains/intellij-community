@@ -4,8 +4,7 @@
 # `build/dev-build.json` states. It holds every fact of the product, and this index has one line for it. Bazel fails
 # when a requested product is absent.
 
-load("//build:dist_product.bzl", "component_inputs", "product_libraries", "with_fields")
-load("//build:dist_third_party_libraries.bzl", "THIRD_PARTY_LIBRARIES", "THIRD_PARTY_LIBRARY_KEYS")
+load("//build:dist_product.bzl", "component_inputs")
 load("//build/dist-products/android-studio:AndroidStudio.bzl", AndroidStudio = "PRODUCT")
 load("//build/dist-products/idea:idea_community.bzl", Idea = "PRODUCT")
 load("//python/build/dist:PyCharmCore.bzl", PyCharmCore = "PRODUCT")
@@ -16,9 +15,6 @@ _PRODUCTS = {
     "PyCharmCore": PyCharmCore,
 }
 
-# The products with the third-party library table in the installer.
-_LIBRARY_PRODUCTS = ["Idea", "PyCharmCore"]
-
 # The package of each product: the package of its product file and of its Bazel targets.
 DIST_PRODUCT_PACKAGES = {
     "AndroidStudio": "//build/dist-products/android-studio",
@@ -27,14 +23,7 @@ DIST_PRODUCT_PACKAGES = {
 }
 
 # The facts that the distribution of each product reads.
-DIST_PLANS = {
-    product: with_fields(
-        facts.plan,
-        third_party_libraries = product_libraries(THIRD_PARTY_LIBRARIES, product),
-        third_party_library_keys = product_libraries(THIRD_PARTY_LIBRARY_KEYS, product),
-    ) if product in _LIBRARY_PRODUCTS else facts.plan
-    for product, facts in _PRODUCTS.items()
-}
+DIST_PLANS = {product: facts.plan for product, facts in _PRODUCTS.items()}
 
 # The platform `lib/` payload of each product: the packing targets, the module sets and the residual jars.
 DIST_COMPONENT_INPUTS = {product: component_inputs(facts, _PRODUCTS) for product, facts in _PRODUCTS.items()}

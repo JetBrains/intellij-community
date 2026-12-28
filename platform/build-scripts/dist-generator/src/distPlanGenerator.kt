@@ -67,8 +67,6 @@ import org.jetbrains.intellij.build.impl.productInfo.devMacAppIcons
 import org.jetbrains.intellij.build.impl.productInfo.encodeProductLaunchModel
 import org.jetbrains.intellij.build.impl.productInfo.frontendVmOptionsFileName
 import org.jetbrains.intellij.build.impl.productInfo.homeFiles
-import org.jetbrains.intellij.build.impl.computeThirdPartyLibrariesTable
-import org.jetbrains.intellij.build.inferredAutoLayoutChildren
 import org.jetbrains.intellij.build.isTestModule
 import org.jetbrains.intellij.build.loadDevDistributionApplicationInfo
 import org.jetbrains.intellij.build.mapConcurrent
@@ -85,7 +83,6 @@ import org.jetbrains.intellij.build.productLayout.discovery.DiscoveredProduct
 import org.jetbrains.intellij.build.productLayout.model.error.FileDiff
 import org.jetbrains.intellij.build.productLayout.stats.DistPlanFileResult
 import org.jetbrains.intellij.build.productLayout.util.DeferredFileUpdater
-import org.jetbrains.intellij.build.productLayout.util.getProductionModuleDependencies
 import org.jetbrains.jps.model.JpsGlobal
 import org.jetbrains.jps.model.JpsProject
 import org.jetbrains.jps.model.java.JpsJavaClasspathKind
@@ -105,24 +102,6 @@ import java.util.TreeSet
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.io.path.invariantSeparatorsPathString
 
-
-/** The package of the launch models, whose `BUILD.bazel` exports every `<product>.launch.json`. */
-private const val DIST_LAUNCH_DIRECTORY: String = "build/dist-launch"
-
-internal const val LAUNCH_MODEL_SUFFIX: String = ".launch.json"
-
-/**
- * Where the launch model of a product lives: the JSON the `platform_resources` component of the product renders.
- * [caseSafeName] is the case-safe name of the product, so two products never share a file on a case-insensitive disk.
- */
-private fun launchModelRelativePath(caseSafeName: String): String = "$DIST_LAUNCH_DIRECTORY/$caseSafeName$LAUNCH_MODEL_SUFFIX"
-
-private const val THIRD_PARTY_LIBRARIES_SUFFIX: String = ".third-party-libraries.json"
-
-/** The catalog of the entries of the third-party library tables of all installer products, see [ThirdPartyLibrariesCatalog]. */
-private const val THIRD_PARTY_LIBRARIES_CATALOG_FILE_NAME: String = "third-party-libraries.catalog.json"
-
-private const val THIRD_PARTY_LIBRARIES_CATALOG_RELATIVE_PATH: String = "$DIST_LAUNCH_DIRECTORY/$THIRD_PARTY_LIBRARIES_CATALOG_FILE_NAME"
 
 /**
  * The `lib/` jar order of the platform as a rule with two lists. The core plugin lists the jars of [first] in that
@@ -188,18 +167,6 @@ internal fun derivePlatformJarOrder(product: String, keys: List<Pair<String, Str
   return order
 }
 
-private fun listLaunchModels(projectRoot: Path): List<String> {
-  val directory = projectRoot.resolve(DIST_LAUNCH_DIRECTORY)
-  if (!Files.isDirectory(directory)) {
-    return emptyList()
-  }
-  return Files.newDirectoryStream(directory).use { stream ->
-    stream.map { it.fileName.toString() }
-      .filter { it.endsWith(LAUNCH_MODEL_SUFFIX) || it.endsWith(THIRD_PARTY_LIBRARIES_SUFFIX) || it == THIRD_PARTY_LIBRARIES_CATALOG_FILE_NAME }
-      .map { "$DIST_LAUNCH_DIRECTORY/$it" }
-      .sorted()
-  }
-}
 private const val DIST_MODULE_SETS_RELATIVE_PATH: String = "build/dist_module_sets.bzl"
 
 /** The label of every plan file of the half. The corpus test of the plan readers reads each listed file. */
@@ -428,7 +395,6 @@ internal fun computeDistPlan(
     },
   )
   val moduleSets = recordedModuleSets(collected.moduleSets, index)
-  val librariesCatalog = librariesCatalog(sortedProducts)
   val productPackages = distProductPackages(products, planned = sortedProducts.map(ProductComponentPlan::platformPrefix))
   val productBases = distProductBases(products, planned = productPackages.keys)
   checkProductModes(collected.pluginDescriptorPlans)
@@ -451,18 +417,10 @@ internal fun computeDistPlan(
       descriptors = descriptorFacts,
     )
   }
-  val libraries = sortedProducts.mapNotNull { product ->
-    val declarations = product.thirdPartyLibraries?.declarations ?: return@mapNotNull null
-    val keys = checkNotNull(librariesCatalog).keysByKey.getValue(product.thirdPartyLibrariesRelativePath)
-    product.platformPrefix to ProductLibraries(declarations = declarations, keys = keys)
-  }.toMap()
   val fileContents = buildSpan("distribution plan: render files") { renderSpan ->
     val contents = buildList {
-      add(DIST_PLAN_RELATIVE_PATH to renderProductIndex(productFiles, communityProducts, libraries.keys, half))
+      add(DIST_PLAN_RELATIVE_PATH to renderProductIndex(productFiles, communityProducts, half))
       renderProductFiles(productFiles, half).entries.mapTo(this) { it.key to it.value }
-      if (libraries.isNotEmpty()) {
-        add(DIST_LIBRARIES_RELATIVE_PATH to renderLibraries(libraries, half))
-      }
       add(DIST_MODULE_SETS_RELATIVE_PATH to renderModuleSets(moduleSets, upstreamModuleSets, half))
       if (!half.writesCommunityPackages) {
         add("$COMMUNITY_PLUGIN_PRODUCTS_PACKAGE/$BUILD_FILE_NAME" to renderCommunityPluginProducts(sections.foreignPluginProducts(), half))
@@ -478,7 +436,6 @@ internal fun computeDistPlan(
       addAll(crossHalfDescriptorPackages.files(crossHalfPluginTargets, crossHalfPluginCalls, sections.ijPluginComponentModules).toList())
       collected.platformPatches?.renderPackage()?.entries?.mapTo(this) { it.key to it.value }
       relocatedContentModuleJarPackage?.let { add(relocatedContentModuleJarPackagePath to it) }
-      librariesCatalog?.let { add(THIRD_PARTY_LIBRARIES_CATALOG_RELATIVE_PATH to it.catalog) }
     }
     renderSpan.setAttribute("files", contents.size.toLong())
     contents
@@ -505,16 +462,6 @@ internal fun computeDistPlan(
     // A run without a relocated call leaves no package of relocated calls behind. Only the ultimate half writes one.
     if (relocatedContentModuleJarPackage == null && !half.writesCommunityPackages && Files.exists(projectRoot.resolve(relocatedContentModuleJarPackagePath))) {
       updater.delete(projectRoot.resolve(relocatedContentModuleJarPackagePath))
-    }
-    // A product that leaves the split path, or that the community half now plans, leaves its launch model behind.
-    val launchModelPaths = HashSet<String>()
-    if (librariesCatalog != null) {
-      launchModelPaths.add(THIRD_PARTY_LIBRARIES_CATALOG_RELATIVE_PATH)
-    }
-    for (relativePath in listLaunchModels(projectRoot)) {
-      if (relativePath !in launchModelPaths) {
-        updater.delete(projectRoot.resolve(relativePath))
-      }
     }
     // The descriptor actions compose the content from the module-set table, so an embedded descriptor file is stale.
     half.embeddedFrontend?.let { embeddedFrontend ->
@@ -787,14 +734,14 @@ internal data class ProductComponentPlan(
   @JvmField val launchModel: ProductLaunchModel,
   /** The icons of the macOS app, keyed by file name, see [macAppIconLabels]. `null` when [launchModel] states no `macBundle`. */
   @JvmField val macAppIcons: Map<String, MacAppIconLabels>?,
-  /** Where [launchModel] lives, under the case-safe name of the product. */
-  @JvmField val launchModelRelativePath: String,
+  /** The case-safe name of the product, so two products never share a file on a case-insensitive disk. */
+  @JvmField val caseSafeName: String,
   /**
-   * The table of the third-party libraries, or `null` for a product whose installer does not take its content from the
-   * distribution, see [SplitDistribution.installer]. It lives beside [launchModel], see [thirdPartyLibrariesRelativePath].
-   * The product files action writes `license/third-party-libraries.json` and the HTML file from it.
+   * The labels of the license entries that the targets of the layout asset sources of the bundled plugins write, sorted,
+   * see [DistAssetBinder.bindLicenseEntries]. The product files action adds them to the license files of the installer.
+   * Only a product with [SplitDistribution.installer] has them.
    */
-  @JvmField val thirdPartyLibraries: ThirdPartyLibrariesPlan? = null,
+  @JvmField val licenseEntries: List<String> = emptyList(),
   /** The names of the installer artifacts, or `null` for a product without [SplitDistribution.installer]. */
   @JvmField val installerArtifactNames: InstallerArtifactNames? = null,
   /** The ZKM runs of the installers, or `null` for a product without [SplitDistribution.installer] or without ZKM. */
@@ -2016,21 +1963,17 @@ private fun collectComponentPlan(
     ),
     launchModel = launchModel,
     macAppIcons = macAppIcons,
-    launchModelRelativePath = launchModelRelativePath(half.caseSafeProductName(product.name)),
-    thirdPartyLibraries = if (half.splitDistributions.get(product.name)?.installer == true) {
-      thirdPartyLibrariesTable(
-        layout = layout,
+    caseSafeName = half.caseSafeProductName(product.name),
+    licenseEntries = if (half.splitDistributions.get(product.name)?.installer == true) {
+      bundledLicenseEntries(
         plugins = requireNotNull(pluginDescriptorPlan) { "The installer product '${product.name}' has no plan of its bundled plugins" }.plugins,
-        properties = properties,
-        project = jpsProject,
-        outputProvider = outputProvider,
-        bundledPluginModulesResolver = bundledPluginModulesResolver,
+        bundledPluginModules = bundledPluginModulesResolver.getBundledPluginModules(properties).toHashSet(),
         index = index,
         binder = half.assetBinder,
       )
     }
     else {
-      null
+      emptyList()
     },
     installerArtifactNames = installerArtifactNames,
     installerZkm = installerZkm,
@@ -3454,22 +3397,6 @@ internal class DescriptorCollector(
 }
 
 /**
- * The table of the third-party libraries of an installer product and the labels of the library declarations that it reads.
- *
- * [json] names a library in place of its version, see `ThirdPartyLibrariesTable`. Each label of [declarations] is an
- * `.iml` file or a project library file that declares such a library. The product files action reads the version from it.
- */
-internal class ThirdPartyLibrariesPlan(
-  @JvmField val json: String,
-  @JvmField val declarations: List<String>,
-  /**
-   * The labels of the license entries that the targets of the layout asset sources of the bundled plugins write, sorted,
-   * see [DistAssetBinder.bindLicenseEntries]. The product files action adds them to [json].
-   */
-  @JvmField val licenseEntries: List<String> = emptyList(),
-)
-
-/**
  * The names of the artifacts of an installer product and of the targets that write them. [INSTALLER_BUILD_NUMBER_PLACEHOLDER]
  * stands for the build number, and the installer actions replace it.
  */
@@ -3520,98 +3447,26 @@ private fun installerArtifactNames(
   )
 }
 
-/** The catalog of the tables of [products], or `null` when no product has a table. */
-private fun librariesCatalog(products: List<ProductComponentPlan>): ThirdPartyLibrariesCatalog? {
-  val tables = products.mapNotNull { product -> product.thirdPartyLibraries?.let { product.thirdPartyLibrariesRelativePath to it.json } }
-  return if (tables.isEmpty()) null else thirdPartyLibrariesCatalog(tables.toMap(LinkedHashMap()))
-}
-
-/** Where the table of the third-party libraries of [this] product lives: beside its launch model, under the same name. */
-private val ProductComponentPlan.thirdPartyLibrariesRelativePath: String
-  get() = launchModelRelativePath.removeSuffix(LAUNCH_MODEL_SUFFIX) + THIRD_PARTY_LIBRARIES_SUFFIX
-
 /**
- * The table of the third-party libraries of [properties] and the labels of the files that declare its libraries.
- *
- * The module set is `getIncludedModules` of the bundled content, as `JarPackager` computes the sources of each jar: the
- * modules of the platform [layout], and for each bundled plugin variant of [plugins] the content modules of its descriptor
- * that the product does not refuse, the members of its layout and, for an `auto` layout, the children that
- * `inferredAutoLayoutChildren` adds. The generator writes the JSON with the writer of the build scripts, so the bytes are
- * the bytes of the installer, except that the table names a library in place of its version.
- *
- * The build scripts also add the license entries of a prepared layout asset source, such as the npm packages of the
- * Jupyter frontend, at build time. [binder] gives the label of such entries for each source of a bundled plugin.
+ * The labels of the license entries of the bundled plugins, such as the npm packages of the Jupyter frontend. The build
+ * scripts add these entries when they prepare a layout asset source. [binder] gives the label for each source.
  */
-private fun thirdPartyLibrariesTable(
-  layout: PlatformLayout,
+private fun bundledLicenseEntries(
   plugins: List<PluginDescriptorEntry>,
-  properties: ProductProperties,
-  project: JpsProject,
-  outputProvider: ModuleOutputProvider,
-  bundledPluginModulesResolver: BundledPluginModulesResolver,
+  bundledPluginModules: Set<String>,
   index: DistBazelIndex,
   binder: DistAssetBinder,
-): ThirdPartyLibrariesPlan {
-  val moduleNames = layout.includedModules.mapTo(HashSet()) { it.moduleName }
-  val licenseEntries = sortedSetOf<String>()
+): List<String> {
   // The plan also holds the plugins that the product adds or updates, and only the bundled ones are in the installer.
-  val bundledPluginModules = bundledPluginModulesResolver.getBundledPluginModules(properties).toHashSet()
-  for (plugin in plugins) {
-    if (plugin.mainModule !in bundledPluginModules) {
-      continue
-    }
-    val pluginLayout = requireNotNull(plugin.layout) { "The bundled plugin '${plugin.mainModule}' has no layout" }
-    pluginLayout.resourceGenerators.asSequence()
-      .filterIsInstance<LayoutAssetOwner>()
-      .flatMap { it.layoutAssetSpec.sources.asSequence() }
-      .mapNotNullTo(licenseEntries) { binder.bindLicenseEntries(it, index) }
-    val addedModules = plugin.contentModules.asSequence()
-      .map { it.name }
-      .filter { !it.contains('/') && it !in plugin.refusedContentModules }
-      .toHashSet()
-    pluginLayout.includedModules.mapTo(addedModules) { it.moduleName }
-    moduleNames.addAll(addedModules)
-    if (pluginLayout.auto) {
-      // The function also adds a candidate that another plugin packs to `addedModules`, so only its result counts.
-      moduleNames += inferredAutoLayoutChildren(
-        layout = pluginLayout,
-        directDependencies = outputProvider.findRequiredModule(pluginLayout.mainModule).getProductionModuleDependencies(withTests = false)
-          .map { it.moduleReference.moduleName },
-        addedModules = addedModules,
-        platformLayout = layout,
-        pluginLayouts = properties.productLayout.pluginLayouts.value,
-      )
-    }
-  }
-  val table = computeThirdPartyLibrariesTable(project = project, properties = properties, usedModulesNames = moduleNames)
-  val projectLibraryFiles by lazy { projectLibraryFiles(index.projectRoot) }
-  val declarations = table.declarations.entries.mapTo(sortedSetOf()) { (library, module) ->
-    if (module == null) {
-      // A project library is in the root package of the half, which no label of the targets JSON names.
-      val file = requireNotNull(projectLibraryFiles.get(library)) {
-        "No file of $PROJECT_LIBRARIES_DIRECTORY declares the project library '$library'"
-      }
-      "//:$PROJECT_LIBRARIES_DIRECTORY/$file"
-    }
-    else {
-      index.planLabel(requireNotNull(index.imlLabel(module)) { "The module '$module' of the library '$library' has no .iml label" })
-    }
-  }
-  return ThirdPartyLibrariesPlan(json = table.json, declarations = declarations.toList(), licenseEntries = licenseEntries.toList())
-}
-
-private const val PROJECT_LIBRARIES_DIRECTORY: String = ".idea/libraries"
-
-/** The file name of each project library of the half below [PROJECT_LIBRARIES_DIRECTORY], by the library name. */
-private fun projectLibraryFiles(projectRoot: Path): Map<String, String> {
-  val result = HashMap<String, String>()
-  Files.newDirectoryStream(projectRoot.resolve(PROJECT_LIBRARIES_DIRECTORY), "*.xml").use { files ->
-    for (file in files) {
-      val name = JDOMUtil.load(file).getChild("library")?.getAttributeValue("name") ?: continue
-      result.put(name, file.fileName.toString())
-    }
-  }
-  return result
+  return plugins.asSequence()
+    .filter { it.mainModule in bundledPluginModules }
+    .flatMap { plugin -> requireNotNull(plugin.layout) { "The bundled plugin '${plugin.mainModule}' has no layout" }.resourceGenerators }
+    .filterIsInstance<LayoutAssetOwner>()
+    .flatMap { it.layoutAssetSpec.sources }
+    .mapNotNull { binder.bindLicenseEntries(it, index) }
+    .distinct()
+    .sorted()
+    .toList()
 }
 
 /**

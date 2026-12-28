@@ -93,7 +93,7 @@ struct Options {
     /// The distribution composes the runtime module repository, as `BuildContext.generateRuntimeModuleRepository` says
     /// for an installer. The launch then names `modules/module-descriptors.dat`.
     runtime_module_repository: bool,
-    /// The table of the third-party libraries of an installer product, `license/third-party-libraries.json`.
+    /// The third-party libraries of an installer product, `license/third-party-libraries.json`.
     third_party_libraries: Option<ThirdPartyLibraries>,
     /// The Windows launchers to write: the kind, the template of the launcher archive and the output file. The icon of the
     /// launchers is the Windows icon of the home, `bin/<base>.ico`, which the home icons name.
@@ -151,15 +151,11 @@ fn take_path(options: &mut cli::Options, name: &str) -> anyhow::Result<Option<Pa
     }
 }
 
-/// The table of the third-party libraries and the two files that the tool writes from it.
+/// The third-party libraries of a product and the two files that the tool writes from them.
 struct ThirdPartyLibraries {
-    /// The keys of the entries of the product, see [`licenses::resolve`].
-    table: PathBuf,
-    /// The entries of all installer products, each one once, by key.
-    catalog: PathBuf,
-    /// The `.iml` files and the project library files that declare the libraries that the table names in place of a version.
-    declarations: Vec<PathBuf>,
-    /// The license entries of the prepared layout asset sources that the tool adds to the table.
+    /// The library metadata of the product, see [`licenses`].
+    metadata: PathBuf,
+    /// The license entries of the prepared layout asset sources that the tool adds to the entries of the metadata.
     license_entries: Vec<PathBuf>,
     html_out: PathBuf,
     json_out: PathBuf,
@@ -190,9 +186,9 @@ fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
 /// Reads the options. Every option but `--frontend-vmoptions-out`, `--host-application-info`,
 /// `--core-classpath-jar-names`, `--replacement`, `--mac-bundle-template`, `--mac-bundle-out`, `--git-revision`,
 /// `--plugin-repository-artifacts-url`, `--runtime-module-repository`, `--builtin-modules`, the two `--broken-plugins`
-/// options, the four `--third-party-libraries` options, `--library-declaration` and `--license-entries` is required, and the
-/// first missing one fails in this order. A request can state `--replacement`, `--mac-bundle-template`,
-/// `--library-declaration` and `--license-entries` more than once. A replacement is `KEY=VALUE`.
+/// options, `--library-metadata` with the two `--third-party-libraries` options and `--license-entries` is required, and the
+/// first missing one fails in this order. A request can state `--replacement`, `--mac-bundle-template` and
+/// `--license-entries` more than once. A replacement is `KEY=VALUE`.
 fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Options> {
     let mut options = cli::parse(args)?;
     let model = options.require("--model")?.into();
@@ -245,31 +241,25 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
     };
     let plugin_repository_artifacts_url = options.take("--plugin-repository-artifacts-url")?;
     let runtime_module_repository = options.flag("--runtime-module-repository")?;
-    let declarations: Vec<PathBuf> = options.take_all("--library-declaration")?.into_iter().map(PathBuf::from).collect();
     let license_entries: Vec<PathBuf> = options.take_all("--license-entries")?.into_iter().map(PathBuf::from).collect();
     let third_party_libraries = match (
-        options.take("--third-party-libraries")?,
-        options.take("--third-party-libraries-catalog")?,
+        options.take("--library-metadata")?,
         options.take("--third-party-libraries-html-out")?,
         options.take("--third-party-libraries-json-out")?,
     ) {
-        (Some(table), Some(catalog), Some(html_out), Some(json_out))
-            if !table.is_empty() && !catalog.is_empty() && !html_out.is_empty() && !json_out.is_empty() =>
-        {
+        (Some(metadata), Some(html_out), Some(json_out)) if !metadata.is_empty() && !html_out.is_empty() && !json_out.is_empty() => {
             Some(ThirdPartyLibraries {
-                table: table.into(),
-                catalog: catalog.into(),
-                declarations,
+                metadata: metadata.into(),
                 license_entries,
                 html_out: html_out.into(),
                 json_out: json_out.into(),
             })
         }
-        (None, None, None, None) if declarations.is_empty() && license_entries.is_empty() => None,
-        (None, None, None, None) => anyhow::bail!("--library-declaration and --license-entries need --third-party-libraries"),
+        (None, None, None) if license_entries.is_empty() => None,
+        (None, None, None) => anyhow::bail!("--license-entries needs --library-metadata"),
         _ => anyhow::bail!(
-            "--third-party-libraries, --third-party-libraries-catalog, --third-party-libraries-html-out and \
-             --third-party-libraries-json-out go together and must not be empty"
+            "--library-metadata, --third-party-libraries-html-out and --third-party-libraries-json-out go together and must not \
+             be empty"
         ),
     };
     let windows_launchers = take_launchers(&mut options, "windows-")?;
@@ -513,22 +503,16 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
         (None, _, Some(_)) => anyhow::bail!("--mac-bundle-out is set, but {} states no macBundle", options.model.display()),
         (Some(_), false, Some(_)) => anyhow::bail!("--mac-bundle-out is set, but {} is not a macOS platform", options.platform),
     };
-    // `createBuildThirdPartyLibraryListJob`: the JSON and the HTML of the table, with the versions of the declarations.
+    // `createBuildThirdPartyLibraryListJob`: the JSON and the HTML of the license entries.
     let licenses = match &options.third_party_libraries {
         Some(libraries) => {
-            let declarations = libraries
-                .declarations
-                .iter()
-                .map(|file| Ok((file.clone(), read_text(file)?)))
-                .collect::<anyhow::Result<Vec<_>>>()?;
             let license_entries = libraries
                 .license_entries
                 .iter()
                 .map(|file| Ok((file.clone(), read_text(file)?)))
                 .collect::<anyhow::Result<Vec<_>>>()?;
-            let licenses = licenses::resolve(&read_text(&libraries.catalog)?, &read_text(&libraries.table)?)
-                .and_then(|table| licenses::render_table(&table, &declarations, &license_entries))
-                .with_context(|| libraries.table.display().to_string())?;
+            let licenses = licenses::render(&read_text(&libraries.metadata)?, &license_entries)
+                .with_context(|| libraries.metadata.display().to_string())?;
             Some((libraries, licenses))
         }
         None => None,

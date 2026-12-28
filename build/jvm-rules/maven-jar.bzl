@@ -140,7 +140,11 @@ def _maven_jars_aspect_impl(target, ctx):
 
     return [MavenJarsInfo(jars = depset(direct = direct, transitive = transitive))]
 
+# The aspect also goes through `packed_deps` of an `ij_plugin_module`. So an aspect that requires this one can read the
+# `MavenJarsInfo` of each packed library. The module itself gives no jar of `packed_deps`, because it is no library.
 maven_jars_aspect = aspect(
     implementation = _maven_jars_aspect_impl,
-    attr_aspects = ["jar", "exports", "src"],
+    attr_aspects = ["jar", "exports", "src", "packed_deps"],
+    # A jar file label is an output of a `copy_file` target.
+    apply_to_generating_rules = True,
 )

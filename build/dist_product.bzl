@@ -81,7 +81,7 @@ def _fields(value):
         return dict(value)
     return {name: getattr(value, name) for name in dir(value) if name not in ["to_json", "to_proto"]}
 
-def with_fields(value, **fields):
+def _with_fields(value, **fields):
     """The struct `value` with `fields` in place of the fields of the same names."""
     return struct(**(_fields(value) | fields))
 
@@ -108,14 +108,6 @@ def product_variant(base, values = [], removed = []):
             value = struct(value = fields if type(parents[index]) == "dict" else struct(**fields))
         base = value.value
     return base
-
-def library(key, only = None, without = []):
-    """One row of a library table: a library and the installer products that have it. The default is every installer product."""
-    return struct(key = key, only = only, without = without)
-
-def product_libraries(rows, product):
-    """The keys of the `library` rows that `product` has, in the order of the rows."""
-    return [row.key for row in rows if (product in row.only if row.only != None else product not in row.without)]
 
 def application_info_lines(infos, root):
     """The application info sources of each product as text, for a test that runs outside Starlark.
@@ -158,7 +150,7 @@ def component_inputs(facts, products):
         jar = jars[module] if module in jars else label
         if jar != None:
             packed[jar] = loading.get(module) != "embedded"
-    return facts.component_inputs | {PLATFORM_LIB_COMPONENT: with_fields(
+    return facts.component_inputs | {PLATFORM_LIB_COMPONENT: _with_fields(
         stated,
         module_sets = getattr(stated, "module_sets", getattr(content, "module_sets", [])),
         packed_content_module_jars = getattr(stated, "packed_content_module_jars", []) + list(packed),

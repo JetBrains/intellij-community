@@ -6,6 +6,8 @@ Entry point: `LibraryLicenseValidator` (`NodeIds.LIBRARY_LICENSE_VALIDATION`).
 
 Ensures every third-party library that reaches a distribution has a license entry in a `*LibraryLicenses.kt` file. The rule walks the graph, as the other two library rules do. The `third_party_libraries` build step reads the modules that a distribution packs. This rule reads the modules that the graph holds, and the production runtime closure of each one.
 
+The installers that Bazel builds do not read these files. They read the `library_license` targets of `//build/library-licenses` and `@community//build/library-licenses`. The test `//build/tests/smoke:library-licenses_test` compares both sources, so add a new entry to both.
+
 ## Inputs
 
 - Config: `libraryLicenses` on `ModuleSetGenerationConfig` (the license list).

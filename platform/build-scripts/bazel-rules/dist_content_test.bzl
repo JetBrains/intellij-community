@@ -68,6 +68,7 @@ def _fake_packed_impl(ctx):
         libraries.append(struct(
             label = str(ctx.attr.library.label),
             jars = tuple(ctx.attr.library[JavaInfo].transitive_runtime_jars.to_list()),
+            maven = (),
         ))
 
     # A jar with natives has a tree per platform, each with the metadata of its own action. Two platforms are enough to
@@ -145,6 +146,7 @@ def _fake_content_impl(ctx):
         libraries.append(struct(
             label = str(ctx.attr.library.label),
             jars = tuple(ctx.attr.library[JavaInfo].transitive_runtime_jars.to_list()),
+            maven = (),
         ))
     return [
         DefaultInfo(files = depset()),
@@ -241,7 +243,12 @@ def _platform_payload_test_impl(ctx):
         ], key = lambda entry: entry.destination),
         payload.layout,
     )
-    asserts.false(env, DistContentInfo in target, "the payload publishes no content of its own")
+
+    # The raw jars that the packed jars merge, for `library_metadata`.
+    infos = [packed, nested, natives]
+    content = target[DistContentInfo]
+    asserts.equals(env, [jar for info in infos for jar in info.member_jars], content.module_jars.to_list())
+    asserts.equals(env, [library for info in infos for library in info.library_jars], content.library_jars.to_list())
     return analysistest.end(env)
 
 _platform_payload_test = analysistest.make(

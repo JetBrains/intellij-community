@@ -4,6 +4,7 @@ load(":dist_platform_jar_order_test.bzl", "dist_platform_jar_order_test_suite")
 load(":dist_product_content_test.bzl", "dist_product_content_test_suite")
 load(":dist_tool.bzl", "dist_tool")
 load(":java_glob_test.bzl", "java_glob_test_suite")
+load(":library_metadata_test.bzl", "library_metadata_test_suite")
 load(":native_files_signing.bzl", "native_files_signing", "native_files_signing_probe")
 
 exports_files(["dist_app_starter_run.sh"])
@@ -142,6 +143,8 @@ dist_product_content_test_suite(name = "dist_product_content_tests")
 
 java_glob_test_suite(name = "java_glob_tests")
 
+library_metadata_test_suite(name = "library_metadata_tests")
+
 test_suite(
     name = "bazel_rules_tests",
     tests = [
@@ -149,6 +152,7 @@ test_suite(
         ":dist_platform_jar_order_tests",
         ":dist_product_content_tests",
         ":java_glob_tests",
+        ":library_metadata_tests",
         "//build/dist-tools/bins/plugin-descriptor-writer:descriptor_rule_tests",
         "//platform/build-scripts/bazel-rules/context-plugin-dir-tests:context_plugin_dir_tests",
         "//platform/build-scripts/bazel-rules/dev-plugin-tests:dev_plugin_tests",

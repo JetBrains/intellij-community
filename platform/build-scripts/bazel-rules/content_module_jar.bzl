@@ -36,6 +36,7 @@ rule expands each to its jars, in the order the library declares them, and drops
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@rules_java//java:defs.bzl", "JavaInfo")
 load("@rules_jvm//:jvm.bzl", _jvm_platform_transition = "jvm_platform_transition")
+load("@rules_jvm//:maven-jar.bzl", "MavenJarsInfo", "maven_jars_aspect")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load("//build:host_platforms.bzl", "HOST_PLATFORMS")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
@@ -68,7 +69,7 @@ ContentModuleJarInfo = provider(
         module contributed each one, and a module name is the one key that means the same thing on both sides of the
         loading/analysis boundary - a label does not, since a repository rule writes `@community//...` where an
         analysis-time `Label` reads back canonically.""",
-        "library_jars": """tuple of struct(label, jars): the merged libraries, one entry per container.
+        "library_jars": """tuple of struct(label, jars, maven): the merged libraries, one entry per container.
 
         Grouped rather than flat, and not the same list the action merges: a library's manifest key is the container
         target's label, which is not derivable from the files. Deduplication is therefore within a container here, where
@@ -88,8 +89,17 @@ ContentModuleJarInfo = provider(
 # source's `META-INF/MANIFEST.MF`.
 _LIB_MODULE_PREFIX = "intellij.libraries."
 
+def library_entry(target, jars):
+    """`struct(label, jars, maven)` of one library: its label, its jars and the `MavenJarInfo` of each jar that has one.
+
+    The consumer applies `maven_jars_aspect` to the attribute of `target`. A library without `MavenJarsInfo`, such as a jar
+    file of the repository, has an empty `maven`. Each value is a tuple, because a depset element must be immutable.
+    """
+    maven = target[MavenJarsInfo].jars.to_list() if MavenJarsInfo in target else []
+    return struct(label = str(target.label), jars = tuple(jars), maven = tuple(maven))
+
 def library_entries(ctx, libraries = None, attr_name = "libraries"):
-    """One `struct(label, jars)` per library container, in merge order, deduped first-wins within the container.
+    """One `library_entry` per library container, in merge order, deduped first-wins within the container.
 
     Public because `dev_plugin.bzl` expands the libraries of a plugin jar the same way. `libraries` defaults to
     `ctx.attr.libraries`, and `attr_name` names the attribute a failure points at.
@@ -118,9 +128,7 @@ def library_entries(ctx, libraries = None, attr_name = "libraries"):
                 "A `-provided` target is `neverlink` and never will - name the library itself.",
                 attr = attr_name,
             )
-
-        # A tuple, not the list: a depset element must be immutable, and a struct holding a list is not.
-        entries.append(struct(label = str(dep.label), jars = tuple(jars)))
+        entries.append(library_entry(dep, jars))
     return entries
 
 def merge_order_jars(library_entries):
@@ -569,7 +577,7 @@ ends up in the jar.""",
             # The jar is the same for each target platform, as in `packed_deps`. So each consumer reaches one
             # configured library target, and one `SignNativeFiles` action signs the jar for all of them.
             cfg = _jvm_platform_transition,
-            aspects = [library_overlay_aspect],
+            aspects = [library_overlay_aspect, maven_jars_aspect],
         ),
         "descriptor": attr.label(
             doc = "The product descriptor that replaces `META-INF/plugin.xml` in the owner module output.",
@@ -642,7 +650,7 @@ DistPlatformJarInfo = provider(
         "relative_path": "string: the jar's destination, relative to the plugin's own `lib/`.",
         "member_jars": "tuple of File: the own jar of every merged module.",
         "member_modules": "tuple of string: the same members by JPS module name.",
-        "library_jars": "tuple of struct(label, jars): the merged libraries, one entry per container.",
+        "library_jars": "tuple of struct(label, jars, maven): the merged libraries, one entry per container.",
         "runtime_facts": "struct(modules, libraries): the runtime module facts of the merged modules, see `runtime_facts`.",
     },
 )
@@ -715,7 +723,7 @@ stamped application info.""",
     attrs = {
         "relative_output_file": attr.string(mandatory = True),
         "modules": attr.label_list(providers = [_KtJvmInfo], aspects = [ij_plugin_mode_reach_aspect], doc = "The merged modules. Empty for a library-only jar."),
-        "libraries": attr.label_list(providers = [[JavaInfo]], cfg = _jvm_platform_transition, aspects = [library_overlay_aspect]),
+        "libraries": attr.label_list(providers = [[JavaInfo]], cfg = _jvm_platform_transition, aspects = [library_overlay_aspect, maven_jars_aspect]),
         "patches": attr.label_keyed_string_dict(
             allow_files = True,
             doc = "Files that replace entries of the module output, keyed by target and valued by the entry path.",

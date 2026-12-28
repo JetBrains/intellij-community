@@ -84,15 +84,10 @@ class LibraryLicensesListGenerator(val libraryLicenses: List<LibraryLicense>) {
 
   fun generateJson(file: Path) {
     Files.createDirectories(file.parent)
-    Files.newOutputStream(file).use { writeJson(it) { null } }
+    Files.newOutputStream(file).use(::writeJson)
   }
 
-  /**
-   * Writes the JSON of [generateJson] to [out]. For an entry with a non-null [versionLibrary], the entry states
-   * `library` with that name in place of `version`. The product files action then reads the version from the
-   * declaration of that library.
-   */
-  fun writeJson(out: OutputStream, versionLibrary: (LibraryLicense) -> String?) {
+  private fun writeJson(out: OutputStream) {
     val jsonFactory = JsonFactory()
     val writeContext = object : ObjectWriteContext.Base() {
       override fun tokenStreamFactory() = jsonFactory
@@ -105,13 +100,7 @@ class LibraryLicensesListGenerator(val libraryLicenses: List<LibraryLicense>) {
 
         writer.writeStringProperty("name", entry.presentableName)
         writer.writeStringProperty("url", entry.url)
-        val library = versionLibrary(entry)
-        if (library == null) {
-          writer.writeStringProperty("version", entry.version)
-        }
-        else {
-          writer.writeStringProperty("library", library)
-        }
+        writer.writeStringProperty("version", entry.version)
         writer.writeStringProperty("license", entry.license)
         writer.writeStringProperty("licenseUrl", entry.getLibraryLicenseUrl())
 

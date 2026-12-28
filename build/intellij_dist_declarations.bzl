@@ -12,9 +12,10 @@ tables name the community products and the community tables in `community`, see 
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "dist_platform_jar")
 load("//platform/build-scripts/bazel-rules:dist_archive_tree.bzl", "dist_archive_tree")
 load("//platform/build-scripts/bazel-rules:dist_content.bzl", "dist_platform_content", "dist_platform_payload", "dist_plugin_content", "dist_runtime_content")
-load("//platform/build-scripts/bazel-rules:dist_product_files.bzl", "MAC_APP_FILES", "build_txt_destination", "dist_launch_model", "dist_product_files", "dist_third_party_libraries_table", "home_file_output", "home_prefix", "mac_app_icon_roles", "product_info_destination", "vm_options_file_name")
+load("//platform/build-scripts/bazel-rules:dist_product_files.bzl", "MAC_APP_FILES", "build_txt_destination", "dist_launch_model", "dist_product_files", "home_file_output", "home_prefix", "mac_app_icon_roles", "product_info_destination", "vm_options_file_name")
 load("//platform/build-scripts/bazel-rules:dist_runtime_module_repository.bzl", "dist_runtime_layout_parts", "dist_runtime_module_repository")
 load("//platform/build-scripts/bazel-rules:intellij_dist.bzl", "intellij_components_dist", "intellij_packed_jars_component")
+load("//platform/build-scripts/bazel-rules:library_metadata.bzl", "library_metadata")
 load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "ide_build_marker")
 load(":dist_run_distributions.bzl", "run_distributions", "shared_distributions")
 load(":download_rules.bzl", "ARCHIVE_CHECKSUMS_NAME", "EXECUTABLE_FILES_NAME", "EXECUTABLE_LIST_NAME", "LINK_FILES_NAME")
@@ -610,7 +611,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
     half_application_infos = community.application_infos if community != None else tables.application_infos
     name = name or (community.product if community != None else tables.product)(product).platform_set
     plan = _plan(tables, product)
-    if installer and not (_has_runtime_module_repository(tables, product) and hasattr(plan, "third_party_libraries")):
+    if installer and not (_has_runtime_module_repository(tables, product) and hasattr(plan, "installer_artifacts")):
         fail("The generated distribution plan of '%s' is no installer plan: set `installer` of its `SplitDistribution` and run the plan generator" % product)
     if installer and not target_platform:
         fail("Only a platform set of a target platform is the set of an installer; the host set of '%s' composes the repository for the rows that ask" % product)
@@ -637,6 +638,17 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
     # carries it to the composer.
     plugin_classpath_prefix = from_half(half_component_inputs[product][tables.platform_lib_component].plugin_classpath_prefix)
 
+    def frontend_only_components():
+        # The components of the plugins that only the embedded frontend bundles, and the frontend itself, which is a
+        # frontend-only plugin of the product. The components are the ones of the frontend product. A product without an
+        # embedded frontend has none.
+        frontend = getattr(plan, "embedded_frontend", "")
+        if not frontend:
+            return None
+        bundled = {entry.main_module: True for entry in _plugin_component_catalogue(tables, product).bundled}
+        entries = _plugin_component_catalogue(tables, frontend).bundled
+        return _plugin_components(target_platform, entries, selected_modules = [entry.main_module for entry in entries if entry.main_module not in bundled])
+
     def runtime_module_repository_component():
         # The runtime module repository from Bazel facts, see `dist_runtime_module_repository`. The component places
         # its two files in `modules/`. Returns the label of the component.
@@ -657,11 +669,8 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
         frontend_attrs = {}
         frontend = getattr(plan, "embedded_frontend", "")
         if frontend:
-            frontend_catalogue = _plugin_component_catalogue(tables, frontend)
             frontend_order = tables.platform_jar_orders[frontend]
-            bundled = {entry.main_module: True for entry in catalogue.bundled}
-            frontend_only = [entry.main_module for entry in frontend_catalogue.bundled if entry.main_module not in bundled]
-            frontend_components = _plugin_components(target_platform, frontend_catalogue.bundled, selected_modules = frontend_only)
+            frontend_components = frontend_only_components()
             dist_runtime_layout_parts(
                 name = repository + "_frontend_parts",
                 plugins = frontend_components.labels,
@@ -841,16 +850,6 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
             tags = ["manual"],
         )
 
-        third_party_libraries_target = None
-        if installer:
-            third_party_libraries_target = name + "_third_party_libraries"
-            dist_third_party_libraries_table(
-                name = third_party_libraries_target,
-                out = name + ".third-party-libraries.json",
-                content = json.encode_indent(plan.third_party_library_keys, indent = "  ") + "\n",
-                tags = ["manual"],
-            )
-
         # The attributes of the product files target whose outputs are below `files`.
         def product_files_attrs(files):
             host_app_info = getattr(application_info, "host", None)
@@ -870,10 +869,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
                 frontend_vmoptions = files + "/frontend.vmoptions" if frontend_vmoptions else None,
                 platform_payload = None if _modular_loader(tables, product) else ":" + name + "_platform_payload",
                 runtime_module_repository = installer,
-                third_party_libraries = ":" + third_party_libraries_target if third_party_libraries_target else None,
-                third_party_libraries_catalog = "%s/dist-launch:third-party-libraries.catalog.json" % half_build_package if installer else None,
-                # The plan states a shared base list plus the own declarations of the product, so the list is sorted here.
-                library_declarations = sorted([from_half(d) for d in plan.third_party_libraries]) if installer else [],
+                library_metadata = ":" + library_metadata_target if installer else None,
                 license_entries = [from_half(e) for e in getattr(plan, "third_party_license_entries", [])] if installer else [],
                 third_party_libraries_html = files + "/third-party-libraries.html" if installer else None,
                 third_party_libraries_json = files + "/third-party-libraries.json" if installer else None,
@@ -1053,6 +1049,29 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
             unpacked_archive_executable_lists = per_platform(_runtime_executable_lists),
             archive_trees = per_platform(lambda platform: archive_trees[platform]),
         )
+
+    # The Maven data and the licenses of the libraries of the product. The installer renders the license files from it.
+    # Every other set has the target too, because the build scripts write the installers of such a product.
+    library_metadata_target = name + "_library_metadata"
+    library_content = library_metadata_target + "_content"
+    bundled_components = _plugin_components(target_platform, _plugin_component_catalogue(tables, product).bundled)
+    frontend_components = frontend_only_components()
+    dist_plugin_content(
+        name = library_content,
+        plugins = bundled_components.labels + (frontend_components.labels if frontend_components else []),
+        ij_plugins = bundled_components.ij_plugins + (frontend_components.ij_plugins if frontend_components else []),
+        deps = [":" + name + "_platform_payload"],
+        stamp_class = _product_mode(tables, product),
+        tags = ["manual"],
+    )
+    library_metadata(
+        name = library_metadata_target,
+        visibility = visibility,
+        content = ":" + library_content,
+        licenses = half_build_package + "/library-licenses",
+        product = product,
+        tags = ["manual"],
+    )
 
     # Declared in the layout's order, which is the composition order the returned lists state.
     layout = _platform_component_layout(tables, product)
@@ -1571,8 +1590,8 @@ def intellij_dist_declarations(tables):
     `tables` is a struct with these fields:
 
     - `plans`: the generated plan table, keyed by product.
-    - `case_safe_names`: the case-safe name of each product whose name differs from its key. The launch model of a
-      product is `<build_package>/dist-launch:<case-safe name>.launch.json`.
+    - `case_safe_names`: the case-safe name of each product whose name differs from its key. A generated
+      file of the product uses this name.
     - `platform_jar_orders`: the generated platform jar orders, keyed by product. Each entry is `struct(first, last)`,
       the platform jars before and after the sorted range.
     - `application_infos`: the generated application info sources, keyed by product. Each entry is

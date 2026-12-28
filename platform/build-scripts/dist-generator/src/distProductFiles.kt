@@ -21,14 +21,11 @@ internal const val DIST_PLAN_RELATIVE_PATH: String = "build/dist_plan.bzl"
 /** The values that the products of one family share. */
 internal const val DIST_PRODUCT_VALUES_RELATIVE_PATH: String = "build/dist_product_values.bzl"
 
-/** The third-party libraries of the installer products, one row per library. */
-internal const val DIST_LIBRARIES_RELATIVE_PATH: String = "build/dist_third_party_libraries.bzl"
-
 /** The functions of a product file, in the ultimate spelling. */
 private const val DIST_PRODUCT_RULE = "@community//build:dist_product.bzl"
 
 private val DIST_PRODUCT_FUNCTIONS = listOf(
-  "archive", "file", "library", "merged", "payload", "platform_archives", "platform_files", "product_libraries", "product_variant", "with_fields",
+  "archive", "file", "merged", "payload", "platform_archives", "platform_files", "product_variant",
 )
 
 /**
@@ -45,9 +42,6 @@ internal class ProductFile(
   @JvmField val base: String?,
   @JvmField val facts: StarlarkCall,
 )
-
-/** The third-party libraries of one installer product: the labels of the declarations and the keys of the catalog. */
-internal data class ProductLibraries(@JvmField val declarations: List<String>, @JvmField val keys: List<String>)
 
 /**
  * The base of each product of [planned] that differs from another one only in its `rootModule`: the product with the same
@@ -70,10 +64,6 @@ internal fun distProductPackages(products: List<DiscoveredProduct>, planned: Col
     checkNotNull(packages.get(product)) { "The product '$product' has a distribution plan, so build/dev-build.json must state its distPackage" }
   }
 }
-
-/** The case-safe name of the product. It names the product file and the targets of the product. */
-internal val ProductComponentPlan.caseSafeName: String
-  get() = launchModelRelativePath.substringAfterLast('/').removeSuffix(LAUNCH_MODEL_SUFFIX)
 
 internal const val FRONTEND_FAMILY: String = "FRONTEND"
 private const val LANGUAGE_SERVER_FAMILY = "LANGUAGE_SERVER"
@@ -144,7 +134,7 @@ private fun planFacts(product: ProductComponentPlan, model: JsonObject): Starlar
     fields.add("modular_loader" to if (product.modularLoader) starlarkBoolean(true) else null)
     fields.add("application_info_module" to starlarkText(product.applicationInfoModule))
   }
-  fields.add("third_party_license_entries" to namesOrNull(product.thirdPartyLibraries?.licenseEntries.orEmpty()))
+  fields.add("third_party_license_entries" to namesOrNull(product.licenseEntries))
   fields.add("installer_artifacts" to product.installerArtifactNames?.let { names ->
     starlarkStruct(
       "base_name" to starlarkText(names.baseName),
@@ -586,20 +576,16 @@ private data class TableKey(@JvmField val platform: String, @JvmField val name: 
 
 /**
  * The index of [files]: it loads `PRODUCT` of each product file, and gives the tables that the readers take by product key.
- * [communityProducts] are the community products of the ultimate half. [libraryProducts] are the products of the
- * file of the third-party libraries, see [renderLibraries].
+ * [communityProducts] are the community products of the ultimate half.
  */
-internal fun renderProductIndex(files: List<ProductFile>, communityProducts: Set<String>, libraryProducts: Set<String>, half: DistHalf): String = buildString {
+internal fun renderProductIndex(files: List<ProductFile>, communityProducts: Set<String>, half: DistHalf): String = buildString {
   append(half.generatedByHeader)
   append("#\n")
   append("# The index of the product files. The file of a product is `<product>.bzl` in the `distPackage` that\n")
   append("# `build/dev-build.json` states. It holds every fact of the product, and this index has one line for it. Bazel fails\n")
   append("# when a requested product is absent.\n")
   append("\n")
-  append("load(\"").append(half.spellRule(DIST_PRODUCT_RULE)).append("\", \"component_inputs\", \"product_libraries\", \"with_fields\")\n")
-  if (libraryProducts.isNotEmpty()) {
-    append("load(\"//${DIST_LIBRARIES_RELATIVE_PATH.replace("/", ":")}\", \"THIRD_PARTY_LIBRARIES\", \"THIRD_PARTY_LIBRARY_KEYS\")\n")
-  }
+  append("load(\"").append(half.spellRule(DIST_PRODUCT_RULE)).append("\", \"component_inputs\")\n")
   // buildifier orders the loads by the package and then by the file, and ignores the case.
   for (file in files.sortedWith(compareBy({ it.packagePath.lowercase() }, { it.fileName.lowercase() }))) {
     append("load(\"//").append(file.packagePath).append(':').append(file.fileName).append(".bzl\", ").append(file.product).append(" = \"PRODUCT\")\n")
@@ -616,10 +602,6 @@ internal fun renderProductIndex(files: List<ProductFile>, communityProducts: Set
     append("# the community bundled plugins, see `intellij_dist_declarations`.\n")
     append("DIST_COMMUNITY_PRODUCTS = ").append(renderStarlark(starlarkStrings(communityProducts))).append("\n\n")
   }
-  if (libraryProducts.isNotEmpty()) {
-    append("# The products with the third-party library table in the installer.\n")
-    append("_LIBRARY_PRODUCTS = ").append(renderStarlark(starlarkStrings(libraryProducts.sorted()), column = "_LIBRARY_PRODUCTS = ".length)).append("\n\n")
-  }
   append("# The package of each product: the package of its product file and of its Bazel targets.\n")
   append("DIST_PRODUCT_PACKAGES = {\n")
   for (file in files) {
@@ -627,19 +609,7 @@ internal fun renderProductIndex(files: List<ProductFile>, communityProducts: Set
   }
   append("}\n\n")
   append("# The facts that the distribution of each product reads.\n")
-  append("DIST_PLANS = {\n")
-  if (libraryProducts.isEmpty()) {
-    append("    product: facts.plan\n")
-  }
-  else {
-    append("    product: with_fields(\n")
-    append("        facts.plan,\n")
-    append("        third_party_libraries = product_libraries(THIRD_PARTY_LIBRARIES, product),\n")
-    append("        third_party_library_keys = product_libraries(THIRD_PARTY_LIBRARY_KEYS, product),\n")
-    append("    ) if product in _LIBRARY_PRODUCTS else facts.plan\n")
-  }
-  append("    for product, facts in _PRODUCTS.items()\n")
-  append("}\n\n")
+  append("DIST_PLANS = {product: facts.plan for product, facts in _PRODUCTS.items()}\n\n")
   append("# The platform `lib/` payload of each product: the packing targets, the module sets and the residual jars.\n")
   append("DIST_COMPONENT_INPUTS = {product: component_inputs(facts, _PRODUCTS) for product, facts in _PRODUCTS.items()}\n\n")
   append("# The content of each product with a descriptor of its own, see `dist_product_descriptors.bzl`.\n")
@@ -662,94 +632,6 @@ internal fun renderProductIndex(files: List<ProductFile>, communityProducts: Set
   append("    for product, facts in _PRODUCTS.items()\n")
   append("    if hasattr(facts, \"platform_jar_order\")\n")
   append("}\n")
-}
-
-/** The file of the third-party libraries of [libraries], by product. A library of one more product changes one row. */
-internal fun renderLibraries(libraries: Map<String, ProductLibraries>, half: DistHalf): String = buildString {
-  append(half.generatedByHeader)
-  append("#\n")
-  append("# The third-party libraries of the installer products. A row without `only` and `without` is a library of every installer\n")
-  append("# product. A row can occur twice, because the table of a product lists some libraries twice or in another order.\n")
-  append("\n")
-  append("load(\"").append(half.spellRule(DIST_PRODUCT_RULE)).append("\", \"library\")\n\n")
-  append("# The files that declare the libraries. The product files action reads the versions from them.\n")
-  appendLibraryRows("THIRD_PARTY_LIBRARIES", libraries.mapValues { it.value.declarations })
-  append("\n")
-  append("# The keys of `third-party-libraries.catalog.json`.\n")
-  appendLibraryRows("THIRD_PARTY_LIBRARY_KEYS", libraries.mapValues { it.value.keys })
-}
-
-private fun StringBuilder.appendLibraryRows(name: String, keysByProduct: Map<String, List<String>>) {
-  append(name).append(" = [\n")
-  for ((key, products) in libraryRows(keysByProduct)) {
-    append("    library(").append(quoteStarlarkString(key))
-    val missing = keysByProduct.keys - products
-    if (missing.isNotEmpty()) {
-      val (field, names) = if (missing.size < products.size) "without" to missing else "only" to products
-      append(", ").append(field).append(" = ").append(names.sorted().joinToString(", ", "[", "]", transform = ::quoteStarlarkString))
-    }
-    append("),\n")
-  }
-  append("]\n")
-}
-
-/**
- * One row per library with the products that have it. The keys of each product are exactly its rows in the order of the rows.
- *
- * The keys of a product are sorted by the part before ` | `. Two products can list the keys of one such name in another order,
- * and one product can list a key twice. The rows of this name then hold a key more than once.
- */
-internal fun libraryRows(keysByProduct: Map<String, List<String>>): List<Pair<String, Set<String>>> {
-  val listsByName = TreeMap<String, MutableMap<List<String>, MutableSet<String>>>()
-  for ((product, keys) in keysByProduct) {
-    for ((name, group) in keys.groupBy { it.substringBefore(" | ") }) {
-      listsByName.computeIfAbsent(name) { TreeMap(compareBy { it.joinToString("\n") }) }.computeIfAbsent(group) { HashSet() }.add(product)
-    }
-  }
-  val result = ArrayList<Pair<String, Set<String>>>()
-  for (lists in listsByName.values) {
-    val merged = lists.keys.reduce(::commonSupersequence)
-    val owners = merged.map { HashSet<String>() }
-    for ((list, products) in lists) {
-      var next = 0
-      for ((index, key) in merged.withIndex()) {
-        if (next < list.size && list[next] == key) {
-          owners[index].addAll(products)
-          next++
-        }
-      }
-    }
-    merged.mapIndexedNotNullTo(result) { index, key -> if (owners[index].isEmpty()) null else key to owners[index] }
-  }
-  for ((product, keys) in keysByProduct) {
-    check(result.filter { product in it.second }.map { it.first } == keys) { "The library rows do not give the libraries of '$product' in their order" }
-  }
-  return result
-}
-
-/** The shortest list that has [first] and [second] as subsequences. */
-private fun commonSupersequence(first: List<String>, second: List<String>): List<String> {
-  // `common[i][j]` is the length of the longest common subsequence of the tails from `i` and `j`.
-  val common = Array(first.size + 1) { IntArray(second.size + 1) }
-  for (i in first.indices.reversed()) {
-    for (j in second.indices.reversed()) {
-      common[i][j] = if (first[i] == second[j]) common[i + 1][j + 1] + 1 else maxOf(common[i + 1][j], common[i][j + 1])
-    }
-  }
-  val result = ArrayList<String>()
-  var i = 0
-  var j = 0
-  while (i < first.size && j < second.size) {
-    when {
-      first[i] == second[j] -> {
-        result.add(first[i++])
-        j++
-      }
-      common[i + 1][j] >= common[i][j + 1] -> result.add(first[i++])
-      else -> result.add(second[j++])
-    }
-  }
-  return result + first.drop(i) + second.drop(j)
 }
 
 /** The product files on disk that the run does not write: the `.bzl` files with a `PRODUCT` in the packages of the products. */

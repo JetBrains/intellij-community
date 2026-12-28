@@ -59,12 +59,6 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
-# The declaration of each project library. The product files action of an installer reads a library version from it.
-exports_files(
-    glob([".idea/libraries/*.xml"]),
-    visibility = ["//visibility:public"],
-)
-
 # The renderer of the skill outputs, which `//tests/agentGuidelines:skills_test` of the ultimate root runs.
 exports_files(
     [".ai/render-guides.mjs"],

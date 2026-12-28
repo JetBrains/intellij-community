@@ -19,8 +19,9 @@ each configured target, and the component differs for each mode. So a consumer t
 """
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
+load("@rules_jvm//:maven-jar.bzl", "maven_jars_aspect")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
-load(":content_module_jar.bzl", "declare_spans", "merge_order_jars", "module_output_jar", "pack_jar")
+load(":content_module_jar.bzl", "declare_spans", "library_entry", "merge_order_jars", "module_output_jar", "pack_jar")
 load(":dist_plugin_descriptor.bzl", "DistPublishStampsInfo", "dist_neutral_product_transition")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
 load(":ij_plugin_library_jars.bzl", _library_jars = "library_jars", _remove_version_from_jar = "remove_version")
@@ -33,7 +34,7 @@ _IjPluginModuleInfo = provider(
     fields = {
         "name": "The module name: the `<module>` name of a content module, or the JPS name of the descriptor module.",
         "jar": "The module output `File`. It holds the resources of the module, so the descriptor writer reads it.",
-        "libraries": "tuple of struct(label, jars): each `packed_deps` target with its jars, in the order of the attribute.",
+        "libraries": "tuple of struct(label, jars, maven): each `packed_deps` target with its jars, in the order of the attribute.",
         "library_rules": "dict from the path of a library jar to the tuple of its `rename=` and `skip=` packer lines.",
         "library_overlays": """struct(files, checks) of `library_overlays`: the overlay of the signed native entries of
         each library jar, and the stamps of their checks. Empty without signing.""",
@@ -92,7 +93,7 @@ def _plugin_module_facts(target, ctx):
         packed = []
         for dependency in getattr(ctx.rule.attr, "packed_deps", []):
             jars = _library_jars(dependency)
-            libraries.append(struct(label = str(dependency.label), jars = tuple(jars)))
+            libraries.append(library_entry(dependency, jars))
             packed.extend(jars)
         if [jar.path for jar in info.all_output_jars[1:]] != [jar.path for jar in packed]:
             fail("%s: the jars of PluginModuleInfo are not the module output and the jars of `packed_deps`" % target.label)
@@ -464,7 +465,7 @@ On an `ij_plugin` target it returns `IjPluginComponentInfo`. It reaches the modu
 `descriptor_module` and `content_modules`, and on such a module it packs the content module jar.""",
     implementation = _component_aspect_impl,
     attr_aspects = ["descriptor_module", "content_modules"],
-    requires = [ij_plugin_mode_reach_aspect, library_overlay_aspect],
+    requires = [ij_plugin_mode_reach_aspect, library_overlay_aspect, maven_jars_aspect],
     attrs = {
         "_collector": attr.label(default = "//platform/build-scripts/bazel-rules:dist_collector", executable = True, cfg = "exec"),
         "_packer": attr.label(default = "//platform/build-scripts/bazel-rules:content_module_packer", executable = True, cfg = "exec"),

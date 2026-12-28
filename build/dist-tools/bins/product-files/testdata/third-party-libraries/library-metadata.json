@@ -1,0 +1,85 @@
+{
+  "libraries": [],
+  "licenses": [
+    {
+      "attachedTo": null,
+      "copyrightText": null,
+      "forkedFrom": null,
+      "libraries": [
+        "@@lib+//:a"
+      ],
+      "license": "Apache 2.0",
+      "licenseUrl": "https://github.com/networknt/json-schema-validator/blob/master/LICENSE",
+      "name": "A fast Java JSON schema validator",
+      "spdxIdentifier": null,
+      "supplier": null,
+      "transitive": false,
+      "url": "https://github.com/networknt/json-schema-validator",
+      "version": "3.0.0-jetbrains.11"
+    },
+    {
+      "attachedTo": null,
+      "copyrightText": null,
+      "forkedFrom": null,
+      "libraries": [
+        "@@lib+//:asm"
+      ],
+      "license": "BSD 3-Clause",
+      "licenseUrl": "https://github.com/JetBrains/intellij-deps-asm/blob/master/LICENSE.txt",
+      "name": "ASM (JetBrains's fork)",
+      "spdxIdentifier": null,
+      "supplier": null,
+      "transitive": false,
+      "url": "https://github.com/JetBrains/intellij-deps-asm",
+      "version": "9.6.1"
+    },
+    {
+      "attachedTo": null,
+      "copyrightText": null,
+      "forkedFrom": null,
+      "libraries": [
+        "@@lib+//:null"
+      ],
+      "license": "MIT",
+      "licenseUrl": null,
+      "name": "Null Fields",
+      "spdxIdentifier": null,
+      "supplier": null,
+      "transitive": false,
+      "url": null,
+      "version": null
+    },
+    {
+      "attachedTo": null,
+      "copyrightText": null,
+      "forkedFrom": null,
+      "libraries": [
+        "@@lib+//:own"
+      ],
+      "license": "JetBrains",
+      "licenseUrl": null,
+      "name": "Own",
+      "spdxIdentifier": null,
+      "supplier": null,
+      "transitive": false,
+      "url": null,
+      "version": "1"
+    },
+    {
+      "attachedTo": null,
+      "copyrightText": null,
+      "forkedFrom": null,
+      "libraries": [
+        "@@lib+//:zip-signer"
+      ],
+      "license": "Apache 2.0",
+      "licenseUrl": "https://github.com/JetBrains/marketplace-zip-signer/blob/master/LICENSE",
+      "name": "zip-signer",
+      "spdxIdentifier": null,
+      "supplier": null,
+      "transitive": false,
+      "url": "https://github.com/JetBrains/marketplace-zip-signer",
+      "version": "0.1.45"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 """Tests of the functions of a product file, see `dist_product.bzl`."""
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
-load(":dist_product.bzl", "archive", "component_inputs", "file", "library", "merged", "payload", "platform_archives", "platform_files", "product_libraries", "product_mode", "product_variant")
+load(":dist_product.bzl", "archive", "component_inputs", "file", "merged", "payload", "platform_archives", "platform_files", "product_mode", "product_variant")
 load(":dist_run_distributions.bzl", "run_distributions", "shared_distributions")
 load(":host_platforms.bzl", "HOST_PLATFORMS")
 
@@ -43,15 +43,6 @@ def _product_variant_test_impl(ctx):
     return unittest.end(env)
 
 product_variant_test = unittest.make(_product_variant_test_impl)
-
-def _product_libraries_test_impl(ctx):
-    env = unittest.begin(ctx)
-    rows = [library("all"), library("most", without = ["b"]), library("one", only = ["b"])]
-    asserts.equals(env, ["all", "most"], product_libraries(rows, "a"))
-    asserts.equals(env, ["all", "one"], product_libraries(rows, "b"))
-    return unittest.end(env)
-
-product_libraries_test = unittest.make(_product_libraries_test_impl)
 
 def _component_inputs_test_impl(ctx):
     env = unittest.begin(ctx)
@@ -107,4 +98,4 @@ def _run_distributions_test_impl(ctx):
 run_distributions_test = unittest.make(_run_distributions_test_impl)
 
 def dist_product_test_suite(name):
-    unittest.suite(name, component_inputs_test, run_distributions_test, platform_files_test, payload_test, product_variant_test, product_libraries_test)
+    unittest.suite(name, component_inputs_test, run_distributions_test, platform_files_test, payload_test, product_variant_test)
