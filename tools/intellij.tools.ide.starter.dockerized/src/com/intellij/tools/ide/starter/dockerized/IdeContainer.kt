@@ -2,6 +2,7 @@ package com.intellij.tools.ide.starter.dockerized
 
 import com.intellij.ide.starter.ci.CIServer
 import com.intellij.ide.starter.config.ConfigurationStorage
+import com.intellij.ide.starter.config.DOCKER_TEST_MACHINE_HOST
 import com.intellij.ide.starter.models.SystemBind
 import com.intellij.ide.starter.runner.IDEHandle
 import com.intellij.ide.starter.screenRecorder.FFMpegScreenRecorder
@@ -190,6 +191,8 @@ class IdeContainer(val config: ContainerConfig) {
 
       val additionalPorts = ConfigurationStorage.additionDockerPorts().filter { it !in effectivePorts }
       portBindings = (effectivePorts + additionalPorts).map { port -> "$hostLoopbackAddress:$port:$port" }
+      // Docker Desktop defines this name of the host itself, and Docker on Linux does not
+      withExtraHost(DOCKER_TEST_MACHINE_HOST, "host-gateway")
       waitingFor(Wait.forHealthcheck())
       withEnv(config.env)
 

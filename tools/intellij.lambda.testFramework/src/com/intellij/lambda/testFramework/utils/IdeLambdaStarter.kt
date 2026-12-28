@@ -1,5 +1,8 @@
 package com.intellij.lambda.testFramework.utils
 
+import com.intellij.ide.starter.config.ConfigurationStorage
+import com.intellij.ide.starter.config.DOCKER_TEST_MACHINE_HOST
+import com.intellij.ide.starter.config.useDockerContainer
 import com.intellij.ide.starter.driver.driver.remoteDev.RemoteDevBackgroundRun
 import com.intellij.ide.starter.driver.engine.LocalDriverRunner
 import com.intellij.ide.starter.driver.engine.selectedDriverRunner
@@ -188,6 +191,9 @@ fun IDETestContext.setUpLambdaTestSession(lambdaRdIdeType: LambdaRdIdeType, setu
 
   applyVMOptionsPatch {
     addSystemProperty(LambdaTestsConstants.protocolPortPropertyName, testProtocolPort)
+    if (ConfigurationStorage.useDockerContainer()) {
+      addSystemProperty(LambdaTestsConstants.protocolHostPropertyName, DOCKER_TEST_MACHINE_HOST)
+    }
     setup.testModuleId?.let {
       addSystemProperty(TEST_MODULE_ID_PROPERTY_NAME, it)
     }

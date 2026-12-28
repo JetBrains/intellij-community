@@ -59,6 +59,9 @@ fun ConfigurationStorage.Companion.useInstaller(value: Boolean) = instance().put
 fun ConfigurationStorage.Companion.useDockerContainer(): Boolean = instance().getBoolean(ENV_USE_DOCKER_CONTAINER)
 fun ConfigurationStorage.Companion.useDockerContainer(value: Boolean) = instance().put(ENV_USE_DOCKER_CONTAINER, value)
 
+/** The name of the test machine inside the container of an IDE. */
+const val DOCKER_TEST_MACHINE_HOST: String = "host.docker.internal"
+
 /**
  *  Is it necessary to include [runtime module repository](psi_element://com.intellij.platform.runtime.repository) in the installed IDE?
  */
