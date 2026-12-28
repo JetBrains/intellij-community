@@ -434,10 +434,7 @@ open class MacDistributionCustomizer {
    * Application bundle name (`<name>.app`).
    * A current convention is to have `ProductName.app` for releases and `ProductName Version EAP.app` for early access builds.
    */
-  open fun getRootDirectoryName(appInfo: ApplicationInfoProperties, buildNumber: String): String {
-    val suffix = if (appInfo.isEAP) " ${appInfo.majorVersion}.${appInfo.minorVersionMainPart} EAP" else ""
-    return "${appInfo.fullProductName}${suffix}.app"
-  }
+  open fun getRootDirectoryName(appInfo: ApplicationInfoProperties, buildNumber: String): String = defaultMacRootDirectoryName(appInfo)
 
   /**
    * Custom properties to be added to the `bin/idea.properties` file.
@@ -504,3 +501,9 @@ fun getMacBundleIdentifier(bundleIdentifier: String, appInfo: ApplicationInfoPro
 }
 
 internal fun getMacBundleSuffix(appInfo: ApplicationInfoProperties): String = if (isMacEapBundle(appInfo)) "-EAP" else ""
+
+/** The application bundle name of a product that does not override [MacDistributionCustomizer.getRootDirectoryName]. */
+internal fun defaultMacRootDirectoryName(appInfo: ApplicationInfoProperties): String {
+  val suffix = if (appInfo.isEAP) " ${appInfo.majorVersion}.${appInfo.minorVersionMainPart} EAP" else ""
+  return "${appInfo.fullProductName}${suffix}.app"
+}

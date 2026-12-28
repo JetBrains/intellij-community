@@ -12,6 +12,7 @@ import org.jetbrains.intellij.build.DistTemplateFile
 import org.jetbrains.intellij.build.DistTemplateValue
 import org.jetbrains.intellij.build.LinuxDistributionCustomizer
 import org.jetbrains.intellij.build.MacDistributionCustomizer
+import org.jetbrains.intellij.build.defaultMacRootDirectoryName
 import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.PLATFORM_LOADER_JAR
@@ -171,8 +172,10 @@ data class ProductMacBundle(
   @JvmField val associateIpr: Boolean = false,
   @JvmField val fileAssociations: List<ProductMacFileAssociation> = emptyList(),
   @JvmField val additionalDocTypes: String = "",
-  /** Constant macOS `.app` root directory override from [MacDistributionCustomizer.getRootDirectoryName], or `null` for the default. */
+  /** The `.app` root directory that [MacDistributionCustomizer.getRootDirectoryName] overrides, or `null` for the default. */
   @JvmField val rootDirectoryName: String? = null,
+  /** The overridden root directory of an EAP build, or `null` when it is [rootDirectoryName]. */
+  @JvmField val eapRootDirectoryName: String? = null,
 )
 
 /** One file association of the macOS app. [iconFileName] is `null` for an association that shows the icon of the app. */
@@ -557,8 +560,14 @@ fun productTemplateFiles(
 
 /** The facts of `Info.plist` and bundle naming that [customizer] states. */
 private fun productMacBundle(customizer: MacDistributionCustomizer, applicationInfo: ApplicationInfoProperties): ProductMacBundle {
-  val releaseRoot = customizer.getRootDirectoryName(probeApplicationInfo(applicationInfo, isEAP = false), "@BUILD_NUMBER@")
-  val eapRoot = customizer.getRootDirectoryName(probeApplicationInfo(applicationInfo, isEAP = true), "@BUILD_NUMBER@")
+  val releaseInfo = probeApplicationInfo(applicationInfo, isEAP = false)
+  val eapInfo = probeApplicationInfo(applicationInfo, isEAP = true)
+  val releaseRoot = customizer.getRootDirectoryName(releaseInfo, "@BUILD_NUMBER@")
+  val eapRoot = customizer.getRootDirectoryName(eapInfo, "@BUILD_NUMBER@")
+  val isOverridden = releaseRoot != defaultMacRootDirectoryName(releaseInfo) || eapRoot != defaultMacRootDirectoryName(eapInfo)
+  check(!isOverridden || listOf(releaseRoot, eapRoot).none { it.isEmpty() || it.contains("@BUILD_NUMBER@") || it.contains(applicationInfo.majorVersion) }) {
+    "The macOS root directory names '$releaseRoot' and '$eapRoot' must not depend on the version or the build number"
+  }
   return ProductMacBundle(
     bundleIdentifier = customizer.bundleIdentifier,
     minOSXVersion = customizer.minOSXVersion,
@@ -569,7 +578,8 @@ private fun productMacBundle(customizer: MacDistributionCustomizer, applicationI
       ProductMacFileAssociation(extension = it.extension, iconFileName = iconFileName)
     },
     additionalDocTypes = customizer.additionalDocTypes,
-    rootDirectoryName = releaseRoot.takeIf { it == eapRoot && it.isNotEmpty() },
+    rootDirectoryName = releaseRoot.takeIf { isOverridden },
+    eapRootDirectoryName = eapRoot.takeIf { isOverridden && it != releaseRoot },
   )
 }
 

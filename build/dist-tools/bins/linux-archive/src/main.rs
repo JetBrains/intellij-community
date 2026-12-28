@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context as _, Result, anyhow, bail};
+use appinfo::ApplicationInfo;
 use codesign::{ClientOptions, SignUninstallerRequest, WindowsSignOptions};
 use cross_platform_zip::{CrossPlatformZipOptions, PlatformInput, PlatformKey, write_cross_platform_zip};
 use launch_model::read_launch_model;
@@ -215,7 +216,18 @@ fn run_zip(arguments: Vec<OsString>, check_mode: bool) -> Result<()> {
         }
         (None, Some(model_path), mac_app_info) => {
             let model = read_launch_model(&model_path)?;
-            if let Some(mac_root) = model.mac_root_directory_name {
+            let overridden_root = match (model.mac_eap_root_directory_name, &mac_app_info) {
+                (None, _) => model.mac_root_directory_name,
+                (Some(eap_root), Some(app_info)) => {
+                    let is_eap = ApplicationInfo::load(app_info, &[], None, i64::try_from(mtime).unwrap_or(0))?.is_eap;
+                    if is_eap { Some(eap_root) } else { model.mac_root_directory_name }
+                }
+                (Some(_), None) => bail!(
+                    "--launch-model {} has macBundle.eapRootDirectoryName, so --mac-application-info is required\n{usage}",
+                    model_path.display()
+                ),
+            };
+            if let Some(mac_root) = overridden_root {
                 if mac_root.ends_with("/Contents") {
                     mac_root
                 } else {

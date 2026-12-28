@@ -147,6 +147,10 @@ pub(crate) struct MacBundle {
     #[serde(default)]
     #[expect(dead_code, reason = "deserialized for strict schema compatibility; consumed by linux-archive")]
     pub root_directory_name: Option<String>,
+    /// The root directory name of an EAP build (consumed by `linux-archive zip`).
+    #[serde(default)]
+    #[expect(dead_code, reason = "deserialized for strict schema compatibility; consumed by linux-archive")]
+    pub eap_root_directory_name: Option<String>,
 }
 
 /// One file association of the macOS app. An association without an icon file shows the icon of the app.

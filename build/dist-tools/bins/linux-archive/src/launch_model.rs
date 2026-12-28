@@ -15,6 +15,8 @@ pub(crate) struct LaunchModel {
     pub(crate) product_code: Option<String>,
     pub(crate) language_server: bool,
     pub(crate) mac_root_directory_name: Option<String>,
+    /// The root directory of an EAP build, when it is not `mac_root_directory_name`.
+    pub(crate) mac_eap_root_directory_name: Option<String>,
     pub(crate) windows_installer: Option<WindowsInstallerModel>,
 }
 
@@ -48,9 +50,12 @@ fn parse_launch_model(value: &Value) -> Result<LaunchModel> {
     let product_code = optional_string(object, "productCode")?;
     let language_server = optional_bool(object, "languageServer", false)?;
 
-    let mac_root_directory_name = match object.get("macBundle") {
-        None | Some(Value::Null) => None,
-        Some(Value::Object(mac_bundle)) => optional_string(mac_bundle, "rootDirectoryName")?,
+    let (mac_root_directory_name, mac_eap_root_directory_name) = match object.get("macBundle") {
+        None | Some(Value::Null) => (None, None),
+        Some(Value::Object(mac_bundle)) => (
+            optional_string(mac_bundle, "rootDirectoryName")?,
+            optional_string(mac_bundle, "eapRootDirectoryName")?,
+        ),
         Some(_) => bail!("macBundle must be a JSON object"),
     };
 
@@ -65,6 +70,7 @@ fn parse_launch_model(value: &Value) -> Result<LaunchModel> {
         product_code,
         language_server,
         mac_root_directory_name,
+        mac_eap_root_directory_name,
         windows_installer,
     })
 }

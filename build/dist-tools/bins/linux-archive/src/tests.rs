@@ -299,6 +299,48 @@ fn zip_and_check_zip_resolve_mac_root_directory_from_launch_model() {
     )
     .assert_success();
 
+    // `eapRootDirectoryName` is the name of an EAP build, and the EAP flag comes from `--mac-application-info`.
+    let eap_model = temporary.path().join("eap-launch.json");
+    write_file(
+        &eap_model,
+        r#"{"productCode":"RD","baseFileName":"rider","macBundle":{"rootDirectoryName":"Rider.app","eapRootDirectoryName":"Rider EAP.app"}}"#,
+    );
+    let eap_info = temporary.path().join("EapApplicationInfo.xml");
+    write_file(
+        &eap_info,
+        std::fs::read_to_string(&app_info)
+            .unwrap()
+            .replace(r#"eap="false""#, r#"eap="true""#),
+    );
+    for (info, root) in [(&app_info, "Rider.app"), (&eap_info, "Rider EAP.app")] {
+        let zip = temporary.path().join(format!("{root}.zip"));
+        run_tool(
+            run,
+            &[
+                "zip".to_owned(),
+                format!("--export={}", export.display()),
+                format!("--layout={}", layout.display()),
+                format!("--launch-model={}", eap_model.display()),
+                format!("--mac-application-info={}", info.display()),
+                "--mtime=1700000000".to_owned(),
+                format!("--out={}", zip.display()),
+            ],
+        )
+        .assert_success();
+        run_tool(
+            run,
+            &[
+                "check-zip".to_owned(),
+                format!("--archive={}", zip.display()),
+                format!("--export={}", export.display()),
+                format!("--layout={}", layout.display()),
+                format!("--root-directory={root}/Contents"),
+                "--mtime=1700000000".to_owned(),
+            ],
+        )
+        .assert_success();
+    }
+
     // When `macBundle.rootDirectoryName` is absent, falls back to `--mac-application-info`.
     let default_model = temporary.path().join("default-launch.json");
     write_file(&default_model, r#"{"productCode":"IC","baseFileName":"idea","macBundle":{}}"#);
