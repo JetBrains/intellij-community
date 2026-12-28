@@ -1,8 +1,11 @@
 load(":compiler-tool-configuration-test.bzl", "compiler_tool_configuration_test")
+load(":maven-jars-aspect-test.bzl", "maven_jars_aspect_test")
 load(":module-target-test.bzl", "module_target_test")
 load(":resource-group-jars-test.bzl", "resource_group_jars_test")
 
 compiler_tool_configuration_test(name = "compiler_tool_configuration_test")
+
+maven_jars_aspect_test(name = "maven_jars_aspect_test")
 
 module_target_test(
     name = "module_target_jps_test",

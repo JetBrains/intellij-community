@@ -10,7 +10,7 @@ local_path_override(
     path = "../build/jvm-rules",
 )
 
-http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+http_file = use_repo_rule("@rules_jvm//:maven-jar.bzl", "http_file")
 
 http_jvm_lib = use_repo_rule("//:http-lib.bzl", "http_jvm_lib")
 
