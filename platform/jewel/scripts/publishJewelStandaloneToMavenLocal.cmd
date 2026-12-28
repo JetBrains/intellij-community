@@ -127,8 +127,7 @@ exit 0
 :CMDSCRIPT
 
 set "SCRIPT_DIR=%~dp0"
-for %%F in ("%SCRIPT_DIR%..\..\..") do set "PROJECT_HOME=%%~dpF"
-set "PROJECT_HOME=%PROJECT_HOME:~0,-1%"
+for %%F in ("%SCRIPT_DIR%..\..\..") do set "PROJECT_HOME=%%~fF"
 
 REM --- Functions ----------------------------------------------------------------
 
@@ -179,9 +178,10 @@ if defined BUILD_NUMBER (
   set "BUILD_NUMBER_SOURCE=CLI argument"
 ) else (
   call :parse_platform_build_number
-  set "BUILD_NUMBER=%PLATFORM_BUILD_NUMBER%"
   set "BUILD_NUMBER_SOURCE=%PROJECT_HOME%\build.txt"
 )
+REM Cmd expands a variable when it reads the whole block, so this line must stay after the block.
+if not defined BUILD_NUMBER set "BUILD_NUMBER=%PLATFORM_BUILD_NUMBER%"
 
 if not defined BUILD_NUMBER (
   call :print_error could not determine build number
@@ -207,7 +207,7 @@ cd /d "%PROJECT_HOME%"
   -File "%PROJECT_HOME%\build\run_build_target.ps1" ^
   "%PROJECT_HOME%" ^
   "//build:jewel_standalone_maven_artifacts" ^
-  "--jvm_flag=-Dbuild.number=%BUILD_NUMBER_ARG%"
+  "-Dbuild.number=%BUILD_NUMBER_ARG%"
 REM Exit code 1 is tolerated: the build framework registers a JVM shutdown hook in
 REM JaegerJsonSpanExporterManager.setOutput() that calls TraceManager.shutdown(). By the
 REM time the hook fires, withTracer's finally block has already cancelled the
