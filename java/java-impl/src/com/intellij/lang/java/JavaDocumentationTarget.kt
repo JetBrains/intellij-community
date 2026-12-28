@@ -36,30 +36,26 @@ public class JavaDocumentationTarget(public val element: PsiElement, private val
     }
   }
 
-  @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
-  @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
-  override fun computeDocumentation(): DocumentationResult {
+  @RequiresReadLock
+  @RequiresBackgroundThread
+  override fun computeDocumentation(): DocumentationResult? {
+    val (parts, urls) = generateDoc(element, originalElement)
+    val localDoc = parts?.let {
+      DocumentationResult.documentation(it.doc)
+        .definitionAnnotations(it.definitionAnnotations)
+        .definitionDetails(it.definitionDetails)
+        .baselineHtml(it.baselineDoc)
+    }
+    if (urls.isNullOrEmpty()) return localDoc
+
+    val project = element.project
+    val elementPtr = element.createSmartPointer()
     return DocumentationResult.asyncDocumentation {
-      val generated = readAction { generateDoc(element, originalElement) }
-
-      // Try fetching external documentation from URLs
-      if (!generated.urls.isNullOrEmpty()) {
-        val fetched = withContext(Dispatchers.IO) {
-          JavaDocumentationProvider.fetchExternalJavadoc(element, element.project, generated.urls)
-        }
-        if (fetched != null) {
-          return@asyncDocumentation DocumentationResult.documentation(fetched)
-            .externalUrl(generated.urls.first())
-        }
+      val element = readAction { elementPtr.dereference() } ?: return@asyncDocumentation localDoc
+      val fetched = withContext(Dispatchers.IO) {
+        JavaDocumentationProvider.fetchExternalJavadoc(element, project, urls)
       }
-
-      // Fall back to locally generated doc
-      return@asyncDocumentation generated.parts?.let {
-        DocumentationResult.documentation(it.doc)
-          .definitionAnnotations(it.definitionAnnotations)
-          .definitionDetails(it.definitionDetails)
-          .baselineHtml(it.baselineDoc)
-      }
+      if (fetched != null) DocumentationResult.documentation(fetched).externalUrl(urls.first()) else localDoc
     }
   }
 

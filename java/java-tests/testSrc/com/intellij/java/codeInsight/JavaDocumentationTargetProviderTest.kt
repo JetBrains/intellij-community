@@ -4,9 +4,13 @@ package com.intellij.java.codeInsight
 import com.intellij.lang.documentation.impl.documentationTargets
 import com.intellij.lang.java.JavaDocumentationTarget
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.command.writeCommandAction
+import com.intellij.platform.backend.documentation.AsyncDocumentation
+import com.intellij.platform.backend.documentation.DocumentationData
 import com.intellij.platform.backend.documentation.DocumentationTarget
 import com.intellij.psi.PsiAnnotationMethod
 import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiEnumConstant
 import com.intellij.psi.PsiField
@@ -18,6 +22,7 @@ import com.intellij.psi.PsiNewExpression
 import com.intellij.psi.PsiPackage
 import com.intellij.psi.PsiParameter
 import com.intellij.psi.PsiTypeParameter
+import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
@@ -464,5 +469,39 @@ class JavaDocumentationTargetProviderTest {
     ) { _, target, _ ->
       assertNull(target.navigatable)
     }
+  }
+
+  @Test
+  fun `local documentation survives invalidation of the element`(): Unit = timeoutRunBlocking {
+    assertDocumentationSurvivesInvalidation()
+  }
+
+  @Test
+  fun `local documentation survives invalidation of the element with external urls`(): Unit = timeoutRunBlocking {
+    PsiTestUtil.setJavadocUrls(myFixture.module, "http://doc.invalid")
+    try {
+      assertDocumentationSurvivesInvalidation()
+    }
+    finally {
+      PsiTestUtil.setJavadocUrls(myFixture.module)
+    }
+  }
+
+  private suspend fun assertDocumentationSurvivesInvalidation() {
+    val code = "class A { /** Local text */ void fo<caret>o() {} }"
+    myFixture.configureByText("A.java", code)
+    val target = singleJavaTarget(code)!!
+    val result = readAction { target.computeDocumentation() }
+
+    writeCommandAction(myFixture.project, "Remove Method Text") {
+      val document = myFixture.editor.document
+      document.setText("class A { }")
+      PsiDocumentManager.getInstance(myFixture.project).commitDocument(document)
+    }
+    assertFalse(readAction { target.element.isValid })
+
+    val documentation = if (result is AsyncDocumentation) result.supplier() else result
+    val html = assertIs<DocumentationData>(documentation).html
+    assertTrue(html.contains("Local text"), html)
   }
 }
