@@ -13,6 +13,7 @@ import com.intellij.platform.testFramework.junit5.eel.params.api.EelSource
 import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
 import com.intellij.python.community.execService.Args
 import com.intellij.python.community.execService.BinOnEel
+import com.intellij.python.community.execService.ExecOptions
 import com.intellij.python.community.execService.ExecService
 import com.intellij.python.community.execService.HowToReportFile.AnArgument
 import com.intellij.python.community.execService.ProcessEvent
@@ -25,10 +26,14 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.jetbrains.python.Result
 import com.jetbrains.python.errorProcessing.Exe
 import com.jetbrains.python.errorProcessing.ExecError
+import com.jetbrains.python.errorProcessing.ExecErrorReason
 import com.jetbrains.python.errorProcessing.MessageError
 import com.jetbrains.python.getOrThrow
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -75,6 +80,41 @@ internal class ExecServiceShowCaseTest {
     delay(500.milliseconds)
     withTimeout(10.seconds) {
       job.cancelAndJoin()
+    }
+  }
+
+  /**
+   * PY-94282: the timeout must kill a process that keeps its output open.
+   * A shell without input waits for input and does not close its output.
+   */
+  @ParameterizedTest
+  @EelSource
+  fun testTimeoutKillsHangingProcess(eelHolder: EelHolder): Unit = timeoutRunBlocking(5.minutes) {
+    val shell = eelHolder.eel.exec.getShell().first.asNioPath()
+    // Not a child of the test: if the timeout does not work, the exec does not end, and a child would keep the test from its end.
+    @OptIn(DelicateCoroutinesApi::class)
+    val exec = GlobalScope.async {
+      ExecService().execGetStdout(shell, options = ExecOptions(timeout = 1.seconds))
+    }
+    val result = try {
+      withTimeout(1.minutes) {
+        exec.await()
+      }
+    }
+    catch (e: TimeoutCancellationException) {
+      exec.cancel()
+      throw AssertionError("The exec did not end long after its timeout", e)
+    }
+
+    when (result) {
+      is Result.Success -> fail("Unexpected success: ${result.result}")
+      is Result.Failure -> when (val err = result.error) {
+        is ExecError -> when (val reason = err.errorReason) {
+          ExecErrorReason.Timeout -> Unit
+          is ExecErrorReason.CantStart, is ExecErrorReason.UnexpectedProcessTermination -> fail("Wrong error reason: $reason")
+        }
+        is MessageError -> fail("Unexpected error $err")
+      }
     }
   }
 

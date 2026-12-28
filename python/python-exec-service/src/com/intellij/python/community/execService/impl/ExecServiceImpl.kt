@@ -31,6 +31,7 @@ import com.jetbrains.python.errorProcessing.failure
 import com.jetbrains.python.onFailure
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeout
 import org.jetbrains.annotations.Nls
@@ -121,30 +122,40 @@ internal class ExecServiceImpl private constructor(private val defaultScope: Cor
       return processLauncher.createExecError(messageToUser = message, errorReason = it.error)
     }
 
-    val result = try {
-      withTimeout(options.timeout) {
-        val interactiveResult = processInteractiveHandler.getResultFromProcess(binary, processLauncher.args, process)
-
-        val successResult = interactiveResult.getOr { failure ->
-          val (output, customErrorMessage) = failure.error
-          return@withTimeout processLauncher.createExecError(
-            messageToUser = customErrorMessage,
-            errorReason = ExecErrorReason.UnexpectedProcessTermination(output),
-            loggedProcessId = process.loggedProcess.id,
-          )
-        }
-        Result.success(successResult)
+    return coroutineScope<Result<T, ExecError>> {
+      // The handler can block in a read of the process output, and a cancel does not stop a blocking read.
+      // So do not put the handler into `withTimeout`: `withTimeout` waits for its children and then throws only after the process exits.
+      // Wait for the handler with a timeout instead, and kill the process when the time ends. The kill closes the output and ends the read.
+      val handlerResult = async {
+        processInteractiveHandler.getResultFromProcess(binary, processLauncher.args, process)
       }
+      val interactiveResult = try {
+        withTimeout(options.timeout) {
+          handlerResult.await()
+        }
+      }
+      catch (_: TimeoutCancellationException) {
+        // Cancel before the kill: the kill ends the output, and an active handler would then continue with incomplete output.
+        handlerResult.cancel()
+        processLauncher.killAndJoin()
+        handlerResult.join()
+        return@coroutineScope processLauncher.createExecError(
+          messageToUser = PyExecBundle.message("py.exec.timeout.error", description, options.timeout),
+          errorReason = ExecErrorReason.Timeout,
+          loggedProcessId = process.loggedProcess.id,
+        )
+      }
+
+      val successResult = interactiveResult.getOr { failure ->
+        val (output, customErrorMessage) = failure.error
+        return@coroutineScope processLauncher.createExecError(
+          messageToUser = customErrorMessage,
+          errorReason = ExecErrorReason.UnexpectedProcessTermination(output),
+          loggedProcessId = process.loggedProcess.id,
+        )
+      }
+      Result.success(successResult)
     }
-    catch (_: TimeoutCancellationException) {
-      processLauncher.killAndJoin()
-      processLauncher.createExecError(
-        messageToUser = PyExecBundle.message("py.exec.timeout.error", description, options.timeout),
-        errorReason = ExecErrorReason.Timeout,
-        loggedProcessId = process.loggedProcess.id,
-      )
-    }
-    return result
   }
 }
 
