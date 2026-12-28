@@ -38,7 +38,7 @@ set -o errexit   # abort on nonzero exitstatus
 set -o nounset   # abort on unbound variable
 set -o pipefail  # don't hide errors within pipes
 
-# ─── Functions ────────────────────────────────────────────────────────────────
+# --- Functions ----------------------------------------------------------------
 
 print_error() { printf "Error: %s\n" "${*}" >&2; }
 
@@ -66,7 +66,7 @@ parse_platform_build_number() {
   tr -d '[:space:]' < "${project_home}/build.txt" 2>/dev/null || true
 }
 
-# ─── Main ─────────────────────────────────────────────────────────────────────
+# --- Main ---------------------------------------------------------------------
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")"; pwd)"
 project_home="$(cd "${script_dir}/../../.."; pwd)"
@@ -93,11 +93,11 @@ fi
 publish_version="${jewel_version}-${build_number_arg}"
 src="${project_home}/out/idea-ce/artifacts/maven-artifacts"
 
-echo "─── Jewel Standalone Publish ───────────────────────────────"
+echo "--- Jewel Standalone Publish -------------------------------"
 echo "  Jewel version:          $jewel_version  ($jewel_props_file)"
 echo "  Platform Build Number:  $build_number_arg  ($build_number_source)"
 echo "  Publish version:        $publish_version"
-echo "────────────────────────────────────────────────────────────"
+echo "------------------------------------------------------------"
 
 (
   cd "${project_home}"
@@ -107,7 +107,7 @@ echo "────────────────────────�
   # JaegerJsonSpanExporterManager.setOutput() that calls TraceManager.shutdown(). By the
   # time the hook fires, withTracer's finally block has already cancelled the
   # BatchSpanProcessor coroutine scope, so forceShutdown() throws CancellationException,
-  # the hook thread dies with an unhandled exception, and the JVM exits 1 — even though
+  # the hook thread dies with an unhandled exception, and the JVM exits 1 - even though
   # the build itself completed successfully. Anything higher is a genuine failure.
   [ "${bazel_exit:-0}" -le 1 ] || exit "${bazel_exit}"
 )
@@ -115,7 +115,7 @@ echo "────────────────────────�
 dst="${HOME}/.m2/repository"
 if [ ! -d "${src}" ]; then
   print_error "artifact directory not found: ${src}"
-  print_error "  the Bazel build may have failed — check the output above"
+  print_error "  the Bazel build may have failed - check the output above"
   print_error "  expected artifacts at: ${src}"
   exit 1
 fi
@@ -130,7 +130,7 @@ set "SCRIPT_DIR=%~dp0"
 for %%F in ("%SCRIPT_DIR%..\..\..") do set "PROJECT_HOME=%%~dpF"
 set "PROJECT_HOME=%PROJECT_HOME:~0,-1%"
 
-REM ─── Functions ────────────────────────────────────────────────────────────────
+REM --- Functions ----------------------------------------------------------------
 
 REM Prints an error message to stderr.
 goto :after_print_error
@@ -168,7 +168,7 @@ goto :after_parse_platform_build_number
   exit /B 0
 :after_parse_platform_build_number
 
-REM ─── Main ─────────────────────────────────────────────────────────────────────
+REM --- Main ---------------------------------------------------------------------
 
 set "JEWEL_PROPS_FILE=%SCRIPT_DIR%..\gradle.properties"
 set "BUILD_NUMBER=%~1"
@@ -212,14 +212,14 @@ REM Exit code 1 is tolerated: the build framework registers a JVM shutdown hook 
 REM JaegerJsonSpanExporterManager.setOutput() that calls TraceManager.shutdown(). By the
 REM time the hook fires, withTracer's finally block has already cancelled the
 REM BatchSpanProcessor coroutine scope, so forceShutdown() throws CancellationException,
-REM the hook thread dies with an unhandled exception, and the JVM exits 1 — even though
+REM the hook thread dies with an unhandled exception, and the JVM exits 1 - even though
 REM the build itself completed successfully. Anything higher is a genuine failure.
 if errorlevel 2 exit /B 1
 
 set "DST=%USERPROFILE%\.m2\repository"
 if not exist "%SRC%" (
   call :print_error artifact directory not found after build
-  echo   the Bazel build may have failed — check the output above 1>&2
+  echo   the Bazel build may have failed - check the output above 1>&2
   echo   expected artifacts at: %SRC% 1>&2
   exit /B 1
 )

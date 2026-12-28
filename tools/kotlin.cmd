@@ -3,7 +3,7 @@
 GOTO :CMDSCRIPT
 ::CMDLITERAL
 
-# kotlin.cmd — self-bootstrapping Kotlin script runner
+# kotlin.cmd - self-bootstrapping Kotlin script runner
 # Downloads kotlin-compiler on first use (no pre-installed dependencies required).
 # Java is bootstrapped via community/build/java.cmd which auto-downloads JDK 21.
 #
