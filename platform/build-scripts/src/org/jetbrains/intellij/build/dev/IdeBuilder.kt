@@ -450,6 +450,7 @@ internal fun buildProduct(request: BuildRequest, createBuildContext: (buildDir: 
             )
             registerPlatformDistFiles(checkNotNull(platformLayoutAwaited) { "A complete build lays out the platform" }, context)
             context.productProperties.registerDistFiles(context)
+            context.productProperties.writeSharedDistFiles(runDir, context)
           }
 
           copyDistFiles(

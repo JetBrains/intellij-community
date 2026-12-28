@@ -2363,7 +2363,8 @@ private fun hostPlatformName(os: OsFamily, arch: JvmArchitecture): String = "${i
 /**
  * Derives the `platform_assets` component of one product from the platform layout's declared dist files, the `bin`
  * natives of `community/bin`, the product's [ProductProperties.additionalOsSpecificFiles] and its
- * [ProductProperties.sharedDistFiles]. A shared file goes to every platform.
+ * [ProductProperties.sharedDistFiles]. A shared file goes to every platform. The archive trees of the product follow the
+ * same rule.
  *
  * The component places explicit files, one label each, so a declaration is held to the shape one label can express:
  * one archive-tree asset per archive, whose source is a download repository, whose mappings name one archive path each
@@ -2447,29 +2448,29 @@ internal fun collectPlatformAssets(
       }
     }
   }
-  val sharedArchiveTrees = properties.sharedDistArchiveTrees().map { tree ->
-    PlatformArchiveTree(
-      repository = tree.repository,
-      directory = tree.relativePath,
-      includes = tree.includes,
-      executables = tree.executables,
-    )
-  }
-  if (sharedArchiveTrees.isNotEmpty()) {
-    for (os in OsFamily.ALL) {
-      for (arch in JvmArchitecture.entries) {
-        archiveTrees.getOrPut(hostPlatformName(os, arch)) { ArrayList() }.addAll(sharedArchiveTrees)
+  val sharedArchiveTrees = properties.sharedDistArchiveTrees()
+  for (os in OsFamily.ALL) {
+    for (arch in JvmArchitecture.entries) {
+      val trees = sharedArchiveTrees + properties.additionalOsSpecificArchiveTrees(os, arch)
+      if (trees.isEmpty()) {
+        continue
       }
+      archiveTrees.getOrPut(hostPlatformName(os, arch)) { ArrayList() }.addAll(trees.map { tree ->
+        PlatformArchiveTree(
+          repository = tree.repository,
+          directory = tree.relativePath,
+          includes = tree.includes,
+          executables = tree.executables,
+        )
+      })
     }
   }
 
-  val copyMethod = properties.javaClass.getMethod(
-    "copyAdditionalOsSpecificFiles", Path::class.java, OsFamily::class.java, JvmArchitecture::class.java, BuildContext::class.java,
+  checkNotOverridden(
+    properties, "copyAdditionalOsSpecificFiles", instead = "additionalOsSpecificFiles",
+    Path::class.java, OsFamily::class.java, JvmArchitecture::class.java, BuildContext::class.java,
   )
-  check(copyMethod.declaringClass == ProductProperties::class.java) {
-    "${copyMethod.declaringClass.name} overrides copyAdditionalOsSpecificFiles, which a split distribution does not call." +
-    " Declare the files with additionalOsSpecificFiles instead."
-  }
+  checkNotOverridden(properties, "registerDistFiles", instead = "sharedDistFiles", BuildContext::class.java)
   val communityRoot = index.communityRoot
   val binDir = communityRoot.resolve("bin")
   val licenses = licenseFiles(properties, index)
@@ -2515,6 +2516,14 @@ internal fun collectPlatformAssets(
     }
   }
   return PlatformAssets(files = files, archiveTrees = archiveTrees)
+}
+
+/** Refuses a product that overrides [method]: a split distribution does not call it, so the files of the override would be lost. */
+private fun checkNotOverridden(properties: ProductProperties, method: String, instead: String, vararg parameterTypes: Class<*>) {
+  val owner = properties.javaClass.getMethod(method, *parameterTypes).declaringClass
+  check(owner == ProductProperties::class.java) {
+    "${owner.name} overrides $method, which a split distribution does not call. Declare the files with $instead instead."
+  }
 }
 
 /**

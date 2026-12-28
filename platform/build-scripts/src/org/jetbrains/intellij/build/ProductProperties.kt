@@ -423,6 +423,19 @@ abstract class ProductProperties {
    */
   open fun registerDistFiles(context: BuildContext) { }
 
+  /** Writes the [sharedDistFiles] and the [sharedDistArchiveTrees] below [targetDir]. */
+  internal fun writeSharedDistFiles(targetDir: Path, context: BuildContext) {
+    val isDev = context.options.isDevDistribution
+    for (file in sharedDistFiles().filter { it.classicDev || !isDev }) {
+      val target = targetDir.resolve(file.relativePath)
+      Files.createDirectories(target.parent)
+      file.write(target, context)
+    }
+    for (tree in sharedDistArchiveTrees().filter { it.classicDev || !isDev }) {
+      tree.write(Files.createDirectories(targetDir.resolve(tree.relativePath)), context)
+    }
+  }
+
   /**
    * The files of the distributions of every OS and architecture, as data.
    *
@@ -438,7 +451,7 @@ abstract class ProductProperties {
    * The build scripts write each tree into the directory that all distributions share, after [sharedDistFiles].
    * A split distribution places the same trees from their `extracted_download_repo` repositories.
    */
-  open fun sharedDistArchiveTrees(): List<SharedDistArchiveTree> = emptyList()
+  open fun sharedDistArchiveTrees(): List<DistArchiveTree> = emptyList()
 
   /**
    * The additional OS- and arch-specific files of the product, as data.
@@ -449,7 +462,13 @@ abstract class ProductProperties {
   open fun additionalOsSpecificFiles(os: OsFamily, arch: JvmArchitecture): List<OsSpecificDistFile> = emptyList()
 
   /**
-   * Copies the [additionalOsSpecificFiles] into [runDir].
+   * The additional OS- and arch-specific archive trees of the product, as data. The counterpart of
+   * [additionalOsSpecificFiles] for an extracted archive.
+   */
+  open fun additionalOsSpecificArchiveTrees(os: OsFamily, arch: JvmArchitecture): List<DistArchiveTree> = emptyList()
+
+  /**
+   * Copies the [additionalOsSpecificFiles] and the [additionalOsSpecificArchiveTrees] into [runDir].
    *
    * A split distribution does not call this method, so the distribution plan generator refuses a product that
    * overrides it.
@@ -461,6 +480,9 @@ abstract class ProductProperties {
       Files.copy(file.resolve(), target, StandardCopyOption.REPLACE_EXISTING)
       // a plain copy carries over the read-only mode of a Bazel output, which breaks a later cleanup or overwrite
       NioFiles.setReadOnly(target, false)
+    }
+    for (tree in additionalOsSpecificArchiveTrees(os, arch).filter { it.classicDev || !context.options.isDevDistribution }) {
+      tree.write(Files.createDirectories(runDir.resolve(tree.relativePath)), context)
     }
   }
 

@@ -4,6 +4,8 @@ package com.intellij.platform.buildScripts.distGenerator
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.jetbrains.intellij.build.ApplicationInfoProperties
+import org.jetbrains.intellij.build.BuildContext
+import org.jetbrains.intellij.build.DistArchiveTree
 import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.OsSpecificDistFile
@@ -33,7 +35,15 @@ class DistPlatformAssetsTest {
     prefix: String,
     shared: List<SharedDistFile> = emptyList(),
     osSpecific: (OsFamily, JvmArchitecture) -> List<OsSpecificDistFile> = { _, _ -> emptyList() },
-  ): ProductProperties = object : ProductProperties() {
+    osSpecificTrees: (OsFamily, JvmArchitecture) -> List<DistArchiveTree> = { _, _ -> emptyList() },
+  ): ProductProperties = TestProperties(prefix, shared, osSpecific, osSpecificTrees)
+
+  private open class TestProperties(
+    prefix: String,
+    private val shared: List<SharedDistFile> = emptyList(),
+    private val osSpecific: (OsFamily, JvmArchitecture) -> List<OsSpecificDistFile> = { _, _ -> emptyList() },
+    private val osSpecificTrees: (OsFamily, JvmArchitecture) -> List<DistArchiveTree> = { _, _ -> emptyList() },
+  ) : ProductProperties() {
     init {
       platformPrefix = prefix
     }
@@ -46,6 +56,7 @@ class DistPlatformAssetsTest {
     override fun getProductContentDescriptor() = null
     override fun sharedDistFiles(): List<SharedDistFile> = shared
     override fun additionalOsSpecificFiles(os: OsFamily, arch: JvmArchitecture): List<OsSpecificDistFile> = osSpecific(os, arch)
+    override fun additionalOsSpecificArchiveTrees(os: OsFamily, arch: JvmArchitecture): List<DistArchiveTree> = osSpecificTrees(os, arch)
   }
 
   private fun prepareCheckout(): DistBazelIndex {
@@ -134,5 +145,37 @@ class DistPlatformAssetsTest {
     assertThatThrownBy { collectPlatformAssets(PlatformLayout(), osSpecificProperties, index, unusedBinder) }
       .hasMessageContaining("Only Info.plist is allowed at the root of Contents/")
       .hasMessageContaining("extra.dat")
+  }
+
+  @Test
+  fun `an OS-specific archive tree goes to its platform only`() {
+    val properties = testProperties(
+      prefix = "Idea",
+      osSpecificTrees = { os, arch ->
+        if (os == OsFamily.WINDOWS && arch == JvmArchitecture.x64) {
+          listOf(DistArchiveTree(repository = "tool_extracted", relativePath = "tools") { _, _ -> })
+        }
+        else {
+          emptyList()
+        }
+      },
+    )
+
+    val assets = collectPlatformAssets(PlatformLayout(), properties, prepareCheckout(), unusedBinder)
+
+    assertThat(assets.archiveTrees.mapValues { (_, trees) -> trees.map { it.repository to it.directory } })
+      .isEqualTo(mapOf("windows_x64" to listOf("tool_extracted" to "tools")))
+  }
+
+  @Test
+  fun `a product that overrides registerDistFiles is refused`() {
+    val properties = object : TestProperties("Idea") {
+      override fun registerDistFiles(context: BuildContext) {
+      }
+    }
+
+    assertThatThrownBy { collectPlatformAssets(PlatformLayout(), properties, prepareCheckout(), unusedBinder) }
+      .hasMessageContaining("overrides registerDistFiles")
+      .hasMessageContaining("sharedDistFiles")
   }
 }

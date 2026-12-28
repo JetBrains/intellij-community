@@ -29,6 +29,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.function.Predicate
 import kotlin.io.path.createDirectories
+import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.writeText
 
 class NativeBinFilesCopyTest {
@@ -85,6 +86,34 @@ class NativeBinFilesCopyTest {
 
       assertThat(binary).hasContent("updated binary bytes")
     }
+  }
+
+  @Test
+  fun `a dev build writes only the shared files and trees that ask for it`(@TempDir tempDir: Path) {
+    val properties = object : TestProductProperties() {
+      override fun sharedDistFiles(): List<SharedDistFile> = listOf(
+        SharedDistFile(label = "//a:always", relativePath = "bin/always.xml", classicDev = true) { target, _ -> target.writeText("always") },
+        SharedDistFile(label = "//a:release", relativePath = "lib/release.zip") { target, _ -> target.writeText("release") },
+      )
+
+      override fun sharedDistArchiveTrees(): List<DistArchiveTree> = listOf(
+        DistArchiveTree(repository = "always_extracted", relativePath = "tools", classicDev = true) { dir, _ -> dir.resolve("always").writeText("always") },
+        DistArchiveTree(repository = "release_extracted", relativePath = "native") { dir, _ -> dir.resolve("release").writeText("release") },
+      )
+    }
+
+    fun write(isDev: Boolean): List<String> {
+      val context = mock(BuildContext::class.java)
+      `when`(context.options).thenReturn(BuildOptions(isDevDistribution = isDev))
+      val targetDir = tempDir.resolve("dev-$isDev")
+      properties.writeSharedDistFiles(targetDir, context)
+      return Files.walk(targetDir).use { files ->
+        files.filter { Files.isRegularFile(it) }.map { targetDir.relativize(it).invariantSeparatorsPathString }.sorted().toList()
+      }
+    }
+
+    assertThat(write(isDev = false)).containsExactly("bin/always.xml", "lib/release.zip", "native/release", "tools/always")
+    assertThat(write(isDev = true)).containsExactly("bin/always.xml", "tools/always")
   }
 
   @Test
