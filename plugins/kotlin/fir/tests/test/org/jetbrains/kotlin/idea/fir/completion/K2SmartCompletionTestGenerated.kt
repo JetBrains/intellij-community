@@ -1084,6 +1084,48 @@ abstract class K2SmartCompletionTestGenerated {
         }
 
         @Test
+        @TestMetadata("FunctionTypeMismatch.kt")
+        fun testFunctionTypeMismatch() {
+            runTest("../../completion/testData/smart/multipleArgsItem/FunctionTypeMismatch.kt")
+        }
+
+        @Test
+        @TestMetadata("FunctionTypeSubtype.kt")
+        fun testFunctionTypeSubtype() {
+            runTest("../../completion/testData/smart/multipleArgsItem/FunctionTypeSubtype.kt")
+        }
+
+        @Test
+        @TestMetadata("GenericFunction.kt")
+        fun testGenericFunction() {
+            runTest("../../completion/testData/smart/multipleArgsItem/GenericFunction.kt")
+        }
+
+        @Test
+        @TestMetadata("GenericFunctionNestedTypeArgument.kt")
+        fun testGenericFunctionNestedTypeArgument() {
+            runTest("../../completion/testData/smart/multipleArgsItem/GenericFunctionNestedTypeArgument.kt")
+        }
+
+        @Test
+        @TestMetadata("GenericFunctionTypeArgumentMismatch.kt")
+        fun testGenericFunctionTypeArgumentMismatch() {
+            runTest("../../completion/testData/smart/multipleArgsItem/GenericFunctionTypeArgumentMismatch.kt")
+        }
+
+        @Test
+        @TestMetadata("GenericFunctionTypeMismatch.kt")
+        fun testGenericFunctionTypeMismatch() {
+            runTest("../../completion/testData/smart/multipleArgsItem/GenericFunctionTypeMismatch.kt")
+        }
+
+        @Test
+        @TestMetadata("GenericFunctionTypeSubtype.kt")
+        fun testGenericFunctionTypeSubtype() {
+            runTest("../../completion/testData/smart/multipleArgsItem/GenericFunctionTypeSubtype.kt")
+        }
+
+        @Test
         @TestMetadata("MemberSmartCast.kt")
         fun testMemberSmartCast() {
             runTest("../../completion/testData/smart/multipleArgsItem/MemberSmartCast.kt")
@@ -1135,6 +1177,12 @@ abstract class K2SmartCompletionTestGenerated {
         @TestMetadata("SmartCastTypeMismatch.kt")
         fun testSmartCastTypeMismatch() {
             runTest("../../completion/testData/smart/multipleArgsItem/SmartCastTypeMismatch.kt")
+        }
+
+        @Test
+        @TestMetadata("TypeArgumentMismatch.kt")
+        fun testTypeArgumentMismatch() {
+            runTest("../../completion/testData/smart/multipleArgsItem/TypeArgumentMismatch.kt")
         }
     }
 

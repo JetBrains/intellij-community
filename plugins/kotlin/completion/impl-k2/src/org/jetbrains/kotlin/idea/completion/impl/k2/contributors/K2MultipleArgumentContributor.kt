@@ -15,7 +15,6 @@ import org.jetbrains.kotlin.analysis.api.signatures.KaFunctionSignature
 import org.jetbrains.kotlin.analysis.api.symbols.KaVariableSymbol
 import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.analysis.api.types.upperBoundIfFlexible
-import org.jetbrains.kotlin.idea.base.analysis.api.utils.isPossiblySubTypeOf
 import org.jetbrains.kotlin.idea.completion.api.serialization.SerializableInsertHandler
 import org.jetbrains.kotlin.idea.completion.impl.k2.K2CompletionSectionContext
 import org.jetbrains.kotlin.idea.completion.impl.k2.K2CompletionSetupScope
@@ -25,6 +24,7 @@ import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.helpers.KtSymbo
 import org.jetbrains.kotlin.idea.completion.impl.k2.handlers.K2SmartCompletionTailOffsetProviderImpl
 import org.jetbrains.kotlin.idea.completion.impl.k2.handlers.Tail
 import org.jetbrains.kotlin.idea.completion.impl.k2.handlers.tryGetOffset
+import org.jetbrains.kotlin.idea.completion.impl.k2.isUnifiableSubtypeOf
 import org.jetbrains.kotlin.idea.completion.impl.k2.lookups.factories.KotlinFirLookupElementFactory
 import org.jetbrains.kotlin.idea.completion.impl.k2.smartCastTypeForSymbol
 import org.jetbrains.kotlin.idea.util.positionContext.KotlinNameReferencePositionContext
@@ -140,8 +140,7 @@ internal class K2MultipleArgumentContributor : K2SimpleCompletionContributor<Kot
             val originalType = correspondingVariable.symbol.returnType
             val typeWithSmartCast = smartCastTypeForSymbol(correspondingVariable.symbol, originalType, correspondingVariable.scopeKind)
                 ?: originalType
-            // We use isPossiblySubTypeOf until KT-84184 is fixed to avoid false-negatives
-            if (!typeWithSmartCast.isPossiblySubTypeOf(type)) break
+            if (!typeWithSmartCast.isUnifiableSubtypeOf(type, correspondingVariable.symbol)) break
             matchingVariableSymbols.add(correspondingVariable.symbol)
         }
 
