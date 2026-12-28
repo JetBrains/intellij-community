@@ -598,7 +598,7 @@ def _residual_jar_target_name(platform_set, destination):
     """
     return platform_set + "_platform_jar_" + destination.replace("/", "_")
 
-def _platform_set(tables, product, name, target_platform, visibility, installer = False, builtin_modules = None):
+def _platform_set(tables, product, name, target_platform, visibility, installer = False, builtin_modules = None, license_entries = []):
     """The platform set of one split product. The factory result documents it as `platform_set`."""
     community = _community_product(tables, product)
     if community != None and not installer:
@@ -617,6 +617,8 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
         fail("Only a platform set of a target platform is the set of an installer; the host set of '%s' composes the repository for the rows that ask" % product)
     if builtin_modules and not installer:
         fail("Only the platform set of an installer takes `builtin_modules`; '%s' is no installer set" % name)
+    if license_entries and not installer:
+        fail("Only the platform set of an installer takes `license_entries`; '%s' is no installer set" % name)
 
     # The product files target of the installer export, and the files of it that replace the ones of the set, by
     # destination: `replacement_files` of the export. `product_files_component` fills both.
@@ -870,7 +872,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
                 platform_payload = None if _modular_loader(tables, product) else ":" + name + "_platform_payload",
                 runtime_module_repository = installer,
                 library_metadata = ":" + library_metadata_target if installer else None,
-                license_entries = [from_half(e) for e in getattr(plan, "third_party_license_entries", [])] if installer else [],
+                license_entries = [from_half(e) for e in getattr(plan, "third_party_license_entries", [])] + license_entries if installer else [],
                 third_party_libraries_html = files + "/third-party-libraries.html" if installer else None,
                 third_party_libraries_json = files + "/third-party-libraries.json" if installer else None,
                 mac_app_files = ["%s/Contents/%s" % (files, path) for path in mac_app_paths],
@@ -1617,7 +1619,7 @@ def intellij_dist_declarations(tables):
     Returns a struct of the macros and the helpers below.
     """
 
-    def platform_set(product, name = None, target_platform = "", visibility = None, installer = False, builtin_modules = None):
+    def platform_set(product, name = None, target_platform = "", visibility = None, installer = False, builtin_modules = None, license_entries = []):
         """The platform set of one split product: its components for one target platform, which its distributions share.
 
         `product` is the `build/dev-build.json` key and a product entry. The community rules take it as `platform_prefix`.
@@ -1637,6 +1639,8 @@ def intellij_dist_declarations(tables):
         `BuildContext.generateRuntimeModuleRepository` gives every installer one, and its `product-info.json` names the
         repository, so every distribution of the set must compose it. Its product files also hold
         `license/third-party-libraries.{html,json}`, as `createBuildThirdPartyLibraryListJob` writes them.
+        `license_entries` adds license entries that the plan does not know. It is a list or a `select`, see
+        `dist_product_files`.
 
         `builtin_modules`, for an installer set only, is the output of `listBundledPlugins`. The set then declares its
         launch files a second time. The second `product-info.json` has these lists and the source revision, and the second
@@ -1647,7 +1651,7 @@ def intellij_dist_declarations(tables):
         `installer_product_info` and `installer_product_info_without_runtime` of the result are `product-info.json` of
         that export with and without the bundled runtime, for an installer set only, else `None`.
         """
-        return _platform_set(tables, product, name, target_platform, visibility, installer, builtin_modules)
+        return _platform_set(tables, product, name, target_platform, visibility, installer, builtin_modules, license_entries)
 
     def platform_components(product, runtime_module_repository = False, platform_set = None):
         """The platform component labels of one split product. See `_platform_components`."""
