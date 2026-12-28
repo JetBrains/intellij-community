@@ -15,7 +15,14 @@ dist_tools_archive_binaries(name = "dist-installer")
 # of the build scripts reads. The packing step of TeamCity drops the package directory of each tool.
 filegroup(
     name = "dist-tools",
-    srcs = DIST_TOOLS_PLATFORMS.keys() + ["//build/dist-tools/bins/codesign-client:" + directory for directory in DIST_TOOLS_PLATFORMS],
+    srcs = DIST_TOOLS_PLATFORMS.keys() + [
+        "//build/dist-tools/bins/%s:%s" % (tool, directory)
+        for tool in [
+            "codesign-client",
+            "sbom",
+        ]
+        for directory in DIST_TOOLS_PLATFORMS
+    ],
     tags = ["manual"],
     visibility = ["//visibility:public"],
 )

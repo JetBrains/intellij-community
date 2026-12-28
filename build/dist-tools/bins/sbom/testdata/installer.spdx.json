@@ -1,0 +1,424 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "comment": "This document represents the ongoing effort in providing the complete SBOM for IntelliJ-based IDEs. At the moment, it should be considered a work in progress. The content may lack important details and therefore should not be used to draw any conclusions from it.",
+  "creationInfo": {
+    "created": "2026-12-28T03:51:19Z",
+    "creators": [
+      "Organization: JetBrains s.r.o."
+    ]
+  },
+  "dataLicense": "CC0-1.0",
+  "documentNamespace": "https://download.jetbrains.com/idea/SPDX-2.3/ideaIU-1.tar.gz.spdx",
+  "files": [
+    {
+      "SPDXID": "SPDXRef-File-0",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "a9993e364706816aba3e25717850c26c9cd0d89d"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        }
+      ],
+      "copyrightText": "Copyright 2000-2026 JetBrains s.r.o. and contributors",
+      "fileName": "ideaIU-1.tar.gz",
+      "licenseConcluded": "LicenseRef-JetBrains-User-Agreement"
+    },
+    {
+      "SPDXID": "SPDXRef-File-1",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "4444444444444444444444444444444444444444"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "4444444444444444444444444444444444444444444444444444444444444444"
+        }
+      ],
+      "copyrightText": "Copyright 2000-2026 JetBrains s.r.o. and contributors",
+      "fileName": "jbr.tar.gz",
+      "licenseConcluded": "LicenseRef-JetBrains-User-Agreement"
+    },
+    {
+      "SPDXID": "SPDXRef-File-2",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "1111111111111111111111111111111111111111"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      ],
+      "copyrightText": "Copyright 2000-2026 JetBrains s.r.o. and contributors",
+      "fileName": "./lib/util.jar",
+      "licenseConcluded": "LicenseRef-JetBrains-User-Agreement"
+    },
+    {
+      "SPDXID": "SPDXRef-File-3",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "2222222222222222222222222222222222222222"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "2222222222222222222222222222222222222222222222222222222222222222"
+        }
+      ],
+      "copyrightText": "Copyright 2000-2026 JetBrains s.r.o. and contributors",
+      "fileName": "./plugins/x/lib/x.jar",
+      "licenseConcluded": "LicenseRef-JetBrains-User-Agreement"
+    }
+  ],
+  "hasExtractedLicensingInfos": [
+    {
+      "extractedText": "User Agreement Read it.",
+      "licenseId": "LicenseRef-JetBrains-User-Agreement",
+      "name": "JetBrains User Agreement",
+      "seeAlsos": [
+        "https://www.jetbrains.com/legal/docs/toolbox/user/"
+      ]
+    }
+  ],
+  "name": "ideaIU-1.tar.gz",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Package-0",
+      "copyrightText": "Copyright 2000-2026 JetBrains s.r.o. and contributors",
+      "downloadLocation": "https://download.jetbrains.com/idea/ideaIU-1.tar.gz",
+      "filesAnalyzed": true,
+      "licenseConcluded": "LicenseRef-JetBrains-User-Agreement",
+      "licenseDeclared": "LicenseRef-JetBrains-User-Agreement",
+      "name": "ideaIU-1.tar.gz",
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "66f34f086eadff28402ca0c1394cd8ebd5bebf08"
+      },
+      "supplier": "Organization: JetBrains s.r.o.",
+      "versionInfo": "IU-1"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-1",
+      "copyrightText": "Copyright 2000-2026 JetBrains s.r.o. and contributors",
+      "downloadLocation": "https://example.com/jbr.tar.gz",
+      "filesAnalyzed": true,
+      "licenseConcluded": "LicenseRef-JetBrains-User-Agreement",
+      "licenseDeclared": "LicenseRef-JetBrains-User-Agreement",
+      "name": "jbr.tar.gz",
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "890ab878aba247aac87dffa2d3d229cc7e886595"
+      },
+      "supplier": "Organization: JetBrains s.r.o.",
+      "versionInfo": "25.0.5b1"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-2",
+      "copyrightText": "Copyright 2000-2026 JetBrains s.r.o. and contributors",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "LicenseRef-JetBrains-User-Agreement",
+      "licenseDeclared": "LicenseRef-JetBrains-User-Agreement",
+      "name": "./jbr/**",
+      "supplier": "Organization: JetBrains s.r.o.",
+      "versionInfo": "25.0.5b1"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-3",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://cef-builds.spotifycdn.com/cef_binary_111_macosarm64.tar.bz2",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "cef_binary_111_macosarm64.tar.bz2",
+      "supplier": "Organization: The Chromium Embedded Framework Authors",
+      "versionInfo": "111"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-4",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "OpenJDK",
+      "sourceInfo": "Tag jdk-25 of https://github.com/openjdk/jdk17u",
+      "supplier": "Organization: Oracle Corporation and/or its affiliates",
+      "versionInfo": "jdk-25"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-5",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "Java Chromium Embedded Framework",
+      "sourceInfo": "Revision 66 of https://github.com/chromiumembedded/java-cef",
+      "supplier": "Organization: The Chromium Embedded Framework Authors",
+      "versionInfo": "66"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-6",
+      "copyrightText": "Copyright 2000-2026 JetBrains s.r.o. and contributors",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": true,
+      "licenseConcluded": "LicenseRef-JetBrains-User-Agreement",
+      "licenseDeclared": "LicenseRef-JetBrains-User-Agreement",
+      "name": "./lib/util.jar",
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "0a05a9e69e5757ac71c75a50418622624f042c97"
+      },
+      "supplier": "Organization: JetBrains s.r.o.",
+      "versionInfo": "IU-1"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-7",
+      "copyrightText": "Copyright 2000-2026 JetBrains s.r.o. and contributors",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": true,
+      "licenseConcluded": "LicenseRef-JetBrains-User-Agreement",
+      "licenseDeclared": "LicenseRef-JetBrains-User-Agreement",
+      "name": "./plugins/x/lib/x.jar",
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "4ef6c88cdec9dbcc9bd8b7fa0fdfe4cc43bfed4f"
+      },
+      "supplier": "Organization: JetBrains s.r.o.",
+      "versionInfo": "IU-1"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-8",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://repo1.maven.org/maven2/org/ow2/asm/asm/9.5/asm-9.5.jar",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:maven/org.ow2.asm/asm@9.5",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "org.ow2.asm:asm",
+      "supplier": "Person: Eric Bruneton",
+      "versionInfo": "9.5"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-9",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+      ],
+      "copyrightText": "Copyright 2000-2026 JetBrains s.r.o. and contributors",
+      "downloadLocation": "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/intellij/deps/asm-all/9.6.1/asm-all-9.6.1.jar",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:maven/org.jetbrains.intellij.deps/asm-all@9.6.1?repository_url=https://cache-redirector.jetbrains.com/maven/ultimate-public",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "name": "org.jetbrains.intellij.deps:asm-all",
+      "originator": "Person: Eric Bruneton",
+      "supplier": "Organization: JetBrains s.r.o.",
+      "versionInfo": "9.6.1"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-10",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "copyrightText": "Copyright (C) Guava",
+      "downloadLocation": "https://repo1.maven.org/maven2/com/google/guava/guava/33.0/guava-33.0.jar",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:maven/com.google.guava/guava@33.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "name": "com.google.guava:guava",
+      "supplier": "Organization: Google LLC",
+      "versionInfo": "33.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-11",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "name": "Trang",
+      "supplier": "Person: James Clark",
+      "versionInfo": "custom revision"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-12",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        }
+      ],
+      "copyrightText": "Copyright 2000-2026 JetBrains s.r.o. and contributors",
+      "downloadLocation": "https://repo1.maven.org/maven2/io/ktor/ktor-io/3.0/ktor-io-3.0.jar",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:maven/io.ktor/ktor-io@3.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "io.ktor:ktor-io",
+      "supplier": "Organization: JetBrains s.r.o.",
+      "versionInfo": "3.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-13",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        }
+      ],
+      "copyrightText": "Copyright 2000-2026 JetBrains s.r.o. and contributors",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:maven/com.jetbrains/secret@1",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "LicenseRef-JetBrains-User-Agreement",
+      "name": "com.jetbrains:secret",
+      "supplier": "Organization: JetBrains s.r.o.",
+      "versionInfo": "1"
+    }
+  ],
+  "relationships": [
+    {
+      "relatedSpdxElement": "SPDXRef-File-0",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-0"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-0",
+      "relationshipType": "DESCRIBES",
+      "spdxElementId": "SPDXRef-DOCUMENT"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-1",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-1"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-1",
+      "relationshipType": "EXPANDED_FROM_ARCHIVE",
+      "spdxElementId": "SPDXRef-Package-2"
+    },
+    {
+      "comment": "repacked from",
+      "relatedSpdxElement": "SPDXRef-Package-3",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-1"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-4",
+      "relationshipType": "VARIANT_OF",
+      "spdxElementId": "SPDXRef-Package-1"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-5",
+      "relationshipType": "VARIANT_OF",
+      "spdxElementId": "SPDXRef-Package-1"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-2",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-6"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-3",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-7"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-2",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-0"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-6",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-0"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-7",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-0"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-8",
+      "relationshipType": "VARIANT_OF",
+      "spdxElementId": "SPDXRef-Package-9"
+    },
+    {
+      "comment": "repacked from",
+      "relatedSpdxElement": "SPDXRef-Package-9",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-6"
+    },
+    {
+      "comment": "repacked from",
+      "relatedSpdxElement": "SPDXRef-Package-10",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-6"
+    },
+    {
+      "comment": "repacked from",
+      "relatedSpdxElement": "SPDXRef-Package-11",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-7"
+    },
+    {
+      "comment": "repacked from",
+      "relatedSpdxElement": "SPDXRef-Package-10",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-7"
+    },
+    {
+      "comment": "repacked from",
+      "relatedSpdxElement": "SPDXRef-Package-12",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-7"
+    },
+    {
+      "comment": "repacked from",
+      "relatedSpdxElement": "SPDXRef-Package-13",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-7"
+    }
+  ],
+  "spdxVersion": "SPDX-2.3"
+}

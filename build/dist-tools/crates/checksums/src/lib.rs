@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 //! The SHA-256 and SHA-1 checksums that a software bill of materials states for a file, and the table of the jar
-//! checksums of a distribution. `dist-installer jar-checksums` writes the table.
+//! checksums of a distribution. `dist-installer jar-checksums` writes the table, and `sbom` reads it.
 
 mod sha1;
 

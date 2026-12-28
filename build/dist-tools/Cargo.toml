@@ -143,6 +143,8 @@ same-file = "1.0.6"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order", "raw_value"] }
 sha2 = "0.11.3"
+# The SPDX license list of `bins/sbom`.
+spdx = "0.13.8"
 tar = "0.4.47"
 tempfile = "3.27.0"
 # The HTTPS client of `bins/codesign-client`, the only tool that opens a connection. The features leave out the default
