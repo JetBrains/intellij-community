@@ -77,6 +77,13 @@ interface PythonEnvironment {
   val libRoot: Path? get() = null
 
   /**
+   * The executable of the tool that manages this environment, when the layout of the environment names one.
+   *
+   * Null when only the machine knows where the tool is, which is so for most tools.
+   */
+  val toolExecutable: Path? get() = null
+
+  /**
    * Whether this environment belongs to one project, so its SDK must record which one.
    *
    * False for an environment that many projects share: a system installation, or a base conda install. Such an

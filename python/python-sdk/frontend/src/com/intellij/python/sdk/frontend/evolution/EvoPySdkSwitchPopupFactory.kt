@@ -178,6 +178,8 @@ class EvoPySdkSwitchPopupFactory(
    * an empty list. With `null`, the row asks the backend when the user opens it.
    */
   val associated: List<PyInterpreterDto>? = null,
+  /** The row that repairs the tool of the current interpreter, see `PyEvoSdkApi.getToolWarning`, or `null`. */
+  val toolWarning: EvoLeafDto? = null,
 ) {
   /** The tool's own name for [nodeId], as the popup writes it, falling back to the id when no node claims it. */
   private fun nodeLabel(nodeId: String): @NlsSafe String = nodes?.firstOrNull { it.id == nodeId }?.label ?: nodeId
@@ -522,9 +524,7 @@ class EvoPySdkSwitchPopupFactory(
     null -> shortcuts.takeIf { it.isNotEmpty() }?.let { leaves ->
       EvoTreeSection(
         label = ListSeparator(PySdkFrontendBundle.message("evo.sdk.status.bar.popup.shortcuts")),
-        elements = leaves.map {
-          EvoTreeLeafElement(selectEnvAction(project, pyProjectKey, it, SHORTCUTS_NODE_ID, EvoNodeStats(EvoNodeKind.SHORTCUTS), traceId, scope))
-        },
+        elements = leaves.map { shortcutRow(it, traceId) },
       )
     }
     else -> EvoTreeSection(
@@ -535,6 +535,7 @@ class EvoPySdkSwitchPopupFactory(
       // A rebuild runs a tool, so it is left out where the tools are (PY-93438). The backend leaves out the
       // package-manager rows there by itself.
       elements = buildList {
+        toolWarning?.let { add(shortcutRow(it, traceId)) }
         if (toolsEnabled) add(recreateCurrentEnvNode(traceId))
         addAll(packageManagerRows())
         add(EvoTreeLeafElement(managePackagesAction))
@@ -542,6 +543,13 @@ class EvoPySdkSwitchPopupFactory(
       // Which environment, on hover — the identity the caption no longer spells out.
       labelTooltip = currentInterpreter.description,
     )
+  }
+
+  /** A row that runs [leaf]. Its description is the tooltip: only the reason of a tool problem has one. */
+  private fun shortcutRow(leaf: EvoLeafDto, traceId: String): EvoTreeElement {
+    val action = selectEnvAction(project, pyProjectKey, leaf, SHORTCUTS_NODE_ID, EvoNodeStats(EvoNodeKind.SHORTCUTS), traceId, scope)
+    leaf.description?.let { action.templatePresentation.putClientProperty(ActionUtil.TOOLTIP_TEXT, it) }
+    return EvoTreeLeafElement(action)
   }
 
   /**

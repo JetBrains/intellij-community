@@ -64,6 +64,14 @@ interface PyEvoSdkApi : RemoteApi<Unit> {
   suspend fun getCurrentInterpreter(projectId: ProjectId, pyProjectKey: String): PyInterpreterDto?
 
   /**
+   * The row that repairs the tool of the current interpreter, or `null` when the tool runs. The description of the row
+   * says what is wrong. The interpreter itself can still run.
+   *
+   * Asked apart from [getCurrentInterpreter], because the check can start the tool, and the name must not wait for it.
+   */
+  suspend fun getToolWarning(projectId: ProjectId, pyProjectKey: String): EvoLeafDto?
+
+  /**
    * The expandable nodes contributed by the backend `PyEvoEnvironmentProvider` extension point
    * (venv/uv/poetry/conda/hatch/advanced/…), filtered to the tools available on the module's Eel machine and shown
    * collapsed in the popup. Each tool-availability probe runs in that tool's
@@ -247,6 +255,10 @@ suspend fun requestEvoPyProjects(projectId: ProjectId): Flow<EvoPyStructureDto> 
 @ApiStatus.Internal
 suspend fun requestEvoCurrentInterpreter(projectId: ProjectId, pyProjectKey: String): PyInterpreterDto? =
   PyEvoSdkApi().getCurrentInterpreter(projectId, pyProjectKey)
+
+@ApiStatus.Internal
+suspend fun requestEvoToolWarning(projectId: ProjectId, pyProjectKey: String): EvoLeafDto? =
+  PyEvoSdkApi().getToolWarning(projectId, pyProjectKey)
 
 @ApiStatus.Internal
 suspend fun requestEvoNodes(projectId: ProjectId, pyProjectKey: String): List<EvoNodeDto> =

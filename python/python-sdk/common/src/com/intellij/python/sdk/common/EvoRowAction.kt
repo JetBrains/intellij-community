@@ -63,9 +63,13 @@ sealed interface EvoRowAction {
   data class Autoconfigure(val configurator: @NonNls String) : EvoRowAction
 
   /**
-   * Open the settings page [PACKAGE_MANAGERS_CONFIGURABLE_ID], for a setup option whose tool does not start. The frontend
-   * does it alone, so the backend never gets this action.
+   * Open the settings page [PACKAGE_MANAGERS_CONFIGURABLE_ID], for a setup option or an interpreter whose tool does not
+   * start. The frontend does it alone, so the backend never gets this action.
    */
   @Serializable
   data object ConfigureTool : EvoRowAction
+
+  /** Install the missing tool that manages the current interpreter. The interpreter stays. */
+  @Serializable
+  data object InstallTool : EvoRowAction
 }

@@ -7,6 +7,7 @@ import com.intellij.python.pytools.common.FusId
 import com.intellij.icons.AllIcons
 import com.intellij.ide.ui.icons.rpcId
 import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.python.sdk.common.evolution.EvoLeafDto
 import com.intellij.python.sdk.common.evolution.EvoLeafKind
 import com.intellij.python.sdk.common.evolution.EvoNodeDto
@@ -62,6 +63,7 @@ class PyEvoWidgetToolListTest {
     nodes: List<EvoNodeDto>?,
     packageManagerActions: List<EvoLeafDto> = emptyList(),
     associated: List<PyInterpreterDto>? = null,
+    toolWarning: EvoLeafDto? = null,
   ): EvoTreeStaticNodeElement =
     EvoPySdkSwitchPopupFactory(
       project = projectFixture.get(),
@@ -78,6 +80,7 @@ class PyEvoWidgetToolListTest {
       // The tools are what this is about, so they are on — the gate is covered by PyEvoToolsGateTest.
       toolsEnabled = true,
       associated = associated,
+      toolWarning = toolWarning,
     ).buildTree()
 
   /** A package-manager row as the backend sends one — an ACTION leaf run back by its own action id. */
@@ -201,6 +204,17 @@ class PyEvoWidgetToolListTest {
     // The rows around them are the section's own and stay put, so the assertion above is about the group and not about
     // an empty section.
     assertTrue(drawn.size > sent.size, "expected the section's own rows beside them, got $drawn")
+  }
+
+  @Test
+  fun `the row that repairs the tool of the interpreter comes first and says what is wrong`() {
+    val warning = EvoLeafDto(title = "Install uv", description = "uv is not installed", icon = AllIcons.General.Warning.rpcId(),
+                             kind = EvoLeafKind.SELECT_ENV, action = EvoRowAction.InstallTool)
+    val tree = build(interpreter = interpreter(activeNodeId = "uv"), nodes = tools(1), toolWarning = warning)
+
+    val row = tree.sections.last().elements.first()
+    assertEquals("Install uv", row.presentation.text)
+    assertEquals("uv is not installed", row.presentation.getClientProperty(ActionUtil.TOOLTIP_TEXT))
   }
 
   @Test

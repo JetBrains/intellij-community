@@ -1,11 +1,10 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.sdk.uv.run
 
-import com.intellij.python.pytools.resolveExecutable
 import com.jetbrains.python.run.features.PyInterpreterRunToolProvider
 import com.intellij.python.sdk.backend.binaryPathString
 import com.intellij.python.sdk.backend.PythonInterpreter
-import com.intellij.python.pytools.common.FusId
+import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.uv.backend.UvPyTool
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.getOrThrow
@@ -24,23 +23,21 @@ import java.nio.file.Path
  * Matches every interpreter whose environment uv manages, on the IDE machine and on a target.
  */
 internal class UvRunToolProvider : PyInterpreterRunToolProvider() {
-  override val manager: FusId get() = UvPyTool.getInstance().fusId
+  override val tool: PyTool get() = UvPyTool.getInstance()
 
   override suspend fun <P : PathHolder> getRunToolParameters(
     interpreter: PythonInterpreter,
+    executable: P,
     fileSystem: FileSystem<P>,
     inlineScriptTarget: Path?,
   ): PyRunToolParameters {
-    val uvPath = requireNotNull(UvPyTool.getInstance().resolveExecutable(fileSystem)) {
-      "Unable to find uv executable."
-    }
     if (inlineScriptTarget != null) {
-      return scriptRunToolParameters(uvPath, fileSystem, inlineScriptTarget)
+      return scriptRunToolParameters(executable, fileSystem, inlineScriptTarget)
     }
 
     val pythonPath = fileSystem.parsePath(interpreter.binaryPathString).getOrThrow()
     val venvPath = fileSystem.resolvePythonHome(pythonPath).toStringOnRemoteMachine()
-    return PyRunToolParameters(uvPath, listOf("run"), prepareEnv(venvPath))
+    return PyRunToolParameters(executable, listOf("run"), prepareEnv(venvPath))
   }
 
   /**

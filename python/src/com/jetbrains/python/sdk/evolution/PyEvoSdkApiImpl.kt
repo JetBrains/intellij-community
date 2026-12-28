@@ -54,6 +54,7 @@ import com.intellij.python.pytools.backend.PipPyTool
 import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.pytools.backend.performToolInstallation
 import com.intellij.python.sdk.backend.PySdkBundle
+import com.intellij.python.sdk.backend.PyToolProblem
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterKey
 import com.intellij.python.sdk.backend.PythonInterpreterRegistry
@@ -77,6 +78,7 @@ import com.intellij.python.sdk.backend.evolution.toDisplayPath
 import com.intellij.python.sdk.backend.evolution.toSectionLabel
 import com.intellij.python.sdk.backend.evolution.withCreators
 import com.intellij.python.sdk.backend.getPythonInfo
+import com.intellij.python.sdk.backend.toolProblem
 import com.intellij.python.sdk.common.EvoRowAction
 import com.intellij.python.sdk.common.PyInterpreterRef
 import com.intellij.python.sdk.common.evolution.EvoAddNewOptionDto
@@ -587,6 +589,36 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     )
   }
 
+  override suspend fun getToolWarning(projectId: ProjectId, pyProjectKey: String): EvoLeafDto? {
+    val target = resolveTarget(projectId, pyProjectKey) ?: return null
+    val problem = target.pyProject.interpreter?.toolProblem() ?: return null
+    val name = problem.tool.packageName.name
+    // The IDE installs no tool where it offers none (PY-93438). The interpreter still needs its tool there to run.
+    val install = problem is PyToolProblem.Missing && problem.canInstall && target.toolsEnabled
+    return EvoLeafDto(
+      title = PySdkBundle.message(if (install) "python.sdk.install.tool" else "python.sdk.configure.tool", name),
+      description = problem.message,
+      icon = AllIcons.General.Warning.rpcId(),
+      kind = EvoLeafKind.SELECT_ENV,
+      action = if (install) EvoRowAction.InstallTool else EvoRowAction.ConfigureTool,
+    )
+  }
+
+  /** Installs the missing tool of the current interpreter of [target], see [EvoRowAction.InstallTool]. */
+  private suspend fun installToolOfInterpreter(target: EvoTarget): EvoSelectResultDto =
+    // The end of the lock makes the widget ask everything again, so the warning goes.
+    withSdkConfigurationLock(target.workspace.project) {
+      when (val problem = target.pyProject.interpreter?.toolProblem()) {
+        is PyToolProblem.Missing ->
+          problem.tool.performToolInstallation(problem.eelDescriptor.toEelApi())
+            .getOr { return@withSdkConfigurationLock it.error.toSelectError(target.workspace.project) }
+        // The tool changed after the row was built.
+        is PyToolProblem.Broken -> return@withSdkConfigurationLock EvoSelectResultDto.Error(problem.message)
+        null -> Unit
+      }
+      EvoSelectResultDto.Ok
+    }
+
   /**
    * The current interpreter of a project whose interpreter library entry names [key] while the interpreter is
    * unavailable. It carries the problem, so the widget shows it as unavailable and the popup offers what
@@ -759,6 +791,11 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     nodeId: String,
     traceId: String,
   ): EvoSelectResultDto {
+    if (ref == EvoRowAction.InstallTool) {
+      val target = resolveTarget(projectId, pyProjectKey)
+                   ?: return EvoSelectResultDto.Error(PySdkBundle.message("evolution.error.pyproject.not.found", pyProjectKey))
+      return installToolOfInterpreter(target)
+    }
     val startedAt = System.nanoTime()
     val result = doSelectInterpreter(projectId, pyProjectKey, ref, nodeId, traceId)
     // No project means resolvePyProject already failed; there is nothing to attribute the event to.
@@ -813,6 +850,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
           provider.createSdkForNewEnv(context, ref)
         }.getOr { return@withSdkConfigurationLock it.error.toSelectError(workspace.project) }
         is EvoRowAction.Autoconfigure -> error("handled above")
+        EvoRowAction.InstallTool -> error("handled in selectInterpreter")
         EvoRowAction.ConfigureTool -> error("the frontend opens the settings")
       }
       val applied =

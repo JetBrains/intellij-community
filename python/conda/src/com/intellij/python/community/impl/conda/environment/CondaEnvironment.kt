@@ -44,6 +44,8 @@ data class CondaEnvironment(
 ) : PythonEnvironment {
   override val isActivatable: Boolean = true
 
+  override val toolExecutable: Path? get() = condaExecutable
+
   /**
    * A named environment is created for one project, so its SDK must say which one. The base installation is the whole
    * of conda and every project may use it, so it requires nothing.

@@ -24,11 +24,12 @@ sealed interface PyToolStatus {
 
 /**
  * The status of this tool on the machine of [eelDescriptor]: where its executable is, see [PyExecutableCache], and
- * whether it runs, see [PyToolProbeCache]. It can start a process, so do not hold back the UI for it.
+ * whether it runs, see [PyToolProbeCache]. [knownPath] is the executable to check in place of the one that the machine
+ * has. It can start a process, so do not hold back the UI for it.
  */
 @ApiStatus.Internal
-suspend fun PyTool.statusOn(eelDescriptor: EelDescriptor): PyToolStatus {
-  val path = PyExecutableCache.getInstance().get(eelDescriptor, this) ?: return PyToolStatus.Missing
+suspend fun PyTool.statusOn(eelDescriptor: EelDescriptor, knownPath: Path? = null): PyToolStatus {
+  val path = knownPath ?: PyExecutableCache.getInstance().get(eelDescriptor, this) ?: return PyToolStatus.Missing
   return when (val probe = PyToolProbeCache.getInstance().probe(eelDescriptor, this, path)) {
     is PyToolProbe.Works -> PyToolStatus.Works(path, probe.version)
     is PyToolProbe.Broken -> PyToolStatus.Broken(path, probe.error)

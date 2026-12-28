@@ -1,11 +1,18 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.run.features
 
+import com.intellij.execution.ExecutionException
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.util.registry.Registry
-import com.intellij.python.pytools.common.FusId
+import com.intellij.platform.eel.provider.getEelDescriptor
+import com.intellij.python.pytools.backend.PyTool
+import com.intellij.python.pytools.resolveExecutable
+import com.intellij.python.sdk.backend.NativePythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreter
+import com.intellij.python.sdk.backend.TargetPythonInterpreter
+import com.intellij.python.sdk.backend.missingToolMessage
 import com.intellij.python.sdk.backend.toFileSystem
+import com.intellij.python.sdk.backend.toolProblem
 import com.jetbrains.python.PyInternalExecApi
 import com.jetbrains.python.sdk.add.v2.FileSystem
 import com.jetbrains.python.sdk.add.v2.PathHolder
@@ -112,18 +119,38 @@ interface PyRunToolProvider {
 @ApiStatus.Internal
 @PyInternalExecApi
 abstract class PyInterpreterRunToolProvider : PyRunToolProvider {
-  /** The id of the tool that manages the environments this provider runs, see [com.intellij.python.pytools.backend.PyTool]. */
-  protected abstract val manager: FusId
+  /** The tool that manages the environments this provider runs. */
+  protected abstract val tool: PyTool
 
-  override fun isAvailable(interpreter: PythonInterpreter): Boolean = interpreter.ref.manager == manager
+  override fun isAvailable(interpreter: PythonInterpreter): Boolean = interpreter.ref.manager == tool.fusId
 
-  override suspend fun getRunToolParameters(interpreter: PythonInterpreter, inlineScriptTarget: Path?): PyRunToolParameters =
-    getRunToolParameters(interpreter, interpreter.toFileSystem(), inlineScriptTarget)
+  /** @throws ExecutionException when the machine of [interpreter] does not have the tool, or the tool does not start there */
+  @Throws(ExecutionException::class)
+  override suspend fun getRunToolParameters(interpreter: PythonInterpreter, inlineScriptTarget: Path?): PyRunToolParameters {
+    interpreter.toolProblem()?.let { throw ExecutionException(it.message) }
+    return findToolAndGetParameters(interpreter, interpreter.toFileSystem(), inlineScriptTarget)
+  }
 
-  /** The parameters to run Python of [interpreter] through this tool on the machine of [fileSystem]. */
-  protected abstract suspend fun <P : PathHolder> getRunToolParameters(
+  private suspend fun <P : PathHolder> findToolAndGetParameters(
     interpreter: PythonInterpreter,
     fileSystem: FileSystem<P>,
     inlineScriptTarget: Path?,
+  ): PyRunToolParameters {
+    val executable = tool.resolveExecutable(fileSystem) ?: throw ExecutionException(tool.missingToolMessage(interpreter.machineName()))
+    return getRunToolParameters(interpreter, executable, fileSystem, inlineScriptTarget)
+  }
+
+  /** The parameters to run Python of [interpreter] through [executable] of this tool on the machine of [fileSystem]. */
+  protected abstract suspend fun <P : PathHolder> getRunToolParameters(
+    interpreter: PythonInterpreter,
+    executable: P,
+    fileSystem: FileSystem<P>,
+    inlineScriptTarget: Path?,
   ): PyRunToolParameters
+}
+
+/** The name of the machine that this interpreter runs on. It names a machine, so it is not translated. */
+private fun PythonInterpreter.machineName(): String = when (this) {
+  is NativePythonInterpreter -> pythonBinary.getEelDescriptor().name
+  is TargetPythonInterpreter -> targetConfiguration.displayName
 }

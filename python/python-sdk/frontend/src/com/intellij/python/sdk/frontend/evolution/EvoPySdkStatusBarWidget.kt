@@ -33,6 +33,7 @@ import com.intellij.python.sdk.common.evolution.requestEvoPackageManagerActions
 import com.intellij.python.sdk.common.evolution.requestEvoPyProjects
 import com.intellij.python.sdk.common.evolution.requestEvoSdkConfigurationInProgress
 import com.intellij.python.sdk.common.evolution.requestEvoShortcuts
+import com.intellij.python.sdk.common.evolution.requestEvoToolWarning
 import com.intellij.python.sdk.frontend.PySdkFrontendBundle
 import com.intellij.python.sdk.frontend.evolution.components.EvoTreeMessageLeafElement
 import com.intellij.python.sdk.frontend.evolution.components.EvoTreeSection
@@ -114,8 +115,11 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    */
   private data class FetchKey(val dataKey: String, val revision: Int, val generation: Long)
 
-  /** The answers of the backend for one [key]. [popupOpens] is the value of [opens] that [popup] was asked at. */
-  private data class Fetched(val key: FetchKey, val data: Data, val popup: PopupData?, val popupOpens: Int)
+  /**
+   * The answers of the backend for one [key]. [popupOpens] is the value of [opens] that [popup] was asked at, and
+   * [warningOpens] the one that [Data.toolWarning] was asked at.
+   */
+  private data class Fetched(val key: FetchKey, val data: Data, val popup: PopupData?, val popupOpens: Int, val warningOpens: Int)
 
   private data class Found(val shown: Shown, val revision: Int, val opens: Int)
 
@@ -148,10 +152,10 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    * What the widget shows for [project], as the open file changes.
    *
    * The widget asks the backend in the background, so a click finds the popup data ready. It asks first the current
-   * interpreter, then the popup data, then the associated interpreters. It asks again for another data key, after the end
-   * of a configuration (PY-92507), and for each generation of the structure. The members of a workspace share a data
-   * key, so a switch between them asks nothing (PY-90174). While the widget asks again for the same data key, it shows
-   * the previous answer.
+   * interpreter, then the popup data, then the warning about its tool, then the associated interpreters. It asks again for
+   * another data key, after the end of a configuration (PY-92507), and for each generation of the structure. The members
+   * of a workspace share a data key, so a switch between them asks nothing (PY-90174). While the widget asks again for the
+   * same data key, it shows the previous answer.
    */
   private fun shownFlow(project: Project): Flow<Shown?> {
     if (project.isDisposed) return flowOf(null)
@@ -168,15 +172,24 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
       val key = FetchKey(next.structure.dataKeyOf(next.target), found.revision, next.structure.generation)
       var answers = fetched?.takeIf { it.key == key }
       if (answers == null) {
-        emit(next.copy(data = fetched?.takeIf { it.key.dataKey == key.dataKey }?.data))
+        val previous = fetched?.takeIf { it.key.dataKey == key.dataKey }?.data
+        emit(next.copy(data = previous))
         val answer = evoRpcOrNull { requestEvoCurrentInterpreter(projectId, askedProject) }
-        val data = Data(current = answer?.takeIf { it.problem == null }, unavailable = answer?.takeIf { it.problem != null })
-        answers = Fetched(key, data, popup = null, popupOpens = -1)
+        val current = answer?.takeIf { it.problem == null }
+        // The previous warning stays until the next answer, so it does not blink.
+        val data = Data(current, unavailable = answer?.takeIf { it.problem != null }, toolWarning = previous?.toolWarning?.takeIf { current != null })
+        answers = Fetched(key, data, popup = null, popupOpens = -1, warningOpens = -1)
         fetched = answers
       }
       emit(next.copy(data = answers.data, popup = answers.popup))
       if (answers.popupOpens != found.opens) {
         answers = answers.copy(popup = popupData(projectId, askedProject, answers.data.current), popupOpens = found.opens)
+        fetched = answers
+        emit(next.copy(data = answers.data, popup = answers.popup))
+      }
+      if (answers.data.current != null && answers.warningOpens != found.opens) {
+        val warning = evoRpcOrNull { requestEvoToolWarning(projectId, askedProject) }
+        answers = answers.copy(data = answers.data.copy(toolWarning = warning), warningOpens = found.opens)
         fetched = answers
         emit(next.copy(data = answers.data, popup = answers.popup))
       }
@@ -262,6 +275,9 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
         true,
       ).apply { icon = AllIcons.General.BalloonWarning }
     }
+    data.toolWarning?.let { warning ->
+      return WidgetState(warning.description, interpreter.title, true).apply { icon = warning.icon.icon() }
+    }
     // The tool's own icon, as the tool draws it, plus the interpreter's short name as text.
     return WidgetState(interpreter.description, interpreter.title, true).apply {
       icon = interpreter.icon.icon()
@@ -343,7 +359,8 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     return EvoPySdkSwitchPopupFactory(ready.project, target.key, target.name, structure.workspaceRootName(target), current, popup.nodes,
                                       shortcuts = if (current == null) popup.rows else emptyList(), scope, expandTools,
                                       packageManagerActions = if (current == null) emptyList() else popup.rows, target.toolsEnabled,
-                                      associated = popup.associated?.takeIf { it.first == target.key }?.second)
+                                      associated = popup.associated?.takeIf { it.first == target.key }?.second,
+                                      toolWarning = ready.data.toolWarning)
   }
 
   /** Shows [popup] until [closed] completes. A cancel of the open closes the popup. */
@@ -492,6 +509,6 @@ private data class PopupData(
  * The interpreter of a target, as the status bar shows it.
  *
  * [unavailable] is the interpreter that the project names while it cannot be used, see [PyInterpreterDto.problem].
- * [current] is then `null`.
+ * [current] is then `null`. [toolWarning] is the row that repairs the tool of [current], see `PyEvoSdkApi.getToolWarning`.
  */
-private data class Data(val current: PyInterpreterDto?, val unavailable: PyInterpreterDto?)
+private data class Data(val current: PyInterpreterDto?, val unavailable: PyInterpreterDto?, val toolWarning: EvoLeafDto?)
