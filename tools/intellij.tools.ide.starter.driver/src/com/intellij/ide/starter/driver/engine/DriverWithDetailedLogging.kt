@@ -1,5 +1,6 @@
 package com.intellij.ide.starter.driver.engine
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.driver.client.Driver
 import com.intellij.driver.client.Remote
 import com.intellij.driver.model.LockSemantics
@@ -8,7 +9,9 @@ import com.intellij.driver.sdk.ui.ui
 import com.intellij.ide.starter.ci.CIServer
 import com.intellij.ide.starter.ci.teamcity.TeamCityClient
 import com.intellij.ide.starter.config.ConfigurationStorage
+import com.intellij.ide.starter.config.driverTraceEnabled
 import com.intellij.ide.starter.config.useDockerContainer
+import com.intellij.ide.starter.driver.withDriverTrace
 import com.intellij.ide.starter.report.DetailsOnCI
 import com.intellij.ide.starter.runner.IDERunContext
 import com.intellij.ide.starter.runner.events.IdeLaunchEvent
@@ -21,16 +24,19 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.opentest4j.TestAbortedException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import kotlin.io.path.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.div
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.name
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 internal class DriverWithDetailedLogging(private val driver: Driver, logUiHierarchy: Boolean = true) : Driver by driver {
+  @Volatile
   private var runContext: IDERunContext? = null
 
   init {
@@ -55,7 +61,13 @@ internal class DriverWithDetailedLogging(private val driver: Driver, logUiHierar
   override fun <T> withContext(dispatcher: OnDispatcher, semantics: LockSemantics, code: Driver.() -> T): T {
     return driver.withContext(dispatcher, semantics) {
       try {
-        code()
+        val reporting = runContext?.lastIdeReportingData
+        if (reporting != null && ConfigurationStorage.driverTraceEnabled()) {
+          withDriverTrace(reporting.reportsDir, reporting.humanReadableTestName, code)
+        }
+        else {
+          code()
+        }
       }
       catch (e: TestAbortedException) {
         throw e
@@ -63,17 +75,6 @@ internal class DriverWithDetailedLogging(private val driver: Driver, logUiHierar
       catch (e: Throwable) {
         throw detailedException(e)
       }
-    }
-  }
-
-  private fun createErrorScreenshotOrNull(): String? {
-    return try {
-      val future = CompletableFuture.supplyAsync { this.takeScreenshot("driverError") }
-      future.get(30, TimeUnit.SECONDS)
-    }
-    catch (e: Exception) {
-      logError("Failed to take error screenshot: ${e.message}")
-      null
     }
   }
 
@@ -88,7 +89,7 @@ internal class DriverWithDetailedLogging(private val driver: Driver, logUiHierar
   }
 
   private fun detailedException(e: Throwable): DriverWithContextError {
-    val screenshotPath = createErrorScreenshotOrNull()
+    val screenshotPath = takeScreenshotWithTimeout("driverError", 30.seconds)
     runContext?.lastIdeReportingData?.let {
       saveHierarchy((it.logsDir / "ui-hierarchy").also { dir -> runCatching { dir.createDirectories() } }.toString())
     }
@@ -133,6 +134,24 @@ internal class DriverWithDetailedLogging(private val driver: Driver, logUiHierar
       append("--------------------".color(LogColor.PURPLE))
     }
     return DriverWithContextError(detailedMessage, e)
+  }
+}
+
+internal fun Driver.takeScreenshotWithTimeout(folder: String, timeout: Duration): String? {
+  val future = CompletableFuture.supplyAsync { takeScreenshot(folder) }
+  return try {
+    future.get(timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+  }
+  catch (_: TimeoutException) {
+    future.cancel(false)
+    logError("Timed out after $timeout waiting for the $folder screenshot")
+    null
+  }
+  catch (e: Exception) {
+    rethrowControlFlowException(e)
+    if (e is InterruptedException) Thread.currentThread().interrupt()
+    logError("Failed to take the $folder screenshot", e)
+    null
   }
 }
 

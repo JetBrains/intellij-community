@@ -33,6 +33,7 @@ import kotlin.reflect.KClass
 
 open class DriverImpl(host: JmxHost, override val isRemDevMode: Boolean, override val beforeCall: (Driver.() -> Unit)? = null) : Driver {
   private val invoker: Invoker = JmxCallHandler.jmx(Invoker::class.java, host)
+  private val screenshotInvoker: Invoker = JmxCallHandler.jmx(Invoker::class.java, host)
   private val sessionHolder = ThreadLocal<Session>()
 
   private val appServices: MutableMap<AppServiceId, Any> = ConcurrentHashMap()
@@ -72,7 +73,7 @@ open class DriverImpl(host: JmxHost, override val isRemDevMode: Boolean, overrid
   }
 
   override fun takeScreenshot(outFolder: String?): String? {
-    return invoker.takeScreenshot(outFolder)
+    return screenshotInvoker.takeScreenshot(outFolder)
   }
 
   @Suppress("UNCHECKED_CAST")
@@ -440,8 +441,13 @@ open class DriverImpl(host: JmxHost, override val isRemDevMode: Boolean, overrid
   }
 
   override fun close() {
+    closeInvoker(invoker)
+    closeInvoker(screenshotInvoker)
+  }
+
+  private fun closeInvoker(connection: Invoker) {
     try {
-      invoker.close()
+      connection.close()
     }
     catch (t: Throwable) {
       System.err.println("Error on close of JMX session")

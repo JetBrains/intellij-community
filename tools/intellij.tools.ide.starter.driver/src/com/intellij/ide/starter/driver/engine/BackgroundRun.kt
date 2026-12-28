@@ -100,7 +100,7 @@ open class BackgroundRun(
       syncVfsAfterProjectFilesRestore()
       driver.withContext {
         block(this)
-        if (isConnected) takeScreenshot("beforeIdeClosed")
+        if (isConnected) takeShutdownScreenshot("beforeIdeClosed", closeIdeTimeout)
       }
     }.onFailure { e ->
       runCatching {
@@ -155,7 +155,7 @@ open class BackgroundRun(
     val connected = runCatching { isConnected }.getOrDefault(false)
     val exitError = if (connected) {
       if (takeScreenshot) {
-        catchAll("Take a screenshot before the IDE closes") { takeScreenshot("beforeIdeClosed") }
+        takeShutdownScreenshot("beforeIdeClosed", closeIdeTimeout)
       }
       runCatching {
         exitApplication()
@@ -192,10 +192,14 @@ open class BackgroundRun(
               condition = { !process.isAlive })
     }.exceptionOrNull()?.also { e ->
       logError("$logPrefix Error on waiting for application exit", e)
-      catchAll("Take a screenshot before the IDE is killed") { takeScreenshot("beforeIdeKilled") }
+      takeShutdownScreenshot("beforeIdeKilled", closeIdeTimeout)
       forceKill()
     }
     return awaitProcessEnd(logPrefix, closeIdeTimeout, exitError)
+  }
+
+  private fun Driver.takeShutdownScreenshot(folder: String, closeIdeTimeout: Duration) {
+    takeScreenshotWithTimeout(folder, minOf(closeIdeTimeout, 5.seconds))
   }
 
   /**

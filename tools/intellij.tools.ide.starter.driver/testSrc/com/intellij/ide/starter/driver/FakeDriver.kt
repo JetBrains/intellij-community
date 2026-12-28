@@ -10,7 +10,12 @@ import kotlin.reflect.KClass
  * A [Driver] without an IDE. It writes the step log to [lines], and records the method names of the other utility calls,
  * for example of the overlay, in [overlayCalls]. Without [hasOverlay], those calls fail.
  */
-internal class FakeDriver(isConnected: Boolean = true, failingLogger: Boolean = false, private val hasOverlay: Boolean = true) {
+internal class FakeDriver(
+  isConnected: Boolean = true,
+  failingLogger: Boolean = false,
+  private val hasOverlay: Boolean = true,
+  screenshot: () -> String? = { error("Unexpected screenshot") },
+) {
   val lines: MutableList<String> = CopyOnWriteArrayList()
   val overlayCalls: MutableList<String> = CopyOnWriteArrayList()
 
@@ -24,6 +29,7 @@ internal class FakeDriver(isConnected: Boolean = true, failingLogger: Boolean = 
     @Suppress("UNCHECKED_CAST")
     when (method.name) {
       "isConnected" -> isConnected
+      "takeScreenshot" -> screenshot()
       "utility" -> utility(args.first() as KClass<*>)
       "withContext" -> (args[2] as Driver.() -> Any?)(self as Driver)
       "hashCode" -> System.identityHashCode(self)

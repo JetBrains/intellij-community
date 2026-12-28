@@ -2,6 +2,7 @@ package com.intellij.driver.sdk.ui.components
 
 import com.intellij.driver.client.Driver
 import com.intellij.driver.model.RemoteMouseButton
+import com.intellij.driver.sdk.runGesture
 import com.intellij.driver.sdk.ui.DEFAULT_FIND_TIMEOUT
 import com.intellij.driver.sdk.ui.Finder
 import com.intellij.driver.sdk.ui.SearchContext
@@ -299,8 +300,11 @@ open class UiComponent(private val data: ComponentData) : Finder, WithKeyboard {
   // Mouse
 
   fun click(point: Point? = null, mouseButton: RemoteMouseButton = RemoteMouseButton.LEFT) {
-    logGesture("Click", point)
-    withComponent { if (point != null) robot.click(it, point, mouseButton) else robot.click(it, mouseButton) }
+    click("Click", point, mouseButton)
+  }
+
+  private fun click(name: String, point: Point?, mouseButton: RemoteMouseButton) {
+    gesture(name, point) { if (point != null) robot.click(it, point, mouseButton) else robot.click(it, mouseButton) }
   }
 
   /**
@@ -313,15 +317,13 @@ open class UiComponent(private val data: ComponentData) : Finder, WithKeyboard {
    * dispatched first. `Robot.postGesture` documents the full contract.
    */
   fun postClick(point: Point? = null) {
-    logGesture("Post click", point)
-    withComponent { robot.postGesture(it, point, RemoteMouseButton.LEFT, 1) }
+    gesture("Post click", point) { robot.postGesture(it, point, RemoteMouseButton.LEFT, 1) }
   }
 
   @Suppress("DEPRECATION")
   @Deprecated("Use click and check the resulting UI state. The retry of strictClick can run the action twice.", ReplaceWith("click(point)"))
   fun strictClick(point: Point? = null) {
-    logGesture("Strict click", point)
-    withComponent { robot.strictClick(it, point) }
+    gesture("Strict click", point) { robot.strictClick(it, point) }
   }
 
   @Suppress("DEPRECATION")
@@ -332,55 +334,54 @@ open class UiComponent(private val data: ComponentData) : Finder, WithKeyboard {
   }
 
   fun doubleClick(point: Point? = null) {
-    logGesture("Double click", point)
-    withComponent { if (point != null) robot.click(it, point, RemoteMouseButton.LEFT, 2) else robot.doubleClick(it) }
+    gesture("Double click", point) { if (point != null) robot.click(it, point, RemoteMouseButton.LEFT, 2) else robot.doubleClick(it) }
   }
 
   fun tripleClick(point: Point? = null) {
-    logGesture("Triple click", point)
-    withComponent { if (point != null) robot.click(it, point, RemoteMouseButton.LEFT, 3) else robot.tripleClick(it) }
+    gesture("Triple click", point) { if (point != null) robot.click(it, point, RemoteMouseButton.LEFT, 3) else robot.tripleClick(it) }
   }
 
   fun rightClick(point: Point? = null) {
-    logGesture("Right click", point)
-    withComponent { if (point != null) robot.click(it, point, RemoteMouseButton.RIGHT) else robot.click(it, RemoteMouseButton.RIGHT) }
+    click("Right click", point, RemoteMouseButton.RIGHT)
   }
 
   fun mouseWheelClick(point: Point? = null) {
-    logGesture("Mouse wheel click", point)
-    withComponent { if (point != null) robot.click(it, point, RemoteMouseButton.MIDDLE) else robot.click(it, RemoteMouseButton.MIDDLE) }
+    click("Mouse wheel click", point, RemoteMouseButton.MIDDLE)
   }
 
   fun moveMouse(point: Point? = null) {
-    logGesture("Move mouse", point)
-    withComponent { if (point != null) robot.moveMouse(it, point) else robot.moveMouse(it) }
+    gesture("Move mouse", point) { if (point != null) robot.moveMouse(it, point) else robot.moveMouse(it) }
   }
 
   fun press(point: Point? = null) {
-    logGesture("Press", point)
-    withComponent { robot.moveMouseAndPress(it, point) }
+    gesture("Press", point) { robot.moveMouseAndPress(it, point) }
   }
 
   fun mouseRelease() {
-    logGesture("Release", point = null)
-    withComponent { robot.releaseMouse(RemoteMouseButton.LEFT) }
+    gesture("Release", point = null) { robot.releaseMouse(RemoteMouseButton.LEFT) }
   }
 
   fun mousePressMoveRelease(from: Point, to: Point) {
-    withComponent { robot.moveMouse(it, from) }
-    robot.pressMouse(RemoteMouseButton.LEFT)
-    withComponent { robot.moveMouse(it, to) }
-    robot.releaseMouse(RemoteMouseButton.LEFT)
+    runGesture("Drag $this from $from to $to") {
+      withComponent { robot.moveMouse(it, from) }
+      robot.pressMouse(RemoteMouseButton.LEFT)
+      withComponent { robot.moveMouse(it, to) }
+      robot.releaseMouse(RemoteMouseButton.LEFT)
+    }
   }
 
   @Deprecated("The method ignores the to point. Use press(from) and mouseRelease(), or mousePressMoveRelease(from, to).")
   fun mousePressAndRelease(from: Point, to: Point) {
-    withComponent { robot.moveMouse(it, from) }
-    robot.pressMouse(RemoteMouseButton.LEFT)
-    robot.releaseMouse(RemoteMouseButton.LEFT)
+    runGesture("Press and release at $this: $from") {
+      withComponent { robot.moveMouse(it, from) }
+      robot.pressMouse(RemoteMouseButton.LEFT)
+      robot.releaseMouse(RemoteMouseButton.LEFT)
+    }
   }
 
-  private fun logGesture(gesture: String, point: Point?) {
-    LOG.info("$gesture at $this${point?.let { ": $it" } ?: ""}")
+  private fun gesture(gesture: String, point: Point?, action: (Component) -> Unit) {
+    val name = "$gesture at $this${point?.let { ": $it" } ?: ""}"
+    LOG.info(name)
+    runGesture(name) { withComponent(action) }
   }
 }

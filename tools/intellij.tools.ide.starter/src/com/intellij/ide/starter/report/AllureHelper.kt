@@ -1,16 +1,23 @@
 package com.intellij.ide.starter.report
 
+import com.intellij.diagnostic.rethrowControlFlowException
+import com.intellij.ide.starter.config.ConfigurationStorage
+import com.intellij.ide.starter.config.driverTraceEnabled
 import com.intellij.ide.starter.telemetry.computeWithSpan
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.tools.ide.util.common.logError
 import io.qameta.allure.Allure
 import io.qameta.allure.model.Status
+import org.jetbrains.annotations.ApiStatus
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 import java.util.Objects
 import kotlin.io.path.ExperimentalPathApi
+import kotlin.io.path.exists
 import kotlin.io.path.extension
+import kotlin.io.path.inputStream
 import kotlin.io.path.name
+import kotlin.io.path.nameWithoutExtension
 import kotlin.io.path.readBytes
 import kotlin.io.path.walk
 
@@ -38,6 +45,7 @@ object AllureHelper {
   }
 
   private val LOG get() = logger<AllureHelper>()
+  private val traceFolder = Regex("""\p{Nd}+_${PlaywrightTrace.SCREENSHOT_FOLDER}""")
 
   @Deprecated("Use the step function of the Driver SDK. It also writes the step to the test output and to idea.log. " +
               "In a test without the Driver SDK, call Allure.step directly.",
@@ -65,6 +73,42 @@ object AllureHelper {
     Allure.getLifecycle().addAttachment(name, mimeType.value, mimeType.ext, file.readBytes())
   }
 
+  @ApiStatus.Internal
+  fun attachDriverTrace(archive: Path) {
+    inAttachmentStep("Playwright trace") {
+      archive.inputStream().use {
+        Allure.getLifecycle().addAttachment(archive.nameWithoutExtension, "application/vnd.allure.playwright-trace", ".zip", it)
+      }
+    }
+  }
+
+  @ApiStatus.Internal
+  fun attachIdeDiagnostics(logDir: Path, added: MutableSet<Path>? = null) {
+    val tracing = ConfigurationStorage.driverTraceEnabled()
+    fun attach() {
+      addAttachmentsFromDir(logDir.resolve("screenshots")) { file ->
+        val inTrace = tracing && file.name == "full_screen.png" && traceFolder.matches(file.parent.name)
+        file.extension.endsWith("png") &&
+          !inTrace && (added == null || added.add(file))
+      }
+      val ideaLog = logDir.resolve("idea.log")
+      if (ideaLog.exists()) attachFileOrLogError("idea.log", ideaLog)
+    }
+
+    if (tracing) inAttachmentStep("IDE diagnostics", ::attach)
+    else attach()
+  }
+
+  private fun inAttachmentStep(name: String, action: () -> Unit) {
+    val lifecycle = Allure.getLifecycle()
+    val current = lifecycle.currentTestCaseOrStep
+    if (current.isEmpty) return
+    if (current == lifecycle.currentTestCase) {
+      Allure.step(name, Allure.ThrowableContextRunnable { action() })
+    }
+    else action()
+  }
+
   fun attachText(name: String, value: String) {
     attach(name, value, MimeType.TEXT)
   }
@@ -87,14 +131,17 @@ object AllureHelper {
       span.setAttribute("dir", dir.toString())
       dir.walk()
         .filter(filter)
-        .forEach { file ->
-          kotlin.runCatching {
-            val name = file.parent.name + "/" + file.name
-            attachFile(name, file)
-          }.onFailure {
-            logError("Fail to attach file: ${file}", it)
-          }
-        }
+        .forEach { file -> attachFileOrLogError(file.parent.name + "/" + file.name, file) }
+    }
+  }
+
+  private fun attachFileOrLogError(name: String, file: Path) {
+    try {
+      attachFile(name, file)
+    }
+    catch (e: Throwable) {
+      rethrowControlFlowException(e)
+      logError("Fail to attach file: ${file}", e)
     }
   }
 }

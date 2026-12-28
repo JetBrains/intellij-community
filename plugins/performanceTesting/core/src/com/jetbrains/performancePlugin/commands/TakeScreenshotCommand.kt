@@ -29,6 +29,7 @@ import java.awt.Robot
 import java.awt.Toolkit
 import java.awt.Window
 import java.awt.image.BufferedImage
+import java.io.BufferedOutputStream
 import java.io.IOException
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicInteger
@@ -156,13 +157,12 @@ internal fun writeScreenshotAtomically(image: BufferedImage, formatName: String,
   val output = PreemptiveSafeFileOutputStream(file)
   var complete = false
   try {
-    val encoded = ImageIO.write(image, formatName, output)
-    if (encoded) {
-      complete = true
-    }
-    else {
+    val buffered = BufferedOutputStream(output, 64 * 1024)
+    if (!ImageIO.write(image, formatName, buffered)) {
       throw IOException("No image writer for $formatName")
     }
+    buffered.flush()
+    complete = true
   }
   finally {
     if (complete) output.close()

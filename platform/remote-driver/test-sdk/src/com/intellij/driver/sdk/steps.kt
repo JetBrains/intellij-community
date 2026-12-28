@@ -33,6 +33,9 @@ interface StepInterceptor {
 
   /** Wraps the step [name] of [driver], or of no Driver. Override it when the interceptor needs the Driver of the step. */
   fun <T> intercept(name: String, driver: Driver?, action: () -> T): T = intercept(name, action)
+
+  /** Wraps a mouse gesture on a UI component. By default, only explicit steps call [intercept]. */
+  fun interceptGesture(name: String, action: () -> Unit): Unit = action()
 }
 
 private const val GREEN = "\u001B[32m"
@@ -41,6 +44,11 @@ private const val RESET = "\u001B[0m"
 
 private val interceptors: List<StepInterceptor> by lazy {
   ServiceLoader.load(StepInterceptor::class.java, StepInterceptor::class.java.classLoader).toList()
+}
+
+internal fun runGesture(name: String, action: () -> Unit) {
+  val wrapped = interceptors.fold(action) { inner, interceptor -> { interceptor.interceptGesture(name, inner) } }
+  wrapped()
 }
 
 private fun <T> runStep(name: String, driver: Driver?, action: () -> T): T {

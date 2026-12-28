@@ -1,6 +1,7 @@
 package com.intellij.ide.starter.config
 
 import com.intellij.ide.starter.ci.CIServer
+import com.intellij.ide.starter.runner.CurrentTestMethod
 import com.intellij.ide.starter.runner.DevBuildServerRunner
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -22,6 +23,7 @@ private const val ENV_COROUTINE_SCOPES_CANCEL_TIMEOUT_MS = "COROUTINE_SCOPES_CAN
 private const val ENV_DEBUG_LOGGING_ENABLED = "DEBUG_LOGGING_ENABLED"
 private const val ENV_SCREEN_RECORDING_ENABLED = "SCREEN_RECORDING_ENABLED"
 private const val ENV_DRIVER_INFO_OVERLAYS_ENABLED = "DRIVER_INFO_OVERLAYS_ENABLED"
+private const val ENV_DRIVER_TRACE_ENABLED = "DRIVER_TRACE_ENABLED"
 private const val ENV_CLEAN_UP_WINDOWS_DESCENDANTS_ON_EXIT = "STARTER_CLEAN_UP_WINDOWS_DESCENDANTS_ON_EXIT"
 
 val starterConfigurationStorageDefaults = mapOf<String, String>(
@@ -41,6 +43,7 @@ val starterConfigurationStorageDefaults = mapOf<String, String>(
   ENV_DEBUG_LOGGING_ENABLED to System.getenv().getOrDefault(ENV_DEBUG_LOGGING_ENABLED, "false"),
   ENV_SCREEN_RECORDING_ENABLED to System.getenv().getOrDefault(ENV_SCREEN_RECORDING_ENABLED, "false"),
   ENV_DRIVER_INFO_OVERLAYS_ENABLED to System.getenv(ENV_DRIVER_INFO_OVERLAYS_ENABLED),
+  ENV_DRIVER_TRACE_ENABLED to System.getenv().getOrDefault(ENV_DRIVER_TRACE_ENABLED, ""),
   ENV_CLEAN_UP_WINDOWS_DESCENDANTS_ON_EXIT to System.getenv().getOrDefault(ENV_CLEAN_UP_WINDOWS_DESCENDANTS_ON_EXIT, "false"),
 ).filter { entry ->
   @Suppress("SENSELESS_COMPARISON")
@@ -136,6 +139,16 @@ fun ConfigurationStorage.Companion.enableScreenRecording() = instance().put(ENV_
  */
 fun ConfigurationStorage.Companion.driverInfoOverlaysEnabled(): Boolean? = instance().getOrNull(ENV_DRIVER_INFO_OVERLAYS_ENABLED)?.toBoolean()
 fun ConfigurationStorage.Companion.driverInfoOverlaysEnabled(value: Boolean): Unit = instance().put(ENV_DRIVER_INFO_OVERLAYS_ENABLED, value)
+
+/**
+ * Performance tests require `DRIVER_TRACE_ENABLED=true` to record a trace.
+ * By default, Starter records each outer Driver context in the reports directory of the test.
+ * The trace contains the steps, failures, and screenshots of the whole screen. Set `DRIVER_TRACE_ENABLED=false` to disable recording.
+ * Open the archive locally with `npx playwright show-trace <path-to-zip>`.
+ */
+fun ConfigurationStorage.Companion.driverTraceEnabled(): Boolean =
+  instance().getOrNull(ENV_DRIVER_TRACE_ENABLED)?.toBoolean() ?: (CurrentTestMethod.get()?.isPerformanceTest != true)
+fun ConfigurationStorage.Companion.driverTraceEnabled(value: Boolean): Unit = instance().put(ENV_DRIVER_TRACE_ENABLED, value)
 
 var ConfigurationStorage.Companion.coroutineScopesCancellationTimeout: Duration
   get() = instance().get(ENV_COROUTINE_SCOPES_CANCEL_TIMEOUT_MS) { (it ?: "10000").toLong().milliseconds }

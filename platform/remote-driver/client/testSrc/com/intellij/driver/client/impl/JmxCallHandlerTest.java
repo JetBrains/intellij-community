@@ -38,6 +38,9 @@ class JmxCallHandlerTest {
     driverClass.getMethod("close").invoke(driver);
 
     assertThat(driverClass.getMethod("isConnected").invoke(driver)).isEqualTo(false);
+    assertThatThrownBy(() -> driverClass.getMethod("takeScreenshot", String.class).invoke(driver, "closed"))
+      .hasCauseInstanceOf(IllegalStateException.class)
+      .hasRootCauseMessage("JMX call handler is closed");
   }
 
   @Test
