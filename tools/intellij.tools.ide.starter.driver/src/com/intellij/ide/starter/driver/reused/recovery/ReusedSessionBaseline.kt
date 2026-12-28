@@ -58,14 +58,17 @@ class ReusedSessionBaseline internal constructor(private val cachedTestContext: 
    * an IDE of its own can share the cached context and leave its files behind. After the capture, it calls [restore]
    * and copies the config databases of the cached context, see [rewindConfigDatabases].
    *
-   * @return whether the restore wrote to the project files. The caller then owes the IDE a VFS refresh.
+   * @return whether the IDE must sync the project files. After the capture, it must, because an earlier IDE can stop
+   * between a restore and its sync.
    */
   fun restoreBeforeStart(testContext: IDETestContext): Boolean {
     if (!isCaptured) {
       logOutput("[ReusedRecovery] Restoring the prepared project files before the first start...")
       return cachedTestContext.restorePreparedProjectFiles()
     }
-    return restore(testContext).also { rewindConfigDatabases(testContext, cachedTestContext.testContext) }
+    restore(testContext)
+    rewindConfigDatabases(testContext, cachedTestContext.testContext)
+    return openedProjectFiles != null
   }
 
   /**

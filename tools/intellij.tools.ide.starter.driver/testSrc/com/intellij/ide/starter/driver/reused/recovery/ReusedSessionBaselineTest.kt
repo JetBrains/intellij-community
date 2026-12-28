@@ -157,6 +157,7 @@ class ReusedSessionBaselineTest {
       assertTrue(baseline.restoreBeforeStart(context))
       assertEquals("prepared", sourceFile.readText())
       assertEquals("<modules />", importedFile.readText())
+      assertTrue(baseline.restoreBeforeStart(context), "The IDE can stop before it syncs the restored files")
     }
   }
 
