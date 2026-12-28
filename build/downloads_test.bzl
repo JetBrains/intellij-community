@@ -10,7 +10,7 @@ undeclared URL - and only on the platform that has it wrong.
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
 load(":download_helpers.bzl", "maven_coordinates_urls", "maven_url")
-load(":download_rules.bzl", "all_downloads_pinned", "find_download_conflict", "manifest_content", "parse_sha1_output", "text_repo_files")
+load(":download_rules.bzl", "all_downloads_pinned", "find_download_conflict", "manifest_content", "parse_sha1_output", "text_repo_files", "windows_entry_path")
 load(":host_platforms.bzl", "HOST_PLATFORMS", "platform_parts")
 load(":platform_downloads.bzl", "jbr_runtime_archive_root", "jbr_runtime_url", "jbr_url", "nsis_url")
 
@@ -229,6 +229,14 @@ def _parse_sha1_output_test_impl(ctx):
 
 parse_sha1_output_test = unittest.make(_parse_sha1_output_test_impl)
 
+def _windows_entry_path_test_impl(ctx):
+    env = unittest.begin(ctx)
+    asserts.equals(env, "driver/runtimes/a.dll", windows_entry_path("driver\\runtimes\\a.dll"))
+    asserts.equals(env, None, windows_entry_path("driver\\runtimes\\"))
+    return unittest.end(env)
+
+windows_entry_path_test = unittest.make(_windows_entry_path_test_impl)
+
 def downloads_test_suite(name):
     """Test suite for the download rules, the download helpers and the platform downloads."""
     unittest.suite(
@@ -243,4 +251,5 @@ def downloads_test_suite(name):
         download_repository_integrity_test,
         text_repo_files_test,
         parse_sha1_output_test,
+        windows_entry_path_test,
     )

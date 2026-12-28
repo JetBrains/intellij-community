@@ -186,6 +186,65 @@ def _archive_links(repository_ctx):
         fail("cannot list the links of %s: a link path or target holds a line end" % repository_ctx.attr.url)
     return {lines[index + 1].removeprefix("./"): lines[index] for index in range(0, len(lines), 2)}
 
+def windows_entry_path(name):
+    """The path of a zip entry whose name has `\\` as the separator, or `None` for a directory entry."""
+    if name.endswith("\\"):
+        return None
+    return name.replace("\\", "/")
+
+def _restore_windows_paths(repository_ctx):
+    """Moves the files of a zip that a Windows tool wrote with `\\` separators to their directories.
+
+    Outside Windows, Bazel extracts such an entry as one file with `\\` in its name, and a directory entry as an empty
+    file.
+    """
+    if repository_ctx.os.name.startswith("windows"):
+        return
+    for path in repository_ctx.path(".").readdir():
+        if "\\" not in path.basename:
+            continue
+        if not repository_ctx.attr.windows_paths:
+            fail("%s separates entry names with `\\`. Set `windows_paths = True`, or a Windows host cannot extract it." % repository_ctx.attr.url)
+        target = windows_entry_path(path.basename)
+        if target == None:
+            repository_ctx.delete(path)
+        else:
+            repository_ctx.rename(path, target)
+
+def _download_and_extract_windows_paths(repository_ctx, urls):
+    """Downloads a zip with `\\` separators on a Windows host and extracts it with .NET.
+
+    Bazel takes a directory entry such as `runtimes\\` for a file and then cannot create the files below it.
+    """
+    if repository_ctx.attr.strip_prefix:
+        fail("`windows_paths` does not support `strip_prefix`: %s" % repository_ctx.attr.url)
+    archive = "_archive_download_" + _file_name(repository_ctx.attr.url)
+    download = repository_ctx.download(
+        url = urls,
+        output = archive,
+        sha256 = repository_ctx.attr.sha256,
+        canonical_id = get_default_canonical_id(repository_ctx, urls),
+        auth = get_auth(repository_ctx, urls),
+    )
+    extraction = repository_ctx.execute(
+        [
+            "powershell.exe",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; " +
+            "[IO.Compression.ZipFile]::ExtractToDirectory($env:ARCHIVE, $env:DESTINATION)",
+        ],
+        environment = {
+            "ARCHIVE": str(repository_ctx.path(archive)).replace("/", "\\"),
+            "DESTINATION": str(repository_ctx.path(".")).replace("/", "\\"),
+        },
+    )
+    if extraction.return_code != 0:
+        fail("cannot extract %s: %s" % (repository_ctx.attr.url, extraction.stderr))
+    repository_ctx.delete(archive)
+    return download
+
 def _is_hex(value):
     return all([ch in "0123456789abcdef" for ch in value.elems()])
 
@@ -267,6 +326,8 @@ def _extracted_download_repo_impl(repository_ctx):
             executable = False,
         )
         exported.append(ARCHIVE_CHECKSUMS_NAME)
+    elif repository_ctx.attr.windows_paths and repository_ctx.os.name.startswith("windows"):
+        result = _download_and_extract_windows_paths(repository_ctx, urls)
     else:
         result = repository_ctx.download_and_extract(
             url = urls,
@@ -275,6 +336,7 @@ def _extracted_download_repo_impl(repository_ctx):
             canonical_id = get_default_canonical_id(repository_ctx, urls),
             auth = get_auth(repository_ctx, urls),
         )
+    _restore_windows_paths(repository_ctx)
     executables = None
     executable_files = ""
     if repository_ctx.attr.executable_list:
@@ -352,6 +414,7 @@ extracted_download_repo = repository_rule(
         "sha256": attr.string(),
         "strip_prefix": attr.string(),
         "url": attr.string(mandatory = True),
+        "windows_paths": attr.bool(doc = "The archive is a zip that separates entry names with `\\\\`, as some Windows tools write it."),
     },
 )
 
