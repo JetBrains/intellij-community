@@ -11,18 +11,31 @@ import java.io.File
 class ScriptingGradleProjectImportHandler : GradleProjectImportHandler {
 
     private val compilerPluginId = KOTLIN_SCRIPTING_PLUGIN_ID
-    private val gradlePluginJars = listOf(
-        "scripting-gradle", // obsolete artifact name, only for compatibility with 1.2.5x, where it was introduced (and immediately dropped afterwards)
-        "scripting-compiler",
-        "scripting-compiler-embeddable"
-    )
+
+    /**
+     * The jars of the scripting compiler plugin and of the scripting runtime it calls. The compiler brings its own
+     * scripting plugin with the runtime of its own version. A compiler that loads the plugin from its distribution
+     * appends these jars to the `-Xplugin` jars of the facet, in one class loader. A runtime jar that Gradle resolved for
+     * another Kotlin version, such as the Kotlin embedded in Gradle for a `kotlin-dsl` build, comes first there and fails
+     * the plugin with `NoSuchMethodError` (KTIJ-41740).
+     *
+     * The runtime patterns require the version right after the artifact name, so `kotlin-scripting-jvm-host` stays: a
+     * script definition can need it, and the compiler does not supply it.
+     */
+    private val pluginJarRegexes: List<Regex> =
+        listOf(
+            "scripting-gradle", // obsolete artifact name, only for compatibility with 1.2.5x, where it was introduced (and immediately dropped afterwards)
+            "scripting-compiler",
+            "scripting-compiler-embeddable"
+        ).map { "(kotlin-)?(maven-)?$it-.*\\.jar".toRegex() } +
+                listOf("scripting-common", "scripting-jvm").map { "(kotlin-)?$it(-\\d.*)?\\.jar".toRegex() }
 
     override fun importBySourceSet(facet: KotlinFacet) {
-        modifyCompilerArgumentsForPlugin(facet, compilerPluginId, gradlePluginJars)
+        modifyCompilerArgumentsForPlugin(facet, compilerPluginId, pluginJarRegexes)
     }
 
     override fun importByModule(facet: KotlinFacet) {
-        modifyCompilerArgumentsForPlugin(facet, compilerPluginId, gradlePluginJars)
+        modifyCompilerArgumentsForPlugin(facet, compilerPluginId, pluginJarRegexes)
     }
 }
 
@@ -30,7 +43,7 @@ class ScriptingGradleProjectImportHandler : GradleProjectImportHandler {
 internal fun modifyCompilerArgumentsForPlugin(
     facet: KotlinFacet,
     compilerPluginId: String,
-    pluginJarNames: List<String>
+    pluginJarRegexes: List<Regex>
 ) {
     val facetSettings = facet.configuration.settings
 
@@ -43,16 +56,13 @@ internal fun modifyCompilerArgumentsForPlugin(
     val oldAllPluginOptions = (commonArguments.pluginOptions ?: emptyArray()).filterTo(mutableListOf()) { !it.startsWith("plugin:$compilerPluginId:") }
     val newAllPluginOptions = oldAllPluginOptions // + newOptionsForPlugin
 
-    val filterRegexes = pluginJarNames.map {
-        "(kotlin-)?(maven-)?$it-.*\\.jar".toRegex()
-    }
     val oldPluginClasspaths = (commonArguments.pluginClasspaths ?: emptyArray()).filterTo(mutableListOf()) {
         val lastIndexOfFile = it.lastIndexOfAny(charArrayOf('/', File.separatorChar))
         if (lastIndexOfFile < 0) {
             return@filterTo true
         }
         !it.drop(lastIndexOfFile + 1).let { fileName ->
-            filterRegexes.any { fileName.matches(it) }
+            pluginJarRegexes.any { fileName.matches(it) }
         }
     }
 

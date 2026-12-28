@@ -13,9 +13,13 @@ import org.jetbrains.kotlin.config.KotlinFacetSettings
 import org.jetbrains.kotlin.config.KotlinModuleKind
 import org.jetbrains.kotlin.jps.model.JpsKotlinFacetModuleExtension
 import org.jetbrains.kotlin.platform.jvm.JvmPlatforms
+import org.jetbrains.org.objectweb.asm.ClassWriter
+import org.jetbrains.org.objectweb.asm.Opcodes
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.File
+import java.util.jar.JarEntry
+import java.util.jar.JarOutputStream
 import kotlin.io.path.listDirectoryEntries
 
 /**
@@ -28,6 +32,25 @@ class KotlinJpsBuilderScriptTest : AbstractKotlinJpsBuilderTest() {
 
     @Test
     fun testScriptDefinitionAppliesToScriptInSourceRoot() {
+        buildScriptedModule(pluginClasspaths = emptyArray())
+    }
+
+    /**
+     * A facet imported before KTIJ-41740 can carry a scripting runtime of another Kotlin version on its plugin classpath,
+     * ahead of the scripting plugin of the implementation, in the class loader that all `-Xplugin` jars share. The
+     * implementation classpath carries the runtime of its own version, and that class loader asks its parent first, so
+     * the stale jar does not shadow it. The stale jar here holds a `HostConfigurationKt` without members, as a
+     * `kotlin-scripting-common` older than the plugin lacks its newer keys: were it consulted first, the plugin would
+     * fail with `NoSuchMethodError`.
+     */
+    @Test
+    fun testStaleScriptingRuntimeOnPluginClasspathDoesNotShadowScriptingPlugin() {
+        val staleScriptingCommon = File(getAbsolutePath("stale/kotlin-scripting-common-2.4.21.jar"))
+        writeClassWithoutMembers(staleScriptingCommon, "kotlin/script/experimental/host/HostConfigurationKt")
+        buildScriptedModule(pluginClasspaths = arrayOf(staleScriptingCommon.path))
+    }
+
+    private fun buildScriptedModule(pluginClasspaths: Array<String>) {
         createFile(
             "definition/src/definition/GreeterScript.kt",
             """
@@ -62,6 +85,7 @@ class KotlinJpsBuilderScriptTest : AbstractKotlinJpsBuilderTest() {
             it.targetPlatform = JvmPlatforms.defaultJvmPlatform
             it.compilerArguments = K2JVMCompilerArguments().apply {
                 scriptTemplates = arrayOf("definition.GreeterScript")
+                this.pluginClasspaths = pluginClasspaths
             }
             it.compilerSettings = CompilerSettings().also { settings ->
                 settings.additionalArguments = "-Xallow-any-scripts-in-source-roots"
@@ -75,6 +99,18 @@ class KotlinJpsBuilderScriptTest : AbstractKotlinJpsBuilderTest() {
         val output = File(JpsPathUtil.urlToPath(JpsJavaExtensionService.getInstance().getOutputUrl(scriptedModule, false)))
         assertTrue(output.walkTopDown().filter { it.isFile }.any { it.extension == "class" }) {
             "No compiled classes of ${scriptedModule.name} in $output"
+        }
+    }
+
+    private fun writeClassWithoutMembers(jar: File, internalName: String) {
+        val writer = ClassWriter(0)
+        writer.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC or Opcodes.ACC_FINAL, internalName, null, "java/lang/Object", null)
+        writer.visitEnd()
+        jar.parentFile.mkdirs()
+        JarOutputStream(jar.outputStream()).use { output ->
+            output.putNextEntry(JarEntry("$internalName.class"))
+            output.write(writer.toByteArray())
+            output.closeEntry()
         }
     }
 
