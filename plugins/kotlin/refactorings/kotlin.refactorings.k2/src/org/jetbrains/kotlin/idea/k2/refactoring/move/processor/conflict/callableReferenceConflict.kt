@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.symbols.classSymbol
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.unwrapSmartCasts
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
+import org.jetbrains.kotlin.idea.k2.refactoring.inline.codeInliner.shouldKeepValue
 import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2MoveTargetDescriptor
 import org.jetbrains.kotlin.idea.k2.refactoring.move.processor.getsOuterInstanceParameter
 import org.jetbrains.kotlin.idea.references.mainReference
@@ -35,6 +36,8 @@ import org.jetbrains.kotlin.psi.psiUtil.isCompanion
  * - The bound reference `a::member` gets the `A` parameter when the declaration gets the outer instance parameter.
  * - Inside the moved declaration, the reference `::member` can bind the implicit class instance.
  *   After the move, this reference loses the receiver.
+ * - The bound reference `newA()::member` becomes `A::member` when the declaration does not get the outer instance parameter.
+ *   The receiver expression is then not evaluated, so a receiver with side effects is a conflict.
  */
 internal fun checkCallableReferenceConflictForCompanionTargets(
     declarationsToMove: Collection<KtNamedDeclaration>,
@@ -65,7 +68,9 @@ internal fun checkCallableReferenceConflictForCompanionTargets(
             val referenceHasClassInstanceInType = analyze(reference) {
                 reference.containsClassInstanceInType(referencedDeclaration)
             } ?: continue
-            referenceHasClassInstanceInType != declarationGetsClassInstanceParam
+            val receiverWithSideEffectsIsLost =
+                !declarationGetsClassInstanceParam && reference.receiverExpression.shouldKeepValue(usageCount = 0)
+            referenceHasClassInstanceInType != declarationGetsClassInstanceParam || receiverWithSideEffectsIsLost
         } else {
             // reference to something that wasn't moved inside a moved declaration
             val classOfMovedDeclaration = movedDeclarations.firstOrNull { it.isAncestor(reference) }?.containingClassOrObject

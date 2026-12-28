@@ -1,0 +1,9 @@
+// COMPILER_ARGUMENTS: -XXLanguage:+CompanionBlocks -XXLanguage:+CompanionExtensions
+
+class Meter {
+}
+
+class Holder(val meter: Meter)
+
+fun reader(holder: Holder): (Int) -> Int = Meter::read
+companion fun Meter.read(x: Int) = x

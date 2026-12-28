@@ -16141,6 +16141,12 @@ abstract class K2IntentionTestGenerated {
         }
 
         @Test
+        @TestMetadata("boundCallableReferenceCallReceiver.kt")
+        fun testBoundCallableReferenceCallReceiver() {
+            runTest("../../../idea/tests/testData/intentions/moveToCompanionBlock/boundCallableReferenceCallReceiver.kt")
+        }
+
+        @Test
         @TestMetadata("boundCallableReferenceWithoutInstanceAccess.kt")
         fun testBoundCallableReferenceWithoutInstanceAccess() {
             runTest("../../../idea/tests/testData/intentions/moveToCompanionBlock/boundCallableReferenceWithoutInstanceAccess.kt")
@@ -16530,6 +16536,18 @@ abstract class K2IntentionTestGenerated {
         }
 
         @Test
+        @TestMetadata("boundCallableReferenceCallReceiver.kt")
+        fun testBoundCallableReferenceCallReceiver() {
+            runTest("../../../idea/tests/testData/intentions/moveToCompanionExtension/boundCallableReferenceCallReceiver.kt")
+        }
+
+        @Test
+        @TestMetadata("boundCallableReferencePropertyReceiver.kt")
+        fun testBoundCallableReferencePropertyReceiver() {
+            runTest("../../../idea/tests/testData/intentions/moveToCompanionExtension/boundCallableReferencePropertyReceiver.kt")
+        }
+
+        @Test
         @TestMetadata("boundCallableReferenceWithoutInstanceAccess.kt")
         fun testBoundCallableReferenceWithoutInstanceAccess() {
             runTest("../../../idea/tests/testData/intentions/moveToCompanionExtension/boundCallableReferenceWithoutInstanceAccess.kt")
@@ -16832,6 +16850,12 @@ abstract class K2IntentionTestGenerated {
         @TestMetadata("boundCallableReference.kt")
         fun testBoundCallableReference() {
             runTest("../../../idea/tests/testData/intentions/moveToCompanionObject/boundCallableReference.kt")
+        }
+
+        @Test
+        @TestMetadata("boundCallableReferenceCallReceiver.kt")
+        fun testBoundCallableReferenceCallReceiver() {
+            runTest("../../../idea/tests/testData/intentions/moveToCompanionObject/boundCallableReferenceCallReceiver.kt")
         }
 
         @Test
