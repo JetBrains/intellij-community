@@ -72,7 +72,7 @@ class TerminalPanelUi(data: ComponentData) : UiComponent(data) {
 class TerminalDialogUI(data: ComponentData) : UiComponent(data) {
   init {
     if (notPresent()) {
-      driver.ui.currentIdeFrame().leftToolWindowToolbar.terminalButton.click()
+      driver.ui.currentIdeFrame().leftToolWindowToolbar.terminalButton.open()
     }
     waitFound()
   }
