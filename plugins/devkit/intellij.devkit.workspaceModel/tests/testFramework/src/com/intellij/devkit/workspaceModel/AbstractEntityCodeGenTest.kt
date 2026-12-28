@@ -26,6 +26,7 @@ import com.intellij.pom.PomManager
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.fixture.disposableFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
@@ -44,6 +45,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.minutes
 
 abstract class AbstractEntityCodeGenTest {
   private val tempPath = tempPathFixture(prefix = this.javaClass.simpleName)
@@ -62,7 +64,7 @@ abstract class AbstractEntityCodeGenTest {
     get() = VfsUtil.findFile(tempPath.get().resolve("gen").findOrCreateDirectory(), true)!!
 
   @BeforeEach
-  fun setUp(): Unit = runBlocking {
+  fun setUp(): Unit = timeoutRunBlocking(1.minutes) {
     enableKotlinOfficialCodeStyle(project.get())
     val jdk = IdeaTestUtil.getMockJdk21()
     edtWriteAction {
@@ -333,6 +335,41 @@ abstract class AbstractEntityCodeGenTest {
     )
   }
 
+  @Test
+  fun testReferenceCycle() {
+    doTestAndCheckErrorMessage(
+      "Failed to generate code for EntityA: Cycle in entity references detected: EntityA -> EntityB -> EntityC -> EntityA"
+    )
+  }
+
+  @Test
+  fun testReferenceCycleWithExtension() {
+    doTestAndCheckErrorMessage(
+      "Failed to generate code for EntityA: Cycle in entity references detected: EntityA -> EntityB -> EntityC -> EntityA"
+    )
+  }
+
+  @Test
+  fun testReferenceCycleWithInheritance() {
+    doTestAndCheckErrorMessage(
+      "Failed to generate code for EntityB: Cycle in entity references detected: EntityB -> EntityC -> SubA -> EntityB"
+    )
+  }
+
+  @Test
+  fun testReferenceCycleThroughSupertypes() {
+    doTestAndCheckErrorMessage(
+      "Failed to generate code for EntityX: Cycle in entity references detected: EntityX -> SubA -> EntityY -> SubB -> EntityX"
+    )
+  }
+
+  @Test
+  fun testReferenceCycleThroughHierarchicalSelfRef() {
+    doTestAndCheckErrorMessage(
+      "Failed to generate code for A: Cycle in entity references detected: A -> B -> Y -> A"
+    )
+  }
+
   private fun doTestAndCheckErrorMessage(expectedMessage: String) {
     val exception = Assertions.assertThrows(IllegalStateException::class.java) {
       doTest()
@@ -342,7 +379,7 @@ abstract class AbstractEntityCodeGenTest {
   }
 
   private fun doTest(processAbstractTypes: Boolean = false, formatCode: Boolean = false) {
-    runBlocking {
+    timeoutRunBlocking(1.minutes) {
       CodeWriter.generate(project = project.get(),
                           module = project.get().modules.first(),
                           actualSrcRoot,
