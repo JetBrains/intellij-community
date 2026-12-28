@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 // The values are a first guess: tune them with the debug log of the scheduler.
@@ -98,6 +99,7 @@ internal class DirtyFilesRefreshScheduler(
     refresh: suspend () -> Boolean,
   ) {
     resetBase()
+    LOG.info("VFS refresh scheduler started: delaysLadder=$refreshDelaysLadder, idlePeriodToFullRefresh=$idlePeriodToFullRefresh, pollPeriod=$pollPeriod")
 
     lastUserActivity = TimeSource.Monotonic.markNow()
     if (idlePeriodToFullRefresh != null) {
@@ -146,13 +148,14 @@ internal class DirtyFilesRefreshScheduler(
     canRefresh: suspend () -> Boolean,
     refresh: suspend () -> Boolean,
   ) {
+    val pollStarted = TimeSource.Monotonic.markNow()
     val trigger = when {
       awaitDirtyFilesDelay() -> RefreshTrigger.DIRTY_FILES
       isIdleRefreshDue() -> RefreshTrigger.IDLE
       else -> return
     }
     try {
-      refreshIfAllowed(trigger, canRefresh, refresh)
+      refreshIfAllowed(trigger, pollStarted, canRefresh, refresh)
     }
     finally {
       if (trigger == RefreshTrigger.IDLE) {
@@ -165,8 +168,10 @@ internal class DirtyFilesRefreshScheduler(
     }
   }
 
+  /** @param pollStarted the start of the poll that found the [trigger]: for logging */
   private suspend fun refreshIfAllowed(
     trigger: RefreshTrigger,
+    pollStarted: TimeMark,
     canRefresh: suspend () -> Boolean,
     refresh: suspend () -> Boolean,
   ) {
@@ -178,8 +183,11 @@ internal class DirtyFilesRefreshScheduler(
       idleRefreshAllowed.set(true)
     }
 
-    LOG.debug { "VFS refresh started: trigger=$trigger, pending=${pendingFiles()}, user is idle for ${lastUserActivity.elapsedNow()}" }
-    val started = TimeSource.Monotonic.markNow()
+    // Read the values before the refresh: the refresh resets the pending count, and the user can end the idle period during it
+    val pending = pendingFiles()
+    val waited = pollStarted.elapsedNow() // the delay of the ladder + the wait in the gate
+    val idleDuration = lastUserActivity.elapsedNow()
+    val refreshStarted = TimeSource.Monotonic.markNow()
     val refreshed = try {
       refresh()
     }
@@ -192,14 +200,13 @@ internal class DirtyFilesRefreshScheduler(
       // The reset is in 'finally' for the same reason: a refresh that always fails must not start again on each poll
       resetBase()
     }
-    if (!refreshed) {
-      LOG.debug { "VFS refresh not needed: no dirty roots, trigger=$trigger" }
-      return
-    }
-    if (trigger == RefreshTrigger.IDLE) {
+    if (refreshed && trigger == RefreshTrigger.IDLE) {
       refreshesDuringIdlePeriod.incrementAndGet()
     }
-    LOG.debug { "VFS refresh finished: trigger=$trigger, took=${started.elapsedNow()}" }
+
+    LOG.debug {
+      "VFS refresh finished: trigger=$trigger, pending=$pending, waited=$waited, idle=$idleDuration, refreshed=$refreshed, took=${refreshStarted.elapsedNow()}"
+    }
   }
 
   /** @return `true` if the pending files waited as long as the delay for their count says, so it is time to refresh them */

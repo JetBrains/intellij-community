@@ -217,15 +217,19 @@ public final class VfsData implements Closeable {
     var cacheSegmentsCreated = vfsMeter.counterBuilder("VFS.cache.segmentsCreated").buildObserver();
     var cacheDirectoriesCreated = vfsMeter.counterBuilder("VFS.cache.directoriesCreated").buildObserver();
     var cacheFilesCreated = vfsMeter.counterBuilder("VFS.cache.filesCreated").buildObserver();
+    // the rate of new dirty files: the base to tune the automatic refresh, see DirtyFilesRefreshScheduler
+    var dirtyFilesModCounter = vfsMeter.counterBuilder("VFS.dirtyFilesModCount").buildObserver();
     return vfsMeter.batchCallback(
       () -> {
         cacheSegmentsCount.record(segments.size());
         cacheSegmentsCreated.record(segmentsCreated.get());
         cacheDirectoriesCreated.record(directoriesCreated.get());
         cacheFilesCreated.record(filesCreated.get());
+        dirtyFilesModCounter.record(dirtyFilesModCount.get());
       },
       cacheSegmentsCount, cacheSegmentsCreated,
-      cacheDirectoriesCreated, cacheFilesCreated
+      cacheDirectoriesCreated, cacheFilesCreated,
+      dirtyFilesModCounter
     );
   }
 
