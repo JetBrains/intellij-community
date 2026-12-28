@@ -16,6 +16,7 @@ import com.intellij.workspaceModel.codegen.impl.dsl.generatorContext
 import com.intellij.workspaceModel.codegen.impl.metadata.metadataImpl
 import com.intellij.workspaceModel.codegen.impl.writer.MetadataStorage
 import com.intellij.workspaceModel.codegen.impl.writer.checkExtensionFields
+import com.intellij.workspaceModel.codegen.impl.writer.checkReferenceCycles
 import com.intellij.workspaceModel.codegen.impl.writer.checkReferences
 import com.intellij.workspaceModel.codegen.impl.writer.checkSuperTypes
 import com.intellij.workspaceModel.codegen.impl.writer.checkSymbolicId
@@ -36,6 +37,7 @@ class CodeGeneratorImpl : CodeGenerator {
           checkSuperTypes(type)
           checkSymbolicId(type)
           checkReferences(type, module)
+          checkReferenceCycles(type, module)
           val topLevelCode = generateTopLevelCode(type)
           val implementationClass = generateImplementationFile(type)
           generatedCode.add(

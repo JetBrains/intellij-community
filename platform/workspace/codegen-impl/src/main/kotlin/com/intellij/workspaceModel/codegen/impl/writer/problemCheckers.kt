@@ -234,3 +234,94 @@ fun GeneratorContext.checkReferences(objClass: ObjClass<*>, module: CompiledObjM
     this.checkReference(referenceField, module)
   }
 }
+
+internal fun GeneratorContext.checkReferenceCycles(objClass: ObjClass<*>, module: CompiledObjModule? = null) {
+  val cycle = findReferenceCycle(objClass, module, followChildren = true)
+    ?: findReferenceCycle(objClass, module, followChildren = false)?.asReversed()
+  if (cycle != null) {
+    reportClassError("Cycle in entity references detected: ${cycle.joinToString(" -> ") { it.name }}", objClass)
+  }
+}
+
+private data class CycleSearchState(val objClass: ObjClass<*>, val hasNonSelfRef: Boolean)
+
+private data class CycleEdgeTarget(val objClass: ObjClass<*>, val isSelfRefStep: Boolean)
+
+private fun findReferenceCycle(
+  start: ObjClass<*>,
+  module: CompiledObjModule?,
+  followChildren: Boolean,
+): List<ObjClass<*>>? {
+  val extraModules = if (module != null) listOf(module) else emptyList()
+  val knownTypes = LinkedHashSet<ObjClass<*>>()
+  val scannedModules = HashSet<ObjModule>()
+  val visited = HashSet<CycleSearchState>()
+  val prev = HashMap<CycleSearchState, CycleSearchState>()
+  val queue = ArrayDeque<CycleSearchState>()
+
+  fun scanModule(objModule: ObjModule) {
+    if (!scannedModules.add(objModule)) return
+    knownTypes.addAll(objModule.types)
+    for (dep in objModule.dependencies) {
+      scanModule(dep)
+    }
+  }
+
+  scanModule(start.module)
+  if (module != null) scanModule(module)
+
+  fun nextTargets(current: ObjClass<*>): List<CycleEdgeTarget> {
+    scanModule(current.module)
+    val result = ArrayList<CycleEdgeTarget>()
+    for (prop in allReferenceProperties(current, extraModules)) {
+      val ref = unwrapReferenceType(prop.valueType) ?: continue
+      if (ref.child != followChildren) continue
+      val target = ref.target
+      scanModule(target.module)
+      val isSelfRefEdge = target.isInSameHierarchy(current)
+      if (target != current) {
+        result.add(CycleEdgeTarget(target, isSelfRefStep = isSelfRefEdge))
+      }
+      for (candidate in knownTypes) {
+        if (target in candidate.allSuperClasses && candidate != current) {
+          val isSelfRefStep = isSelfRefEdge || candidate.isInSameHierarchy(current)
+          result.add(CycleEdgeTarget(candidate, isSelfRefStep = isSelfRefStep))
+        }
+      }
+    }
+    return result
+  }
+
+  val startState = CycleSearchState(start, hasNonSelfRef = false)
+  visited.add(startState)
+  queue.addLast(startState)
+
+  while (queue.isNotEmpty()) {
+    val currentState = queue.removeFirst()
+    for (edge in nextTargets(currentState.objClass)) {
+      val nextHasNonSelfRef = currentState.hasNonSelfRef || !edge.isSelfRefStep
+      if (edge.objClass == start) {
+        if (nextHasNonSelfRef) {
+          val path = ArrayList<ObjClass<*>>()
+          path.add(start)
+          var state: CycleSearchState? = currentState
+          while (state != null && state != startState) {
+            path.add(state.objClass)
+            state = prev[state]
+          }
+          path.add(start)
+          path.reverse()
+          return path
+        }
+        continue
+      }
+      val nextState = CycleSearchState(edge.objClass, nextHasNonSelfRef)
+      if (visited.add(nextState)) {
+        prev[nextState] = currentState
+        queue.addLast(nextState)
+      }
+    }
+  }
+
+  return null
+}
