@@ -25,6 +25,7 @@ library_license(
     libraries = ["@lib//:libraries-aalto-xml-aalto-xml"],
     license_url = "https://github.com/FasterXML/aalto-xml/blob/master/LICENSE",
     spdx_identifier = "Apache-2.0",
+    supplier = "Organization: fasterxml.com",
     url = "https://github.com/FasterXML/aalto-xml/",
 )
 
@@ -503,6 +504,7 @@ library_license(
 
 library_license(
     name = "assertj-swing",
+    copyright_text = "Copyright (C) 2007 Joel Costigliola, Joel Costigliola, Christian Rösch, Alex Ruiz, Yvonne Wang, Ansgar Konermann",
     display_name = "AssertJ Swing",
     libraries = ["@lib//:libraries-assertj-swing-assertj-swing"],
     license_url = "https://github.com/assertj/assertj-swing/blob/main/licence-header.txt",
@@ -3035,6 +3037,7 @@ library_license(
 
 library_license(
     name = "netty-buffer",
+    copyright_text = "Copyright (C) 2013 The Netty project",
     display_name = "netty-buffer",
     libraries = ["@lib//:libraries-netty-buffer-netty-buffer"],
     license_url = "https://github.com/netty/netty/blob/4.1/LICENSE.txt",
@@ -3736,6 +3739,7 @@ library_license(
 
 library_license(
     name = "winp",
+    copyright_text = "Copyright (C) 2004 Kohsuke Kawaguchi",
     display_name = "winp",
     libraries = ["@lib//:libraries-winp-winp"],
     license_url = "https://github.com/jenkinsci/winp/blob/master/LICENSE.txt",
