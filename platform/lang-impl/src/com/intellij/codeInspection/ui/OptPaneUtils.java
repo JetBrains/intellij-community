@@ -3,6 +3,7 @@ package com.intellij.codeInspection.ui;
 
 import com.intellij.codeInspection.options.CustomComponentExtension;
 import com.intellij.codeInspection.options.OptCustom;
+import com.intellij.codeInspection.options.OptNameWithList;
 import com.intellij.codeInspection.options.OptPane;
 import com.intellij.codeInspection.options.OptString;
 import com.intellij.codeInspection.options.OptionContainer;
@@ -44,10 +45,32 @@ public final class OptPaneUtils {
                                  @NotNull OptionContainer data,
                                  @NlsContexts.DialogTitle String title,
                                  @NotNull Runnable onSuccess) {
+    editOptions(project, data, title, onSuccess, () -> { });
+  }
+
+  /**
+   * Shows UI dialog to edit the specified {@link OptionContainer}. A pane with {@link OptNameWithList} is a popup, and
+   * the method returns before the user closes it.
+   *
+   * @param project   current project
+   * @param data      data container to edit
+   * @param title     dialog title
+   * @param onSuccess code to run on success
+   * @param onCancel  code to run when the user cancels the dialog
+   */
+  public static void editOptions(@NotNull Project project,
+                                 @NotNull OptionContainer data,
+                                 @NlsContexts.DialogTitle String title,
+                                 @NotNull Runnable onSuccess,
+                                 @NotNull Runnable onCancel) {
     @NotNull Supplier<@NotNull OptPane> paneSupplier = data::getOptionsPane;
     OptPane pane = paneSupplier.get();
     if (pane.equals(OptPane.EMPTY)) {
       throw new IllegalArgumentException("OptPane is not defined for " + data.getClass().getName());
+    }
+    if (ContainerUtil.getOnlyItem(pane.components()) instanceof OptNameWithList nameWithList) {
+      NameWithListPopup.showNameWithListPopup(project, data, nameWithList, title, onSuccess, onCancel);
+      return;
     }
     if (ContainerUtil.getOnlyItem(pane.components()) instanceof OptString stringCtl &&
         stringCtl.validator() instanceof StringValidatorWithSwingSelector validator) {
@@ -57,6 +80,9 @@ public final class OptPaneUtils {
         stringCtl.setValue(data, result);
         onSuccess.run();
       }
+      else {
+        onCancel.run();
+      }
       return;
     }
     if (ContainerUtil.getOnlyItem(pane.components()) instanceof OptCustom customCtl &&
@@ -64,6 +90,9 @@ public final class OptPaneUtils {
       // Single custom control with selector: just call the selector
       if (selector.select(customCtl, data.getOptionController(), project)) {
         onSuccess.run();
+      }
+      else {
+        onCancel.run();
       }
       return;
     }
@@ -91,6 +120,9 @@ public final class OptPaneUtils {
     });
     if (builder.showAndGet()) {
       onSuccess.run();
+    }
+    else {
+      onCancel.run();
     }
   }
 

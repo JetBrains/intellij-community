@@ -40,6 +40,7 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JTextField;
 import javax.swing.JTree;
 import javax.swing.ListModel;
 import javax.swing.SwingUtilities;
@@ -56,6 +57,7 @@ import static com.intellij.codeInspection.options.OptPane.expandableString;
 import static com.intellij.codeInspection.options.OptPane.group;
 import static com.intellij.codeInspection.options.OptPane.horizontalStack;
 import static com.intellij.codeInspection.options.OptPane.multiSelector;
+import static com.intellij.codeInspection.options.OptPane.nameWithList;
 import static com.intellij.codeInspection.options.OptPane.number;
 import static com.intellij.codeInspection.options.OptPane.pane;
 import static com.intellij.codeInspection.options.OptPane.separator;
@@ -392,6 +394,25 @@ public class UiDslOptPaneRendererTest {
       list.setSelectedIndices(new int[]{0, 2});
     });
     assertEquals(1, list.getSelectedValuesList().size());
+  }
+
+  private static class MyNameWithListInspection extends LocalInspectionTool {
+    public String name = "Foo";
+    public List<StringElement> elements = List.of(new StringElement("Class"), new StringElement("Record"));
+    public List<StringElement> chosen = List.of(elements.get(1));
+
+    @Override
+    public @NotNull OptPane getOptionsPane() {
+      return pane(nameWithList(string("name", "Name"), multiSelector("chosen", elements, OptMultiSelector.SelectionMode.SINGLE)));
+    }
+  }
+
+  @Test
+  public void testNameWithListIsFieldAndList() {
+    MyNameWithListInspection inspection = new MyNameWithListInspection();
+    JComponent component = render(inspection);
+    assertEquals("Foo", UIUtil.findComponentOfType(component, JTextField.class).getText());
+    assertEquals(inspection.chosen, UIUtil.findComponentOfType(component, JBList.class).getSelectedValuesList());
   }
 
   private static class MyMultiSelectorInspection2 extends LocalInspectionTool {

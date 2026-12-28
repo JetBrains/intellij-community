@@ -36,6 +36,9 @@ public record OptPane(@NotNull List<@NotNull OptRegularComponent> components, @N
     Set<String> ids = new HashSet<>();
     Map<String, Set<String>> radioKeys = new HashMap<>();
     traverse(components, comp -> {
+      if (comp instanceof OptNameWithList && (components.size() > 1 || components.getFirst() != comp)) {
+        throw new IllegalArgumentException("OptNameWithList must be the only component of the pane");
+      }
       if (comp instanceof OptRadioButton radio) {
         if (ids.contains(radio.bindId())) {
           throw new IllegalArgumentException("Repeating control identifier inside the pane: " + radio.bindId());
@@ -463,6 +466,17 @@ public record OptPane(@NotNull List<@NotNull OptRegularComponent> components, @N
                                                         @NotNull List<? extends OptMultiSelector.OptElement> elements,
                                                         @NotNull OptMultiSelector.SelectionMode mode) {
     return new OptMultiSelector(bindId, LocMessage.of(label), elements, mode);
+  }
+
+  /**
+   * @param name the field for the name
+   * @param list the list of kinds with the mode {@link OptMultiSelector.SelectionMode#SINGLE}
+   * @return a name field with a list of kinds. It must be the only component of the pane.
+   */
+  @ApiStatus.Experimental
+  @Contract(pure = true)
+  public static @NotNull OptNameWithList nameWithList(@NotNull OptString name, @NotNull OptMultiSelector list) {
+    return new OptNameWithList(name, list);
   }
 
   /**

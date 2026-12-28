@@ -190,10 +190,21 @@ com.intellij.codeInsight.template.TemplateBuilder
 - sf:SINGLE_OR_EMPTY:com.intellij.codeInspection.options.OptMultiSelector$SelectionMode
 - s:valueOf(java.lang.String):com.intellij.codeInspection.options.OptMultiSelector$SelectionMode
 - s:values():com.intellij.codeInspection.options.OptMultiSelector$SelectionMode[]
+*f:com.intellij.codeInspection.options.OptNameWithList
+- java.lang.Record
+- com.intellij.codeInspection.options.OptRegularComponent
+- <init>(com.intellij.codeInspection.options.OptString,com.intellij.codeInspection.options.OptMultiSelector):V
+- children():java.util.List
+- f:equals(java.lang.Object):Z
+- f:hashCode():I
+- list():com.intellij.codeInspection.options.OptMultiSelector
+- name():com.intellij.codeInspection.options.OptString
+- prefix(java.lang.String):com.intellij.codeInspection.options.OptNameWithList
 f:com.intellij.codeInspection.options.OptPane
 - java.lang.Record
 - *s:checkboxList(com.intellij.codeInspection.options.OptCheckbox[]):com.intellij.codeInspection.options.OptCheckboxList
 - *s:multiSelector(java.lang.String,java.lang.String,java.util.List,com.intellij.codeInspection.options.OptMultiSelector$SelectionMode):com.intellij.codeInspection.options.OptMultiSelector
+- *s:nameWithList(com.intellij.codeInspection.options.OptString,com.intellij.codeInspection.options.OptMultiSelector):com.intellij.codeInspection.options.OptNameWithList
 com.intellij.codeInspection.options.OptionContainer
 - *:findFormError():com.intellij.codeInspection.options.OptionContainer$FormError
 *f:com.intellij.codeInspection.options.OptionContainer$FormError

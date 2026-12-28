@@ -18,6 +18,7 @@ import com.intellij.codeInspection.options.OptExpandableString
 import com.intellij.codeInspection.options.OptGroup
 import com.intellij.codeInspection.options.OptHorizontalStack
 import com.intellij.codeInspection.options.OptMultiSelector
+import com.intellij.codeInspection.options.OptNameWithList
 import com.intellij.codeInspection.options.OptNumber
 import com.intellij.codeInspection.options.OptPane
 import com.intellij.codeInspection.options.OptRadioButton
@@ -172,6 +173,12 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
     when (component) {
       // UI DSL requires a buttons group around a radio button. RendererContext.groupRadioButtons groups the radio buttons later.
       is OptRadioButton -> buttonsGroup { renderOptRow(component, context, withBottomGap) }
+
+      // OptPaneUtils shows this component as a popup. In a panel it is two ordinary controls.
+      is OptNameWithList -> {
+        renderOptRow(component.name, context)
+        renderOptRow(component.list, context, withBottomGap)
+      }
 
       is OptControl, is OptTable, is OptSettingLink, is OptCustom -> {
         renderOptRow(component, context, withBottomGap)
@@ -575,7 +582,7 @@ class UiDslOptPaneRenderer : OptionPaneRenderer {
           cell(customComponent)
         }
 
-        is OptCheckboxList, is OptCheckboxPanel, is OptGroup, is OptHorizontalStack, is OptSeparator, is OptTabSet -> { throw IllegalStateException("Unsupported nested component: ${component.javaClass}") }
+        is OptCheckboxList, is OptCheckboxPanel, is OptGroup, is OptHorizontalStack, is OptNameWithList, is OptSeparator, is OptTabSet -> { throw IllegalStateException("Unsupported nested component: ${component.javaClass}") }
     }
   }
 
