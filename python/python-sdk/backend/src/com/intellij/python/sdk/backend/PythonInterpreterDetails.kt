@@ -421,6 +421,7 @@ private fun PythonInterpreterRecords.StoredInterpreter.copyWith(facts: PythonInt
   return PythonInterpreterRecords.StoredInterpreter().apply {
     ownerDir = source.ownerDir
     ref = source.ref
+    binary = source.binary
     uuid = source.uuid
     requirementsFile = source.requirementsFile
     addedPaths += facts.addedPaths.map(::pathToUrl)
@@ -441,6 +442,7 @@ private fun PythonInterpreterRecords.StoredInterpreter.withPathMappings(
   return PythonInterpreterRecords.StoredInterpreter().apply {
     ownerDir = source.ownerDir
     ref = source.ref
+    binary = source.binary
     uuid = source.uuid
     requirementsFile = source.requirementsFile
     addedPaths += source.addedPaths
@@ -453,12 +455,17 @@ private fun PythonInterpreterRecords.StoredInterpreter.withPathMappings(
   }
 }
 
+/** A copy of this record with [binary] as its resolved binary. The record keeps all else. */
+internal fun PythonInterpreterRecords.StoredInterpreter.withBinary(binary: String?): PythonInterpreterRecords.StoredInterpreter =
+  withRequirementsFile(requirementsFile).also { it.binary = binary }
+
 /** A copy of this record with [requirementsFile] as its dependency file. The record keeps all else. */
 private fun PythonInterpreterRecords.StoredInterpreter.withRequirementsFile(requirementsFile: String?): PythonInterpreterRecords.StoredInterpreter {
   val source = this
   return PythonInterpreterRecords.StoredInterpreter().apply {
     ownerDir = source.ownerDir
     ref = source.ref
+    binary = source.binary
     uuid = source.uuid
     this.requirementsFile = requirementsFile
     addedPaths += source.addedPaths

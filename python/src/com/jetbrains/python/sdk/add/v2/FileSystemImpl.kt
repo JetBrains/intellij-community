@@ -65,6 +65,8 @@ import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterRegistry
 import com.intellij.python.sdk.backend.USER_HOME_ENV_REF_PREFIX
 import com.intellij.python.sdk.backend.portablePathEnvRef
+import com.intellij.python.sdk.backend.portableTargetEnvRef
+import com.intellij.python.sdk.backend.resolveTargetHomeEnvRef
 import com.intellij.python.sdk.backend.TargetPythonInterpreter
 import com.intellij.python.sdk.backend.binaryPathString
 import com.intellij.python.sdk.backend.detectPythonEnvironment
@@ -495,8 +497,12 @@ data class EelFileSystem(
 
   private val userHome: Path get() = eelApi.userInfo.home.asNioPath()
 
-  override suspend fun sdkHomeAndData(pyProject: PyProject, ref: PyInterpreterRef): PyResult<Pair<String, PythonSdkAdditionalData>> {
-    val pythonBinary = evoProviderOf(ref).getOr { return it }.pythonBinaryOf(pyProject, ref.envRef, this).getOr { return it }
+  override suspend fun sdkHomeAndData(
+    pyProject: PyProject,
+    ref: PyInterpreterRef,
+    knownBinary: PathHolder.Eel?,
+  ): PyResult<Pair<String, PythonSdkAdditionalData>> {
+    val pythonBinary = knownBinary ?: evoProviderOf(ref).getOr { return it }.pythonBinaryOf(pyProject, ref.envRef, this).getOr { return it }
     val data = sdkProviderOf(ref).getOr { return it }.sdkDataOf(pyProject, ref.envRef, pythonBinary, this)
     // The SDK home path is the path of the VFS file, so it matches what the SDK table holds for the same binary.
     val file = withContext(Dispatchers.IO) { VirtualFileManager.getInstance().refreshAndFindFileByNioPath(pythonBinary.path) }
@@ -912,13 +918,22 @@ internal data class TargetFileSystem(
   override suspend fun flavorAndDataOf(pythonBinary: PathHolder.Target): PyFlavorAndData<*, *> =
     PyFlavorAndData(PyFlavorData.Empty, UnixPythonSdkFlavor.getInstance())
 
-  override suspend fun resolveEnvRef(projectDir: Path, envRef: PyEnvRef): PathHolder.Target =
-    PathHolder.Target(envRef.value)
+  override suspend fun resolveEnvRef(projectDir: Path, envRef: PyEnvRef): PathHolder.Target? {
+    if (!envRef.value.startsWith(USER_HOME_ENV_REF_PREFIX)) return PathHolder.Target(envRef.value)
+    return getHomePath()?.let { PathHolder.Target(resolveTargetHomeEnvRef(envRef, it.pathString)) }
+  }
 
-  override suspend fun portableEnvRef(projectDir: Path, envRef: PyEnvRef): PyEnvRef = envRef
+  override suspend fun portableEnvRef(projectDir: Path, envRef: PyEnvRef): PyEnvRef {
+    if (!envRef.value.startsWith("/")) return envRef
+    return getHomePath()?.let { portableTargetEnvRef(envRef.value, it.pathString) } ?: envRef
+  }
 
-  override suspend fun sdkHomeAndData(pyProject: PyProject, ref: PyInterpreterRef): PyResult<Pair<String, PythonSdkAdditionalData>> {
-    val pythonBinary = evoProviderOf(ref).getOr { return it }.pythonBinaryOf(pyProject, ref.envRef, this).getOr { return it }
+  override suspend fun sdkHomeAndData(
+    pyProject: PyProject,
+    ref: PyInterpreterRef,
+    knownBinary: PathHolder.Target?,
+  ): PyResult<Pair<String, PythonSdkAdditionalData>> {
+    val pythonBinary = knownBinary ?: evoProviderOf(ref).getOr { return it }.pythonBinaryOf(pyProject, ref.envRef, this).getOr { return it }
     val data = sdkProviderOf(ref).getOr { return it }.sdkDataOf(pyProject, ref.envRef, pythonBinary, this)
     val targetData = PyTargetAwareAdditionalData(data, targetEnvironmentConfiguration).also { it.interpreterPath = pythonBinary.pathString }
     return PyResult.success(pythonBinary.pathString to targetData)

@@ -171,6 +171,7 @@ internal fun recordOf(
     ref = key.ref.toString()
     val data = sdk.sdkAdditionalData as? PythonSdkAdditionalData
     if (existing != null) {
+      binary = existing.binary
       version = existing.version
       sysPath += existing.sysPath
       addedPaths += existing.addedPaths
@@ -179,6 +180,7 @@ internal fun recordOf(
       markers += existing.markers
     }
     else {
+      binary = sdk.homePath?.takeIf { key.ref.needsTargetHome }
       version = sdk.versionString
       sysPath += sysPathOfRoots(sdk)
       addedPaths += data?.addedPathFiles.orEmpty().map { it.url }

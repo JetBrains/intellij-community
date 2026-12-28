@@ -60,6 +60,14 @@ class PythonInterpreterRecords(private val project: Project) : PersistentStateCo
     @Attribute("ref")
     var ref: String = ""
 
+    /**
+     * The absolute path of the Python binary on the target, for a [ref] relative to the home directory of its user, such
+     * as `~/.virtualenvs/app`. A user of a target has another home than a user of a clone, so only this local record
+     * states the path. `null` for any other ref, and before the first resolve, see [forgetBinariesOn].
+     */
+    @Attribute("binary")
+    var binary: String? = null
+
     @Attribute("version")
     var version: String? = null
 
@@ -167,6 +175,23 @@ class PythonInterpreterRecords(private val project: Project) : PersistentStateCo
   /** Removes the record of [key]. Returns it, or `null` when there was none. */
   fun remove(key: PythonInterpreterKey): StoredInterpreter? = records.remove(key)?.also { version.update { it + 1 } }
 
+  /** Stores [binary] as the resolved binary of [key], see [StoredInterpreter.binary]. Does nothing without a record. */
+  internal fun putBinary(key: PythonInterpreterKey, binary: String?) {
+    val record = recordOf(key) ?: return
+    if (record.binary != binary) put(key, record.withBinary(binary))
+  }
+
+  /**
+   * Drops the resolved binaries on the target [targetId], after the user edited the target. Its user can be another one
+   * now, so the next open of the project resolves them again.
+   */
+  internal fun forgetBinariesOn(targetId: String) {
+    for (key in keys()) {
+      val mode = key.ref.mode
+      if (mode is PyInterpreterRef.Mode.Target && mode.targetId == targetId) putBinary(key, null)
+    }
+  }
+
   override fun getState(): State = State().apply { interpreters += records.values }
 
   override fun loadState(state: State) {
@@ -189,7 +214,7 @@ class PythonInterpreterRecords(private val project: Project) : PersistentStateCo
 
 /** Whether this record states the same as [other], so a put of [other] changes nothing. */
 private fun PythonInterpreterRecords.StoredInterpreter.sameAs(other: PythonInterpreterRecords.StoredInterpreter): Boolean =
-  ownerDir == other.ownerDir && ref == other.ref && uuid == other.uuid && requirementsFile == other.requirementsFile &&
+  ownerDir == other.ownerDir && ref == other.ref && binary == other.binary && uuid == other.uuid && requirementsFile == other.requirementsFile &&
   addedPaths == other.addedPaths && excludedPaths == other.excludedPaths && excludedFolders == other.excludedFolders &&
   version == other.version && sysPath == other.sysPath &&
   pathMappings.map { it.local to it.remote } == other.pathMappings.map { it.local to it.remote } &&

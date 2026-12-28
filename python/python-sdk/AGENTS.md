@@ -32,7 +32,7 @@ keeps one flow.
    only the local workspace model cache holds them. The SDK of a module stays a Java SDK.
 3. **A record holds the facts.** `PythonInterpreterRecords` saves one record for each `PythonInterpreterKey` (owner
    dir and ref) in `workspace.xml`. The record holds the UUID, the version, `sys.path`, the requirements path, the
-   added and excluded paths, and the path mappings of a target. An entry without a record is valid, for example after
+   added and excluded paths, the path mappings of a target, and the resolved binary of a `~/...` ref on a target. An entry without a record is valid, for example after
    a fresh checkout. `PythonInterpreterRegistry.ensureRecord` then makes the record.
 4. **An SDK lives only in memory.** `PythonInterpreterStore`, behind the registry, builds an `Sdk` from the ref and
    the record, and `PythonInterpreterSdks` holds it for the project. No SDK table holds it. The project disposes it

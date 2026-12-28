@@ -11,6 +11,8 @@ import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.eel.provider.localEel
 import com.intellij.python.sdk.backend.portablePathEnvRef
+import com.intellij.python.sdk.backend.portableTargetEnvRef
+import com.intellij.python.sdk.backend.resolveTargetHomeEnvRef
 import com.intellij.python.sdk.backend.resolveHomeEnvRef
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlinx.coroutines.runBlocking
@@ -186,6 +188,23 @@ class PyPathEnvRefTest {
   @Test
   fun `an env ref relative to the user home names no home of the project`() {
     assertNull(resolveHomeEnvRef(projectDir, PyEnvRef("~/.virtualenvs/app")))
+  }
+
+  @Test
+  fun `a target environment under the user home is relative to it`() {
+    for ((binary, stored) in listOf(
+      "/home/me/.virtualenvs/app/bin/python" to "~/.virtualenvs/app",
+      "/home/me/.virtualenvs/app/bin/python3.12" to "~/.virtualenvs/app/bin/python3.12",
+      "/home/me/bin/python" to "~/bin/python",
+      "/home/me/bin/env/bin/python" to "~/bin/env/bin/python",
+      "/home/me2/env/bin/python" to "/home/me2/env/bin/python",
+      "/usr/bin/python3" to "/usr/bin/python3",
+    )) {
+      val envRef = portableTargetEnvRef(binary, "/home/me")
+      assertEquals(PyEnvRef(stored), envRef)
+      if (stored.startsWith("~/")) assertEquals(binary, resolveTargetHomeEnvRef(envRef, "/home/me/"))
+    }
+    assertEquals("/home/foo-bar/.virtualenvs/app/bin/python", resolveTargetHomeEnvRef(PyEnvRef("~/.virtualenvs/app"), "/home/foo-bar"))
   }
 
   private fun portable(path: Path, projectDir: Path, userHome: Path): PyEnvRef = portablePathEnvRef(path, projectDir, userHome)

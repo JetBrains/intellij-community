@@ -121,6 +121,36 @@ fun pathEnvRef(pythonBinary: PathHolder, projectDir: Path?, pythonHome: Path? = 
 @ApiStatus.Internal
 const val USER_HOME_ENV_REF_PREFIX: String = "~/"
 
+/** Whether only the home directory of the user on the target tells the path of this ref, see [USER_HOME_ENV_REF_PREFIX]. */
+@get:ApiStatus.Internal
+val PyInterpreterRef.needsTargetHome: Boolean
+  get() = mode is PyInterpreterRef.Mode.Target && envRef.value.startsWith(USER_HOME_ENV_REF_PREFIX)
+
+private const val TARGET_BINARY_IN_VENV = "/bin/python"
+
+/**
+ * [portablePathEnvRef] for [binary], an absolute path on a target whose user has the home directory [userHome]. A target
+ * is always Unix. It reads only the text: the root of an environment names its standard binary `bin/python`, and any
+ * other binary keeps its name. The project directory on a target is not known, so no form is relative to it.
+ */
+@ApiStatus.Internal
+fun portableTargetEnvRef(binary: String, userHome: String): PyEnvRef {
+  val home = userHome.trimEnd('/')
+  if (home.isEmpty() || !binary.startsWith("$home/")) return PyEnvRef(binary)
+  val inHome = binary.removePrefix("$home/")
+  val root = inHome.removeSuffix(TARGET_BINARY_IN_VENV)
+  return PyEnvRef(USER_HOME_ENV_REF_PREFIX + if (root == inHome || isInBin(root)) inHome else root)
+}
+
+/** The absolute path of the binary that [envRef], a form of [portableTargetEnvRef], names for the user with [userHome]. */
+@ApiStatus.Internal
+fun resolveTargetHomeEnvRef(envRef: PyEnvRef, userHome: String): String {
+  val inHome = envRef.value.removePrefix(USER_HOME_ENV_REF_PREFIX)
+  return userHome.trimEnd('/') + "/" + inHome + if (isInBin(inHome)) "" else TARGET_BINARY_IN_VENV
+}
+
+private fun isInBin(path: String): Boolean = path.substringBeforeLast('/', "").substringAfterLast('/') == "bin"
+
 /**
  * The env ref that an interpreter entry stores for the environment at [path], the root or the Python binary of an
  * environment. Users share the entry, so the text depends on the place of the project and on the user as little as it can:
@@ -243,6 +273,7 @@ fun replaceTarget(project: Project, target: TargetEnvironmentConfiguration) {
   if (stored === target) return
   stored?.let { manager.removeTarget(it) }
   addTargetCopy(project, target)
+  PythonInterpreterRecords.getInstance(project).forgetBinariesOn(target.uuid)
 }
 
 private fun addTargetCopy(project: Project, target: TargetEnvironmentConfiguration) {

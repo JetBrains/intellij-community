@@ -38,6 +38,7 @@ import com.intellij.python.sdk.backend.interpreterRefOf
 import com.intellij.python.sdk.backend.isFor
 import com.intellij.python.sdk.backend.isInterpreterLibraryFlowEnabled
 import com.intellij.python.sdk.backend.key
+import com.intellij.python.sdk.backend.needsTargetHome
 import com.intellij.python.sdk.backend.toFileSystem
 import com.intellij.python.sdk.backend.pathEnvRef
 import com.intellij.python.sdk.backend.projectDirOf
@@ -91,6 +92,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.annotations.TestOnly
 import java.nio.file.Path
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -103,7 +105,7 @@ import kotlin.time.Duration.Companion.seconds
  * saves a record for each interpreter, and the store builds its SDK in memory from the ref and that record, see
  * [PythonInterpreterSdks]. In the legacy flow the storage is the SDK table of the application.
  */
-internal class PythonInterpreterStore(val project: Project, scope: CoroutineScope) {
+internal class PythonInterpreterStore(val project: Project, private val scope: CoroutineScope) {
   /**
    * One computed list, with one interpreter for each SDK. It compares by reference, so each recompute emits. It is a
    * list because [PythonInterpreter] compares by its ref, and two SDKs can have one ref. A set keeps only one of them, so
@@ -124,6 +126,9 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
    * nothing to adopt, and both add an SDK.
    */
   private val registerMutex = Mutex()
+
+  /** The keys whose binary [resolveOnTarget] looks for now. */
+  private val resolvingOnTarget: MutableSet<PythonInterpreterKey> = ConcurrentHashMap.newKeySet()
 
   init {
     // A change made outside the registry, for example by the platform Settings, reaches the list through this listener.
@@ -532,7 +537,11 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
     val pyProject = project.pyProjects.firstOrNull { it.baseDir == key.ownerDir } ?: return null
     val fileSystem = key.ref.fileSystem(project)
                      ?: return PyResult.localizedError(PySdkBundle.message("evolution.error.env.not.found", key.ref.toString()))
-    val (homePath, data) = when (val homeAndData = fileSystem.sdkHomeAndData(pyProject, key.ref)) {
+    if (key.ref.needsTargetHome && record.binary == null) {
+      resolveOnTarget(key, fileSystem)
+      return PyResult.localizedError(PySdkBundle.message("python.sdk.target.home.unknown", fileSystem.userReadableName))
+    }
+    val (homePath, data) = when (val homeAndData = fileSystem.homeAndDataOf(pyProject, key.ref, record)) {
       is Result.Failure -> return Result.failure(homeAndData.error)
       is Result.Success -> homeAndData.result
     }
@@ -541,6 +550,34 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
     val sdk = newSdk(homePath, data, suggestedName = null, knownVersion = record.version)
     holdSdk(key, sdk, fromRecord = true)
     return PyResult.success(sdk)
+  }
+
+  private suspend fun <P : PathHolder> FileSystem<P>.homeAndDataOf(
+    pyProject: PyProject,
+    ref: PyInterpreterRef,
+    record: PythonInterpreterRecords.StoredInterpreter,
+  ): PyResult<Pair<String, PythonSdkAdditionalData>> {
+    val known = record.binary?.takeIf { ref.needsTargetHome }?.let { binary -> parsePath(binary).getOr { return it } }
+    return sdkHomeAndData(pyProject, ref, known)
+  }
+
+  /**
+   * Asks the target for the binary of [key] and stores it in the record. The change of the record recomputes the list,
+   * which then holds the interpreter. It is no part of the computation, because a target can be slow or not available, and
+   * the other interpreters do not wait for it. A later computation asks again when the target did not answer.
+   */
+  private fun resolveOnTarget(key: PythonInterpreterKey, fileSystem: FileSystem<*>) {
+    if (!resolvingOnTarget.add(key)) return
+    scope.launch {
+      try {
+        val binary = fileSystem.resolveEnvRef(key.ownerDir, key.ref.envRef)
+        if (binary == null) thisLogger().info("${fileSystem.userReadableName} does not tell the user home for ${key.ref}")
+        else PythonInterpreterRecords.getInstance(project).putBinary(key, binary.toStringOnRemoteMachine())
+      }
+      finally {
+        resolvingOnTarget.remove(key)
+      }
+    }
   }
 
   /**
