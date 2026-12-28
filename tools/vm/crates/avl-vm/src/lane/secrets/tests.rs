@@ -202,7 +202,7 @@ fn a_name_given_twice_is_a_usage_error() {
     assert!(refusal.message.contains("TWICE"), "{}", refusal.message);
 }
 
-// `@-` reads the whole pipe once, beside a file, so `central login export | vm.cmd run ...` leaves no host file.
+// `@-` reads the whole pipe once, beside a file, so `air login export | vm.cmd run ...` leaves no host file.
 #[test]
 fn stdin_is_read_once_beside_a_file() {
     let directory = tempfile::tempdir().unwrap();

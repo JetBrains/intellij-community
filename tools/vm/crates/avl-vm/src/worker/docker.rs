@@ -1490,6 +1490,9 @@ impl Docker {
     }
 
     pub(crate) async fn start(&self, ctx: &Ctx, worker: &str) -> Result<(), Refusal> {
+        if self.apple.is_some() {
+            container::ensure_proxy_socket(&self.settings, worker)?;
+        }
         self.checked(ctx, &["start", worker], DOCKER_START_TIMEOUT).await
     }
 

@@ -1,7 +1,7 @@
 //! The lane home of a live run: what the guest agent writes into the home and the bin directory of the context, so that
 //! the real agents of the lane IDE reach the JetBrains Central proxy of the guest account.
 //!
-//! [`central`](super::central) wired the account home: `central add` wrote the Central wiring of Claude Code and Codex
+//! [`central`](super::central) wired the account home: `air agents add` wrote the Central wiring of Claude Code and Codex
 //! there. [`LiveHome::seed`] copies only the wiring sections of those files into the lane home: the proxy variables and
 //! the key helper of Claude, and the model provider of Codex. Nothing else of the account configuration reaches the
 //! lane. The seed also completes the onboarding of Claude, trusts the project for Claude and Codex, links the Junie
@@ -9,8 +9,8 @@
 //! from the OS account, not from `HOME`, so it reads the wiring of the account itself.
 //!
 //! [`write_bin`] gives the bin directory the launchers of the live runtimes, the Central guard under each name of the
-//! Central CLI, and the Node executables. An agent hook that ran `central` with the lane home as `HOME` would make a
-//! fresh and logged-out Central there, so the guard passes only the subcommands that read on to the Central CLI, with
+//! Air CLI, and the Node executables. An agent hook that ran `air` with the lane home as `HOME` would make a
+//! fresh and logged-out Central there, so the guard passes only the subcommands that read on to the Air CLI, with
 //! the account home.
 //!
 //! [`LiveHome::remove_copies`] deletes every file of the lane home that carries a credential at the end of the
@@ -77,11 +77,12 @@ const CLAUDE_API_KEY: &str = "ANTHROPIC_API_KEY";
 /// How many characters of the end of a key Claude records as approved.
 const APPROVED_KEY_SUFFIX: usize = 20;
 
-/// The names under which an agent can call the Central CLI.
-pub(crate) const CENTRAL_NAMES: [&str; 3] = ["central", "jbcentral", "wire"];
+/// The names under which an agent can call the Air CLI: its own, and those that it had as the Air CLI.
+pub(crate) const CENTRAL_NAMES: [&str; 4] = ["air", "central", "jbcentral", "wire"];
 
-/// The Central subcommands that only read, which the guard passes on. The empty one is `central` alone: its help.
-const CENTRAL_READ_ONLY_SUBCOMMANDS: [&str; 10] = ["", "status", "version", "--version", "-v", "help", "--help", "-h", "models", "list"];
+/// The subcommands of the Air CLI that only read, which the guard passes on. `air` alone is not one of them, because it
+/// sets up an agent.
+const CENTRAL_READ_ONLY_SUBCOMMANDS: [&str; 6] = ["status", "--version", "-v", "help", "--help", "-h"];
 
 /// The Node executables that a registry ACP agent runs.
 const NODE_EXECUTABLES: [&str; 3] = ["node", "npm", "npx"];
@@ -108,7 +109,7 @@ static TABLE_HEADER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*\[").ex
 /// The lane home of one live launch and the account whose wiring it copies.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct LiveHome<'a> {
-    /// The account home, which `central add` wired.
+    /// The account home, which `air agents add` wired.
     pub account_home: &'a Path,
     /// The home of the context, `HOME` and `user.home` of the lane IDE.
     pub lane_home: &'a Path,
@@ -200,7 +201,7 @@ impl LiveHome<'_> {
     /// Copies the wiring of the account into the lane home again when the account files changed since `stamps`, and
     /// answers whether it did.
     ///
-    /// The Central CLI rewrites the wiring of every agent with a new secret when its proxy restarts. A scenario asks
+    /// The Air CLI rewrites the wiring of every agent with a new secret when its proxy restarts. A scenario asks
     /// for this before it starts an agent, because an agent reads its wiring when it starts. Only the times of the
     /// account files are compared, and the account is only read.
     pub(crate) fn refresh(&self, stamps: &mut WiringStamps, note: &mut dyn FnMut(&str)) -> Result<bool, AgentRefusal> {
@@ -246,7 +247,7 @@ impl LiveHome<'_> {
     }
 
     /// Recipe C: the wiring sections of the Claude and Codex configurations of the account, merged into the lane home.
-    /// A configuration that holds no wiring fails the launch and names the `central add` that wires it. The lane files
+    /// A configuration that holds no wiring fails the launch and names the `air agents add` that wires it. The lane files
     /// must then name the local proxy, by address or by port: only the presence of either is read.
     fn copy_wiring(&self) -> Result<Copied, AgentRefusal> {
         let (claude_keys, claude_key_helper, claude_api_key) = self.copy_claude()?;
@@ -268,7 +269,7 @@ impl LiveHome<'_> {
     }
 
     /// Copies the wiring keys of the `env` of the Claude settings and the key helper. The helper runs with the account
-    /// home as `HOME`, because the login of the Central CLI that it asks is bound to that home.
+    /// home as `HOME`, because the login of the Air CLI that it asks is bound to that home.
     fn copy_claude(&self) -> Result<(usize, bool, Option<String>), AgentRefusal> {
         let account = read_object(&self.account_home.join(CLAUDE_SETTINGS)).unwrap_or_default();
         let account_env = account.get("env").and_then(Value::as_object).cloned().unwrap_or_default();
@@ -280,7 +281,7 @@ impl LiveHome<'_> {
         if wiring.is_empty() && key_helper.is_none() {
             return Err(refused(format!(
                 "Claude is not wired to Central in the guest account: ~/{CLAUDE_SETTINGS} holds none of {CLAUDE_WIRING_KEYS:?} and no \
-                 {CLAUDE_KEY_HELPER}; run `central add claude-code`"
+                 {CLAUDE_KEY_HELPER}; run `air agents add claude-code`"
             )));
         }
         let mut entries = Map::new();
@@ -312,7 +313,7 @@ impl LiveHome<'_> {
         let Some((provider_line, provider)) = found.filter(|_| !table.is_empty()) else {
             return Err(refused(format!(
                 "Codex is not wired to Central in the guest account: ~/{CODEX_CONFIG} has no model_provider with its \
-                 [model_providers] table; run `central add codex`"
+                 [model_providers] table; run `air agents add codex`"
             )));
         };
         let lane = self.lane_home.join(CODEX_CONFIG);
@@ -418,7 +419,7 @@ impl LiveHome<'_> {
 
     /// Records in the Junie home of the account that the first-run import of Junie is done, with the project, so its TUI
     /// starts straight into the session. On its first run Junie offers to import the configuration of Claude Code that
-    /// `central add` wrote, as a full-screen step before the folder trust question. A marker that Junie wrote stays.
+    /// `air agents add` wrote, as a full-screen step before the folder trust question. A marker that Junie wrote stays.
     fn seed_junie_first_run(&self) -> Result<(), AgentRefusal> {
         let state = self.account_home.join(JUNIE_MIGRATION_STATE);
         if state.symlink_metadata().is_ok() {
@@ -430,7 +431,7 @@ impl LiveHome<'_> {
     }
 
     /// Deletes a Central state directory below the lane home, and answers its deleted files. A lane process that ran
-    /// the Central CLI with the lane home as `HOME` leaves one, with a token of the account in it. The guard is there
+    /// the Air CLI with the lane home as `HOME` leaves one, with a token of the account in it. The guard is there
     /// so that none does, so one found here is a warning. A link is never followed, and nothing in it is read.
     fn remove_lane_central_state(&self, note: &mut dyn FnMut(&str)) -> Vec<PathBuf> {
         let state = self.lane_home.join(CENTRAL_STATE);
@@ -476,7 +477,7 @@ pub(crate) struct Launcher<'a> {
 /// Writes into `bin_dir` the launcher of each of `launchers`, the Central guard under each of [`CENTRAL_NAMES`], and a
 /// link to each Node executable beside `node`, the Node of the guest. A Node name that `bin_dir` holds already stays.
 ///
-/// The guard passes the subcommands that only read on to the declared Central CLI `central`, with the account home as
+/// The guard passes the subcommands that only read on to the declared Air CLI `central`, with the account home as
 /// `HOME`. Every other subcommand exits with 0 and a line on stderr, so an agent hook neither blocks nor retries.
 pub(crate) fn write_bin(
     bin_dir: &Path,
@@ -491,9 +492,9 @@ pub(crate) fn write_bin(
     }
     let read_only = CENTRAL_READ_ONLY_SUBCOMMANDS.map(shell_quote).join("|");
     let guard = format!(
-        "#!/bin/sh\n# The Central guard of the live lane: only reads reach the Central CLI, with the account home.\n\
+        "#!/bin/sh\n# The Central guard of the live lane: only reads reach the Air CLI, with the account home.\n\
          case \"$1\" in\n  {read_only}) HOME={} exec {} \"$@\" ;;\nesac\n\
-         echo \"[ui-live] central $* is not run from the lane\" >&2\nexit 0\n",
+         echo \"[ui-live] ${{0##*/}} $* is not run from the lane\" >&2\nexit 0\n",
         shell_quote(&account_home.display().to_string()),
         shell_quote(&central.display().to_string())
     );

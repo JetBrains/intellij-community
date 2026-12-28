@@ -449,7 +449,7 @@ env -u DOCKER_HOST ./community/tools/vm.cmd run AgentSessionToolWindowComposerUi
   ([the pinned Apple container runs from the volume of the runtime root](../openspec/changes/archive/2026-11-18-the-docker-backend-runs-on-the-host-engine-or-apple-container/design.md)).
 - <a id="apple-container-network"></a>**The network.** The workers share the host-only network `air-vm-host-only`. The
   controller makes it when it is absent and never deletes it. A worker has no DNS and no way out, and a lookup fails at
-  once. The controller needs no guest network. The reason is DNS port 53 of the host: with a container on a NAT
+  once. The controller needs no guest network, and a live run has [its proxy](#live-proxy). The reason is DNS port 53 of the host: with a container on a NAT
   network, `mDNSResponder` holds the port, and Cloudflare WARP cannot connect. With host-only workers, WARP connects
   and reconnects in any order.
 - **When port 53 stays held.** Every container on the `default` network of the engine is on NAT. The builder VM is one
@@ -497,16 +497,23 @@ Its lane table entry has no catalog lane, so no flow, suite or `--changed` reach
 with `explicit_only_lane`. The run hands the guest a per-run Central login as a run secret file:
 
 ```bash
-central login export | ./community/tools/vm.cmd run --lane ui-live --test-env AIR_LIVE_CENTRAL_LOGIN=@-
+air login export | ./community/tools/vm.cmd run --lane ui-live --test-env AIR_LIVE_CENTRAL_LOGIN=@-
 ```
 
 The lane daemon imports that login into the guest account, starts the Central proxy and wires the agents with
-`central add`. It tears all of it down at the end of the iteration, before the run reports its verdict. A run without
+`air agents add`. It tears all of it down at the end of the iteration, before the run reports its verdict. A run without
 the login input is refused with `lane_live_input` before any build or lease, and so is a run on a macOS guest.
 `lane-run` on a host refuses the lane with the same code, so the lane has no host run. A run that holds the live lane
 builds the descriptor `ui_daemon_linux_guest_live`, which adds the pinned Linux CLIs of Claude
-Code, Junie and Central. A build of another lane fetches none of them, and no build needs an option of its own. The
+Code, Junie and the Air CLI. A build of another lane fetches none of them, and no build needs an option of its own. The
 skill's live-lane reference has the procedure.
+
+<a id="live-proxy"></a>A worker on the host-only network of Apple `container` has no way out, so a live run gives it one. The controller
+serves a proxy on a Unix socket that the worker mounts, for as long as the run. It takes only `CONNECT` to port 443 of a
+host that `live.proxyHosts` of `ui-live.json` names, and it resolves the name on the host, so a VPN of the host applies.
+The lane daemon relays a loopback port of the guest to the socket. The Air CLI and the agents get the port as
+`HTTPS_PROXY`, and the lane IDE gets it as its HTTP proxy setting. The run ends with a note that names the hosts that the
+guest reached and those that the proxy refused.
 
 ## Windows
 

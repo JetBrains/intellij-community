@@ -6,21 +6,26 @@
 //! guest account to Central before the lane IDE launches. [`home`] gives the lane home the Central wiring of that
 //! account, and the bin directory the launchers of the live agents and the Central guard. At the end of the iteration
 //! the run deletes the copies of the lane home and tears the account down.
+//!
+//! [`proxy`] gives a guest without a network its way out, through the controller.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
-use avl_wire::daemon::LINUX_GUEST_LIVE_LABEL;
+use avl_wire::daemon::{LINUX_GUEST_LIVE_LABEL, LIVE_PROXY_SOCKET};
 use avl_wire::ide::IdePrepared;
 use avl_wire::program::lane::LiveContext;
 
 use self::central::{AgentProcesses, Central, GuestAccount, LiveAgentProcesses, ProcessRunner, STEP_TIMEOUT};
 use self::home::{Launcher, LiveHome, WiringStamps, leftover_junie_sessions, require_isolated_project, write_bin};
-use super::context::CliRuntime;
+use self::proxy::{GuestProxy, PROXY_PORT};
+use super::context::{CliRuntime, write_option_file};
 use crate::reply::{AgentRefusal, AgentRefusalExt};
 
 pub(crate) mod central;
 pub(crate) mod home;
+mod proxy;
 
 #[cfg(test)]
 mod tests;
@@ -36,7 +41,7 @@ const NODE_VARIABLE: &str = "NODE_BIN";
 pub(crate) struct LiveRun {
     context: LiveContext,
     account: GuestAccount,
-    /// The declared Central CLI, an absolute guest path, and the version that its release track pins.
+    /// The declared Air CLI, an absolute guest path, and the version that its release track pins.
     central_cli: PathBuf,
     central_version: String,
     /// The declared runtimes of the live agents, in the order of the live context.
@@ -46,6 +51,12 @@ pub(crate) struct LiveRun {
     seeded: Mutex<Option<Seeded>>,
     notes: Mutex<Vec<String>>,
     ended: Mutex<bool>,
+    /// The mounted proxy socket of the controller and the loopback port of its relay. A guest with a network of its own
+    /// has no such file.
+    proxy_socket: PathBuf,
+    proxy_port: u16,
+    /// The relay of this run, from the provisioning to the end.
+    proxy: Mutex<Option<GuestProxy>>,
     /// How the teardown ends the processes that the agents left: every process of the account by its executable name.
     processes: Mutex<Box<dyn AgentProcesses + Send>>,
 }
@@ -118,6 +129,9 @@ impl LiveRun {
             seeded: Mutex::new(None),
             notes: Mutex::new(Vec::new()),
             ended: Mutex::new(false),
+            proxy_socket: PathBuf::from(LIVE_PROXY_SOCKET),
+            proxy_port: PROXY_PORT,
+            proxy: Mutex::new(None),
             processes: Mutex::new(Box::new(LiveAgentProcesses)),
         })
     }
@@ -130,14 +144,29 @@ impl LiveRun {
         self
     }
 
-    /// Wires the guest account to Central with the login of the run input of the live context.
+    /// This run with the proxy socket `socket` and any free port for its relay.
+    #[cfg(test)]
+    pub(crate) fn with_proxy_socket(mut self, socket: &Path) -> Self {
+        self.proxy_socket = socket.to_owned();
+        self.proxy_port = 0;
+        self
+    }
+
+    /// Opens the way out of a guest without a network, then wires the guest account to Central with the login of the
+    /// run input of the live context.
     pub(crate) fn provision(&self) -> Result<(), AgentRefusal> {
+        let opened = GuestProxy::open(&self.proxy_socket, self.proxy_port)?;
+        if let Some(proxy) = &opened {
+            self.note(&format!("live proxy: the network of this guest is 127.0.0.1:{}", proxy.port()));
+        }
+        *self.lock_proxy() = opened;
         let login = self.account.input(&self.context.login_input);
         self.with_central(|central| central.provision(&login, &mut |line| self.note(line)).map(|_| ()))
     }
 
     /// Seeds the context `paths` of the lane IDE with the project `project_dir`: the launchers, the Central guard and
-    /// the Node executables of the bin directory, and the Central wiring and the agent seeds of the home. A context
+    /// the Node executables of the bin directory, the proxy setting of the IDE in a guest without a network, and the
+    /// Central wiring and the agent seeds of the home. A context
     /// that this run seeded already stays as it is.
     pub(crate) fn seed(&self, paths: &IdePrepared, project_dir: &Path) -> Result<(), AgentRefusal> {
         let lane_home = PathBuf::from(&paths.home_dir);
@@ -146,19 +175,30 @@ impl LiveRun {
         }
         let project_dir = project_dir.to_path_buf();
         require_isolated_project(&project_dir)?;
-        let empty = std::collections::BTreeMap::new();
+        let (proxy_environment, ide_settings) = self
+            .lock_proxy()
+            .as_ref()
+            .map_or_default(|proxy| (proxy.environment(), Some(proxy.ide_settings())));
+        if let Some(text) = ide_settings {
+            write_option_file(Path::new(&paths.config_dir), "proxy.settings.xml", &text)?;
+        }
+        let environments: Vec<BTreeMap<String, String>> = self
+            .runtimes
+            .iter()
+            .map(|runtime| {
+                let own = self.context.runtimes.iter().find(|live| live.name == runtime.name);
+                let own = own.map_or_default(|live| live.environment.clone());
+                proxy_environment.clone().into_iter().chain(own).collect()
+            })
+            .collect();
         let launchers: Vec<Launcher<'_>> = self
             .runtimes
             .iter()
-            .map(|runtime| Launcher {
+            .zip(&environments)
+            .map(|(runtime, environment)| Launcher {
                 name: &runtime.name,
                 command: &runtime.command,
-                environment: self
-                    .context
-                    .runtimes
-                    .iter()
-                    .find(|live| live.name == runtime.name)
-                    .map_or(&empty, |live| &live.environment),
+                environment,
             })
             .collect();
         write_bin(
@@ -220,7 +260,10 @@ impl LiveRun {
                 ));
             }
         }
-        let removed = self.with_central(|central| central.tear_down(&mut |line| self.note(line)))?;
+        let removed = self.with_central(|central| central.tear_down(&mut |line| self.note(line)));
+        // After the teardown, whose steps may reach the network.
+        *self.lock_proxy() = None;
+        let removed = removed?;
         if !removed.is_empty() {
             self.note(&format!(
                 "central provisioning torn down: {}",
@@ -235,11 +278,12 @@ impl LiveRun {
         std::mem::take(&mut *self.notes.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
-    /// Runs `work` with the Central CLI of this run, the real runner and the sweep of this run.
+    /// Runs `work` with the Air CLI of this run, the real runner and the sweep of this run.
     fn with_central<T>(
         &self,
         work: impl for<'c> FnOnce(&mut Central<'c, ProcessRunner, &'c mut Box<dyn AgentProcesses + Send>>) -> T,
     ) -> T {
+        let environment = self.lock_proxy().as_ref().map_or_default(GuestProxy::environment);
         let mut processes = self.processes.lock().unwrap_or_else(PoisonError::into_inner);
         let mut central = Central {
             account: &self.account,
@@ -248,7 +292,7 @@ impl LiveRun {
             port: self.context.central_port,
             agents: &self.context.central_agents,
             step_timeout: STEP_TIMEOUT,
-            runner: ProcessRunner,
+            runner: ProcessRunner { environment },
             processes: &mut *processes,
         };
         work(&mut central)
@@ -267,13 +311,17 @@ impl LiveRun {
         self.notes.lock().unwrap_or_else(PoisonError::into_inner).push(line.to_owned());
     }
 
+    fn lock_proxy(&self) -> std::sync::MutexGuard<'_, Option<GuestProxy>> {
+        self.proxy.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn lock_seeded(&self) -> std::sync::MutexGuard<'_, Option<Seeded>> {
         self.seeded.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
 impl std::fmt::Debug for LiveRun {
-    /// Names the account and the Central CLI only: no note and no input of the run.
+    /// Names the account and the Air CLI only: no note and no input of the run.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("LiveRun")

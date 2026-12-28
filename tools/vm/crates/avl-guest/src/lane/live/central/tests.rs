@@ -1,4 +1,4 @@
-//! The Central provisioning of a live run over a fake Central CLI: the order of its subcommands, the login on stdin
+//! The Central provisioning of a live run over a fake Air CLI: the order of its subcommands, the login on stdin
 //! only, the strict failures, and the teardown.
 //!
 //! The fake records the arguments, the `HOME` and the length of the stdin of each call, never the content. Only a
@@ -15,7 +15,7 @@ use pretty_assertions::assert_eq;
 
 use super::*;
 
-const VERSION: &str = "1.12.1-alpha.410";
+const VERSION: &str = "3.4.0";
 const LOGIN: &str = "AIR_LIVE_CENTRAL_LOGIN";
 
 /// The one field of [`SECRET`] that a token scan would match: letters and digits, too short for a token-like run.
@@ -24,16 +24,12 @@ const SESSION_TOKEN: &str = "s3ss10n-k3y-abc123def";
 /// A fake login export: a document of short parts, so no token-like run covers it whole.
 const SECRET: &str = "{\n  \"server\": \"central example host\",\n  \"session\": \"s3ss10n-k3y-abc123def\"\n}";
 
-/// The status text of `central 1.12.1-alpha.406` with its colours, the proxy running. No secret is in it.
-const RUNNING_STATUS: &str = "\u{1b}[1;32m⣿\u{1b}[0m Auth       JetBrains Team\n\
-                              \u{1b}[1;32m⣿\u{1b}[0m Proxy      \u{1b}[32mrunning\u{1b}[0m on port 19516 · pid 54711 · up 14h 27m\n\
-                              \u{1b}[1;32m⣿\u{1b}[0m Version    1.12.1-alpha.406\n\nAgents\n";
+/// The proxy part of `air status --json` of Air CLI 3.4.0, for a running and for a stopped proxy.
+const RUNNING_STATUS: &str =
+    r#"{"auth": {"logged_in": true}, "proxy": {"state": "running", "port": 19516, "pid": 82956, "started_at": "2026-12-19T21:08:14Z"}}"#;
+const STOPPED_STATUS: &str = r#"{"auth": {"logged_in": false}, "proxy": {"state": "stopped", "port": 0, "pid": 0, "started_at": null}}"#;
 
-/// Written by hand: the Proxy line of a stopped proxy was not observed.
-const STOPPED_STATUS: &str = "\u{1b}[1;32m⣿\u{1b}[0m Auth       JetBrains Team\n\
-                              \u{1b}[1;31m⣿\u{1b}[0m Proxy      \u{1b}[31mstopped\u{1b}[0m\n";
-
-/// A Central CLI that records `<arguments> stdin=<length> HOME=<home>` for each call. A `fail-<step>` or `hang-<step>`
+/// An Air CLI that records `<arguments> stdin=<length> HOME=<home>` for each call. A `fail-<step>` or `hang-<step>`
 /// file beside it makes that step fail or hang, and `hang-import` hangs before it reads its stdin. `status` reports the
 /// proxy on the port of the file `status-port`, 19516 without it.
 const FAKE_CENTRAL: &str = r#"#!/bin/sh
@@ -43,11 +39,12 @@ length=$(printf %s "$input" | wc -c | tr -d ' ')
 echo "$* stdin=$length HOME=$HOME" >> '{dir}/calls.log'
 case "$1 $2" in
   "login import") if [ -f '{dir}/fail-import' ]; then echo "rejected $(printf %s "$input" | tr '\n' ' ')" >&2; exit 4; fi ;;
-  "proxy start") if [ -f '{dir}/hang-proxy' ]; then exec sleep 20; fi ;;
-  "proxy stop") if [ -f '{dir}/fail-stop' ]; then echo "no proxy" >&2; exit 6; fi ;;
-  "add junie") if [ -f '{dir}/fail-add-junie' ]; then echo "junie is not installed" >&2; exit 5; fi ;;
-  "status ") port=19516; if [ -f '{dir}/status-port' ]; then port=$(cat '{dir}/status-port'); fi
-    printf '\033[1;32m⣿\033[0m Proxy      \033[32mrunning\033[0m on port %s · pid 1\n' "$port" ;;
+  "gateway start") if [ -f '{dir}/hang-proxy' ]; then exec sleep 20; fi ;;
+  "gateway stop") if [ -f '{dir}/fail-stop' ]; then echo "no proxy" >&2; exit 6; fi ;;
+  "agents add") if [ "$3" = junie ] && [ -f '{dir}/fail-add-junie' ]; then echo "junie is not installed" >&2; exit 5; fi ;;
+  "status --json") port=19516; if [ -f '{dir}/status-port' ]; then port=$(cat '{dir}/status-port'); fi
+    echo 'a warning' >&2
+    printf '{"proxy": {"state": "running", "port": %s, "pid": 1}}\n' "$port" ;;
 esac
 exit 0
 "#;
@@ -59,7 +56,7 @@ struct BoundOnly(&'static str);
 impl CentralRunner for BoundOnly {
     fn run(&mut self, argv: &[String], home: &Path, stdin: Option<&[u8]>, output: StepOutput, timeout: Duration) -> io::Result<Outcome> {
         let bounded = argv.get(1..).is_some_and(|arguments| arguments.join(" ").starts_with(self.0));
-        ProcessRunner.run(argv, home, stdin, output, if bounded { timeout } else { STEP_TIMEOUT })
+        ProcessRunner::default().run(argv, home, stdin, output, if bounded { timeout } else { STEP_TIMEOUT })
     }
 }
 
@@ -91,7 +88,7 @@ impl Fixture {
         let account = GuestAccount::of_lane_daemon(|name| environment(name, &home, &secrets), true)
             .unwrap()
             .expect("the marker names a guest account");
-        let cli = directory.path().join("central");
+        let cli = directory.path().join("air");
         fs::write(&cli, FAKE_CENTRAL.replace("{dir}", &directory.path().display().to_string())).unwrap();
         fs::set_permissions(&cli, fs::Permissions::from_mode(0o700)).unwrap();
         Self {
@@ -103,7 +100,7 @@ impl Fixture {
     }
 
     fn central(&self, step_timeout: Duration) -> Central<'_, ProcessRunner, Sweeps> {
-        self.central_with(step_timeout, ProcessRunner)
+        self.central_with(step_timeout, ProcessRunner::default())
     }
 
     fn central_with<R: CentralRunner>(&self, step_timeout: Duration, runner: R) -> Central<'_, R, Sweeps> {
@@ -183,17 +180,22 @@ fn the_provisioning_pins_the_configuration_imports_on_stdin_starts_the_proxy_and
         "config set google-analytics off stdin=0".to_owned(),
         "config set port 19516 stdin=0".to_owned(),
         format!("login import stdin={}", SECRET.len()),
-        "proxy start stdin=0".to_owned(),
-        "add codex stdin=0".to_owned(),
-        "add claude-code stdin=0".to_owned(),
-        "add junie stdin=0".to_owned(),
-        "status stdin=0".to_owned(),
+        "gateway start stdin=0".to_owned(),
+        "agents add codex stdin=0".to_owned(),
+        "agents add claude-code stdin=0".to_owned(),
+        "agents add junie stdin=0".to_owned(),
+        "status --json stdin=0".to_owned(),
     ]
     .into_iter()
     .map(|call| format!("{call} HOME={home}"))
     .collect();
     assert_eq!(fixture.calls(), expected);
     assert_eq!(provisioned.unwrap().port, 19516);
+    assert_eq!(
+        fs::read_link(fixture.home().join(INSTALLED_CLI)).unwrap(),
+        central.cli,
+        "the wiring of the agents calls the CLI at its installed path"
+    );
     assert!(
         notes.contains(&"central provisioning: login import ok, proxy :19516, add codex|claude-code|junie ok".to_owned()),
         "{notes:?}"
@@ -217,7 +219,7 @@ fn a_failed_import_names_the_step_and_its_exit_code_redacts_the_secret_and_still
 
     let message = failure.expect("the import fails").message;
     assert!(
-        message.contains("central provisioning failed at `central login import`: exit 4; stderr: rejected {   <redacted>   <redacted> }"),
+        message.contains("central provisioning failed at `air login import`: exit 4; stderr: rejected {   <redacted>   <redacted> }"),
         "{message}"
     );
     assert!(
@@ -243,7 +245,7 @@ fn a_failed_add_names_its_agent() {
 
     assert_eq!(
         failure.message,
-        "central provisioning failed at `central add junie`: exit 5; stderr: junie is not installed"
+        "central provisioning failed at `air agents add junie`: exit 5; stderr: junie is not installed"
     );
     assert_eq!(failure.code, CENTRAL_CODE);
 }
@@ -255,13 +257,13 @@ fn a_step_that_outlives_its_bound_fails_by_its_name() {
     fixture.flag("hang-proxy", "");
 
     let failure = fixture
-        .central_with(Duration::from_secs(1), BoundOnly("proxy start"))
+        .central_with(Duration::from_secs(1), BoundOnly("gateway start"))
         .provision(&login, &mut |_| {})
         .unwrap_err();
 
     assert_eq!(
         failure.message,
-        "central provisioning failed at `central proxy start`: no exit within 1 s"
+        "central provisioning failed at `air gateway start`: no exit within 1 s"
     );
 }
 
@@ -277,7 +279,7 @@ fn an_empty_login_input_fails_before_the_import_runs() {
     assert!(!login.exists());
 }
 
-// `central add` writes plugins and caches beside the wiring, so each home goes whole, and the state goes after the stop.
+// `air agents add` writes plugins and caches beside the wiring, so each home goes whole, and the state goes after the stop.
 #[test]
 fn the_teardown_stops_the_proxy_and_deletes_the_accounts_central_and_agent_homes_whole_never_logging_out() {
     let fixture = Fixture::new();
@@ -294,13 +296,14 @@ fn the_teardown_stops_the_proxy_and_deletes_the_accounts_central_and_agent_homes
         fixture.put(entry, "fake");
     }
     fixture.put(".claude.json", "{}");
+    fixture.put(INSTALLED_CLI, "fake");
     symlink(&outside, fixture.home().join(".claude/linked")).unwrap();
     let mut central = fixture.central(STEP_TIMEOUT);
 
     let mut removed = Vec::new();
     let notes = notes_of(|note| removed = central.tear_down(note).unwrap());
 
-    assert_eq!(fixture.calls(), [format!("proxy stop stdin=0 HOME={}", fixture.home().display())]);
+    assert_eq!(fixture.calls(), [format!("gateway stop stdin=0 HOME={}", fixture.home().display())]);
     assert_eq!(
         central.processes.0,
         [AGENT_PROCESS_NAMES.map(str::to_owned).to_vec()],
@@ -341,7 +344,7 @@ fn a_proxy_that_does_not_stop_is_reported_and_the_teardown_still_deletes() {
     let notes = notes_of(|note| removed = central.tear_down(note).unwrap());
 
     assert_eq!(removed, [fixture.home().join(".jetbrains-central")]);
-    assert!(notes.contains(&"central proxy stop answered exit 6".to_owned()), "{notes:?}");
+    assert!(notes.contains(&"air gateway stop answered exit 6".to_owned()), "{notes:?}");
 }
 
 // A daemon that was killed before its close leaves a running proxy and a login. The next provisioning starts from nothing.
@@ -356,7 +359,7 @@ fn the_provisioning_first_tears_down_what_an_earlier_run_left() {
         central.provision(&login, note).unwrap();
     });
 
-    assert!(fixture.calls()[0].starts_with("proxy stop"), "{:?}", fixture.calls());
+    assert!(fixture.calls()[0].starts_with("gateway stop"), "{:?}", fixture.calls());
     assert!(
         !fixture.home().join(".jetbrains-central/tokens.enc").exists(),
         "the fake writes no token"
@@ -413,19 +416,19 @@ fn a_proxy_on_another_port_fails_the_provisioning() {
 
     assert_eq!(
         failure.message,
-        "central provisioning: `central status` reports the proxy on port 19517, the pinned port is 19516"
+        "central provisioning: `air status` reports the proxy on port 19517, the pinned port is 19516"
     );
 }
 
 #[test]
-fn the_status_parser_reads_the_port_of_a_running_proxy_through_the_colours() {
+fn the_status_parser_reads_the_port_of_a_running_proxy() {
     assert_eq!(running_proxy_port(RUNNING_STATUS), Some(19516));
 }
 
-// The stopped text is an assumption: only a running proxy was observed. The parser decides by text alone.
 #[test]
-fn the_status_parser_answers_no_proxy_when_its_line_says_stopped() {
+fn the_status_parser_answers_no_proxy_for_a_stopped_one_and_for_another_text() {
     assert_eq!(running_proxy_port(STOPPED_STATUS), None);
+    assert_eq!(running_proxy_port("Proxy      running on port 19516"), None);
 }
 
 // The secret here has spaces, so no token-like run covers it: only its own redaction removes it.
@@ -476,7 +479,7 @@ fn an_import_whose_child_never_reads_its_stdin_fails_within_its_bound() {
 
     assert_eq!(
         failure.message,
-        "central provisioning failed at `central login import`: no exit within 1 s"
+        "central provisioning failed at `air login import`: no exit within 1 s"
     );
     assert!(started.elapsed() < Duration::from_secs(10), "{:?}", started.elapsed());
 }

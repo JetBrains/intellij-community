@@ -107,14 +107,17 @@ pub struct LiveContext {
     pub login_input: String,
     /// The host command whose output a caller pipes into the run as the login input.
     pub login_source: String,
-    /// The declared CLI runtime of the Central CLI. Its launcher in the context is the Central guard, never the CLI.
+    /// The declared CLI runtime of the Air CLI, which was the Central CLI. Its launcher in the context is the Central guard, never the CLI.
     pub central_runtime: String,
     /// The port that the configuration of the Central proxy pins.
     pub central_port: u16,
-    /// The agents that `central add` wires, in its own spelling and in this order.
+    /// The agents that `air agents add` wires, in its own spelling and in this order.
     pub central_agents: Vec<String>,
     /// The declared CLI runtimes of the live agents, each with the environment that its launcher exports.
     pub runtimes: Vec<LiveRuntime>,
+    /// The hosts that a live run on a worker without a network reaches, each on port 443 through the proxy of the
+    /// controller. A worker with a network of its own reads none of them.
+    pub proxy_hosts: Vec<String>,
     /// The unpack root of the project: an absolute guest path outside the context.
     pub project_unpack_root: String,
 }
@@ -407,6 +410,9 @@ impl LiveContext {
                 ));
             }
         }
+        for host in self.proxy_hosts.iter().filter(|host| !is_host_name(host)) {
+            refusals.push(format!("the live proxy host '{host}' is not a lowercase host name"));
+        }
         if !self.project_unpack_root.starts_with('/') || !is_relative_slash_path(&self.project_unpack_root[1..]) {
             refusals.push(format!(
                 "the live project unpack root '{}' is not an absolute slash path",
@@ -415,6 +421,23 @@ impl LiveContext {
         }
         refusals
     }
+}
+
+/// Whether `text` is a lowercase DNS name of two labels or more. An IP address is none, because its last label has no
+/// letter.
+pub fn is_host_name(text: &str) -> bool {
+    let labels: Vec<&str> = text.split('.').collect();
+    text.len() <= 253
+        && labels.len() > 1
+        && labels.iter().all(|label| {
+            !label.is_empty()
+                && label
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+        })
+        && labels
+            .last()
+            .is_some_and(|label| label.bytes().any(|byte| byte.is_ascii_lowercase()))
 }
 
 /// Whether `path` is a relative path of named segments split by `/`: no root, no `.` or `..`, and no backslash.

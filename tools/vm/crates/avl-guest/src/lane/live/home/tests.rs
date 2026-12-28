@@ -1,4 +1,4 @@
-//! The lane home of a live run over a temporary guest account that `central add` wired: the copy of the wiring and
+//! The lane home of a live run over a temporary guest account that `air agents add` wired: the copy of the wiring and
 //! nothing else, the seeds of Claude, Codex and Junie, the Central guard, the launchers, and the removal of the copies.
 //!
 //! The fake wiring of the account holds a token-like value, [`FAKE_TOKEN`]. No note and no refusal may name it.
@@ -18,10 +18,10 @@ use super::*;
 /// A token-like value of the fake account wiring, which no note and no refusal may name.
 const FAKE_TOKEN: &str = "faketokenfaketokenfaketokenfake";
 
-/// The Claude base URL that `central add claude-code` writes: the local proxy on the pinned port.
+/// The Claude base URL that `air agents add claude-code` writes: the local proxy on the pinned port.
 const LANE_PROXY: &str = "http://127.0.0.1:19516/wire/abc/claude";
 
-/// What `central add` wrote into a guest account, with unrelated settings beside the wiring: a permission, an MCP
+/// What `air agents add` wrote into a guest account, with unrelated settings beside the wiring: a permission, an MCP
 /// server, a model and a project trust of the account, none of which may reach the lane.
 struct Wiring {
     claude_env: Vec<(&'static str, String)>,
@@ -164,7 +164,7 @@ fn a_central_launch_copies_only_the_wiring_keeps_the_trust_seed_and_writes_no_ve
     assert_eq!(
         settings["apiKeyHelper"],
         format!("HOME='{}' central token claude", fixture.account.display()),
-        "the helper asks the Central CLI, whose login is bound to the account home"
+        "the helper asks the Air CLI, whose login is bound to the account home"
     );
     let config = fixture.lane_text(CODEX_CONFIG);
     assert!(config.starts_with("model_provider = \"central\""), "{config}");
@@ -197,7 +197,7 @@ fn a_central_launch_copies_only_the_wiring_keeps_the_trust_seed_and_writes_no_ve
     );
 }
 
-// `central add codex` writes the provider name as a TOML literal string.
+// `air agents add codex` writes the provider name as a TOML literal string.
 #[test]
 fn a_provider_named_in_a_literal_string_is_copied() {
     let fixture = Fixture::wired(&Wiring {
@@ -314,11 +314,11 @@ fn run_guard(guard: &Path, home: &Path, arguments: &[&str]) -> (i32, String) {
     (output.status.code().unwrap(), text)
 }
 
-// An agent hook ran `central proxy start` under the lane home on 2026-10-03, which opened a browser login. The guard
+// An agent hook that starts the proxy under the lane home opens a browser login. The guard
 // passes the reads on with the account home, and answers every other subcommand with 0, so a hook neither blocks nor
 // retries.
 #[test]
-fn the_central_guard_passes_reads_to_the_central_cli_with_the_account_home_and_refuses_the_rest() {
+fn the_central_guard_passes_reads_to_the_air_cli_with_the_account_home_and_refuses_the_rest() {
     let fixture = Fixture::new();
     let calls = fixture.directory.path().join("real-central-calls.log");
     let real = fixture.directory.path().join("real-central");
@@ -331,27 +331,25 @@ fn the_central_guard_passes_reads_to_the_central_cli_with_the_account_home_and_r
     for name in CENTRAL_NAMES {
         assert_eq!(run_guard(&bin.join(name), &fixture.lane, &["status"]).0, 0, "{name}");
     }
-    let refused = run_guard(
-        &bin.join("central"),
-        &fixture.lane,
-        &["proxy", "start", "--ensure-updated", "--caller", "agent"],
-    );
+    let refused = run_guard(&bin.join("air"), &fixture.lane, &["gateway", "start", "--ensure-updated"]);
     let login = run_guard(&bin.join("central"), &fixture.lane, &["login"]);
+    let setup = run_guard(&bin.join("air"), &fixture.lane, &[]);
     let home = fixture.account.display();
     assert_eq!(
         fs::read_to_string(&calls).unwrap(),
-        format!("status HOME={home}\nstatus HOME={home}\nstatus HOME={home}\n"),
-        "only the reads reach the Central CLI, with the account home"
+        format!("status HOME={home}\n").repeat(CENTRAL_NAMES.len()),
+        "only the reads reach the Air CLI, with the account home"
     );
     assert_eq!(refused.0, 0, "an agent hook neither blocks nor retries");
     assert!(
         refused
             .1
-            .contains("[ui-live] central proxy start --ensure-updated --caller agent is not run from the lane"),
+            .contains("[ui-live] air gateway start --ensure-updated is not run from the lane"),
         "{}",
         refused.1
     );
-    assert!(login.1.contains("is not run from the lane"), "{}", login.1);
+    assert!(login.1.contains("[ui-live] central login is not run from the lane"), "{}", login.1);
+    assert!(setup.1.contains("is not run from the lane"), "{}", setup.1);
     assert!(
         fixture.lane.join(CENTRAL_STATE).symlink_metadata().is_err(),
         "no Central state under the lane home"
@@ -448,7 +446,7 @@ fn a_copied_claude_key_is_approved_in_the_onboarding_seed_and_no_note_names_it()
     assert!(!notes.join("\n").contains(suffix), "{notes:?}");
 }
 
-// A refusal names the file and the `central add` that wires it, never a value of the file.
+// A refusal names the file and the `air agents add` that wires it, never a value of the file.
 #[test]
 fn an_account_whose_claude_is_not_wired_fails_the_seed() {
     let fixture = Fixture::wired(&Wiring {
@@ -464,7 +462,7 @@ fn an_account_whose_claude_is_not_wired_fails_the_seed() {
         "{}",
         refusal.message
     );
-    assert!(refusal.message.contains("central add claude-code"), "{}", refusal.message);
+    assert!(refusal.message.contains("air agents add claude-code"), "{}", refusal.message);
     assert!(!refusal.message.contains(FAKE_TOKEN));
 }
 
@@ -482,7 +480,7 @@ fn an_account_whose_codex_is_not_wired_fails_the_seed() {
         "{}",
         refusal.message
     );
-    assert!(refusal.message.contains("central add codex"), "{}", refusal.message);
+    assert!(refusal.message.contains("air agents add codex"), "{}", refusal.message);
 }
 
 #[test]
@@ -580,7 +578,7 @@ fn the_claude_seed_keeps_a_global_config_the_agent_already_wrote() {
     assert_eq!(fixture.lane_text(CLAUDE_GLOBAL), "{\"written\": \"by claude\"}");
 }
 
-// On its first run Junie offers to import the Claude Code configuration that `central add` wrote, as a full-screen step
+// On its first run Junie offers to import the Claude Code configuration that `air agents add` wrote, as a full-screen step
 // before the folder trust question. The seed marks the step done for the account and the project, once.
 #[test]
 fn the_seed_marks_the_first_run_import_of_junie_done_and_never_overwrites_it() {

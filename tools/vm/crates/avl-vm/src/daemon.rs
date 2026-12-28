@@ -38,6 +38,8 @@ pub(crate) mod host;
 pub(crate) mod http;
 pub(crate) mod iterate;
 mod leased;
+#[cfg(unix)]
+mod live_proxy;
 mod performance;
 mod results;
 pub(crate) mod run;

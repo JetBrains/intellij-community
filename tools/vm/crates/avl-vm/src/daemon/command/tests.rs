@@ -51,7 +51,11 @@ fn run_command_args(argv: &[&str]) -> RunCommandArgs {
 
 /// A warm daemon whose stream the test chooses, and the caller's receipt.
 async fn run_outcome_fixture(lines: Vec<String>) -> (Fixture, PathBuf) {
-    let fixture = Fixture::with_environment(&[("USER", "suite-user")]).await;
+    warm_run_fixture(Fixture::with_environment(&[("USER", "suite-user")]).await, lines).await
+}
+
+/// [`run_outcome_fixture`] over `fixture`, whose worker runs.
+async fn warm_run_fixture(fixture: Fixture, lines: Vec<String>) -> (Fixture, PathBuf) {
     fixture.on("df", answer_text(PLENTIFUL_DF));
     let receipt = fixture.lease_receipt();
     let prep = fixture.prepared().await;

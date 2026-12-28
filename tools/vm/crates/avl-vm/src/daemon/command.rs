@@ -11,9 +11,12 @@ use avl_base::format::{seconds, words};
 use avl_base::phase::{Timeline, Timing};
 use avl_base::plain::release_command;
 use avl_base::{Exit, GuestOs, Outcome, Refusal, Scope, Selection, history};
+#[cfg(unix)]
+use avl_base::{OrRefuse, VmNetwork};
 use avl_host_sys::Ctx;
 use avl_host_sys::guest::{SupervisorOptions, ensure_host_paths};
 use avl_wire::daemon::Status as DaemonStatus;
+use avl_wire::program::lane::LiveContext;
 use avl_wire::progress::{Event, LeaseDisposition, PlannedIteration, RunPlanned, Verdict, VerdictLease};
 use avl_wire::report::{RunReport, Status};
 use serde::{Deserialize, Serialize};
@@ -23,6 +26,8 @@ use crate::daemon::build::{BuildScope, DaemonTarget, PreparedBuild};
 use crate::daemon::host::Host;
 use crate::daemon::iterate::RunAttempt;
 use crate::daemon::leased::Workers;
+#[cfg(unix)]
+use crate::daemon::live_proxy::LiveProxy;
 use crate::daemon::run::{RunArgs, RunCommandArgs, RunPlan};
 use crate::daemon::state::HostState;
 use crate::daemon::verdict::{iteration_verdict, lanes_verdict};
@@ -270,27 +275,56 @@ impl Host {
         let plan = self.plan_run(ctx, args).await?;
         ensure_host_paths(ctx, &self.runner, &self.settings).await?;
         let mut target = light_lane_target(&plan, &self.reporter.program())?;
-        if let Some(documents) = crate::lane::lane_document_root(&self.settings)? {
-            for lane in plan.iterations.iter().filter_map(|iteration| iteration.selection.lane.as_deref()) {
-                let Some(live) = crate::lane::lane_live_context(&documents, lane)? else {
-                    continue;
-                };
-                secrets.require_live_login(lane, &live)?;
-                if self.settings.guest_os != GuestOs::Linux {
-                    return Err(Refusal::new(
-                        LIVE_INPUT_CODE,
-                        Exit::USAGE,
-                        format!(
-                            "the lane {lane} runs only in a Linux guest, and the backend {} has macOS guests; run it with \
-                             --backend docker",
-                            self.settings.backend
-                        ),
-                    ));
-                }
-                target = DaemonTarget::LiveLane;
+        for (lane, live) in self.live_contexts(&plan)? {
+            secrets.require_live_login(lane, &live)?;
+            if self.settings.guest_os != GuestOs::Linux {
+                return Err(Refusal::new(
+                    LIVE_INPUT_CODE,
+                    Exit::USAGE,
+                    format!(
+                        "the lane {lane} runs only in a Linux guest, and the backend {} has macOS guests; run it with \
+                         --backend docker",
+                        self.settings.backend
+                    ),
+                ));
             }
+            target = DaemonTarget::LiveLane;
         }
         Ok((plan, target))
+    }
+
+    /// The live lanes of the plan, each with the live context of its committed lane document.
+    fn live_contexts<'p>(&self, plan: &'p RunPlan) -> Result<Vec<(&'p str, LiveContext)>, Refusal> {
+        let Some(documents) = crate::lane::lane_document_root(&self.settings)? else {
+            return Ok(Vec::new());
+        };
+        let mut found = Vec::new();
+        for lane in plan.iterations.iter().filter_map(|iteration| iteration.selection.lane.as_deref()) {
+            if let Some(live) = crate::lane::lane_live_context(&documents, lane)? {
+                found.push((lane, live));
+            }
+        }
+        Ok(found)
+    }
+
+    /// The proxy of a plan that holds the live lane, on a worker without a network of its own. Any other plan and any
+    /// other worker has none.
+    #[cfg(unix)]
+    fn start_live_proxy(&self, worker: &str, plan: &RunPlan) -> Result<Option<LiveProxy>, Refusal> {
+        if self.settings.vm_network != VmNetwork::HostOnly {
+            return Ok(None);
+        }
+        let live = self.live_contexts(plan)?;
+        if live.is_empty() {
+            return Ok(None);
+        }
+        let hosts = live.into_iter().flat_map(|(_, context)| context.proxy_hosts).collect();
+        let socket = self.settings.container_proxy_socket_path(worker);
+        LiveProxy::start(&socket, hosts)
+            .map(Some)
+            .or_refuse("container_proxy_socket", Exit::CANT_CREATE, || {
+                format!("cannot serve the live proxy on {}", socket.display())
+            })
     }
 
     /// Says what the run will execute, once its selection resolved, and how long that work took in the earlier
@@ -352,7 +386,20 @@ impl Host {
     /// relaunches the IDE for the first iteration only. An iteration that produced no report stops the run: the
     /// cause is the worker or the daemon, and the next lane would pay for it again. [`plan_verdict`] names each lane
     /// that was not reached.
+    ///
+    /// The proxy of a live run serves for all of them, and its end tells the hosts that the guest asked for.
     async fn run_plan(&self, ctx: &Ctx, current: &Lease, built: &PreparedBuild, plan: &RunPlan, secrets: &RunSecrets) -> Vec<RunAttempt> {
+        #[cfg(unix)]
+        let proxy = match self.start_live_proxy(&current.worker, plan) {
+            Ok(proxy) => proxy,
+            Err(refusal) => {
+                return vec![RunAttempt {
+                    worker: current.worker.clone(),
+                    error: Some(refusal),
+                    ..RunAttempt::default()
+                }];
+            }
+        };
         let mut attempts = Vec::with_capacity(plan.iterations.len());
         let count = plan.iterations.len();
         for (index, iteration) in plan.iterations.iter().enumerate() {
@@ -379,6 +426,11 @@ impl Host {
             if failed {
                 break;
             }
+        }
+        #[cfg(unix)]
+        if let Some(proxy) = proxy {
+            self.reporter
+                .note(proxy.finish().await.note(), Some(&Scope::worker(&current.worker)));
         }
         attempts
     }

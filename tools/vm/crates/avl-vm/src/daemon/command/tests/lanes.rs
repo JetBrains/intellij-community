@@ -22,7 +22,7 @@ fn commit_live_lane_document(fixture: &Fixture) {
         "schemaVersion": 2, "lane": "UI_LIVE", "launchProperties": [], "requirements": [], "agents": [],
         "registryAgents": [], "disabledPluginIds": [], "cliRuntimes": [],
         "services": {"jetBrainsCloud": "jba-jcp-emulator-1"},
-        "live": {"loginInput": "AIR_LIVE_CENTRAL_LOGIN", "loginSource": "central login export", "centralRuntime": "central",
+        "live": {"loginInput": "AIR_LIVE_CENTRAL_LOGIN", "loginSource": "air login export", "proxyHosts": ["api.example.com"], "centralRuntime": "central",
             "centralPort": 19516, "centralAgents": ["codex", "claude-code", "junie"],
             "runtimes": [{"name": "claude", "environment": {"DISABLE_AUTOUPDATER": "1"}}, {"name": "junie", "environment": {}}],
             "projectUnpackRoot": "/tmp/air-ui-live/project"},
@@ -38,7 +38,7 @@ fn commit_live_lane_document(fixture: &Fixture) {
 /// The refusal of a run of `ui-live` without the run input of its Central login, as the window of the live lane
 /// compares it.
 const LIVE_LOGIN_REFUSAL: &str = "the lane ui-live runs real agents on the JetBrains Central login, and the run has no run \
-                                  input AIR_LIVE_CENTRAL_LOGIN; pipe the login into the run: `central login export | vm.cmd \
+                                  input AIR_LIVE_CENTRAL_LOGIN; pipe the login into the run: `air login export | vm.cmd \
                                   run --lane ui-live --test-env AIR_LIVE_CENTRAL_LOGIN=@-`";
 
 // The live lane runs on the Central login that the run hands its guest. A run of it without that run input is refused
@@ -80,6 +80,40 @@ async fn a_live_run_without_its_login_input_is_refused_before_any_build() {
     assert_eq!(refusal(result).message, LIVE_LOGIN_REFUSAL);
     require_unleased(&fixture);
     assert!(!fixture.daemon.saw_request("/run"), "a refused live run reached the daemon");
+}
+
+// A host-only worker has no network, so a live run on it serves the proxy socket that the worker mounts and says at its
+// end what the guest asked for. A run of another lane serves nothing. The socket file stays in both cases.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_live_run_on_a_host_only_worker_serves_the_proxy_until_its_end() {
+    let fixture = Fixture::over_apple_container(&[("USER", "suite-user")]).await;
+    let (fixture, receipt) = warm_run_fixture(fixture, passing_run_lines("it-41")).await;
+    commit_live_lane_document(&fixture);
+    let socket = fixture.settings.container_proxy_socket_path(&fixture.worker);
+    assert!(
+        std::os::unix::net::UnixStream::connect(&socket).is_err(),
+        "nothing serves the socket before the run"
+    );
+    fixture.stdin.feed(b"central-login-export-from-a-pipe-0123456789\n");
+
+    let (result, _) = run_for_verdict(
+        &fixture,
+        &["--lane", "ui-live", "--test-env", "AIR_LIVE_CENTRAL_LOGIN=@-"],
+        Some(&receipt),
+    )
+    .await;
+
+    result.unwrap();
+    let note = "live proxy: the guest reached no host";
+    assert!(fixture.stderr.text().contains(note), "{}", fixture.stderr.text());
+    assert!(socket.exists() && std::os::unix::net::UnixStream::connect(&socket).is_err());
+
+    let fixture = Fixture::over_apple_container(&[("USER", "suite-user")]).await;
+    let (fixture, receipt) = warm_run_fixture(fixture, passing_run_lines("it-42")).await;
+    commit_live_lane_document(&fixture);
+    run_for_verdict(&fixture, &["--lane", "ui"], Some(&receipt)).await.0.unwrap();
+    assert!(!fixture.stderr.text().contains("live proxy"), "{}", fixture.stderr.text());
 }
 
 // A run that holds the live lane builds the descriptor of the live lane, which adds its CLIs, and a run of another lane

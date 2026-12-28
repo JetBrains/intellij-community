@@ -1,18 +1,22 @@
 //! The JetBrains Central account of a live run.
 //!
 //! A live run takes the accounts of its agents from the Central login of the developer. The run hands the guest that
-//! login as a run input file. Before the lane IDE launches, [`Central::provision`] runs the declared Central CLI as the
+//! login as a run input file. Before the lane IDE launches, [`Central::provision`] runs the declared Air CLI as the
 //! guest account, with the account home as `HOME`. It pins the configuration, imports the login on stdin, starts the
 //! proxy, wires each agent and checks that the proxy runs on the pinned port. At the end of the iteration,
 //! [`Central::tear_down`] stops the proxy, ends the processes that the agents left, and deletes the Central state and
-//! every agent home that `central add` wrote, each whole. `central logout` never runs, because it may revoke the
+//! every agent home that `air agents add` wrote, each whole. `air logout` never runs, because it may revoke the
 //! imported session.
+//!
+//! The Air CLI is the Central CLI under its new name. The state directory and the login export keep the old name, and
+//! this code calls the account and its proxy Central.
 //!
 //! No value of the login reaches an argv, a note, a refusal or a report. The login file is read once and deleted, and
 //! every copy of its bytes is zeroed after the import. A failure quotes only the last line of the standard error of
 //! the step, with every part of the login and every token-like run redacted.
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Seek, SeekFrom, Write};
 use std::os::unix::fs::MetadataExt;
@@ -27,6 +31,7 @@ use avl_wire::daemon::RUN_SECRETS_VARIABLE;
 use nix::sys::signal::{Signal, kill};
 use nix::unistd::{Pid, getuid};
 use regex::Regex;
+use serde::Deserialize;
 
 use crate::reply::{AgentRefusal, AgentRefusalExt};
 
@@ -36,16 +41,21 @@ mod tests;
 /// The refusal code of a live run that cannot provision Central or tear it down.
 pub(crate) const CENTRAL_CODE: &str = "lane_live_central";
 
-/// The bound of every Central step. A `central add` answers in seconds, and a prompt would wait forever.
+/// The bound of every Central step. An `air agents add` answers in seconds, and a prompt would wait forever.
 pub(crate) const STEP_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// The Central CLI's state directory under a home: its login, its proxy and its agents.
+/// The state directory of the Air CLI under a home: its login, its proxy and its agents.
 pub(crate) const CENTRAL_STATE: &str = ".jetbrains-central";
 
-/// What the teardown deletes under the account home, each whole. `central add` writes beyond the wiring files: the
+/// Where the installer of the Air CLI puts it under a home. The wiring that `air agents add` writes names this path and
+/// not the running executable: the key helper of Claude and the session hook of Codex call it.
+pub(crate) const INSTALLED_CLI: &str = ".local/bin/air";
+
+/// What the teardown deletes under the account home, each whole. `air agents add` writes beyond the wiring files: the
 /// plugins of Claude, the plugin cache of Codex, the extensions of Junie and the cache of Central.
-pub(crate) const TEARDOWN_ENTRIES: [&str; 6] = [
+pub(crate) const TEARDOWN_ENTRIES: [&str; 7] = [
     CENTRAL_STATE,
+    INSTALLED_CLI,
     ".claude",
     ".claude.json",
     ".codex",
@@ -55,9 +65,9 @@ pub(crate) const TEARDOWN_ENTRIES: [&str; 6] = [
 
 /// The executable names of the processes that the teardown ends: the agent CLIs, the ACP adapters that they ship as,
 /// and the daemon of Central. A Junie TUI leaves a gateway process, an app server of Codex outlives its scenario, an
-/// ACP Junie outlives its IDE, and `proxy stop` can leave `jetbrainsd`. In a warm guest they add up across iterations
+/// ACP Junie outlives its IDE, and `gateway stop` can leave `jetbrainsd`. In a warm guest they add up across iterations
 /// until the kernel ends the lane IDE for memory.
-pub(crate) const AGENT_PROCESS_NAMES: [&str; 5] = ["junie", "codex", "claude", "central", "jetbrainsd"];
+pub(crate) const AGENT_PROCESS_NAMES: [&str; 5] = ["junie", "codex", "claude", "air", "jetbrainsd"];
 
 /// The pause between two looks at a child or at the process table.
 const POLL: Duration = Duration::from_millis(20);
@@ -74,7 +84,7 @@ const MAX_LINE_CHARS: usize = 200;
 /// The shortest part of a secret that is redacted. A shorter part would match ordinary words of the line.
 const MIN_SECRET_PART: usize = 16;
 
-/// The colour escapes that the Central CLI writes even into a file.
+/// The colour escapes that the Air CLI writes even into a file.
 static ANSI_SGR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\x1b\[[0-9;]*m").expect("a literal pattern compiles"));
 
 /// A run that could be a token or a key.
@@ -84,9 +94,17 @@ static TOKEN_LIKE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[A-Za-z0-9_+/
 static TOKEN_SEPARATOR: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"[\s"'`\\,:;=&?{}\[\]()<>]+"#).expect("a literal pattern compiles"));
 
-/// The Proxy line of `central status` for a running proxy. The CLI has no machine-readable output, so this pins the
-/// text of the version that the lane was written against.
-static RUNNING_PROXY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"Proxy\s+running on port (\d+)").expect("a literal pattern compiles"));
+/// What the provisioning reads of `air status --json`.
+#[derive(Deserialize)]
+struct Status {
+    proxy: ProxyStatus,
+}
+
+#[derive(Deserialize)]
+struct ProxyStatus {
+    state: String,
+    port: u16,
+}
 
 /// The guest account of a live run.
 ///
@@ -145,8 +163,8 @@ impl GuestAccount {
 pub(crate) enum StepOutput {
     /// Only the standard error is kept, and the standard output is discarded: a step may print the login.
     Stderr,
-    /// Both streams are kept, in one text: `central status` writes its report to one of them.
-    Merged,
+    /// Only the standard output is kept: the JSON of `air status --json`.
+    Stdout,
 }
 
 /// How one Central step ended: its exit code, `None` when it outlived its bound, and the text of its kept output.
@@ -156,7 +174,7 @@ pub(crate) struct Outcome {
     pub text: String,
 }
 
-/// How [`Central`] runs one step of the Central CLI. The tests pass a fake CLI to [`ProcessRunner`].
+/// How [`Central`] runs one step of the Air CLI. The tests pass a fake CLI to [`ProcessRunner`].
 pub(crate) trait CentralRunner {
     /// Runs `argv` with `HOME` set to `home` over the environment of this process, with `stdin` on its standard input
     /// or nothing, and ends it after `timeout`.
@@ -182,16 +200,16 @@ impl<T: AgentProcesses + ?Sized> AgentProcesses for Box<T> {
     }
 }
 
-/// The Central CLI and the account that a live run provisions.
+/// The Air CLI and the account that a live run provisions.
 pub(crate) struct Central<'a, R: CentralRunner, P: AgentProcesses> {
     pub account: &'a GuestAccount,
-    /// The declared Central CLI, an absolute path. Never a lookup on `PATH`, where the Central guard of the lane answers.
+    /// The declared Air CLI, an absolute path. Never a lookup on `PATH`, where the Central guard of the lane answers.
     pub cli: &'a Path,
-    /// The declared Central version. The release track pins it, so the CLI never updates itself in a run.
+    /// The declared version. The release track pins it, so the CLI never updates itself in a run.
     pub pinned_version: &'a str,
     /// The port that the configuration pins.
     pub port: u16,
-    /// The agents that `central add` wires, in its own spelling and in this order.
+    /// The agents that `air agents add` wires, in its own spelling and in this order.
     pub agents: &'a [String],
     pub step_timeout: Duration,
     pub runner: R,
@@ -221,14 +239,15 @@ impl<R: CentralRunner, P: AgentProcesses> Central<'_, R, P> {
                 joined(&removed)
             ));
         }
+        self.link_installed_cli()?;
         let port = self.port.to_string();
         self.step("config set release-track", &["config", "set", "release-track", self.pinned_version])?;
         self.step("config set google-analytics", &["config", "set", "google-analytics", "off"])?;
         self.step("config set port", &["config", "set", "port", &port])?;
         self.import_login(login)?;
-        self.step("proxy start", &["proxy", "start"])?;
+        self.step("gateway start", &["gateway", "start"])?;
         for agent in self.agents {
-            self.step(&format!("add {agent}"), &["add", agent])?;
+            self.step(&format!("agents add {agent}"), &["agents", "add", agent])?;
         }
         self.require_proxy_on_port()?;
         let provisioned = Provisioned {
@@ -243,6 +262,15 @@ impl<R: CentralRunner, P: AgentProcesses> Central<'_, R, P> {
         Ok(provisioned)
     }
 
+    /// Makes [`INSTALLED_CLI`] a link to the declared CLI. The teardown before it left no file there.
+    fn link_installed_cli(&self) -> Result<(), AgentRefusal> {
+        let link = self.account.home().join(INSTALLED_CLI);
+        link.parent()
+            .map_or(Ok(()), fs::create_dir_all)
+            .and_then(|()| std::os::unix::fs::symlink(self.cli, &link))
+            .map_err(|error| refused(format!("central provisioning: cannot link {}: {}", link.display(), error.kind())))
+    }
+
     /// Stops the proxy, ends the processes that the agents left, then deletes the Central state and every agent home of
     /// [`TEARDOWN_ENTRIES`], each whole. Answers the deleted entries.
     ///
@@ -255,15 +283,14 @@ impl<R: CentralRunner, P: AgentProcesses> Central<'_, R, P> {
         if home.join(CENTRAL_STATE).symlink_metadata().is_ok() {
             let stopped = self
                 .runner
-                .run(&self.argv(&["proxy", "stop"]), &home, None, StepOutput::Stderr, self.step_timeout);
+                .run(&self.argv(&["gateway", "stop"]), &home, None, StepOutput::Stderr, self.step_timeout);
             match stopped {
                 Ok(Outcome { exit_code: Some(0), .. }) => {}
-                Ok(Outcome { exit_code: Some(code), .. }) => note(&format!("central proxy stop answered exit {code}")),
-                Ok(Outcome { exit_code: None, .. }) => note(&format!(
-                    "central proxy stop did not finish within {} s",
-                    self.step_timeout.as_secs()
-                )),
-                Err(error) => note(&format!("central proxy stop failed to start: {}", error.kind())),
+                Ok(Outcome { exit_code: Some(code), .. }) => note(&format!("air gateway stop answered exit {code}")),
+                Ok(Outcome { exit_code: None, .. }) => {
+                    note(&format!("air gateway stop did not finish within {} s", self.step_timeout.as_secs()));
+                }
+                Err(error) => note(&format!("air gateway stop failed to start: {}", error.kind())),
             }
         }
         let ended = self.processes.stop(&AGENT_PROCESS_NAMES, self.step_timeout);
@@ -296,7 +323,7 @@ impl<R: CentralRunner, P: AgentProcesses> Central<'_, R, P> {
         )))
     }
 
-    /// `central login import` with the bytes of `login` on stdin, never on argv. The file is deleted whatever the
+    /// `air login import` with the bytes of `login` on stdin, never on argv. The file is deleted whatever the
     /// outcome, and the bytes are zeroed after the step.
     fn import_login(&mut self, login: &Path) -> Result<(), AgentRefusal> {
         let read = fs::read(login);
@@ -319,23 +346,29 @@ impl<R: CentralRunner, P: AgentProcesses> Central<'_, R, P> {
         self.step_with("login import", &["login", "import"], Some(&value.0), &parts)
     }
 
-    /// Requires that `central status` reports the proxy as running on the pinned port.
+    /// Requires that `air status` reports the proxy as running on the pinned port.
     fn require_proxy_on_port(&mut self) -> Result<(), AgentRefusal> {
         let home = self.account.home().to_owned();
         let outcome = self
             .runner
-            .run(&self.argv(&["status"]), &home, None, StepOutput::Merged, self.step_timeout)
-            .map_err(|error| refused(format!("central provisioning: `central status` failed to start: {}", error.kind())))?;
+            .run(
+                &self.argv(&["status", "--json"]),
+                &home,
+                None,
+                StepOutput::Stdout,
+                self.step_timeout,
+            )
+            .map_err(|error| refused(format!("central provisioning: `air status` failed to start: {}", error.kind())))?;
         let port = (outcome.exit_code == Some(0)).then(|| running_proxy_port(&outcome.text)).flatten();
         wipe(outcome.text);
         match port {
             Some(port) if port == self.port => Ok(()),
             Some(port) => Err(refused(format!(
-                "central provisioning: `central status` reports the proxy on port {port}, the pinned port is {}",
+                "central provisioning: `air status` reports the proxy on port {port}, the pinned port is {}",
                 self.port
             ))),
             None => Err(refused(
-                "central provisioning: `central status` reports no running proxy after `central proxy start`",
+                "central provisioning: `air status` reports no running proxy after `air gateway start`",
             )),
         }
     }
@@ -353,7 +386,7 @@ impl<R: CentralRunner, P: AgentProcesses> Central<'_, R, P> {
             .run(&self.argv(arguments), &home, stdin, StepOutput::Stderr, self.step_timeout)
             .map_err(|error| {
                 refused(format!(
-                    "central provisioning failed at `central {name}`: it cannot start ({})",
+                    "central provisioning failed at `air {name}`: it cannot start ({})",
                     error.kind()
                 ))
             })?;
@@ -368,7 +401,7 @@ impl<R: CentralRunner, P: AgentProcesses> Central<'_, R, P> {
         let line = last_line(&outcome.text, secret);
         wipe(outcome.text);
         Err(refused(format!(
-            "central provisioning failed at `central {name}`: {reason}{}",
+            "central provisioning failed at `air {name}`: {reason}{}",
             line.map_or_default(|line| format!("; stderr: {line}"))
         )))
     }
@@ -380,10 +413,10 @@ impl<R: CentralRunner, P: AgentProcesses> Central<'_, R, P> {
     }
 }
 
-/// The port of the proxy that `central status` reports as running, or `None` when its Proxy line says anything else.
-/// The CLI colours its output even into a file, so the escapes go first.
+/// The port of the proxy that the JSON of `air status --json` reports as running, or `None` for any other text.
 pub(crate) fn running_proxy_port(status: &str) -> Option<u16> {
-    RUNNING_PROXY.captures(&ANSI_SGR.replace_all(status, ""))?[1].parse().ok()
+    let status: Status = serde_json::from_str(status).ok()?;
+    (status.proxy.state == "running").then_some(status.proxy.port)
 }
 
 /// The last non-blank line of `stderr`, with every part of `secret` and every token-like run redacted, at most
@@ -511,13 +544,18 @@ fn refused(message: impl Into<String>) -> AgentRefusal {
     AgentRefusal::refused(CENTRAL_CODE, message)
 }
 
-/// The real runner. The kept output goes to an unnamed file of this account rather than a pipe: `proxy start` leaves a
+/// The real runner. The kept output goes to an unnamed file of this account rather than a pipe: `gateway start` leaves a
 /// proxy that inherits the descriptor, and a pipe that it holds would never reach its end. The file is emptied after the
 /// read.
 ///
 /// The stdin is written on a thread of its own, inside the same bound: a child that never reads it would block a write
 /// larger than the pipe. Ending the child ends that write with an error.
-pub(crate) struct ProcessRunner;
+#[derive(Debug, Default)]
+pub(crate) struct ProcessRunner {
+    /// The variables that each step gets over the environment of this process, the proxy among them. The Central proxy
+    /// that `air gateway start` leaves keeps them.
+    pub environment: BTreeMap<String, String>,
+}
 
 impl CentralRunner for ProcessRunner {
     fn run(&mut self, argv: &[String], home: &Path, stdin: Option<&[u8]>, output: StepOutput, timeout: Duration) -> io::Result<Outcome> {
@@ -525,16 +563,17 @@ impl CentralRunner for ProcessRunner {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "an empty command"));
         };
         let mut kept = tempfile::tempfile()?;
-        let stdout = match output {
-            StepOutput::Stderr => Stdio::null(),
-            StepOutput::Merged => Stdio::from(kept.try_clone()?),
+        let (stdout, stderr) = match output {
+            StepOutput::Stderr => (Stdio::null(), Stdio::from(kept.try_clone()?)),
+            StepOutput::Stdout => (Stdio::from(kept.try_clone()?), Stdio::null()),
         };
         let mut child = Command::new(program)
             .args(arguments)
+            .envs(&self.environment)
             .env("HOME", home)
             .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
             .stdout(stdout)
-            .stderr(Stdio::from(kept.try_clone()?))
+            .stderr(stderr)
             .spawn()?;
         let writer = match (child.stdin.take(), stdin) {
             (Some(mut pipe), Some(bytes)) => {

@@ -719,14 +719,34 @@ impl Deref for DaemonFixture {
     }
 }
 
+/// What runs the workers of a [`DaemonFixture`].
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FixtureEngine {
+    /// The named engine of the backend, with a scripted guest.
+    Scripted,
+    /// The fake `tart` behind the production guest channel.
+    Hypervisor,
+    /// The fake Apple `container`, with a scripted guest.
+    AppleContainer,
+}
+
 impl DaemonFixture {
+    /// [`DaemonFixture::with_environment`] on the Apple `container` engine, whose workers are host-only.
+    #[cfg(unix)]
+    pub(crate) async fn over_apple_container(extra: &[(&str, &str)]) -> Self {
+        let fixture = Self::build(Backend::Docker, GuestOs::Linux, extra, FixtureEngine::AppleContainer).await;
+        fixture.seed_current_container().await;
+        fixture.on("active", handler(|_, _| Ok(active_reply(None))));
+        fixture
+    }
+
     /// The fixture with more environment variables, such as the `AIR_VM_DAEMON_*` budgets.
     ///
     /// A Docker pool of the Linux guest, with the first worker's container current and running. That is what a
     /// warm worker has. Without it, the gate of a warm iteration makes the container again and forgets the daemon.
     /// The guest of a running container answers a free run slot, so a lease release passes its check of the slot.
     pub(crate) async fn with_environment(extra: &[(&str, &str)]) -> Self {
-        let fixture = Self::build(Backend::Docker, GuestOs::Linux, extra, false).await;
+        let fixture = Self::build(Backend::Docker, GuestOs::Linux, extra, FixtureEngine::Scripted).await;
         fixture.seed_current_container().await;
         fixture.on("active", handler(|_, _| Ok(active_reply(None))));
         fixture
@@ -735,13 +755,13 @@ impl DaemonFixture {
     /// The fixture over a Docker pool: the fake `docker` answers the backend's own commands and records them in the
     /// fake's call log, and the scripted guest answers every guest command, as it does on Tart.
     pub(crate) async fn docker() -> Self {
-        Self::build(Backend::Docker, GuestOs::Linux, &[], false).await
+        Self::build(Backend::Docker, GuestOs::Linux, &[], FixtureEngine::Scripted).await
     }
 
     /// The fixture over a Tart pool of the macOS guest, for a suite whose subject is the Tart backend: its
     /// liveness, its remount, its gate. The scripted guest answers every guest command, as it does on Docker.
     pub(crate) async fn tart_macos(extra: &[(&str, &str)]) -> Self {
-        Self::build(Backend::Tart, GuestOs::Macos, extra, false).await
+        Self::build(Backend::Tart, GuestOs::Macos, extra, FixtureEngine::Scripted).await
     }
 
     /// The fixture over the production guest channel: no `TART_BIN` and no scripted guest. The Tart backend
@@ -755,7 +775,7 @@ impl DaemonFixture {
     ///
     /// [`DaemonFixture::channel`] panics here; a suite reads the fake's call log and seeds its exec answers.
     pub(crate) async fn over_hypervisor(extra: &[(&str, &str)]) -> Self {
-        Self::build(Backend::Tart, GuestOs::Macos, extra, true).await
+        Self::build(Backend::Tart, GuestOs::Macos, extra, FixtureEngine::Hypervisor).await
     }
 
     /// The fixture over the testing-ui container: the fake `container.cmd` answers the backend, and every guest
@@ -765,15 +785,18 @@ impl DaemonFixture {
     /// a POSIX shell script, so the fixture is Unix only.
     #[cfg(unix)]
     pub(crate) async fn over_container_linux(extra: &[(&str, &str)]) -> Self {
-        Self::build(Backend::ContainerLinux, GuestOs::Linux, extra, false).await
+        Self::build(Backend::ContainerLinux, GuestOs::Linux, extra, FixtureEngine::Scripted).await
     }
 
-    async fn build(backend: Backend, guest_os: GuestOs, extra: &[(&str, &str)], over_hypervisor: bool) -> Self {
+    async fn build(backend: Backend, guest_os: GuestOs, extra: &[(&str, &str)], engine: FixtureEngine) -> Self {
+        let over_hypervisor = engine == FixtureEngine::Hypervisor;
         avl_affected::bridge::install_fixture();
         // The daemon double speaks the protocol of the lane daemon, which every run starts.
         let mut builder = HostPool::builder(backend, guest_os, MINIMUM_VERSION).with_git();
-        if over_hypervisor {
-            builder = builder.without_tart_bin();
+        match engine {
+            FixtureEngine::Scripted => {}
+            FixtureEngine::Hypervisor => builder = builder.without_tart_bin(),
+            FixtureEngine::AppleContainer => builder = builder.with_container_engine(),
         }
         for (name, value) in [
             ("AIR_VM_USER", "admin"),
@@ -1048,6 +1071,7 @@ impl DaemonFixture {
             return;
         };
         let ctx = Ctx::background();
+        docker.ensure_network(&ctx).await.expect("the network of the workers exists");
         docker.create(&ctx, &self.worker).await.expect("the container is created");
         docker.start(&ctx, &self.worker).await.expect("the container is started");
     }

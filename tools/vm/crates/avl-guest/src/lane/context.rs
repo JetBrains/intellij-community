@@ -203,7 +203,7 @@ pub(crate) struct CliRuntime {
     pub package: PathBuf,
     pub entry: String,
     pub identity: String,
-    /// The `version` of the manifest, which the live lane pins the release track of the Central CLI to.
+    /// The `version` of the manifest, which the live lane pins the release track of the Air CLI to.
     pub version: Option<String>,
     /// The `home_config` of the manifest: the configuration that the CLI home of each lane starts with, such as the
     /// answers to the one-time screens of the CLI.
@@ -643,6 +643,13 @@ pub(crate) fn write_bare(paths: &IdePrepared, project: &Project<'_>, bridge_toke
         write_file(&options.join(name), text.as_bytes())?;
     }
     Ok(())
+}
+
+/// Writes the option file `name` with `text` into the IDE configuration `config_dir`.
+pub(crate) fn write_option_file(config_dir: &Path, name: &str, text: &str) -> Result<(), AgentRefusal> {
+    let options = config_dir.join(OPTIONS_DIR);
+    create_dirs(&options)?;
+    write_file(&options.join(name), text.as_bytes())
 }
 
 /// Writes the option files and the token of the bridge, which every lane IDE gets, and answers the private directory

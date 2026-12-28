@@ -36,7 +36,7 @@ fn live_document() -> Value {
     let mut document = document();
     document["lane"] = json!(LIVE_LANE);
     document["live"] = json!({
-        "loginInput": "AIR_LIVE_CENTRAL_LOGIN", "loginSource": "central login export", "centralRuntime": "central",
+        "loginInput": "AIR_LIVE_CENTRAL_LOGIN", "loginSource": "air login export", "proxyHosts": ["api.example.com"], "centralRuntime": "central",
         "centralPort": 19516, "centralAgents": ["codex", "claude-code", "junie"],
         "runtimes": [{"name": "claude", "environment": {"DISABLE_AUTOUPDATER": "1"}}, {"name": "junie", "environment": {}}],
         "projectUnpackRoot": "/tmp/air-ui-live/project",
@@ -78,12 +78,25 @@ fn a_live_context_that_does_not_fit_its_lane_is_refused() {
     document["live"]["runtimes"][1]["name"] = json!("claude");
     document["live"]["loginInput"] = json!("../login");
     document["live"]["projectUnpackRoot"] = json!("relative/project");
+    document["live"]["proxyHosts"] = json!([
+        "api.example.com",
+        "10.0.0.1",
+        "API.example.com",
+        "https://example.com",
+        "localhost",
+        "*.com"
+    ]);
     assert_eq!(
         parse(&document).unwrap_err(),
         [
             "the live login input '../login' is not a file name",
             "the live runtime 'codex' is a declared CLI runtime too, so the lane would get two launchers of it",
             "the live context names the runtime 'claude' twice",
+            "the live proxy host '10.0.0.1' is not a lowercase host name",
+            "the live proxy host 'API.example.com' is not a lowercase host name",
+            "the live proxy host 'https://example.com' is not a lowercase host name",
+            "the live proxy host 'localhost' is not a lowercase host name",
+            "the live proxy host '*.com' is not a lowercase host name",
             "the live project unpack root 'relative/project' is not an absolute slash path",
         ]
         .join("; ")

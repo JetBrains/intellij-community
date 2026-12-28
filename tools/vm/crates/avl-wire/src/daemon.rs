@@ -44,6 +44,10 @@ pub const LABEL: &str = "//plugins/air/tests/integration/ui:ui_daemon";
 /// (`plugins/air/tests/integration/ui_lane_ide.bzl`).
 pub const LINUX_GUEST_LABEL: &str = "//plugins/air/tests/integration/ui:ui_daemon_linux_guest";
 
+/// The guest end of the proxy socket of a live run, which a host-only worker mounts from its host. It is the one way of
+/// the live agents to the network there. A guest without it has a network of its own.
+pub const LIVE_PROXY_SOCKET: &str = "/tmp/air-live-proxy.sock";
+
 /// The Bazel target of the runtime descriptor of a Linux guest with the CLIs of the live lane. A run that holds the live
 /// lane builds it in place of [`LINUX_GUEST_LABEL`], so a build of another lane fetches no archive of them, and no build
 /// needs an option of its own.

@@ -1,5 +1,5 @@
-//! The live run of one iteration over fake CLIs: a temporary guest account, a fake Central CLI that wires it as
-//! `central add` does, and fake agent runtimes. No real agent and no real account takes part, and the sweep of the agent
+//! The live run of one iteration over fake CLIs: a temporary guest account, a fake Air CLI that wires it as
+//! `air agents add` does, and fake agent runtimes. No real agent and no real account takes part, and the sweep of the agent
 //! processes is a fake, because the real one ends every process of the account with the name of an agent.
 
 use std::collections::BTreeMap;
@@ -29,27 +29,28 @@ use crate::lane::services::testing::fixture_agent;
 /// The one token of the fake login. No note may name it.
 const LOGIN_TOKEN: &str = "smoke0-s3ss10n-token-0123456789";
 
-/// The token of the wiring that the fake `central add` writes. No note may name it.
+/// The token of the wiring that the fake `air agents add` writes. No note may name it.
 const WIRING_TOKEN: &str = "w1ringtokenw1ringtokenw1ringtoken";
 
-/// A Central CLI that records `<arguments> HOME=<home>` for each call and wires the account as `central add` does: the
+/// An Air CLI that records `<arguments> HOME=<home>` for each call and wires the account as `air agents add` does: the
 /// Claude settings and the Codex configuration name the local proxy and carry a token. `status` reports the proxy on
 /// the pinned port. With the file `fail-import` it rejects the login as a real CLI can: it echoes the input to its
 /// standard error and exits 4.
 const FAKE_CENTRAL: &str = r#"#!/bin/sh
 input=$(cat)
 echo "$* HOME=$HOME" >> '{dir}/central-calls.log'
-case "$1 $2" in
+echo "$HTTPS_PROXY" >> '{dir}/central-proxies.log'
+case "$*" in
   "login import") if [ -f '{dir}/fail-import' ]; then
       printf 'rejected %s\n' "$(printf '%s' "$input" | tr '\n' ' ')" >&2; exit 4
     fi
     mkdir -p "$HOME/.jetbrains-central" ;;
-  "add claude-code") mkdir -p "$HOME/.claude"
+  "agents add claude-code") mkdir -p "$HOME/.claude"
     printf '{"env": {"ANTHROPIC_BASE_URL": "http://127.0.0.1:19516/wire/claude", "ANTHROPIC_AUTH_TOKEN": "{token}"}}' > "$HOME/.claude/settings.json" ;;
-  "add codex") mkdir -p "$HOME/.codex"
+  "agents add codex") mkdir -p "$HOME/.codex"
     printf 'model_provider = "central"\n\n[model_providers.central]\nbase_url = "http://127.0.0.1:19516/wire/codex"\nexperimental_bearer_token = "{token}"\n' > "$HOME/.codex/config.toml" ;;
-  "add junie") mkdir -p "$HOME/.junie" ;;
-  "status ") printf 'Proxy      running on port 19516\n' ;;
+  "agents add junie") mkdir -p "$HOME/.junie" ;;
+  "status --json") printf '{"proxy": {"state": "running", "port": 19516}}\n' ;;
 esac
 exit 0
 "#;
@@ -74,7 +75,7 @@ impl AgentProcesses for Sweeps {
 fn context(root: &Path) -> LiveContext {
     LiveContext {
         login_input: "AIR_LIVE_CENTRAL_LOGIN".to_owned(),
-        login_source: "central login export".to_owned(),
+        login_source: "air login export".to_owned(),
         central_runtime: "central".to_owned(),
         central_port: 19516,
         central_agents: ["codex", "claude-code", "junie"].map(str::to_owned).to_vec(),
@@ -88,6 +89,7 @@ fn context(root: &Path) -> LiveContext {
                 environment: BTreeMap::new(),
             },
         ],
+        proxy_hosts: vec!["api.example.com".to_owned()],
         project_unpack_root: root.join("air-ui-live/project").display().to_string(),
     }
 }
@@ -142,7 +144,7 @@ impl Fixture {
         let declared = vec![
             runtime("codex", None),
             runtime("pi", None),
-            runtime("central", Some("1.12.1-alpha.410")),
+            runtime("central", Some("3.4.0")),
             runtime("claude", Some("2.1.288")),
             runtime("junie", Some("3596.1")),
         ];
@@ -237,7 +239,7 @@ fn a_live_lane_outside_a_live_run_is_refused_by_name() {
     assert!(
         refusal
             .message
-            .contains("`central login export | vm.cmd run --lane ui-live --test-env AIR_LIVE_CENTRAL_LOGIN=@-`"),
+            .contains("`air login export | vm.cmd run --lane ui-live --test-env AIR_LIVE_CENTRAL_LOGIN=@-`"),
         "{}",
         refusal.message
     );
@@ -268,7 +270,7 @@ fn a_descriptor_without_the_live_runtimes_is_refused_naming_the_live_descriptor(
     );
 }
 
-// SMOKE-B over fake CLIs: a login that the Central CLI rejects fails the run at the import with the code and the
+// SMOKE-B over fake CLIs: a login that the Air CLI rejects fails the run at the import with the code and the
 // prefix that the window compares literally. Nothing runs after the import, the end still clears the account, and no
 // text names the login.
 #[test]
@@ -287,7 +289,7 @@ fn a_rejected_login_fails_at_the_import_with_the_literal_prefix_and_the_end_stil
     assert!(
         refusal
             .message
-            .starts_with("central provisioning failed at `central login import`: exit 4; stderr: rejected "),
+            .starts_with("central provisioning failed at `air login import`: exit 4; stderr: rejected "),
         "{}",
         refusal.message
     );
@@ -296,7 +298,7 @@ fn a_rejected_login_fails_at_the_import_with_the_literal_prefix_and_the_end_stil
     assert_eq!(
         fixture.calls(),
         [
-            "config set release-track 1.12.1-alpha.410",
+            "config set release-track 3.4.0",
             "config set google-analytics off",
             "config set port 19516",
             "login import"
@@ -343,16 +345,16 @@ fn one_live_iteration_provisions_seeds_and_tears_down_with_fake_clis() {
     assert_eq!(
         fixture.calls(),
         [
-            "config set release-track 1.12.1-alpha.410",
+            "config set release-track 3.4.0",
             "config set google-analytics off",
             "config set port 19516",
             "login import",
-            "proxy start",
-            "add codex",
-            "add claude-code",
-            "add junie",
-            "status",
-            "proxy stop",
+            "gateway start",
+            "agents add codex",
+            "agents add claude-code",
+            "agents add junie",
+            "status --json",
+            "gateway stop",
         ],
         "one provisioning, one teardown"
     );
@@ -389,6 +391,38 @@ fn one_live_iteration_provisions_seeds_and_tears_down_with_fake_clis() {
     }
     assert!(format!("{live:?}").contains("account_home") && !format!("{live:?}").contains(LOGIN_TOKEN));
     drop(fixture.directory);
+}
+
+// SMOKE-1: a guest that mounts the proxy socket has no network of its own. Each step of the Air CLI and each launcher of
+// a live agent gets the relay as its HTTPS proxy, and the lane IDE gets it as its proxy setting. The end closes the relay.
+#[test]
+fn a_live_run_over_a_mounted_proxy_gives_it_to_the_air_cli_the_agents_and_the_ide() {
+    let fixture = Fixture::new();
+    fixture.write_login();
+    let socket = fixture.root.join("p.sock");
+    let _controller = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+    let (live, _) = fixture.start_swept();
+    let live = live.with_proxy_socket(&socket);
+
+    live.provision().unwrap();
+    let prepared = fixture.prepared();
+    live.seed(&prepared, Path::new(prepared.project_dir.as_deref().unwrap())).unwrap();
+    let notes = live.take_notes().join("\n");
+    let (_, port) = notes.split_once("live proxy: the network of this guest is 127.0.0.1:").unwrap();
+    let port: u16 = port.lines().next().unwrap().parse().unwrap();
+
+    let url = format!("http://127.0.0.1:{port}");
+    let proxies = fs::read_to_string(fixture.root.join("central-proxies.log")).unwrap();
+    assert!(proxies.lines().count() > 5 && proxies.lines().all(|line| line == url), "{proxies}");
+    let claude = fs::read_to_string(Path::new(&prepared.bin_dir).join("claude")).unwrap();
+    assert!(claude.contains(&format!("export HTTPS_PROXY='{url}'\n")), "{claude}");
+    assert!(claude.contains("export NO_PROXY='localhost,127.0.0.1'\n"), "{claude}");
+    assert!(claude.contains("export DISABLE_AUTOUPDATER='1'\n"), "{claude}");
+    let settings = fs::read_to_string(Path::new(&prepared.config_dir).join("options/proxy.settings.xml")).unwrap();
+    assert!(settings.contains(&format!("\"PROXY_PORT\" value=\"{port}\"")), "{settings}");
+
+    live.end().unwrap();
+    assert!(live.lock_proxy().is_none(), "the end closes the relay");
 }
 
 // The live lane runs the real agents on the Central proxy. So its context names no fake registry, no feedback capture

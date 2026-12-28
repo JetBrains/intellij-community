@@ -488,6 +488,12 @@ mod lifecycle {
         );
         assert!(create.contains(&ways_in), "{create}");
         assert!(fixture.settings.container_inbox_dir(worker).is_dir());
+        let proxy = fixture.settings.container_proxy_socket_path(worker);
+        assert!(
+            create.contains(&format!(" -v {}:/tmp/air-live-proxy.sock ", proxy.display())),
+            "{create}"
+        );
+        assert!(proxy.exists(), "the engine refuses a mount whose source does not exist");
         assert!(position(&calls, "build ") < position(&calls, "builder stop"));
         assert!(position(&calls, "builder stop") < position(&calls, NETWORK_CREATE));
         assert!(position(&calls, NETWORK_CREATE) < position(&calls, "create "));
@@ -535,6 +541,7 @@ mod lifecycle {
         let create = &calls[position(&calls, "create ")];
         assert!(create.contains(" --dns 192.0.2.53 --shm-size "), "{create}");
         assert!(!create.contains("--network"), "{create}");
+        assert!(!create.contains("air-live-proxy"), "{create}");
         assert!(!calls.iter().any(|call| call.starts_with("network ")), "{calls:#?}");
     }
 

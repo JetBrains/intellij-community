@@ -8,7 +8,7 @@ use super::*;
 fn committed_input(lane: &str) -> Option<GuestInput> {
     (lane == "ui-live").then(|| GuestInput {
         input: "AIR_LIVE_CENTRAL_LOGIN".to_owned(),
-        source: "central login export".to_owned(),
+        source: "air login export".to_owned(),
     })
 }
 
@@ -18,7 +18,7 @@ fn live_lane_document(input: &str, source: &str) -> String {
         "schemaVersion": 2, "lane": "UI_LIVE", "launchProperties": [], "requirements": [], "agents": [],
         "registryAgents": [], "disabledPluginIds": [], "cliRuntimes": [],
         "services": {"jetBrainsCloud": "jba-jcp-emulator-1"},
-        "live": {"loginInput": input, "loginSource": source, "centralRuntime": "central", "centralPort": 19516,
+        "live": {"loginInput": input, "loginSource": source, "proxyHosts": ["api.example.com"], "centralRuntime": "central", "centralPort": 19516,
             "centralAgents": ["codex", "claude-code", "junie"],
             "runtimes": [{"name": "claude", "environment": {}}, {"name": "junie", "environment": {}}],
             "projectUnpackRoot": "/tmp/air-ui-live/project"},
@@ -115,7 +115,7 @@ fn a_vm_line_is_one_self_leased_run_on_the_lanes_guest() {
             "gui-chat" => format!("./community/tools/vm.cmd --backend parallels run {}", document.test_class_name),
             // The guest run of the live lane needs the developer's own Central session, piped in (decision 2026-10-04-the-live-lane-runs-real-agents-in-a-linux-guest).
             "ui-live" => format!(
-                "central login export | ./community/tools/vm.cmd run {} --test-env AIR_LIVE_CENTRAL_LOGIN=@-",
+                "air login export | ./community/tools/vm.cmd run {} --test-env AIR_LIVE_CENTRAL_LOGIN=@-",
                 document.test_class_name
             ),
             _ => format!("./community/tools/vm.cmd run {}", document.test_class_name),
@@ -169,7 +169,7 @@ fn plan_classes_with(classes: &[(&str, &str)], lanes: &[(&str, &str)]) -> PlanRe
 /// `lane-run` refuses it on a host. A lane with a catalog lane keeps its plain lines.
 #[test]
 fn an_explicit_only_class_plans_the_piped_guest_run_and_no_host_run_of_the_live_lane() {
-    let live = live_lane_document("AIR_LIVE_CENTRAL_LOGIN", "central login export");
+    let live = live_lane_document("AIR_LIVE_CENTRAL_LOGIN", "air login export");
     let result = plan_classes_with(
         &[("AirLiveLaneEnvironmentUiTest", "ui-live"), ("AirFlowSessionUiTest", "ui")],
         &[("ui-live.json", &live)],
@@ -182,7 +182,7 @@ fn an_explicit_only_class_plans_the_piped_guest_run_and_no_host_run_of_the_live_
             kind: CommandKind::Vm,
             title: "the ui-live lane on a Linux VM worker, explicit-only (1 class(es))".to_owned(),
             lines: vec![
-                "central login export | ./community/tools/vm.cmd run AirLiveLaneEnvironmentUiTest --test-env \
+                "air login export | ./community/tools/vm.cmd run AirLiveLaneEnvironmentUiTest --test-env \
                  AIR_LIVE_CENTRAL_LOGIN=@-"
                     .to_owned()
             ],
@@ -202,7 +202,7 @@ fn an_explicit_only_class_plans_the_piped_guest_run_and_no_host_run_of_the_live_
     assert!(
         text.contains(
             "vm: the ui-live lane on a Linux VM worker, explicit-only (1 class(es))\n  # explicit-only: every scenario \
-             spends a billed turn on a real account, so no --changed, suites, shard or flake runs it\n  central login export \
+             spends a billed turn on a real account, so no --changed, suites, shard or flake runs it\n  air login export \
              | ./community/tools/vm.cmd run AirLiveLaneEnvironmentUiTest --test-env AIR_LIVE_CENTRAL_LOGIN=@-\n"
         ),
         "{text}"
@@ -236,7 +236,7 @@ fn an_explicit_only_class_plans_the_piped_guest_run_and_no_host_run_of_the_live_
 #[test]
 fn the_vm_line_pipes_the_login_that_the_lane_document_names() {
     let class = [("AirLiveLaneEnvironmentUiTest", "ui-live")];
-    let qa = live_lane_document("AIR_QA_CENTRAL_LOGIN", "central login export --account qa");
+    let qa = live_lane_document("AIR_QA_CENTRAL_LOGIN", "air login export --account qa");
 
     let named = plan_classes_with(&class, &[("ui-live.json", &qa)]);
     let without = plan_classes(&class);
@@ -245,7 +245,7 @@ fn the_vm_line_pipes_the_login_that_the_lane_document_names() {
     assert_eq!(
         command_of(&named, CommandKind::Vm, "ui-live").lines,
         [
-            "central login export --account qa | ./community/tools/vm.cmd run AirLiveLaneEnvironmentUiTest --test-env \
+            "air login export --account qa | ./community/tools/vm.cmd run AirLiveLaneEnvironmentUiTest --test-env \
           AIR_QA_CENTRAL_LOGIN=@-"
         ]
     );

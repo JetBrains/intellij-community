@@ -119,7 +119,8 @@ fn live_document() -> LaneDocument {
     document.lane = LIVE_LANE.to_owned();
     document.live = Some(avl_wire::program::lane::LiveContext {
         login_input: "AIR_LIVE_CENTRAL_LOGIN".to_owned(),
-        login_source: "central login export".to_owned(),
+        login_source: "air login export".to_owned(),
+        proxy_hosts: Vec::new(),
         central_runtime: "central".to_owned(),
         central_port: 19516,
         central_agents: vec!["codex".to_owned()],

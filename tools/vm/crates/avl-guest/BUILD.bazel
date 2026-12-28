@@ -3,7 +3,10 @@ load("//tools/vm:avl.bzl", "avl_crate")
 avl_crate(
     closure = True,
     # The option file templates of the lane context, which `lane::context` embeds (`include_str!`).
-    compile_data = glob(["src/lane/context/options/*.xml"]),
+    compile_data = glob([
+        "src/lane/context/options/*.xml",
+        "src/lane/live/proxy/*.xml",
+    ]),
     test_data = [":testdata"],
 )
 

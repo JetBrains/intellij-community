@@ -54,7 +54,7 @@ pub(crate) const STDIN_SOURCE: &str = "-";
 /// Where one run secret is read from: the controller's stdin (`@-`), or a host file (`@FILE`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum SecretSource {
-    /// Read once, all of it, so a pipe such as `central login export | vm.cmd run ...` leaves no host file behind.
+    /// Read once, all of it, so a pipe such as `air login export | vm.cmd run ...` leaves no host file behind.
     Stdin,
     File(PathBuf),
 }

@@ -1895,6 +1895,12 @@ impl Config {
         self.container_socket_dir.join(format!("{}.sock", self.worker_key(worker)))
     }
 
+    /// The Unix socket on the host that a host-only worker mounts as the proxy socket of a live run. It is beside
+    /// [`Config::container_socket_path`] for the same reason.
+    pub fn container_proxy_socket_path(&self, worker: &str) -> PathBuf {
+        self.container_socket_dir.join(format!("{}.proxy.sock", self.worker_key(worker)))
+    }
+
     /// The host directory that carries the stdin of a guest command into a worker on the Apple `container` engine. The
     /// container mounts it read-only at [`GUEST_INBOX`].
     pub fn container_inbox_dir(&self, worker: &str) -> PathBuf {

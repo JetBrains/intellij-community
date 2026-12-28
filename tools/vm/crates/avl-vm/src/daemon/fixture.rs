@@ -42,6 +42,12 @@ impl Fixture {
         Self::of(DaemonFixture::with_environment(extra).await)
     }
 
+    /// The fixture over the Apple `container` engine: see [`DaemonFixture::over_apple_container`].
+    #[cfg(unix)]
+    pub(crate) async fn over_apple_container(extra: &[(&str, &str)]) -> Self {
+        Self::of(DaemonFixture::over_apple_container(extra).await)
+    }
+
     /// The fixture over the production guest channel: see [`DaemonFixture::over_hypervisor`]. Guest answers are the
     /// fake's per-verb exec answers.
     pub(crate) async fn over_hypervisor() -> Self {
