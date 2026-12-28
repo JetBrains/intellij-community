@@ -52,8 +52,9 @@ compiles from the prepared state:
 - A Gradle or Kotlin daemon can outlive the IDE of the test before. On Windows, the restore of a file that it holds
   fails. A daemon that outlives a test keeps its memory.
 
-The restore writes with plain file-system calls, so the IDE does not see it. A restore that wrote to the project
-files refreshes the VFS when the next IDE starts, see https://youtrack.jetbrains.com/issue/AT-4588.
+The restore writes with plain file-system calls, so the IDE does not see it. After a restore that wrote to the project
+files, the setup script of each next IDE starts with `%syncRestoredProjectFiles`. The test waits for the script. A
+performance test does not wait, and neither does a test whose IDE starts without a project and has not opened one.
 
 A test that starts its own IDE has none of the limits of live recovery, because no IDE lives across two tests.
 

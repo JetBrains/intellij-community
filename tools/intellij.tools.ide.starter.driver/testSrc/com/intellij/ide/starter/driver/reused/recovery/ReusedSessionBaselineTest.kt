@@ -176,6 +176,19 @@ class ReusedSessionBaselineTest {
     }
   }
 
+  /** A test can fail between the restore and the start of its IDE. The next IDE must still sync the restored files. */
+  @Test
+  fun `a restore of the prepared project files stays known to the next tests`(@TempDir tempDir: Path) {
+    val context = createDummyTestContext("restore-without-ide", tempDir.resolve("runtime"))
+    val sourceFile = context.createProjectFile("src/Main.java", "prepared")
+    val cachedTestContext = cachedTestContextOf(context)
+    assertFalse(cachedTestContext.restorePreparedProjectFiles())
+    sourceFile.writeText("left by a test")
+
+    assertTrue(cachedTestContext.restorePreparedProjectFiles())
+    assertTrue(cachedTestContext.restorePreparedProjectFiles())
+  }
+
   /** The IDE reads the disabled plugins only at its start, so a live reload would leave the change in memory. */
   @Test
   fun `a change to the disabled plugins requires a restart`(@TempDir tempDir: Path) {

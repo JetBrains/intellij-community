@@ -20,9 +20,6 @@ fun Starter.newTestContextFromCache(configuration: CachedProjectConfiguration): 
     newPreparedContext(contextName, configuration)
   }
   val restored = cachedTestContext.restorePreparedProjectFiles()
-  if (restored) {
-    cachedTestContext.requestProjectFilesVfsRefresh()
-  }
   cachedTestContext.deleteGlobalModelCache()
   val currentTestContext = cachedTestContext.createCurrentTestContext(currentTestContextDirName())
   // the IDE takes in the rewound files before the other commands, see AT-5404

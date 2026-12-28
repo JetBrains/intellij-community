@@ -5,7 +5,7 @@ import com.intellij.driver.client.Remote
 import com.intellij.driver.sdk.hasVisibleWindow
 import com.intellij.driver.sdk.waitFor
 import com.intellij.ide.starter.driver.engine.BackgroundRun
-import com.intellij.ide.starter.driver.engine.syncVfsAfterProjectFilesRestore
+import com.intellij.ide.starter.driver.engine.waitForSetupScript
 import com.intellij.ide.starter.models.IDEStartResult
 import com.intellij.ide.starter.runner.IDEHandle
 import com.intellij.ide.starter.runner.IDERunContext
@@ -32,7 +32,7 @@ open class RemoteDevBackgroundRun(
   override fun <R> useDriverAndCloseIde(closeIdeTimeout: Duration, takeScreenshot: Boolean, shutdownHook: Driver.() -> Unit, block: Driver.() -> R): IDEStartResult {
     val testError = runCatching {
       waitAndPrepareForTest()
-      syncVfsAfterProjectFilesRestore()
+      setupScriptRun.waitForSetupScript()
 
       driver.withContext { block(this) }
     }.exceptionOrNull()

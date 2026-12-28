@@ -20,7 +20,6 @@ import org.jetbrains.annotations.ApiStatus
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import java.nio.file.Path
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.xml.parsers.DocumentBuilderFactory
 import javax.xml.transform.TransformerFactory
 import javax.xml.transform.dom.DOMSource
@@ -58,13 +57,8 @@ class CachedTestContext internal constructor(val testContext: IDETestContext) {
       ProjectFilesRestorer(testContext.resolvedProjectHome, excludedDirectories = emptySet()).apply { captureSnapshot() }
     }
 
-  /**
-   * Whether a restore wrote to the project files while no IDE has refreshed its VFS for them yet.
-   *
-   * A restore writes with plain file-system calls, so the IDE does not see it. The restore runs before the test
-   * starts an IDE, so the refresh waits for that IDE, and this flag carries the need across.
-   */
-  private val projectFilesVfsRefreshPending = AtomicBoolean(false)
+  /** It stays set, because a test can fail before its IDE syncs the restored files. */
+  private var projectFilesRestored = false
 
   /** The current test context that [createCurrentTestContext] created last. */
   private var lastCurrentTestContext: IDETestContext? = null
@@ -132,14 +126,6 @@ class CachedTestContext internal constructor(val testContext: IDETestContext) {
   }
 
   /**
-   * Whether [testContext] was created from this entry.
-   *
-   * A current test context shares the `system` directory of its cached context, and every cached context has its own.
-   * A split context has a second one for the frontend, and a split run holds the frontend context.
-   */
-  internal fun isSourceOf(testContext: IDETestContext): Boolean = testContext.paths.systemDir in systemDirs()
-
-  /**
    * Deletes the cache of the global workspace model in each `system` directory of this entry. No IDE may run on
    * them during this call.
    *
@@ -159,17 +145,14 @@ class CachedTestContext internal constructor(val testContext: IDETestContext) {
   /**
    * Rewinds the project files to the prepared state. No IDE may run on them during this call.
    *
-   * @return whether the restore wrote to the project files. The next IDE then owes a VFS refresh.
+   * @return whether this restore or an earlier one wrote to the project files. The next IDE must then sync them,
+   * see [IDETestContext.syncProjectFilesOnStart].
    */
   @ApiStatus.Internal
-  fun restorePreparedProjectFiles(): Boolean = preparedProjectFiles?.restore() == true
-
-  /** Tells the next IDE over this entry to refresh its VFS for the project files, see [consumeProjectFilesVfsRefresh]. */
-  internal fun requestProjectFilesVfsRefresh() {
-    projectFilesVfsRefreshPending.set(true)
+  fun restorePreparedProjectFiles(): Boolean {
+    if (preparedProjectFiles?.restore() == true) projectFilesRestored = true
+    return projectFilesRestored
   }
-
-  internal fun consumeProjectFilesVfsRefresh(): Boolean = projectFilesVfsRefreshPending.getAndSet(false)
 }
 
 private const val JDK_TABLE_PATH = "options/jdk.table.xml"

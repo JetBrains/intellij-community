@@ -5,10 +5,10 @@ import com.intellij.driver.sdk.Project
 import com.intellij.driver.sdk.getOpenProjects
 import com.intellij.driver.sdk.reloadChangedSettings
 import com.intellij.driver.sdk.step
+import com.intellij.driver.sdk.ui.syncVfs
 import com.intellij.driver.sdk.withoutPauseOnIndicators
 import com.intellij.ide.starter.driver.driver.remoteDev.RemoteDevBackgroundRun
 import com.intellij.ide.starter.driver.engine.BackgroundRun
-import com.intellij.ide.starter.driver.engine.syncVfsWithRestoredProjectFiles
 import com.intellij.ide.starter.driver.nextRestartLaunchNameOf
 import com.intellij.ide.starter.driver.reused.ReusedSessionStrategy
 import com.intellij.ide.starter.ide.IDETestContext
@@ -114,7 +114,7 @@ internal class IdeStateRecovery(
     bgRun.driver.closeProjects()
 
     if (baseline.restore(testContext)) {
-      bgRun.syncVfsWithRestoredProjectFiles()
+      step("Sync the VFS with the restored project files") { bgRun.driver.syncVfs() }
     }
     val restoredRecentProjectsSettingsExists = testContext.recentProjectsSettingsFileExists()
     bgRun.driver.reloadChangedSettings(
@@ -243,14 +243,12 @@ internal class IdeStateRecovery(
    */
   private fun startFromBaseline(context: ExtensionContext, start: () -> BackgroundRun): BackgroundRun = withoutPauseOnIndicators {
     val hasBaseline = baseline.isCaptured
-    val projectFilesRestored = baseline.restoreBeforeStart(testContext)
+    // the IDE takes in the rewound files before `%setupSDK`, as in `newTestContextFromCache`
+    testContext.syncProjectFilesOnStart = baseline.restoreBeforeStart(testContext)
     val bgRun = start()
     startedRuns.add(bgRun)
     try {
       waitForStartedIde(bgRun)
-      if (projectFilesRestored) {
-        bgRun.syncVfsWithRestoredProjectFiles()
-      }
       strategy.waitUntilReady(context, bgRun)
       if (!hasBaseline) {
         captureBaseline(bgRun)

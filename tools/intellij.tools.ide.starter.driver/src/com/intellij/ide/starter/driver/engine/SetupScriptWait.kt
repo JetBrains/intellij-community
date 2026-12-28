@@ -5,26 +5,30 @@ import com.intellij.driver.client.Remote
 import com.intellij.driver.client.impl.DriverCallException
 import com.intellij.driver.client.utility
 import com.intellij.driver.model.RdTarget
+import com.intellij.driver.sdk.getOpenProjects
 import com.intellij.driver.sdk.waitFor
 import com.intellij.ide.starter.runner.CurrentTestMethod
 import com.intellij.ide.starter.runner.IDECommandLine
+import com.intellij.tools.ide.performanceTesting.commands.CommandChain
+import com.intellij.tools.ide.performanceTesting.commands.syncRestoredProjectFiles
 import com.intellij.tools.ide.util.common.logError
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * Waits until the setup script of this run has ended.
+ * Waits until the setup script of this run has ended, when the script syncs the project files that a test context cache restored.
  *
- * The script reloads the restored project files. A test step that runs at the same time can lose its own changes, see AT-5946.
- * The IDE runs the script only when it opens a project, so a run without a project does not wait.
- * Do not call it for a run that shows a dialog before the project opens, because the script starts after the dialog closes.
+ * A test step that runs at the same time can lose its own changes, see AT-5946.
+ * Any other script, for example only `%setupSDK`, gets no wait. The IDE runs the script when it opens a project, and a test can start
+ * with a dialog before that, such as "Trust Project".
+ * An IDE that starts without the project gets a wait only when the project is open now. The backend of an IJ Light session is such an IDE.
  * A performance test does not wait, because it can measure the time from the start of the IDE.
  * A failure of the script and a lost connection to the IDE fail the wait.
  */
 internal fun BackgroundRun.waitForSetupScript() {
-  if (runContext.setupCommands.none()) return
-  if (runContext.commandLine(runContext) !is IDECommandLine.OpenTestCaseProject) return
+  if (runContext.setupCommands.firstOrNull()?.storeToString() != CommandChain().syncRestoredProjectFiles().storeToString()) return
   if (CurrentTestMethod.get()?.isPerformanceTest == true) return
+  if (runContext.commandLine(runContext) !is IDECommandLine.OpenTestCaseProject && driver.getOpenProjects().isEmpty()) return
   driver.waitForSetupScript()
 }
 

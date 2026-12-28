@@ -128,7 +128,7 @@ So a test builds on the output of the test before it:
 A build daemon that outlives a test keeps its memory.
 
 The restore writes with plain file-system calls, so the IDE does not see it. After a restore that wrote to the
-project files, recovery refreshes the VFS before the next test.
+project files, live recovery refreshes the VFS before the next test. A new IDE syncs them in its setup script.
 
 ## The Shared System Directory After A Crash
 
