@@ -57,6 +57,8 @@ import com.intellij.workspaceModel.ide.toPath
 import com.jetbrains.python.sdk.internal.PYTHON_MODULE_ID
 import com.jetbrains.python.venvReader.Directory
 import com.intellij.platform.workspace.storage.EntityStorage
+import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
+import com.intellij.platform.workspace.storage.instrumentation.MutableEntityStorageInstrumentation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -97,13 +99,16 @@ internal suspend fun rebuildProjectModel(project: Project, projects: List<Discov
     }
   }
   changeWorkspaceMutex.withLock {
-    val outcome = writeProjectModel(project, projects)
-    saveProjectSettings(project)
-    if (outcome == BuildOutcome.SUFFIX_TO_DROP) {
-      // The platform has renamed the .iml files of this build by now, so the freed names are safe to take.
-      logger.debug { "A module keeps a suffix that the next build drops. One more build settles the names." }
-      writeProjectModel(project, projects)
-      saveProjectSettings(project)
+    when (writeProjectModel(project, projects)) {
+      BuildOutcome.UNCHANGED -> logger.debug { "The build changed nothing, so it saves nothing" }
+      BuildOutcome.APPLIED -> saveProjectSettings(project)
+      BuildOutcome.SUFFIX_TO_DROP -> {
+        saveProjectSettings(project)
+        // The platform has renamed the .iml files of this build by now, so the freed names are safe to take.
+        logger.debug { "A module keeps a suffix that the next build drops. One more build settles the names." }
+        writeProjectModel(project, projects)
+        saveProjectSettings(project)
+      }
     }
   }
 }
@@ -116,6 +121,12 @@ private suspend fun saveProjectSettings(project: Project) {
 
 /** What one build of [writeProjectModel] did. */
 private enum class BuildOutcome {
+  /**
+   * The model was up to date. A save is then not only needless: it can overtake the save of another writer and put an
+   * older text into the `.iml` (IJPL-266198).
+   */
+  UNCHANGED,
+
   /** The build wrote the model, and its names are final. */
   APPLIED,
 
@@ -265,6 +276,7 @@ private fun demoteModuleToPlainIml(
  * The platform loads the JPS files on its own, so a new `.iml` can add a module at any time. [assignNames] therefore
  * reads the module names from the storage that the update writes. No other write can come between the read and the write.
  */
+@OptIn(EntityStorageInstrumentationApi::class)
 private suspend fun writeProjectModel(project: Project, projects: List<DiscoveredPyProject>): BuildOutcome {
   var outcome = BuildOutcome.APPLIED
   var entryCount = 0
@@ -284,6 +296,9 @@ private suspend fun writeProjectModel(project: Project, projects: List<Discovere
       }
       if (modelOwnsModules() && hasSuffixToDrop(entries, projectStorage.entities<ModuleEntity>().mapTo(HashSet()) { it.name })) {
         outcome = BuildOutcome.SUFFIX_TO_DROP
+      }
+      else if (!(projectStorage as MutableEntityStorageInstrumentation).hasChanges()) {
+        outcome = BuildOutcome.UNCHANGED
       }
     }
   }
