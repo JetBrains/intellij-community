@@ -103,9 +103,9 @@ sealed interface CreateInterpreterInfo :
     get() = when (this) {
       is ExistingEnv -> 0
       is WillInstallTool -> 1
-      is WillCreateEnv -> 2
-      // Last, so a tool that the project does not name never hides an offer that works.
-      is BrokenTool -> 3
+      // A broken tool keeps the place of the offer that it replaces. Behind the other offers, nobody would see why the IDE
+      // does not use the tool of the project.
+      is WillCreateEnv, is BrokenTool -> 2
     }
 }
 

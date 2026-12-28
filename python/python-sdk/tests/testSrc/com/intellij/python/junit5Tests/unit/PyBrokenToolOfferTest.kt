@@ -62,6 +62,18 @@ internal class PyBrokenToolOfferTest {
     }
   }
 
+  /** Stands for the plain venv, which any project can get. Its extension comes after [configurator]. */
+  private val fallback by extensionPointFixture(PyProjectSdkConfigurationExtension.EP_NAME) {
+    object : PyProjectSdkConfigurationExtension {
+      override val tool: PyTool = object : PyTool {
+        override val packageName: PyPackageName = PyPackageName.from("fallback-test-tool")
+      }
+      override val potentialDependencyFiles: Set<String> = emptySet()
+      override suspend fun checkEnvironmentAndPrepareSdkCreator(pyProject: PyProject, venvs: List<PythonBinary>): CreateInterpreterInfo =
+        CreateInterpreterInfo.WillCreateEnv("make another environment") { PyResult.localizedError("not used") }
+    }
+  }
+
   @BeforeEach
   fun registerConfigurator() {
     // The first access registers it.
@@ -83,6 +95,18 @@ internal class PyBrokenToolOfferTest {
     assertThat(broken).isInstanceOf(CreateInterpreterInfo.BrokenTool::class.java)
     assertThat((broken as CreateInterpreterInfo.BrokenTool).reason)
       .isEqualTo("broken-offer-test-tool does not start: No Python at Python311")
+  }
+
+  @Test
+  fun `a broken tool keeps the place of its offer`(): Unit = timeoutRunBlocking {
+    fallback
+    installTool("exit 103")
+
+    val offers = PyProjectSdkConfigurationExtension.findAllSorted(pyProject, emptyList())
+      .filter { it.configurator === configurator || it.configurator === fallback }
+
+    assertThat(offers.map { it.configurator }).containsExactly(configurator, fallback)
+    assertThat(offers.first().createSdkInfo).isInstanceOf(CreateInterpreterInfo.BrokenTool::class.java)
   }
 
   @Test
