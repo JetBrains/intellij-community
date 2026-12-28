@@ -1,8 +1,8 @@
 """The license of a third-party library: the rule that a person writes, and the set that `library_metadata` reads.
 
-A `library_license` names its libraries by label strings, not by dependencies. A dependency would make Bazel download
-the jars of every library of the repository for each product. A test compares the strings with the libraries of the
-project, so a label of a missing library fails there.
+A `library_license` names its libraries by strings, not by dependencies. A dependency would make Bazel download the jars
+of every library of the repository for each product. A test compares the strings with the libraries of the project, so
+the name of a missing library fails there.
 """
 
 # The license names of the SPDX identifiers that most of the libraries have. A `library_license` with such an identifier
@@ -45,11 +45,11 @@ LibraryLicenseInfo = provider(
     fields = {
         "target": "string: the label of the `library_license` target, for a failure.",
         "name": "string: the presentable name of the library.",
-        "libraries": "tuple of string: the labels of the libraries.",
-        "maven_artifacts": "tuple of string: the `group:artifact` or `group:*` of the jars that a plugin names by file.",
+        "libraries": "tuple of string: the labels of the libraries that `maven_artifacts` does not name.",
+        "maven_artifacts": "tuple of string: the `group:artifact` or `group:*` of the libraries.",
         "attached_to": "string: the label of the module that holds the library in its sources or resources.",
         "products": "tuple of string: the products that `attached_to` counts for, or empty for every product.",
-        "transitive": "bool: whether the entry describes a library inside the jars of `libraries`.",
+        "transitive": "bool: whether the entry describes a library inside the jars of the libraries that it names.",
         "url": "string: the site of the library.",
         "version": "string: the version, for a library whose Maven coordinates do not give it.",
         "license": "string: the name of the license.",
@@ -91,8 +91,9 @@ def _library_license_impl(ctx):
     for artifact in ctx.attr.maven_artifacts:
         if len(artifact.split(":")) != 2:
             fail("'%s' is not <group>:<artifact> or <group>:*" % artifact, attr = "maven_artifacts")
-    if not libraries and not ctx.attr.attached_to:
-        fail("state the libraries or the module that holds the library", attr = "libraries")
+    has_library = libraries or ctx.attr.maven_artifacts
+    if not has_library and not ctx.attr.attached_to:
+        fail("state the Maven artifacts, the libraries or the module that holds the library", attr = "maven_artifacts")
     if ctx.attr.products and not ctx.attr.attached_to:
         fail("only an entry with attached_to can name the products", attr = "products")
     license = ctx.attr.license or _LICENSE_NAMES.get(ctx.attr.spdx_identifier)
@@ -103,7 +104,7 @@ def _library_license_impl(ctx):
             fail("a library of JetBrains has no license_url and no spdx_identifier", attr = "license")
     elif not ctx.attr.display_name or not ctx.attr.url:
         fail("a third-party library needs display_name and url", attr = "display_name")
-    if ctx.attr.transitive and not libraries:
+    if ctx.attr.transitive and not has_library:
         fail("a transitive library needs the libraries whose jars hold it", attr = "transitive")
     return [LibraryLicenseInfo(
         target = str(ctx.label),
@@ -126,21 +127,22 @@ def _library_license_impl(ctx):
 library_license = rule(
     doc = """The license of a library that a distribution holds.
 
-`library_metadata` finds the entry by the label of the library, or by the label of the module that `attached_to` names.
+`library_metadata` finds the entry by the Maven artifact or the label of the library, or by the label of the module that
+`attached_to` names.
 The Maven coordinates, the version and the SHA-256 of the library come from its `http_file`, so the entry does not state
 them.""",
     implementation = _library_license_impl,
     attrs = {
         "display_name": attr.string(doc = "The presentable name of the library."),
         "libraries": attr.string_list(
-            doc = "The labels of the library targets, as the module that uses the library names them in `deps`. Two libraries " +
-                  "with one license, such as two artifacts of one project, can share the entry. The version is the version of " +
-                  "the first one that the product has.",
+            doc = "The labels of the library targets, as the module that uses the library names them in `deps`. State a label " +
+                  "only for a library without Maven coordinates, or when two entries describe libraries with one artifact. A " +
+                  "label wins over an artifact of another entry.",
         ),
         "maven_artifacts": attr.string_list(
-            doc = "The `group:artifact` of the jars of `libraries` that a plugin names by file, because it places them apart or " +
-                  "leaves out other jars of the library. The label of such a file has a version, and it does not name the " +
-                  "library. `group:*` stands for every other artifact of the group. The artifact of the library is the first one.",
+            doc = "The `group:artifact` of the libraries. The artifact of a library is its first jar. Two libraries with one " +
+                  "license, such as two artifacts of one project, can share the entry. The version is the version of the first " +
+                  "one that the product has. `group:*` stands for every artifact of the group that no entry names.",
         ),
         "attached_to": attr.string(
             doc = "The label of a module that holds the library in its sources, its resources or a directory of its plugin. Set it " +
@@ -151,8 +153,8 @@ them.""",
                   "a tool that a product places beside a module, when another product has the module without the tool.",
         ),
         "transitive": attr.bool(
-            doc = "Whether the entry describes another library inside the jars of `libraries`. The entry of the library itself " +
-                  "does not set it.",
+            doc = "Whether the entry describes another library inside the jars of the libraries that it names. The entry of " +
+                  "the library itself does not set it.",
         ),
         "url": attr.string(doc = "The site of the library."),
         "version": attr.string(

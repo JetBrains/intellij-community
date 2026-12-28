@@ -93,11 +93,24 @@ def _maven_artifacts_test_impl(ctx):
         _join([_license("rest", ("//:lib",), ("g:*",)), _license("util", ("//:util",), ("g:util",))], libraries),
     )
 
-    # The library of the entry wins over its jars.
+    # An artifact finds a whole library too, and the label of another entry wins over it.
+    versions = {"//:old": [_jar("g:core:2")], "//:new": [_jar("g:core:5"), _jar("h:inner:1")]}
+    asserts.equals(env, ([("all", "5", ["//:new", "//:old"])], []), _join([_license("all", (), ("g:core",))], versions))
     asserts.equals(
         env,
-        ([("all", "5", ["//:lib", core])], []),
-        _join([_license("all", ("//:lib",), ("g:core",))], {core: [_jar("g:core:2")], "//:lib": [_jar("g:core:5")]}),
+        ([("all", "5", ["//:new"]), ("old", "2", ["//:old"])], []),
+        _join([_license("all", (), ("g:core",)), _license("old", ("//:old",))], versions),
+    )
+
+    # Only the first jar gives the artifact of a library. A transitive entry takes no artifact from another entry.
+    asserts.equals(
+        env,
+        ([("inner", "1", ["//:new", "//:old"]), ("rest", "5", ["//:new", "//:old"])], []),
+        _join([
+            _license("h", (), ("h:inner",)),
+            _license("inner", (), ("g:core",), transitive = True, version = "1"),
+            _license("rest", (), ("g:*",)),
+        ], versions),
     )
     return unittest.end(env)
 
@@ -153,7 +166,7 @@ def library_metadata_test_suite(name):
 
     refused = {
         "no_license": (dict(libraries = ["//lib:a"], spdx_identifier = "Zlib"), "the SPDX identifier 'Zlib' has no known name"),
-        "no_library": (dict(license = "MIT"), "state the libraries or the module that holds the library"),
+        "no_library": (dict(license = "MIT"), "state the Maven artifacts, the libraries or the module that holds the library"),
         "no_url": (dict(libraries = ["//lib:a"], license = "MIT"), "a third-party library needs display_name and url"),
         "products": (dict(libraries = ["//lib:a"], license = "JetBrains", products = ["CLion"]), "only an entry with attached_to can name the products"),
         "supplier": (dict(libraries = ["//lib:a"], license = "JetBrains", supplier = "A"), "must start with 'Organization: ' or 'Person: '"),

@@ -1,7 +1,7 @@
 """The Maven data and the licenses of the libraries of one product, joined at build time.
 
-`library_metadata` takes the content of a product and finds the `library_license` of each library by its label. Its
-output `<name>.json` has two lists:
+`library_metadata` takes the content of a product and finds the `library_license` of each library by its Maven
+artifact or by its label. Its output `<name>.json` has two lists:
 
 * `libraries`: each library of the product with its `label` and its `jars`. A jar has `file`, and a jar from a Maven
   repository also has `coordinates`, `sha256` and `url`.
@@ -49,24 +49,30 @@ def join_library_metadata(product, libraries, modules, licenses):
         `struct(metadata, errors)`: the content of the JSON file and the messages about the libraries without a license.
     """
 
-    # A plugin can name one jar of a library by the label of the file. So such a jar has its own entry in the content, and
-    # `maven_artifacts` finds it. An exact name wins over `<group>:*`.
-    exact = {artifact: True for license in licenses for artifact in license.maven_artifacts}
-    jar_labels = {}
+    by_artifact = {}
     for label in sorted(libraries):
         coordinates = _coordinates(libraries[label])
-        if label.endswith(".jar") and coordinates:
-            artifact = ":".join(coordinates[:2])
-            jar_labels.setdefault(artifact if artifact in exact else coordinates[0] + ":*", []).append(label)
+        if coordinates:
+            by_artifact.setdefault(":".join(coordinates[:2]), []).append(label)
+
+    # A label wins over an artifact, and an artifact wins over `<group>:*`.
+    own = [license for license in licenses if not license.transitive]
+    named = {label: True for license in own for label in license.libraries}
+    exact = {artifact: True for license in own for artifact in license.maven_artifacts}
+    by_group = {}
+    for artifact, labels in by_artifact.items():
+        if artifact not in exact:
+            by_group.setdefault(artifact.split(":")[0] + ":*", []).extend(labels)
 
     entries = []
     covered = {}
     for license in licenses:
-        named = [label for label in license.libraries if label in libraries]
-        jars = [label for artifact in license.maven_artifacts for label in jar_labels.get(artifact, [])]
-
-        # The first library of the entry gives the version, whether the product has it as a whole or as its jars.
-        present = named + jars if license.libraries[:1] == tuple(named[:1]) else jars + named
+        present = [
+            label
+            for artifact in license.maven_artifacts
+            for label in by_artifact.get(artifact, by_group.get(artifact, []))
+            if license.transitive or label not in named
+        ] + [label for label in license.libraries if label in libraries]
         attached = license.attached_to in modules and (not license.products or product in license.products)
         if not present and not attached:
             continue
