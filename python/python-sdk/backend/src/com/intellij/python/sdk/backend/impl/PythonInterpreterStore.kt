@@ -169,12 +169,27 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
 
   /** See [com.intellij.python.sdk.backend.PythonInterpreterRegistry.build]. */
   suspend fun build(pyProject: PyProject, ref: PyInterpreterRef): PyResult<PythonInterpreter> {
-    interpretersFlow(pyProject).first().firstOrNull { it.ref == ref }?.let { return PyResult.success(it) }
+    val owned = interpretersFlow(pyProject).first()
+    owned.firstOrNull { it.ref == ref }?.let { return PyResult.success(it) }
     val fileSystem = ref.fileSystem(project)
                      ?: return PyResult.localizedError(PySdkBundle.message("evolution.error.env.not.found", ref.toString()))
     val (homePath, data) = fileSystem.sdkHomeAndData(pyProject, ref).getOr { return it }
     data.associatedModulePath = pyProject.baseDir.toString()
-    return build(homePath, data, suggestedName = null)
+    if (!isInterpreterLibraryFlowEnabled()) return build(homePath, data, suggestedName = null)
+    owned.firstOrNull { fileSystem.isSamePath(pyProject, it.ref, ref) }?.let { return PyResult.success(it) }
+    // The SDK gives only the path of its binary, so a ref computed from it loses the form of [ref], such as `../.venv`.
+    return newSdk(homePath, data, suggestedName = null, knownVersion = null)
+      .pythonInterpreterOfKey(project, PythonInterpreterKey(pyProject.baseDir, ref))
+  }
+
+  /**
+   * Whether [first] and [second] are two forms of one path, such as an absolute path and `../.venv`, for one manager on
+   * this machine. A ref that names its environment, such as one of hatch, is no path, so it gives `false`.
+   */
+  private suspend fun FileSystem<*>.isSamePath(pyProject: PyProject, first: PyInterpreterRef, second: PyInterpreterRef): Boolean {
+    if (first.mode != second.mode || first.manager != second.manager) return false
+    val binary = resolveEnvRef(pyProject.baseDir, second.envRef) ?: return false
+    return resolveEnvRef(pyProject.baseDir, first.envRef) == binary
   }
 
   /**
@@ -321,7 +336,7 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
           return PyResult.success(awaitInterpreter(adopted))
         }
       }
-      addSdk(sdk)
+      addSdk(interpreter.key, sdk)
     }
     val factsRead = try {
       PythonInterpreterFactsReader.getInstance(project).readFacts(registered)
@@ -340,15 +355,14 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
   }
 
   /**
-   * Adds [sdk] to the SDK table and returns its interpreter. The table event recomputes the list, and this function
-   * returns when the list holds the interpreter, so a caller that reads the list next finds it.
+   * Adds [sdk], the SDK of the interpreter of [key], and returns the interpreter that the list then holds. This function
+   * returns when the list holds it, so a caller that reads the list next finds it. The legacy flow adds [sdk] to the SDK
+   * table and does not use [key]: its list computes the key from the SDK.
    *
    * The name check and the add are one write action, so two parallel calls cannot add two SDKs with one name.
    */
-  private suspend fun addSdk(sdk: Sdk): PythonInterpreter {
+  private suspend fun addSdk(key: PythonInterpreterKey, sdk: Sdk): PythonInterpreter {
     if (isInterpreterLibraryFlowEnabled()) {
-      // The store built [sdk] with an owner and a home path, so it names an interpreter.
-      val key = checkNotNull(sdk.pythonInterpreterResultAsync(project).successOrNull) { "$sdk names no interpreter" }.key
       holdSdk(key, sdk)
       return awaitInterpreter(sdk)
     }
@@ -394,14 +408,17 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
    * [com.intellij.python.sdk.backend.addTestInterpreter]. Returns the interpreter the list then holds.
    */
   @TestOnly
-  suspend fun addForTests(interpreter: PythonInterpreter): PythonInterpreter = addSdk(interpreter.sdk)
+  suspend fun addForTests(interpreter: PythonInterpreter): PythonInterpreter = addSdk(interpreter.key, interpreter.sdk)
 
   /**
    * Adds [sdk], a mock SDK or an SDK that a test made itself, to the list, see
    * [com.intellij.python.sdk.backend.addMockPythonInterpreter]. Returns its interpreter.
    */
   @TestOnly
-  suspend fun addSdkForTests(sdk: Sdk): PythonInterpreter = addSdk(sdk)
+  suspend fun addSdkForTests(sdk: Sdk): PythonInterpreter {
+    val interpreter = checkNotNull(sdk.pythonInterpreterResultAsync(project).successOrNull) { "$sdk names no interpreter" }
+    return addSdk(interpreter.key, sdk)
+  }
 
   /**
    * Holds [sdk] itself as the SDK of [key], for a test that keeps the [Sdk] object it made and edits its roots, see
@@ -625,10 +642,16 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
   /**
    * See [com.intellij.python.sdk.backend.PythonInterpreterRegistry.allInterpreters]: the interpreters of the SDKs of this
    * project that it can use. An SDK that names no interpreter is not listed.
+   *
+   * In the interpreter library flow, the key that holds the SDK names the interpreter, as in [compute]. An SDK without a
+   * key was removed meanwhile.
    */
-  suspend fun allInterpreters(forceRefresh: Boolean): List<PythonInterpreter> =
-    ModuleOrProject.ProjectOnly(project).filterAssignablePythonSdks(projectSdks())
-      .mapNotNull { it.pythonInterpreterResultAsync(project, forceRefresh).successOrNull }
+  suspend fun allInterpreters(forceRefresh: Boolean): List<PythonInterpreter> {
+    val sdks = ModuleOrProject.ProjectOnly(project).filterAssignablePythonSdks(projectSdks())
+    if (!isInterpreterLibraryFlowEnabled()) return sdks.mapNotNull { it.pythonInterpreterResultAsync(project, forceRefresh).successOrNull }
+    val held = PythonInterpreterSdks.getInstance(project)
+    return sdks.mapNotNull { sdk -> held.keyOf(sdk)?.let { key -> sdk.pythonInterpreterOfKey(project, key, forceRefresh).successOrNull } }
+  }
 
   /**
    * The Python SDKs of the SDK table that name no interpreter, see [interpreterRefOf]: an SDK without the SDK data, without
