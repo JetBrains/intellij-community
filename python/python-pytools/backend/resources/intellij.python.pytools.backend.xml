@@ -40,6 +40,8 @@
                         serviceImplementation="com.intellij.python.pytools.backend.PyToolApiImpl"/>
     <applicationService serviceInterface="com.intellij.python.pytools.common.ProjectLevelPyToolApi"
                         serviceImplementation="com.intellij.python.pytools.backend.ProjectLevelPyToolApiImpl"/>
+    <registryKey key="python.tool.probe.timeout.seconds" defaultValue="30"
+                 description="The time limit in seconds for the `--version` run that checks whether a Python tool works"/>
     <statistics.counterUsagesCollector implementationClass="com.intellij.python.pytools.backend.statistics.PyToolUsagesCollector"/>
   </extensions>
 </idea-plugin>

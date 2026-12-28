@@ -9,7 +9,7 @@ import java.nio.file.Path
 
 /**
  * Short-TTL cache of the two process-backed answers a tool state needs: the managed-tool listing of an Eel
- * machine, and the version of one tool executable.
+ * machine, and whether one tool executable runs, with its version.
  *
  * Both are expensive. [GenericPyToolManager.list] runs `uv tool list --show-paths` and `uv tool list --outdated`,
  * and the second one reaches the package repository. A version costs a `<path> --version` run. The settings pages
@@ -26,15 +26,20 @@ interface PyToolProbeCache {
   suspend fun listing(eel: EelApi): Map<PyTool, InstalledInfo>
 
   /**
-   * The version [tool] reports at [path] on [eelDescriptor]'s machine, from the cache or by running the tool now.
+   * Whether [tool] runs at [path] on [eelDescriptor]'s machine, from the cache or by running `<path> --version` now.
    *
-   * Racing callers share one run. A `null` answer is cached too, so a binary that reports no usable version is
-   * not re-run on every repaint. This is the version of an already-resolved executable; validating a path the
+   * Racing callers share one run. A [PyToolProbe.Broken] answer is kept for a shorter time than a
+   * [PyToolProbe.Works] one, because the user can repair the tool outside the IDE without a change of [path]. A
+   * [PyToolProbe.Unknown] answer is not kept. This is about an already-resolved executable; validating a path the
    * user just typed stays uncached, because the answer is about the file as it is right now.
    */
-  suspend fun version(eelDescriptor: EelDescriptor, tool: PyTool, path: Path): Version?
+  suspend fun probe(eelDescriptor: EelDescriptor, tool: PyTool, path: Path): PyToolProbe
 
-  /** Drop the cached listing and every cached version of [eelDescriptor]'s machine (no-op if unresolved). */
+  /** The version of [probe], or `null` when the tool does not run or gives no version that the IDE can read. */
+  suspend fun version(eelDescriptor: EelDescriptor, tool: PyTool, path: Path): Version? =
+    (probe(eelDescriptor, tool, path) as? PyToolProbe.Works)?.version
+
+  /** Drop the cached listing and every cached probe of [eelDescriptor]'s machine (no-op if unresolved). */
   fun invalidate(eelDescriptor: EelDescriptor)
 
   companion object {

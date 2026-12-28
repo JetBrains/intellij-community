@@ -5,6 +5,7 @@ import com.intellij.openapi.util.text.StringUtil
 import com.intellij.python.community.execService.Args
 import com.intellij.python.community.execService.BinaryToExec
 import com.intellij.python.community.execService.BinOnEel
+import com.intellij.python.community.execService.ExecOptions
 import com.intellij.python.community.execService.ExecService
 import com.intellij.python.community.execService.execGetStdout
 import com.intellij.python.pytools.backend.PyToolsBundle.message
@@ -56,9 +57,9 @@ fun String.parseVersion(toolVersionPrefix: String): PyResult<Version> {
  */
 @ApiStatus.Internal
 @PyInternalExecApi
-suspend fun BinaryToExec.getToolVersion(toolVersionPrefix: String): PyResult<Version> {
+suspend fun BinaryToExec.getToolVersion(toolVersionPrefix: String, options: ExecOptions = ExecOptions()): PyResult<Version> {
   val version = withContext(Dispatchers.IO) {
-    ExecService().execGetStdout(this@getToolVersion, Args("--version"))
+    ExecService().execGetStdout(this@getToolVersion, Args("--version"), options)
   }.getOr { return it }
   return version.parseVersion(toolVersionPrefix)
 }
