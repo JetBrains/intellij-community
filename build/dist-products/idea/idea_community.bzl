@@ -67,7 +67,6 @@ PRODUCT = struct(
         runtime_module_repository = True,
         application_info_module = "intellij.idea.community.customization",
         installer_artifacts = struct(
-            base_name = "ideaIC-@BUILD_NUMBER@",
             doc_authoring_assets = True,
             linux_root_directory = "idea-oss",
             target_prefix = "idea_community",

@@ -137,9 +137,9 @@ private fun planFacts(product: ProductComponentPlan, model: JsonObject): Starlar
   fields.add("third_party_license_entries" to namesOrNull(product.licenseEntries))
   fields.add("installer_artifacts" to product.installerArtifactNames?.let { names ->
     starlarkStruct(
-      "base_name" to starlarkText(names.baseName),
       "doc_authoring_assets" to if (names.docAuthoringAssets) starlarkBoolean(true) else null,
       "linux_root_directory" to names.linuxRootDirectory?.let(::starlarkText),
+      "linux_release_root_directory" to names.linuxReleaseRootDirectory?.let(::starlarkText),
       "target_prefix" to starlarkText(names.targetPrefix),
     )
   })

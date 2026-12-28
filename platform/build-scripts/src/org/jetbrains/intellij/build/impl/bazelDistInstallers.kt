@@ -29,6 +29,7 @@ import tools.jackson.jr.ob.JSON
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import kotlin.io.path.name
 
 /**
  * The system property with the `$(rlocationpath)` of the manifest of the inputs, see [readBazelDistInstallerInputs] and
@@ -323,7 +324,8 @@ private fun prepareExports(inputs: BazelDistInstallerInputs, context: BuildConte
 /**
  * Copies the artifact directory of Bazel [artifacts] into the artifact directory of the build: the built-in modules of the
  * Bazel run of `listBundledPlugins`, the third-party table, and the artifacts of the ZKM runs of Bazel. The files have their
- * artifact names already, see `ide_installer_targets` of `build/ide_installers.bzl`.
+ * artifact names already, see `ide_installer_targets` of `build/ide_installers.bzl`. Only the third-party table takes the base
+ * artifact name here, because the name can depend on the build.
  */
 private fun publishBazelArtifacts(context: BuildContext, artifacts: Path?) {
   if (artifacts == null) {
@@ -332,7 +334,14 @@ private fun publishBazelArtifacts(context: BuildContext, artifacts: Path?) {
   }
   val artifactDir = context.paths.artifactDir
   for (file in copyDir(sourceDir = artifacts, targetDir = artifactDir, overwrite = true)) {
-    if (file.parent == artifactDir) {
+    if (file.parent != artifactDir) {
+      continue
+    }
+    if (file.name.startsWith("third-party-libraries.")) {
+      val target = artifactDir.resolve("${context.productProperties.getBaseArtifactName(context)}-${file.name}")
+      context.notifyArtifactBuilt(Files.move(file, target, StandardCopyOption.REPLACE_EXISTING))
+    }
+    else {
       context.notifyArtifactBuilt(file)
     }
   }

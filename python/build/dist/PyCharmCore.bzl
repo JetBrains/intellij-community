@@ -65,11 +65,7 @@ PRODUCT = struct(
     plan = struct(
         runtime_module_repository = True,
         application_info_module = "intellij.pycharm.community",
-        installer_artifacts = struct(
-            base_name = "pycharmPC-@BUILD_NUMBER@",
-            linux_root_directory = "pycharm-oss",
-            target_prefix = "pycharm_community",
-        ),
+        installer_artifacts = struct(linux_root_directory = "pycharm-oss", target_prefix = "pycharm_community"),
         installer_per_platform_plugins = ["intellij.webp"],
         installer_host_variant_plugins = ["intellij.laf.macos", "intellij.laf.win10"],
         installer_neutral_plugins = {"intellij.webp": "//plugins/webp:intellij.webp.PyCharmCore-published_component"},

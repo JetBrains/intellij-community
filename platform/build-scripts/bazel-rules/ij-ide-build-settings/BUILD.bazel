@@ -66,6 +66,13 @@ string_flag(
     visibility = ["//platform/build-scripts/bazel-rules:__pkg__"],
 )
 
+# A release build of a product that reads `ide_eap`. The Linux root directory of the installers depends on it.
+config_setting(
+    name = "ide_release",
+    flag_values = {":ide_eap": "false"},
+    visibility = ["//visibility:public"],
+)
+
 # The build date of the IDE in seconds since the epoch, as `SOURCE_DATE_EPOCH` gives it to the build scripts.
 # The product files and the application info of a distribution state it. If not set, they keep the pinned build date of
 # `dist_build_date.bzl`, and the application info keeps its `__BUILD_DATE__` marker.

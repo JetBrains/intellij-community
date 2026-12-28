@@ -24,6 +24,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.intellij.build.ApplicationInfoProperties
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.ContentModuleFilter
 import org.jetbrains.intellij.build.DistLauncherCopy
@@ -3410,10 +3411,13 @@ internal class DescriptorCollector(
  * stands for the build number, and the installer actions replace it.
  */
 internal data class InstallerArtifactNames(
-  /** `ProductProperties.getBaseArtifactName`, the start of the name of each published file. */
-  @JvmField val baseName: String,
   /** `LinuxDistributionCustomizer.getRootDirectoryName`, or `null` for a product without a Linux distribution. */
   @JvmField val linuxRootDirectory: String?,
+  /**
+   * The Linux root directory name of a release, or `null` when it is [linuxRootDirectory]. Only a product with
+   * `ProductProperties.applicationInfoTarget` has one, because `--ide_eap` states at build time whether the build is a release.
+   */
+  @JvmField val linuxReleaseRootDirectory: String?,
   /** [SplitDistribution.installerTargetPrefix], the prefix of the installer targets in `//build`. */
   @JvmField val targetPrefix: String,
   /** `ProductProperties.buildDocAuthoringAssets`: whether the installers publish the doc authoring assets. */
@@ -3428,6 +3432,9 @@ private const val INSTALLER_BUILD_NUMBER_PLACEHOLDER = "@BUILD_NUMBER@"
  *
  * The application info is the one of the dev distribution. A name must change only with the build number, so the
  * generator refuses a name without the placeholder, such as a Linux root directory name with the version of a release.
+ * [InstallerArtifactNames.linuxReleaseRootDirectory] can hold the version, because only a release takes it.
+ *
+ * The build scripts name each published file, because `ProductProperties.getBaseArtifactName` can depend on the build.
  */
 private fun installerArtifactNames(
   properties: ProductProperties,
@@ -3436,21 +3443,24 @@ private fun installerArtifactNames(
   targetPrefix: String,
 ): InstallerArtifactNames {
   val appInfo = loadDevDistributionApplicationInfo(project, properties, PINNED_BUILD_DATE_IN_SECONDS)
-  fun checked(kind: String, name: String, allowConstant: Boolean = false): String {
-    check(
-      name.contains(INSTALLER_BUILD_NUMBER_PLACEHOLDER) ||
-      (allowConstant && name.isNotEmpty() && !name.contains(appInfo.majorVersion) && !name.contains(appInfo.fullVersion))
-    ) {
-      "The $kind '$name' of the installer product ${properties.platformPrefix} does not hold the build number. " +
-      "The installer targets take only the build number at build time."
-    }
-    return name
+  val linuxRootDirectory = linuxCustomizer?.getRootDirectoryName(appInfo, INSTALLER_BUILD_NUMBER_PLACEHOLDER)
+  check(
+    linuxRootDirectory == null ||
+    linuxRootDirectory.contains(INSTALLER_BUILD_NUMBER_PLACEHOLDER) ||
+    (linuxRootDirectory.isNotEmpty() && !linuxRootDirectory.contains(appInfo.majorVersion) && !linuxRootDirectory.contains(appInfo.fullVersion))
+  ) {
+    "The Linux root directory name '$linuxRootDirectory' of the installer product ${properties.platformPrefix} does not hold the build number. " +
+    "The installer targets take only the build number at build time."
+  }
+  val releaseInfo = object : ApplicationInfoProperties by appInfo {
+    override val isEAP: Boolean
+      get() = false
   }
   return InstallerArtifactNames(
-    baseName = checked("base artifact name", properties.getBaseArtifactName(appInfo, INSTALLER_BUILD_NUMBER_PLACEHOLDER)),
-    linuxRootDirectory = linuxCustomizer?.let {
-      checked("Linux root directory name", it.getRootDirectoryName(appInfo, INSTALLER_BUILD_NUMBER_PLACEHOLDER), allowConstant = true)
-    },
+    linuxRootDirectory = linuxRootDirectory,
+    linuxReleaseRootDirectory = linuxCustomizer?.takeIf { properties.applicationInfoTarget != null }
+      ?.getRootDirectoryName(releaseInfo, INSTALLER_BUILD_NUMBER_PLACEHOLDER)
+      ?.takeIf { it != linuxRootDirectory },
     targetPrefix = targetPrefix,
     docAuthoringAssets = properties.buildDocAuthoringAssets,
   )
