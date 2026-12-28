@@ -179,11 +179,7 @@ internal class InspectionProfileTechsTest {
 
   @Test
   fun `a tool of a tool provider follows the module of its provider`() {
-    val registrar = InspectionToolRegistrar.getInstance()
-    ApplicationManager.getApplication().extensionArea
-      .getExtensionPoint<InspectionToolProvider>("com.intellij.inspectionToolProvider")
-      .registerExtension(InspectionToolProvider { arrayOf(ProviderTool::class.java) }, javaModule, testDisposable)
-    val providerTool = registrar.createTools().single { it.shortName == PROVIDER_TOOL }
+    val providerTool = providerTool(ProviderTool::class.java, PROVIDER_TOOL, javaModule)
     assertNull(providerTool.extension)
 
     val filter = installFilter(applicable = setOf(plainModule.pluginId))
@@ -198,7 +194,7 @@ internal class InspectionProfileTechsTest {
   @Test
   fun `the children of a dynamic group tool follow their group tool`() {
     val filter = installFilter(applicable = setOf(plainModule.pluginId, javaModule.pluginId))
-    val groupTool = LocalInspectionToolWrapper(GroupTool()).also { it.setProviderModule(javaModule) }
+    val groupTool = providerTool(GroupTool::class.java, GROUP_TOOL, javaModule)
     val profile = projectProfile(listOf(extensionTool(PLAIN_TOOL, plainModule), groupTool))
     assertEquals(setOf(PLAIN_TOOL, GROUP_TOOL, GROUP_CHILD), shortNames(profile.tools))
     profile.setErrorLevel(HighlightDisplayKey.find(GROUP_CHILD)!!, HighlightDisplayLevel.ERROR, project)
@@ -318,6 +314,14 @@ internal class InspectionProfileTechsTest {
     extension.enabledByDefault = true
     extension.pluginDescriptor = module
     return LocalInspectionToolWrapper(extension)
+  }
+
+  /** A tool that an `inspectionToolProvider` of [module] gives. The registrar gives the module of the provider to the tool. */
+  private fun providerTool(toolClass: Class<out LocalInspectionTool>, shortName: String, module: PluginDescriptor): InspectionToolWrapper<*, *> {
+    ApplicationManager.getApplication().extensionArea
+      .getExtensionPoint<InspectionToolProvider>("com.intellij.inspectionToolProvider")
+      .registerExtension(InspectionToolProvider { arrayOf(toolClass) }, module, testDisposable)
+    return InspectionToolRegistrar.getInstance().createTools().single { it.shortName == shortName }
   }
 
   /** Installs a filter that restricts the project to the modules of [applicable]. */
