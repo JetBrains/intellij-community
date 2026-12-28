@@ -10,7 +10,28 @@ internal object PyWelcomeCollector : CounterUsagesCollector() {
   override fun getGroup(): EventLogGroup = GROUP
 
   internal enum class ProjectType { OPENED }
-  internal enum class ScriptResult { DISABLED_BUT_COULD, DISABLED_AND_COULD_NOT, CREATED, NOT_EMPTY, NO_VFILE, NO_DOCUMENT }
+
+  /** What occurred to the welcome script. */
+  internal enum class ScriptResult {
+    /** The directory has no user files, but the user disabled the script. */
+    DISABLED,
+
+    /** The script file could not be created or written. */
+    FAILED_TO_CREATE,
+
+    /** The script is new. */
+    CREATED,
+
+    /** The user opened a directory that has user files, so it gets no script. */
+    DIR_NOT_EMPTY,
+
+    /** The directory has a file with the name of the script already. The file stays unchanged. */
+    FILE_ALREADY_EXISTS,
+
+    /** The directory does not exist, also after a VFS refresh. */
+    VFS_DIR_IS_GONE,
+  }
+
   internal enum class ProjectViewPoint { IMMEDIATELY, FROM_LISTENER }
   internal enum class ProjectViewResult { EXPANDED, REJECTED, NO_TOOLWINDOW }
   internal enum class RunConfigurationResult { CREATED, NULL }
@@ -27,7 +48,7 @@ internal object PyWelcomeCollector : CounterUsagesCollector() {
     welcomeRunConfigurationEvent.log(project, result)
   }
 
-  private val GROUP = EventLogGroup("python.welcome.events", 3)
+  private val GROUP = EventLogGroup("python.welcome.events", 4)
   private val welcomeProjectEvent =
     GROUP.registerEvent("welcome.project", EventFields.Enum("project_type", ProjectType::class.java))
 

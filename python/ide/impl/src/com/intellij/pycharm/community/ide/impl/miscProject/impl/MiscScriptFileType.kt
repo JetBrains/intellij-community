@@ -2,7 +2,6 @@
 package com.intellij.pycharm.community.ide.impl.miscProject.impl
 
 import com.intellij.python.sdk.backend.PythonInterpreter
-import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.util.NlsActions
 import com.intellij.psi.PsiFile
 import com.intellij.pycharm.community.ide.impl.PyCharmCommunityCustomizationBundle
@@ -23,8 +22,6 @@ object MiscScriptFileType : MiscFileType {
   override val technicalNameForStatistics: @NonNls String = "script"
 
   override suspend fun fillFile(file: PsiFile, interpreter: PythonInterpreter) {
-    edtWriteAction {
-      PyWelcome.writeText(file)
-    }
+    PyWelcome.writeText(file)
   }
 }

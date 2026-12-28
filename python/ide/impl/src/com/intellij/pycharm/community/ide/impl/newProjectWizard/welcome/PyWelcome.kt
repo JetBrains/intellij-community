@@ -8,15 +8,20 @@ import com.intellij.ide.IdeBundle
 import com.intellij.ide.impl.ProjectViewSelectInTarget
 import com.intellij.ide.projectView.impl.ProjectViewPane
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.components.Service
-import com.intellij.openapi.components.service
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.AppUIExecutor
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
-import com.intellij.openapi.application.WriteAction
+import com.intellij.openapi.application.backgroundWriteAction
+import com.intellij.openapi.application.readAction
+import com.intellij.openapi.application.readAndEdtWriteAction
 import com.intellij.openapi.client.ClientSystemInfo
-import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.fileChooser.FileElement
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.FileEditorOpenRequest
 import com.intellij.openapi.keymap.KeymapUtil.getShortcutText
 import com.intellij.openapi.keymap.MacKeymapUtil
 import com.intellij.openapi.module.Module
@@ -31,14 +36,15 @@ import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.openapi.vfs.writeText
 import com.intellij.openapi.wm.ToolWindowId
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.ex.ToolWindowManagerListener
 import com.intellij.openapi.wm.ex.WelcomeScreenProjectProvider
 import com.intellij.platform.DirectoryProjectConfigurator
-import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
+import com.intellij.pycharm.community.ide.impl.PyCharmCommunityCustomizationBundle
 import com.intellij.pycharm.community.ide.impl.newProjectWizard.welcome.PyWelcomeCollector.ProjectType
 import com.intellij.pycharm.community.ide.impl.newProjectWizard.welcome.PyWelcomeCollector.ProjectViewPoint
 import com.intellij.pycharm.community.ide.impl.newProjectWizard.welcome.PyWelcomeCollector.ProjectViewResult
@@ -49,19 +55,27 @@ import com.intellij.python.community.common.welcomeScreen.PyWelcomeBundle
 import com.intellij.python.pyproject.model.evolution.findMainPythonInterpreter
 import com.intellij.python.pyproject.model.evolution.getInterpreter
 import com.intellij.python.sdk.backend.detectedHomePath
+import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
+import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.intellij.util.concurrency.annotations.RequiresWriteLock
 import com.intellij.xdebugger.XDebuggerUtil
 import com.jetbrains.python.PythonPluginDisposable
+import com.jetbrains.python.Result
+import com.jetbrains.python.errorProcessing.MessageError
+import com.jetbrains.python.onFailure
+import com.jetbrains.python.onSuccess
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.run.PythonRunConfigurationProducer
-import com.jetbrains.python.project.PyProject.Companion.asPyProject
-import org.jetbrains.annotations.CalledInAny
-import org.jetbrains.concurrency.CancellablePromise
+import com.jetbrains.python.sdk.ModuleOrProject
+import com.jetbrains.python.sdk.asModuleOrProject
+import com.jetbrains.python.sdk.findPyProject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.concurrent.Callable
+import org.jetbrains.annotations.CalledInAny
+import org.jetbrains.annotations.CheckReturnValue
+import java.io.IOException
 
 internal class PyWelcomeConfigurator : DirectoryProjectConfigurator {
   override val isEdtRequired: Boolean
@@ -72,15 +86,13 @@ internal class PyWelcomeConfigurator : DirectoryProjectConfigurator {
       return
     }
 
-    val module = moduleRef.get()
-    StartupManager.getInstance(project).runAfterOpened(
-      DumbAwareRunnable {
-        PyWelcomeCollector.logWelcomeProject(project, ProjectType.OPENED)
-        project.service<PyWelcomeScope>().scope.launch {
-          PyWelcome.welcomeUser(project, baseDir, module, findInterpreterHome(project, module))
-        }
+    val moduleOrProject = moduleRef.get()?.asModuleOrProject ?: project.asModuleOrProject
+    StartupManager.getInstance(project).runAfterOpened(DumbAwareRunnable {
+      PyWelcomeCollector.logWelcomeProject(project, ProjectType.OPENED)
+      project.service<PyWelcomeScope>().scope.launch {
+        PyWelcome.makeWelcomeScriptForOpenedDir(project, baseDir, findInterpreterHome(moduleOrProject))
       }
-    )
+    })
   }
 
   private fun isInsideTempDirectory(baseDir: VirtualFile): Boolean {
@@ -89,87 +101,181 @@ internal class PyWelcomeConfigurator : DirectoryProjectConfigurator {
   }
 }
 
+/** Creates the welcome script `main.py` for a new project and for an empty directory that the user opens. */
 internal object PyWelcome {
-  private val LOG = Logger.getInstance(PyWelcome::class.java)
+  private const val SCRIPT_NAME = "main.py"
+  private val LOG = logger<PyWelcome>()
 
   /**
-   * [interpreterHome] is the environment root of the interpreter of the project. The welcome script ignores it when it
-   * lies inside [baseDir], since a virtual environment there is not a user file.
+   * The outcome of an attempt to create the script.
+   *
+   * @param pyResult the script, `null` if the directory must not get one, or an error for the user
+   * @param fusResult the same outcome for the usage statistics
    */
-  @CalledInAny
-  fun welcomeUser(project: Project, baseDir: VirtualFile, module: Module?, interpreterHome: VirtualFile?) {
-    val enabled = PyWelcomeSettings.instance.createWelcomeScriptForEmptyProject
+  data class ScriptCreationResult<T : PsiFile?>(val pyResult: Result<T, MessageError>, val fusResult: ScriptResult)
 
-    if (isEmptyProject(project, baseDir, module, interpreterHome)) {
-      if (enabled) {
-        prepareFileAndOpen(project, baseDir).onSuccess {
-          if (it != null) {
-            // expand tree after the welcome script is created, otherwise expansion will have no effect on empty tree
-            expandProjectTree(project, baseDir, module, interpreterHome, it.virtualFile)
-            createRunConfiguration(project, it)
-          }
-        }
+  /**
+   * Decides in the write action of [makeWelcomeScript] if the directory gets the script.
+   *
+   * @param T `PsiFile` if the directory always gets the script, `PsiFile?` if it can stay without one
+   */
+  fun interface ScriptDecision<T : PsiFile?> {
+    /**
+     * Runs under the write lock, so it must be short and must not wait for the EDT.
+     *
+     * @param validDir the valid entry of the project directory. Use it and not the directory that you gave to [makeWelcomeScript],
+     * because that one can be invalid.
+     * @param createScriptFile creates the script in [validDir]. If the script file exists already, returns it unchanged. Do not call
+     * it if the directory must stay unchanged.
+     * @return the result of [createScriptFile], or a result with no script
+     */
+    @RequiresWriteLock
+    @RequiresBackgroundThread
+    fun decide(
+      validDir: VirtualFile,
+      createScriptFile: () -> ScriptCreationResult<PsiFile>,
+    ): ScriptCreationResult<T>
+  }
+
+  /**
+   * Finds the valid entry of [baseDir] and calls [decision] with it, all in one background write action. Nothing can change
+   * the directory between a check in [decision] and the creation of the script.
+   *
+   * Then opens the script in the editor and waits for it. The write action is over at that time, so the script can be gone already.
+   *
+   * @return the script or the error from [decision], or an error for the user if the directory no longer exists
+   */
+  @CheckReturnValue
+  internal suspend fun <T : PsiFile?> makeWelcomeScript(
+    project: Project,
+    baseDir: VirtualFile,
+    decision: ScriptDecision<T>,
+  ): Result<T, MessageError> {
+    (val pyResult, val fusResult) = backgroundWriteAction {
+      val vfs = VirtualFileManager.getInstance()
+      // VFS can replace the entry of a directory that still exists on the disk, and the old entry stays invalid (PY-95245).
+      val validDir = if (baseDir.isValid) baseDir
+      else vfs.refreshAndFindFileByUrl(baseDir.url)
+
+      return@backgroundWriteAction if (validDir == null) {
+        val err = PyCharmCommunityCustomizationBundle.message("welcome.script.error.no.dir")
+        ScriptCreationResult(Result.localizedError(PyCharmCommunityCustomizationBundle.message("welcome.script.error", err)),
+                             ScriptResult.VFS_DIR_IS_GONE)
       }
       else {
-        PyWelcomeCollector.logWelcomeScript(project, ScriptResult.DISABLED_BUT_COULD)
-        expandProjectTree(project, baseDir, module, interpreterHome, null)
-      }
-    }
-    else {
-      PyWelcomeCollector.logWelcomeScript(project, if (enabled) ScriptResult.NOT_EMPTY else ScriptResult.DISABLED_AND_COULD_NOT)
-      expandProjectTree(project, baseDir, module, interpreterHome, null)
-    }
-  }
-
-  private fun isEmptyProject(project: Project, baseDir: VirtualFile, module: Module?, interpreterHome: VirtualFile?): Boolean {
-    return firstUserFile(project, baseDir, module, interpreterHome) == null
-  }
-
-  private fun firstUserFile(project: Project, baseDir: VirtualFile, module: Module?, interpreterHome: VirtualFile?): VirtualFile? {
-    if (module != null && module.isDisposed || module == null && project.isDisposed) return null
-
-    val innerInterpreter = interpreterHome != null && VfsUtil.isAncestor(baseDir, interpreterHome, false)
-
-    return baseDir.children.filterNot {
-      ProjectCoreUtil.isProjectOrWorkspaceFile(it) ||
-      innerInterpreter && it.isDirectory && VfsUtil.isAncestor(it, interpreterHome, false) ||
-      FileElement.isFileHidden(it)
-    }.firstOrNull()
-  }
-
-  private fun prepareFileAndOpen(project: Project, baseDir: VirtualFile): CancellablePromise<PsiFile?> {
-    return AppUIExecutor
-      .onWriteThread()
-      .expireWith(PythonPluginDisposable.getInstance(project))
-      .submit(
-        Callable {
-          WriteAction.compute<PsiFile?, Exception> {
-            prepareFile(project, baseDir).also {
-              AppUIExecutor.onUiThread().expireWith(PythonPluginDisposable.getInstance(project)).execute { it.navigate(true) }
+        fun createScriptFile(): ScriptCreationResult<PsiFile> {
+          // `createChildData` does not fail if the file exists. Refresh, because VFS may not know a file that a tool has just created.
+          val currentFile = vfs.refreshAndFindFileByUrl("${validDir.url}/$SCRIPT_NAME")
+          return if (currentFile != null) {
+            ScriptCreationResult(Result.success(findPsiFile(project, currentFile)), ScriptResult.FILE_ALREADY_EXISTS)
+          }
+          else {
+            try {
+              val file = validDir.createChildData(this, SCRIPT_NAME)
+              val script = generateScript(findPsiFile(project, file))
+              file.writeText(script.text)
+              XDebuggerUtil.getInstance().toggleLineBreakpoint(project, file, script.breakpointLine)
+              ScriptCreationResult(Result.success(findPsiFile(project, file)), ScriptResult.CREATED)
+            }
+            catch (e: IOException) {
+              ScriptCreationResult(Result.localizedError(PyCharmCommunityCustomizationBundle.message("welcome.script.error",
+                                                                                                     e.toString())),
+                                   ScriptResult.FAILED_TO_CREATE)
             }
           }
         }
-      )
+        decision.decide(validDir) {
+          createScriptFile()
+        }
+      }
+    }
+    pyResult.onSuccess { psiFile ->
+      if (psiFile != null) {
+        FileEditorManager.getInstanceAsync(project).openFile(psiFile.virtualFile, FileEditorOpenRequest.withFocus(true))
+      }
+    }
+    PyWelcomeCollector.logWelcomeScript(project, fusResult)
+    return pyResult
   }
 
-  private fun createRunConfiguration(project: Project, file: PsiFile) {
-    RunConfigurationProducer
-      .getInstance(PythonRunConfigurationProducer::class.java)
-      .createConfigurationFromContext(ConfigurationContext(file))
-      .also {
-        logWelcomeRunConfiguration(project, if (it == null) RunConfigurationResult.NULL else RunConfigurationResult.CREATED)
+  /**
+   * Creates the welcome script in [baseDir] if the directory has no user files and [PyWelcomeSettings] allows it. Then schedules
+   * a run configuration for the script. Expands the project tree also when there is no script. An error goes only to the log.
+   *
+   * @param interpreterHome the environment root of the interpreter of the project. If it is inside [baseDir], it is not a user file.
+   */
+  suspend fun makeWelcomeScriptForOpenedDir(project: Project, baseDir: VirtualFile, interpreterHome: VirtualFile?) {
+    // The user only opened a directory and did not ask for a script, so do not show the error.
+    makeWelcomeScript(project, baseDir) { baseDir, createScriptFile ->
+      val result = if (isEmptyProject(baseDir, interpreterHome)) {
+        if (PyWelcomeSettings.instance.createWelcomeScriptForEmptyProject) {
+          createScriptFile()
+        }
+        else {
+          ScriptCreationResult(Result.Success(null), ScriptResult.DISABLED)
+        }
       }
-      ?.let {
-        val settings = it.configurationSettings
-        val runManager = RunManager.getInstance(project)
-        runManager.addConfiguration(settings)
-        runManager.selectedConfiguration = settings
+      else {
+        ScriptCreationResult(Result.Success(null), ScriptResult.DIR_NOT_EMPTY)
       }
+
+      val script = when (val r = result.pyResult) {
+        is Result.Failure -> null
+        is Result.Success -> r.result
+      }
+      if (script != null) {
+        project.service<PyWelcomeScope>().scope.launch {
+          createRunConfiguration(script)
+        }
+      }
+      expandProjectTree(project, baseDir, interpreterHome, script?.virtualFile)
+      result
+    }.also {
+      it.onFailure { err ->
+        LOG.warn("No welcome script: ${err}")
+      }
+    }
+  }
+
+  private fun isEmptyProject(baseDir: VirtualFile, interpreterHome: VirtualFile?): Boolean {
+    return firstUserFile(baseDir, interpreterHome) == null
+  }
+
+  private fun firstUserFile(baseDir: VirtualFile, interpreterHome: VirtualFile?): VirtualFile? {
+    val innerInterpreter = interpreterHome != null && VfsUtil.isAncestor(baseDir, interpreterHome, false)
+
+    return baseDir.children.filterNot {
+      ProjectCoreUtil.isProjectOrWorkspaceFile(it) || innerInterpreter && it.isDirectory && VfsUtil.isAncestor(it,
+                                                                                                               interpreterHome,
+                                                                                                               false) || FileElement.isFileHidden(
+        it)
+    }.firstOrNull()
+  }
+
+  private suspend fun createRunConfiguration(file: PsiFile) {
+    val settings = readAction {
+      if (!file.isValid) {
+        null
+      }
+      else {
+        RunConfigurationProducer.getInstance(PythonRunConfigurationProducer::class.java)
+          .createConfigurationFromContext(ConfigurationContext(file))?.configurationSettings
+      }
+    }
+    val project = file.project
+    logWelcomeRunConfiguration(project, if (settings == null) RunConfigurationResult.NULL else RunConfigurationResult.CREATED)
+    if (settings == null) return
+
+    val runManager = RunManager.getInstanceAsync(project)
+    withContext(Dispatchers.EDT) {
+      runManager.addConfiguration(settings)
+      runManager.selectedConfiguration = settings
+    }
   }
 
   @CalledInAny
-  private fun expandProjectTree(project: Project, baseDir: VirtualFile, module: Module?, interpreterHome: VirtualFile?, file: VirtualFile?) {
-    expandProjectTree(project, ToolWindowManager.getInstance(project), baseDir, module, interpreterHome, file, ProjectViewPoint.IMMEDIATELY)
+  private fun expandProjectTree(project: Project, baseDir: VirtualFile, interpreterHome: VirtualFile?, file: VirtualFile?) {
+    expandProjectTree(project, ToolWindowManager.getInstance(project), baseDir, interpreterHome, file, ProjectViewPoint.IMMEDIATELY)
   }
 
   @CalledInAny
@@ -177,7 +283,6 @@ internal object PyWelcome {
     project: Project,
     toolWindowManager: ToolWindowManager,
     baseDir: VirtualFile,
-    module: Module?,
     interpreterHome: VirtualFile?,
     file: VirtualFile?,
     point: ProjectViewPoint,
@@ -186,73 +291,62 @@ internal object PyWelcome {
 
     val toolWindow = toolWindowManager.getToolWindow(ToolWindowId.PROJECT_VIEW)
     if (toolWindow == null) {
-      val listener = ProjectViewListener(project, baseDir, module, interpreterHome, file)
+      val listener = ProjectViewListener(project, baseDir, interpreterHome, file)
       Disposer.register(PythonPluginDisposable.getInstance(project), listener)
       // collected listener will release the connection
       project.messageBus.connect(listener).subscribe(ToolWindowManagerListener.TOPIC, listener)
     }
     else {
-      StartupManager.getInstance(project).runAfterOpened(
-        DumbAwareRunnable {
-          AppUIExecutor
-            .onUiThread(ModalityState.nonModal())
-            .expireWith(PythonPluginDisposable.getInstance(project))
-            .submit {
-              val fileToChoose = (file ?: firstUserFile(project, baseDir, module, interpreterHome)) ?: return@submit
+      StartupManager.getInstance(project).runAfterOpened(DumbAwareRunnable {
+        AppUIExecutor.onUiThread(ModalityState.nonModal()).expireWith(PythonPluginDisposable.getInstance(project)).submit {
+          val fileToChoose = (file ?: firstUserFile(baseDir, interpreterHome)) ?: return@submit
 
-              ProjectViewSelectInTarget
-                .select(project, fileToChoose, ProjectViewPane.ID, null, fileToChoose, false)
-                .doWhenDone { PyWelcomeCollector.logWelcomeProjectView(project, point, ProjectViewResult.EXPANDED) }
-                .doWhenRejected(Runnable { PyWelcomeCollector.logWelcomeProjectView(project, point, ProjectViewResult.REJECTED) })
-            }
+          ProjectViewSelectInTarget.select(project, fileToChoose, ProjectViewPane.ID, null, fileToChoose, false)
+            .doWhenDone { PyWelcomeCollector.logWelcomeProjectView(project, point, ProjectViewResult.EXPANDED) }
+            .doWhenRejected(Runnable { PyWelcomeCollector.logWelcomeProjectView(project, point, ProjectViewResult.REJECTED) })
         }
-      )
+      })
     }
   }
 
-  @RequiresWriteLock
-  fun prepareFile(project: Project, baseDir: VirtualFile): PsiFile {
-    val file = kotlin.runCatching { baseDir.createChildData(this, "main.py") }
-      .onFailure { PyWelcomeCollector.logWelcomeScript(project, ScriptResult.NO_VFILE) }
-      .getOrThrow()
-
-    val psiFile = PsiManager.getInstance(project).findFile(file) ?: error("File $file was just created, but not found in PSI")
-
-    writeText(psiFile)?.also { line ->
-      PyWelcomeCollector.logWelcomeScript(project, ScriptResult.CREATED)
-
-      XDebuggerUtil.getInstance().toggleLineBreakpoint(project, file, line)
-    }
-
-    return psiFile
-  }
-
-
-  @RequiresWriteLock
-  internal fun writeText(psiFile: PsiFile): Int? {
+  /**
+   * Replaces the text of [psiFile] with the welcome script.
+   *
+   * @throws IOException if the file cannot be written
+   */
+  @Throws(IOException::class)
+  internal suspend fun writeText(psiFile: PsiFile) {
     val project = psiFile.project
-    val document = PsiDocumentManager.getInstance(project).getDocument(psiFile)
-    if (document == null) {
-      LOG.warn("Unable to get document for ${psiFile.virtualFile}")
-      PyWelcomeCollector.logWelcomeScript(project, ScriptResult.NO_DOCUMENT)
-      return null
+    val file = psiFile.virtualFile
+    // If the file is open in an editor, VFS reloads its document in the same write action, and a document can change only on the EDT.
+    readAndEdtWriteAction {
+      val script = generateScript(findPsiFile(project, file))
+      writeAction { file.writeText(script.text) }
     }
+  }
 
+  /** The PSI of [file], which must be valid. */
+  @RequiresBackgroundThread
+  @RequiresReadLock
+  private fun findPsiFile(project: Project, file: VirtualFile): PsiFile =
+    PsiManager.getInstance(project).findFile(file) ?: error("No PSI for $file")
+
+  /** The text of the welcome script for the language level of [psiFile]. */
+  @RequiresReadLock
+  private fun generateScript(psiFile: PsiFile): WelcomeScript {
     val languageLevel = LanguageLevel.forElement(psiFile)
 
     val greeting = if (languageLevel.isAtLeast(LanguageLevel.PYTHON36)) "f'Hi, {name}'" else "\"Hi, {0}\".format(name)"
 
     val breakpointLine = if (languageLevel.isPython2) 9 else 8
-    val toggleBreakpointTip = PyWelcomeBundle.message("py.welcome.script.toggle.breakpoint",
-                                                      getShortcutText(IdeActions.ACTION_TOGGLE_LINE_BREAKPOINT))
+    val toggleBreakpointTip =
+      PyWelcomeBundle.message("py.welcome.script.toggle.breakpoint", getShortcutText(IdeActions.ACTION_TOGGLE_LINE_BREAKPOINT))
 
     // search everywhere is not initialized until its first usage happens
-    val searchEverywhereShortcut = IdeBundle.message("double.ctrl.or.shift.shortcut",
-                                                     if (ClientSystemInfo.isMac()) MacKeymapUtil.SHIFT else "Shift")
+    val searchEverywhereShortcut =
+      IdeBundle.message("double.ctrl.or.shift.shortcut", if (ClientSystemInfo.isMac()) MacKeymapUtil.SHIFT else "Shift")
 
-    document.setText(
-      (if (languageLevel.isPython2) "# coding=utf-8\n" else "") +
-      """
+    val text = (if (languageLevel.isPython2) "# coding=utf-8\n" else "") + """
         # ${PyWelcomeBundle.message("py.welcome.script.header")}
         
         # ${PyWelcomeBundle.message("py.welcome.script.run.or.type", getShortcutText(IdeActions.ACTION_DEFAULT_RUNNER))}
@@ -271,17 +365,16 @@ internal object PyWelcome {
         # ${PyWelcomeBundle.message("py.welcome.script.help")}
         
       """.trimIndent()
-    )
 
-    PsiDocumentManager.getInstance(project).commitDocument(document)
-
-    return breakpointLine
+    return WelcomeScript(text, breakpointLine)
   }
+
+  /** The [text] of the script, and the zero-based [breakpointLine] that gets a breakpoint. */
+  private class WelcomeScript(val text: String, val breakpointLine: Int)
 
   private class ProjectViewListener(
     private val project: Project,
     private val baseDir: VirtualFile,
-    private val module: Module?,
     private val interpreterHome: VirtualFile?,
     private val file: VirtualFile?,
   ) : ToolWindowManagerListener, Disposable {
@@ -292,7 +385,7 @@ internal object PyWelcome {
       if (ToolWindowId.PROJECT_VIEW in ids) {
         toolWindowRegistered = true
         Disposer.dispose(this) // to release message bus connection
-        expandProjectTree(project, toolWindowManager, baseDir, module, interpreterHome, file, ProjectViewPoint.FROM_LISTENER)
+        expandProjectTree(project, toolWindowManager, baseDir, interpreterHome, file, ProjectViewPoint.FROM_LISTENER)
       }
     }
 
@@ -305,11 +398,11 @@ internal object PyWelcome {
 }
 
 /**
- * The environment root of the interpreter of [module], or of the main Python project when there is no module. Waits for
- * the project structure, since the welcome flow runs at startup.
+ * The environment root of the interpreter of [moduleOrProject], or of the main Python project if it has no interpreter.
+ * Waits for the project structure, since the welcome flow runs at startup.
  */
-private suspend fun findInterpreterHome(project: Project, module: Module?): VirtualFile? {
-  val interpreter = module?.asPyProject()?.getInterpreter() ?: project.findMainPythonInterpreter() ?: return null
+private suspend fun findInterpreterHome(moduleOrProject: ModuleOrProject): VirtualFile? {
+  val interpreter = moduleOrProject.findPyProject()?.getInterpreter() ?: moduleOrProject.project.findMainPythonInterpreter() ?: return null
   val home = interpreter.detectedHomePath ?: return null
   return withContext(Dispatchers.IO) { VirtualFileManager.getInstance().refreshAndFindFileByNioPath(home) }
 }
