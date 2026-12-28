@@ -56,11 +56,15 @@ if run_xml and os.getenv('PYCHARM_COVERAGE_NO_CONFIG'):
     sys.exit(0)
 
 argv = ["xml", "-o", coverage_file + ".xml", "--ignore-errors"]
-rcfile = cwd + "/.coveragerc"
-if os.path.exists(rcfile):
-    print("Loading rcfile: %s\n" % rcfile)
-    argv += ["--rcfile", rcfile]
 
+supported_rc_files = ['.coveragerc', 'setup.cfg', 'tox.ini', 'pyproject.toml']
+for supported_rc_file in supported_rc_files:
+    rcfile = cwd + "/" + supported_rc_file
+    if os.path.exists(rcfile):
+        print("Loading rcfile: %s\n" % rcfile)
+        argv += ["--rcfile", rcfile]
+        break
+    
 if run_xml:
     os.chdir(cwd)
     main(argv)
