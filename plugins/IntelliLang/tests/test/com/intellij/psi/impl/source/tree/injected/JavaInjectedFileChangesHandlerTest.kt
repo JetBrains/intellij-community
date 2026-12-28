@@ -46,6 +46,7 @@ import com.intellij.psi.PsiLanguageInjectionHost
 import com.intellij.psi.PsiLiteralExpression
 import com.intellij.psi.PsiVariable
 import com.intellij.psi.codeStyle.CodeStyleManager
+import com.intellij.psi.impl.PsiManagerEx
 import com.intellij.psi.impl.ResolveScopeManager
 import com.intellij.psi.injection.Injectable
 import com.intellij.psi.util.parentOfType
@@ -1413,6 +1414,31 @@ class JavaInjectedFileChangesHandlerTest {
 
       assertFalse(oldEditorWindow.isValid)
       LeakHunter.checkLeak(hostEditor, oldViewProvider.javaClass) { it === oldViewProvider }
+    }
+  }
+
+  @Test
+  fun `test invalid injected file with valid window gets host editor`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    with(myFixture) {
+      val hostFile = configureAffixHost(AffixJsonInjector())
+      val hostEditor = editor
+      val oldInjectedFile = findInjectedFileAtCaret(hostFile)
+      val virtualFile = oldInjectedFile.viewProvider.virtualFile as VirtualFileWindowImpl
+      val documentWindow = virtualFile.documentWindow
+
+      ApplicationManager.getApplication().runWriteAction {
+        // a new view provider of the same window makes the old injected file invalid, and the window stays valid
+        val psiManager = PsiManagerEx.getInstanceEx(project)
+        @Suppress("DEPRECATION")
+        val newViewProvider = InjectedFileViewProvider.create(psiManager, virtualFile, documentWindow, oldInjectedFile.language)
+        psiManager.fileManager.setViewProvider(virtualFile, newViewProvider)
+      }
+
+      runReadActionBlocking {
+        assertFalse(oldInjectedFile.isValid)
+        assertTrue(documentWindow.isValid)
+        assertSame(hostEditor, InjectedLanguageUtil.getInjectedEditorForInjectedFile(hostEditor, oldInjectedFile))
+      }
     }
   }
 

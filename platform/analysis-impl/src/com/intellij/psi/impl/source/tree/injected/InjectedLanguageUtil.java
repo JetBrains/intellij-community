@@ -187,7 +187,7 @@ public final class InjectedLanguageUtil extends InjectedLanguageUtilBase {
   public static @NotNull Editor getInjectedEditorForInjectedFile(@NotNull Editor hostEditor,
                                                                  @Nullable Caret hostCaret,
                                                                  final @Nullable PsiFile injectedFile) {
-    if (injectedFile == null || hostEditor.isDisposed()) return hostEditor;
+    if (injectedFile == null || !injectedFile.isValid() || hostEditor.isDisposed()) return hostEditor;
     Project project = hostEditor.getProject();
     if (project == null) project = injectedFile.getProject();
     Document document = PsiDocumentManager.getInstance(project).getDocument(injectedFile);
