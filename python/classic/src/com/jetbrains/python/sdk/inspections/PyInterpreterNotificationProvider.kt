@@ -55,7 +55,9 @@ class PyInterpreterNotificationProvider : EditorNotificationProvider, DumbAware 
     if (psiFile !is PyFile && nonPythonRelevantCheck == null) return null
 
     val module = ModuleUtilCore.findModuleForFile(file, project) ?: return null
-    if (!PyModuleService.getInstance(project).isPythonModule(module)) return null
+    // A Python file needs an interpreter in any module: outside PyCharm, a module becomes a Python one when it gets its
+    // interpreter. Any other file, such as README.md, speaks of Python only in a Python module.
+    if (psiFile !is PyFile && !PyModuleService.getInstance(project).isPythonModule(module)) return null
     if (nonPythonRelevantCheck != null && !nonPythonRelevantCheck(module)) return null
 
     val interpreterFixes = asyncFileInspectionRunner.runInspection(module)?.takeIf { it.isNotEmpty() } ?: return null
