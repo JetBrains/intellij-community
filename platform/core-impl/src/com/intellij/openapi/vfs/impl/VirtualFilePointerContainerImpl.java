@@ -11,7 +11,6 @@ import com.intellij.openapi.util.InvalidDataException;
 import com.intellij.openapi.util.JDOMUtil;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.TraceableDisposable;
-import com.intellij.openapi.util.Trinity;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VfsUtilCore;
@@ -50,8 +49,8 @@ public final class VirtualFilePointerContainerImpl extends TraceableDisposable i
 
   private static final int UNINITIALIZED = -1;
   private static final boolean TRACE_CREATION = LOG.isDebugEnabled() || ApplicationManager.getApplication().isUnitTestMode();
-  private static final Trinity<String[], VirtualFile[], VirtualFile[]> EMPTY =
-    new Trinity<>(ArrayUtilRt.EMPTY_STRING_ARRAY, VirtualFile.EMPTY_ARRAY, VirtualFile.EMPTY_ARRAY);
+  private static final CachedThings EMPTY =
+    new CachedThings(ArrayUtilRt.EMPTY_STRING_ARRAY, VirtualFile.EMPTY_ARRAY, VirtualFile.EMPTY_ARRAY);
 
   private final ConcurrentList<VirtualFilePointer> myList = ContainerUtil.createConcurrentList();
   private final ConcurrentList<VirtualFilePointer> myJarDirectories = ContainerUtil.createConcurrentList();
@@ -59,7 +58,7 @@ public final class VirtualFilePointerContainerImpl extends TraceableDisposable i
   private final VirtualFilePointerManager myVirtualFilePointerManager;
   private final Disposable myParent;
   private final VirtualFilePointerListener myListener;
-  private volatile Trinity<String[], VirtualFile[], VirtualFile[]> myCachedThings;
+  private volatile CachedThings myCachedThings;
   private volatile long myTimeStampOfCachedThings = UNINITIALIZED;
   private boolean myDisposed;
 
@@ -206,18 +205,18 @@ public final class VirtualFilePointerContainerImpl extends TraceableDisposable i
       // optimization: when querying urls, and nothing was cached yet, do not access disk (in cacheThings()) - can be expensive
       return ContainerUtil.map2Array(myList, ArrayUtil.EMPTY_STRING_ARRAY, VirtualFilePointer::getUrl);
     }
-    return getOrCache().first;
+    return getOrCache().urls;
   }
 
-  private @NotNull Trinity<String[], VirtualFile[], VirtualFile[]> getOrCache() {
+  private @NotNull CachedThings getOrCache() {
     checkDisposed();
     long timeStamp = myTimeStampOfCachedThings;
-    Trinity<String[], VirtualFile[], VirtualFile[]> cached = myCachedThings;
+    CachedThings cached = myCachedThings;
     return timeStamp == myVirtualFilePointerManager.getModificationCount() ? cached : cacheThings();
   }
 
-  private @NotNull Trinity<String[], VirtualFile[], VirtualFile[]> cacheThings() {
-    Trinity<String[], VirtualFile[], VirtualFile[]> result;
+  private @NotNull CachedThings cacheThings() {
+    CachedThings result;
     if (isEmpty()) {
       result = EMPTY;
     }
@@ -283,7 +282,7 @@ public final class VirtualFilePointerContainerImpl extends TraceableDisposable i
       String[] urlsArray = ArrayUtilRt.toStringArray(cachedUrls);
       VirtualFile[] directories = VfsUtilCore.toVirtualFileArray(cachedDirectories);
       VirtualFile[] files = allFilesAreDirs ? directories : VfsUtilCore.toVirtualFileArray(cachedFiles);
-      result = Trinity.create(urlsArray, files, directories);
+      result = new CachedThings(urlsArray, files, directories);
     }
     myCachedThings = result;
     myTimeStampOfCachedThings = myVirtualFilePointerManager.getModificationCount();
@@ -297,12 +296,12 @@ public final class VirtualFilePointerContainerImpl extends TraceableDisposable i
 
   @Override
   public VirtualFile @NotNull [] getFiles() {
-    return getOrCache().second;
+    return getOrCache().files;
   }
 
   @Override
   public VirtualFile @NotNull [] getDirectories() {
-    return getOrCache().third;
+    return getOrCache().directories;
   }
 
   @Override
@@ -426,5 +425,17 @@ public final class VirtualFilePointerContainerImpl extends TraceableDisposable i
     List<Pair<String, Boolean>> jars = ContainerUtil.map(myJarDirectories, ptr -> Pair.create(ptr.getUrl(), false));
     List<Pair<String, Boolean>> recJars = ContainerUtil.map(myJarRecursiveDirectories, ptr -> Pair.create(ptr.getUrl(), true));
     return ContainerUtil.concat(jars, recJars);
+  }
+
+  private static final class CachedThings {
+    final String @NotNull [] urls;
+    final VirtualFile @NotNull [] files;
+    final VirtualFile @NotNull [] directories;
+
+    CachedThings(String @NotNull [] urls, VirtualFile @NotNull [] files, VirtualFile @NotNull [] directories) {
+      this.urls = urls;
+      this.files = files;
+      this.directories = directories;
+    }
   }
 }
