@@ -90,7 +90,7 @@ internal class PyToolProbeCacheImpl(private val coroutineScope: CoroutineScope) 
 private val PyToolProbe.timeToLive: Duration
   get() = when (this) {
     is PyToolProbe.Works -> Duration.ofMinutes(10)
-    is PyToolProbe.Broken -> Duration.ofMinutes(1)
+    is PyToolProbe.Broken -> Duration.ofSeconds(10)
     is PyToolProbe.Unknown -> Duration.ZERO
   }
 
