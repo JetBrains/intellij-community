@@ -37,25 +37,25 @@ import com.intellij.ui.dsl.builder.columns
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.dsl.builder.selected
 import com.intellij.ui.dsl.builder.toMutableProperty
+import com.intellij.util.concurrency.ThreadingAssertions
 import kotlin.reflect.KMutableProperty0
 
 class TaskConfigurable(private val project: Project) : BoundSearchableConfigurable(
   TaskBundle.message("configurable.TaskConfigurable.display.name"),
   "reference.settings.project.tasks", "tasks"), SearchableConfigurable.Parent, NoScroll {
 
-  private val changelistNameFormat: EditorTextField
-  private val branchNameFormat: EditorTextField
+  private val changelistNameFormat: EditorTextField by lazy { createFormatField() }
+  private val branchNameFormat: EditorTextField by lazy { createFormatField() }
 
   private val lazyConfigurables: Array<Configurable> by lazy { arrayOf(TaskRepositoriesConfigurable(project)) }
 
-  init {
+  private fun createFormatField(): EditorTextField {
+    ThreadingAssertions.assertEventDispatchThread()
     val fileType = FileTypeManager.getInstance().findFileTypeByName("VTL") ?: PlainTextFileType.INSTANCE
     val defaultProject = ProjectManager.getInstance().getDefaultProject()
-    branchNameFormat = EditorTextField(defaultProject, fileType)
-    setupAddAction(branchNameFormat)
-    changelistNameFormat = EditorTextField(defaultProject, fileType)
-    setupAddAction(changelistNameFormat)
-
+    val field = EditorTextField(defaultProject, fileType)
+    setupAddAction(field)
+    return field
   }
 
   override fun createPanel(): DialogPanel {
