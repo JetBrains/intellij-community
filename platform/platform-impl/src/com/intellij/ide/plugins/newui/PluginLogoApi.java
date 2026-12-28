@@ -1,11 +1,14 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ide.plugins.newui;
 
+import com.intellij.diagnostic.LoadingState;
 import com.intellij.icons.AllIcons;
 import com.intellij.ide.plugins.IdeaPluginDescriptor;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.JetBrainsProtocolHandler;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.io.FileUtilRt;
+import com.intellij.ui.DeferredIconImpl;
 import com.intellij.ui.JBColor;
 import com.intellij.util.ArrayUtil;
 import org.jetbrains.annotations.ApiStatus;
@@ -30,9 +33,30 @@ import java.util.zip.ZipFile;
 public final class PluginLogoApi {
   /**
    * Direct load image from local dir or jar based plugin without background task and caches.
+   * Reads plugin files on the calling thread, so use {@link #getDeferredIcon} on EDT.
    */
   public static @NotNull Icon getIcon(@NotNull IdeaPluginDescriptor descriptor, int width, int height, @Nullable Logger logger) {
     return new PluginLogoApi(logger).getIcon(descriptor, width, height);
+  }
+
+  /**
+   * Returns the default plugin logo, which is replaced with the logo of the plugin after the first paint, when it is loaded in background.
+   * Loads the logo directly if the application is not ready yet, because background icon loading requires application services.
+   */
+  public static @NotNull Icon getDeferredIcon(@NotNull IdeaPluginDescriptor descriptor, int width, int height, @Nullable Logger logger) {
+    if (!LoadingState.COMPONENTS_REGISTERED.isOccurred() || ApplicationManager.getApplication() == null) {
+      return getIcon(descriptor, width, height, logger);
+    }
+    var icon = new DeferredIconImpl<>(getDefaultIcon(width, height), new LogoRequest(descriptor, width, height), false,
+                                      request -> getIcon(request.descriptor, request.width, request.height, logger));
+    icon.triggerEvaluation(); // otherwise not computed in PowerSave mode
+    return icon;
+  }
+
+  /**
+   * Deferred icons with equal parameters are equal, so the parameter includes the size.
+   */
+  private record LogoRequest(@NotNull IdeaPluginDescriptor descriptor, int width, int height) {
   }
 
   private final Logger myLogger;
