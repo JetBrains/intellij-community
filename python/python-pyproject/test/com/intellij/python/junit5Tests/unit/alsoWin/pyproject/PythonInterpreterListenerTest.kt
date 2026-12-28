@@ -18,6 +18,7 @@ import com.intellij.python.junit5Tests.framework.env.pyMockInterpreterWithoutMod
 import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.python.pyproject.model.evolution.getInterpreterIfReady
+import com.intellij.python.pyproject.model.evolution.publishInterpreterChanges
 import com.intellij.python.pyproject.model.evolution.setPythonInterpreter
 import com.intellij.python.pyproject.model.evolution.storedInterpreterKey
 import com.intellij.python.pyproject.model.internal.graph.PyProjectGraphService
@@ -55,6 +56,7 @@ import com.jetbrains.python.project.pyProjects
 import com.jetbrains.python.sdk.PythonInterpreterListener
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -137,14 +139,21 @@ internal abstract class PythonInterpreterListenerTest {
     val main = mainPyProject()
     val first = firstFixture.get()
     setAndAwaitEvent(main, first)
-    val events = recordEvents()
     val registry = PythonInterpreterRegistry.getInstance(main.project)
+    val model = EvoPyProjectModel.getInstance(main.project)
+    suspend fun awaitSnapshotWith(interpreter: PythonInterpreter?) =
+      model.snapshotFlow().first { snapshot -> snapshot.forPyProject(main).let { it != null && it.interpreter == interpreter } }
 
+    val present = awaitSnapshotWith(first)
     registry.removeTestInterpreter(first)
-    waitUntilAssertSucceeds { assertThat(main.getInterpreterIfReady()).isNull() }
+    val gone = awaitSnapshotWith(null)
     registry.addTestInterpreter(first)
+    val again = awaitSnapshotWith(first)
 
-    waitUntilAssertSucceeds { assertThat(events).containsExactly(Event(main, null, first)) }
+    // The flow of the model keeps only the latest snapshot, so its publisher can miss a short absence. This flow gives each one.
+    val events = mutableListOf<Event>()
+    publishInterpreterChanges(flowOf(present, gone, again)) { pyProject, previous, current -> events += Event(pyProject, previous, current) }
+    assertThat(events).containsExactly(Event(main, null, first), Event(main, null, first))
     save(main.project)
   }
 

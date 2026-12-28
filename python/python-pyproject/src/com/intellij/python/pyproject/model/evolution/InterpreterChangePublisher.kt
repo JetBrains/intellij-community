@@ -22,8 +22,13 @@ private class Known(val pyProject: PyProject, val reference: StoredInterpreterRe
  * does not depend on the host of the projects or on the writer.
  *
  * A project whose environment is gone gets no event. It gets one from `null` when it has an interpreter again.
+ *
+ * A test can give its own [publish] to get the events of [snapshots] alone.
  */
-internal suspend fun publishInterpreterChanges(snapshots: Flow<EvoPyProjectModel.Snapshot>) {
+internal suspend fun publishInterpreterChanges(
+  snapshots: Flow<EvoPyProjectModel.Snapshot>,
+  publish: (pyProject: PyProject, previous: PythonInterpreter?, current: PythonInterpreter?) -> Unit = ::publishToListeners,
+) {
   var known = HashMap<PyProjectIdentity, Known>()
   snapshots.collect { snapshot ->
     val before = known
@@ -56,7 +61,7 @@ internal suspend fun publishInterpreterChanges(snapshots: Flow<EvoPyProjectModel
   }
 }
 
-private fun publish(pyProject: PyProject, previous: PythonInterpreter?, current: PythonInterpreter?) {
+private fun publishToListeners(pyProject: PyProject, previous: PythonInterpreter?, current: PythonInterpreter?) {
   logger.runAndLogException {
     ApplicationManager.getApplication().messageBus.syncPublisher(PythonInterpreterListener.TOPIC).interpreterChanged(pyProject, previous, current)
   }
