@@ -612,13 +612,22 @@ fun IntroduceParameterDescriptor<KtNamedDeclaration>.performRefactoring(editor: 
     if (targetCallable !is KtNamedDeclaration) return
 
     val changeInfo = createChangeInfo(targetCallable)
+    // The replacer writes the name of the parameter of its descriptor.
+    val occurrenceDescriptors = if (callable is KtClass) {
+        analyzeInModalWindow(callable, KotlinBundle.message("fix.change.signature.prepare")) {
+            occurrencesToReplace.map { copy(newParameterName = findParameterReferenceText(it)) }
+        }
+    }
+    else {
+        occurrencesToReplace.map { this }
+    }
 
     object : KotlinChangeSignatureProcessor(targetCallable.project, changeInfo) {
         override fun performRefactoring(usages: Array<out UsageInfo?>) {
             usages.filterIsInstance<KotlinFunctionCallUsage>().forEach { it.addLostTypeArguments(changeInfo) }
             super.performRefactoring(usages)
-            occurrencesToReplace.forEach {
-                occurrenceReplacer(it)
+            occurrencesToReplace.zip(occurrenceDescriptors).forEach { (occurrence, descriptor) ->
+                descriptor.occurrenceReplacer(descriptor, occurrence)
             }
         }
     }.run()

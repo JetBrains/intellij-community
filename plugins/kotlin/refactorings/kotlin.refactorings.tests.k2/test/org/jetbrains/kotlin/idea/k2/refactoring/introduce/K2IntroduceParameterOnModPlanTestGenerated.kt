@@ -278,6 +278,12 @@ abstract class K2IntroduceParameterOnModPlanTestGenerated {
             }
 
             @Test
+            @TestMetadata("classExtensionOtherReceiver.kt")
+            fun testClassExtensionOtherReceiver() {
+                runTest("testData/introduceParameter/classExtensionOtherReceiver.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
             @TestMetadata("classExtensionPropertyReceiver.kt")
             fun testClassExtensionPropertyReceiver() {
                 runTest("testData/introduceParameter/classExtensionPropertyReceiver.kt", ::doIntroduceParameterTest)
@@ -287,6 +293,18 @@ abstract class K2IntroduceParameterOnModPlanTestGenerated {
             @TestMetadata("classExtensionReceiverImplicit.kt")
             fun testClassExtensionReceiverImplicit() {
                 runTest("testData/introduceParameter/classExtensionReceiverImplicit.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("classExtensionReceiverLocalVariable.kt")
+            fun testClassExtensionReceiverLocalVariable() {
+                runTest("testData/introduceParameter/classExtensionReceiverLocalVariable.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("classExtensionReceiverMultipleUsages.kt")
+            fun testClassExtensionReceiverMultipleUsages() {
+                runTest("testData/introduceParameter/classExtensionReceiverMultipleUsages.kt", ::doIntroduceParameterTest)
             }
 
             @Test
@@ -323,6 +341,12 @@ abstract class K2IntroduceParameterOnModPlanTestGenerated {
             @TestMetadata("classLambdaReceiver.kt")
             fun testClassLambdaReceiver() {
                 runTest("testData/introduceParameter/classLambdaReceiver.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("classLambdaReceiverNotUsed.kt")
+            fun testClassLambdaReceiverNotUsed() {
+                runTest("testData/introduceParameter/classLambdaReceiverNotUsed.kt", ::doIntroduceParameterTest)
             }
 
             @Test
@@ -377,6 +401,12 @@ abstract class K2IntroduceParameterOnModPlanTestGenerated {
             @TestMetadata("classReferencedByType.kt")
             fun testClassReferencedByType() {
                 runTest("testData/introduceParameter/classReferencedByType.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("classSubclassReceiverNotUsed.kt")
+            fun testClassSubclassReceiverNotUsed() {
+                runTest("testData/introduceParameter/classSubclassReceiverNotUsed.kt", ::doIntroduceParameterTest)
             }
 
             @Test
