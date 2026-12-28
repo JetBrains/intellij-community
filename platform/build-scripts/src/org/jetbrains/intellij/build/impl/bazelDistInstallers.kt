@@ -14,27 +14,17 @@ import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.BuiltinModulesFileData
 import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
-import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.executeStep
-import org.jetbrains.intellij.build.getLibraryFileName
-import org.jetbrains.intellij.build.getLibraryRoots
 import org.jetbrains.intellij.build.impl.plugins.validatePublishedPlugin
 import org.jetbrains.intellij.build.impl.productInfo.validateProductJson
-import org.jetbrains.intellij.build.impl.projectStructureMapping.DistributionFileEntry
-import org.jetbrains.intellij.build.impl.projectStructureMapping.LibraryFileEntry
-import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleLibraryFileEntry
-import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEntry
-import org.jetbrains.intellij.build.impl.projectStructureMapping.ProjectLibraryEntry
-import org.jetbrains.intellij.build.impl.sbom.SoftwareBillOfMaterialsImpl
+import org.jetbrains.intellij.build.impl.sbom.SbomInputs
+import org.jetbrains.intellij.build.impl.sbom.checkNtiaConformance
+import org.jetbrains.intellij.build.impl.sbom.writeSoftwareBillOfMaterials
 import org.jetbrains.intellij.build.io.copyDir
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.block
 import org.jetbrains.intellij.build.telemetry.use
-import org.jetbrains.jps.model.JpsProject
-import org.jetbrains.jps.model.java.JpsJavaClasspathKind
-import org.jetbrains.jps.model.java.JpsJavaExtensionService
-import org.jetbrains.jps.model.library.JpsLibrary
 import tools.jackson.jr.ob.JSON
 import java.nio.file.Files
 import java.nio.file.Path
@@ -51,7 +41,8 @@ private const val INPUTS_PROPERTY = "intellij.build.bazel.dist.inputs"
  *
  * [content] is the runtime module repository layout, see [readBazelDistContent]. [jarChecksums] is the precomputed
  * SHA-256/SHA-1 table of the jars in [content], written by `dist-installer jar-checksums` directly from
- * `resolved-layout.json`. [productInfo] and [productInfoWithoutRuntime] are `product-info.json` with and without the
+ * `resolved-layout.json`. [libraryMetadata] has the Maven data and the licenses of the libraries of the product, see
+ * `library_metadata` of Bazel. [productInfo] and [productInfoWithoutRuntime] are `product-info.json` with and without the
  * bundled runtime. The remaining fields are the pre-built platform archives and runtime checksums produced by Bazel.
  */
 @ApiStatus.Internal
@@ -63,6 +54,7 @@ class BazelDistExport(
   @JvmField val productInfo: Path,
   @JvmField val productInfoWithoutRuntime: Path,
   @JvmField val jarChecksums: Path,
+  @JvmField val libraryMetadata: Path,
   @JvmField val linuxArchive: Path? = null,
   @JvmField val windowsZip: Path? = null,
   @JvmField val windowsZipWithoutRuntime: Path? = null,
@@ -119,7 +111,7 @@ fun readBazelDistInstallerInputs(): BazelDistInstallerInputs {
  * Reads the [BazelDistInstallerInputs] from the inputs manifest [manifest] that `ide_installer_inputs` writes. [resolve] gives
  * the file of a `$(rlocationpath)`.
  *
- * Each entry of `exports` names a platform of [SUPPORTED_DISTRIBUTIONS], its content, jar checksums, `product-info.json`
+ * Each entry of `exports` names a platform of [SUPPORTED_DISTRIBUTIONS], its content, jar checksums, library metadata, `product-info.json`
  * (with and without runtime), and platform archives. The cross-platform zip, published plugins, and artifact directory are optional.
  */
 internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> Path): BazelDistInstallerInputs {
@@ -143,6 +135,7 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
       libc = libc,
       content = resolve(required(export, "content", owner)),
       jarChecksums = resolve(required(export, "jarChecksums", owner)),
+      libraryMetadata = resolve(required(export, "libraryMetadata", owner)),
       productInfo = resolve(required(export, "productInfo", owner)),
       productInfoWithoutRuntime = resolve(required(export, "productInfoWithoutRuntime", owner)),
       linuxArchive = if (os == OsFamily.LINUX) resolve(required(export, "linuxArchive", owner)) else null,
@@ -167,8 +160,7 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
 }
 
 /**
- * One prepared platform input: [virtualHome] is a synthetic path used to key jar entries in [SoftwareBillOfMaterialsImpl],
- * and [content] maps each jar of the platform to its modules and libraries.
+ * One prepared platform input: [virtualHome] is a synthetic path that stands for the home of the distribution, and [content] maps each jar of the platform to its modules and libraries.
  */
 private class PreparedExport(
   @JvmField val export: BazelDistExport,
@@ -500,315 +492,23 @@ private fun buildArtifactsFromExports(context: BuildContext, exports: List<Prepa
 }
 
 /**
- * Writes the software bill of materials of each export of [exports] that has a distribution in [distributions], using
- * Bazel-precomputed jar checksums (`jar-checksums.json`) and runtime archive checksums (`archive-checksums.json`).
- * Reads no `.dist` tree and loads no `bazel-targets.json`.
+ * Writes the software bill of materials of each export of [exports] that has a distribution in [distributions].
+ * Reads no `.dist` tree, no JPS model and no `bazel-targets.json`.
  */
 private fun generateSoftwareBillOfMaterials(context: BuildContext, exports: List<PreparedExport>, distributions: List<DistributionForOsTaskResult>) {
   if (distributions.isEmpty()) {
     Span.current().addEvent("skip the software bill of materials: the build writes no distribution")
     return
   }
-  for (prepared in exports) {
-    val exportDistributions = distributions.filter { it.builder.targetOs == prepared.os && it.arch == prepared.arch }
-    if (exportDistributions.isEmpty()) {
-      continue
-    }
-    val runtimeArchiveChecksums = prepared.export.runtimeChecksums?.let { file ->
-      val checksums = readRuntimeArchiveChecksums(file)
-      mapOf(checksums.archiveName to checksums)
-    } ?: emptyMap()
-    val jarChecksums = readJarChecksums(prepared.export.jarChecksums)
-    SoftwareBillOfMaterialsImpl(
-      context = context,
-      distributions = exportDistributions,
-      distributionFiles = contentFileEntries(prepared, context),
-      runtimeArchiveChecksums = runtimeArchiveChecksums,
-      precomputedJarChecksums = jarChecksums,
-    ).generate()
+  val documents = distributions.flatMap { distribution ->
+    val export = exports.single { it.os == distribution.builder.targetOs && it.arch == distribution.arch }.export
+    val inputs = SbomInputs(
+      libraryMetadata = export.libraryMetadata,
+      content = export.content,
+      jarChecksums = export.jarChecksums,
+      runtimeChecksums = export.runtimeChecksums,
+    )
+    writeSoftwareBillOfMaterials(distribution = distribution, inputs = inputs, context = context)
   }
-}
-
-/**
- * Reads the precomputed checksums of the bundled JBR archive written by `extracted_download_repo` (`archive-checksums.json`).
- */
-internal fun readRuntimeArchiveChecksums(file: Path): SoftwareBillOfMaterialsImpl.RuntimeArchiveChecksums {
-  val root = JSON.std.mapFrom(Files.readString(file))
-  fun required(key: String): String {
-    val value = root.get(key) as? String ?: error("The value of '$key' of $file is not a string")
-    check(value.isNotBlank()) { "The value of '$key' of $file is blank" }
-    return value
-  }
-  val archiveName = required("archiveName")
-  val sha256 = required("sha256").lowercase()
-  val sha1 = required("sha1").lowercase()
-  check(sha256.length == 64 && sha256.all { it in '0'..'9' || it in 'a'..'f' }) {
-    "Invalid SHA-256 '$sha256' in $file"
-  }
-  check(sha1.length == 40 && sha1.all { it in '0'..'9' || it in 'a'..'f' }) {
-    "Invalid SHA-1 '$sha1' in $file"
-  }
-  return SoftwareBillOfMaterialsImpl.RuntimeArchiveChecksums(
-    archiveName = archiveName,
-    sha256sum = sha256,
-    sha1sum = sha1,
-  )
-}
-
-/**
- * Reads the precomputed jar SHA-256 and SHA-1 checksums written by `dist-installer jar-checksums` (`jar-checksums.json`).
- */
-internal fun readJarChecksums(file: Path): Map<String, SoftwareBillOfMaterialsImpl.JarChecksums> {
-  val root = JSON.std.mapFrom(Files.readString(file))
-  val version = (root["version"] as? Number)?.toInt()
-  check(version == 1) { "Unsupported jar checksums version '$version' in $file" }
-  val jars = root["jars"] as? Map<*, *> ?: error("The 'jars' field of $file is missing or not an object")
-  val result = LinkedHashMap<String, SoftwareBillOfMaterialsImpl.JarChecksums>(jars.size)
-  for ((rawPath, rawEntry) in jars) {
-    val jarPath = rawPath as? String ?: error("Non-string jar path '$rawPath' in $file")
-    val entry = rawEntry as? Map<*, *> ?: error("Invalid checksum entry for '$jarPath' in $file")
-    val sha256 = (entry["sha256"] as? String)?.lowercase() ?: error("Missing 'sha256' for '$jarPath' in $file")
-    val sha1 = (entry["sha1"] as? String)?.lowercase() ?: error("Missing 'sha1' for '$jarPath' in $file")
-    check(sha256.length == 64 && sha256.all { it in '0'..'9' || it in 'a'..'f' }) {
-      "Invalid SHA-256 '$sha256' for '$jarPath' in $file"
-    }
-    check(sha1.length == 40 && sha1.all { it in '0'..'9' || it in 'a'..'f' }) {
-      "Invalid SHA-1 '$sha1' for '$jarPath' in $file"
-    }
-    result[jarPath] = SoftwareBillOfMaterialsImpl.JarChecksums(sha256sum = sha256, sha1sum = sha1)
-  }
-  return result
-}
-
-private class ResolvedJpsLibrary(
-  @JvmField val kind: BazelDistContentEntry.Kind,
-  @JvmField val ownerName: String,
-  @JvmField val library: JpsLibrary,
-  @JvmField val file: Path,
-)
-
-private fun normalizeLibraryLookupKey(name: String): String {
-  val sb = StringBuilder(name.length)
-  for (ch in name) {
-    sb.append(if (ch.isLetterOrDigit()) ch.lowercaseChar() else '-')
-  }
-  return sb.toString()
-}
-
-/**
- * The entries of the content of [prepared], in the form that [SoftwareBillOfMaterialsImpl] reads: a [ModuleOutputEntry] for
- * each module of a jar, and a [LibraryFileEntry] for each library file of a jar.
- *
- * Resolves library entries directly against the JPS production runtime libraries of the included modules without loading
- * `bazel-targets.json` or inspecting `.dist` directories on disk.
- */
-private fun contentFileEntries(prepared: PreparedExport, context: BuildContext): List<DistributionFileEntry> {
-  return resolveContentFileEntries(
-    content = prepared.content,
-    virtualHome = prepared.virtualHome,
-    project = context.project,
-    outputProvider = context.outputProvider,
-  )
-}
-
-internal fun resolveContentFileEntries(
-  content: BazelDistContent,
-  virtualHome: Path,
-  project: JpsProject,
-  outputProvider: ModuleOutputProvider,
-): List<DistributionFileEntry> {
-  val result = ArrayList<DistributionFileEntry>()
-  val seenFiles = HashSet<List<String?>>()
-  val entries = content.plugins.flatMap { it.entries }.toList()
-  val jarModules = entries.filter { it.kind == BazelDistContentEntry.Kind.MODULE }.groupBy({ it.path }, { it.name })
-  val usedModuleNames = entries.asSequence()
-    .filter { it.kind == BazelDistContentEntry.Kind.MODULE || it.kind == BazelDistContentEntry.Kind.MODULE_LIBRARY }
-    .mapTo(HashSet()) { it.name }
-
-  val projectLibraryList = project.libraryCollection.libraries.sortedBy { it.name }
-  val projectLibrariesSet = projectLibraryList.toHashSet()
-  val projectLibrariesByExactName = projectLibraryList.associateBy { it.name }
-  val projectLibrariesByNormalizedName = HashMap<String, MutableList<JpsLibrary>>()
-  for (library in projectLibraryList) {
-    projectLibrariesByNormalizedName.computeIfAbsent(normalizeLibraryLookupKey(library.name)) { ArrayList() }.add(library)
-  }
-
-  val rootsCache = HashMap<JpsLibrary, List<Path>>()
-  fun rootsOf(library: JpsLibrary): List<Path> = rootsCache.computeIfAbsent(library) { getLibraryRoots(it, outputProvider) }
-
-  val byFileName = HashMap<String, MutableList<ResolvedJpsLibrary>>()
-  val indexedKeys = HashSet<Pair<JpsLibrary, String?>>()
-  fun indexLibrary(library: JpsLibrary, ownerModuleName: String?) {
-    if (!indexedKeys.add(library to ownerModuleName)) {
-      return
-    }
-    val kind = if (ownerModuleName == null) BazelDistContentEntry.Kind.PROJECT_LIBRARY else BazelDistContentEntry.Kind.MODULE_LIBRARY
-    val ownerName = ownerModuleName ?: library.name
-    for (root in rootsOf(library)) {
-      byFileName.computeIfAbsent(root.fileName.toString()) { ArrayList() }
-        .add(ResolvedJpsLibrary(kind = kind, ownerName = ownerName, library = library, file = root))
-    }
-  }
-
-  for (library in projectLibraryList) {
-    indexLibrary(library, null)
-  }
-
-  val modulesByName = project.modules.associateBy { it.name }
-  val moduleOwnLibraries = HashMap<String, List<JpsLibrary>>()
-  val moduleRuntimeLibraries = HashMap<String, List<JpsLibrary>>()
-  for (moduleName in usedModuleNames.sorted()) {
-    val module = modulesByName[moduleName] ?: continue
-    val ownLibs = module.libraryCollection.libraries.sortedBy { it.name }
-    moduleOwnLibraries[moduleName] = ownLibs
-    for (library in ownLibs) {
-      indexLibrary(library, moduleName)
-    }
-    val runtimeLibs = JpsJavaExtensionService.dependencies(module)
-      .includedIn(JpsJavaClasspathKind.PRODUCTION_RUNTIME)
-      .libraries
-      .sortedBy { it.name }
-    moduleRuntimeLibraries[moduleName] = runtimeLibs
-    for (library in runtimeLibs) {
-      val ownerModule = if (library in projectLibrariesSet) null else moduleName
-      indexLibrary(library, ownerModule)
-    }
-  }
-
-  for (list in byFileName.values) {
-    list.sortWith(compareBy<ResolvedJpsLibrary>({ it.kind.id }, { it.ownerName }, { it.library.name }))
-  }
-
-  fun findProjectLibrariesByName(entryName: String): List<JpsLibrary> {
-    val stripped = entryName.removePrefix("lib.")
-    projectLibrariesByExactName[entryName]?.let { return listOf(it) }
-    projectLibrariesByExactName[stripped]?.let { return listOf(it) }
-    return projectLibrariesByNormalizedName[normalizeLibraryLookupKey(stripped)].orEmpty()
-  }
-
-  fun resolveEntry(entry: BazelDistContentEntry): List<ResolvedJpsLibrary> {
-    val fileName = entry.libraryFile
-    when (entry.kind) {
-      BazelDistContentEntry.Kind.PROJECT_LIBRARY -> {
-        val byName = findProjectLibrariesByName(entry.name)
-        if (byName.isNotEmpty()) {
-          if (fileName == null) {
-            return byName.flatMap { lib ->
-              rootsOf(lib).map { root ->
-                ResolvedJpsLibrary(BazelDistContentEntry.Kind.PROJECT_LIBRARY, lib.name, lib, root)
-              }
-            }
-          }
-          val matchedByFile = byName.flatMap { lib ->
-            rootsOf(lib).filter { it.fileName.toString() == fileName }.map { root ->
-              ResolvedJpsLibrary(BazelDistContentEntry.Kind.PROJECT_LIBRARY, lib.name, lib, root)
-            }
-          }
-          if (matchedByFile.isNotEmpty()) {
-            return listOf(matchedByFile.first())
-          }
-        }
-        if (fileName != null) {
-          val candidates = byFileName[fileName].orEmpty()
-          val picked = candidates.firstOrNull { it.kind == BazelDistContentEntry.Kind.PROJECT_LIBRARY }
-            ?: candidates.firstOrNull()
-          if (picked != null) {
-            return listOf(picked)
-          }
-        }
-        if (byName.isNotEmpty() && fileName == null) {
-          return emptyList()
-        }
-        error("Cannot resolve project library '${entry.name}' (file='$fileName', label='${entry.label}') of '${entry.path}' in JPS project")
-      }
-      BazelDistContentEntry.Kind.MODULE_LIBRARY -> {
-        val ownLibs = moduleOwnLibraries[entry.name].orEmpty()
-        val runtimeLibs = moduleRuntimeLibraries[entry.name].orEmpty()
-        if (fileName == null) {
-          if (ownLibs.isNotEmpty()) {
-            return ownLibs.flatMap { lib ->
-              rootsOf(lib).map { root ->
-                ResolvedJpsLibrary(BazelDistContentEntry.Kind.MODULE_LIBRARY, entry.name, lib, root)
-              }
-            }
-          }
-          if (modulesByName[entry.name] != null) {
-            return emptyList()
-          }
-          error("Cannot resolve module library of module '${entry.name}' (file='null', label='${entry.label}') of '${entry.path}' in JPS project")
-        }
-        for (lib in ownLibs) {
-          val root = rootsOf(lib).firstOrNull { it.fileName.toString() == fileName }
-          if (root != null) {
-            return listOf(ResolvedJpsLibrary(BazelDistContentEntry.Kind.MODULE_LIBRARY, entry.name, lib, root))
-          }
-        }
-        for (lib in runtimeLibs) {
-          val root = rootsOf(lib).firstOrNull { it.fileName.toString() == fileName }
-          if (root != null) {
-            val isProject = lib in projectLibrariesSet
-            val kind = if (isProject) BazelDistContentEntry.Kind.PROJECT_LIBRARY else BazelDistContentEntry.Kind.MODULE_LIBRARY
-            val ownerName = if (isProject) lib.name else entry.name
-            return listOf(ResolvedJpsLibrary(kind, ownerName, lib, root))
-          }
-        }
-        val candidates = byFileName[fileName].orEmpty()
-        val modulesInJar = jarModules[entry.path].orEmpty()
-        val picked = candidates.firstOrNull { it.kind == BazelDistContentEntry.Kind.MODULE_LIBRARY && it.ownerName == entry.name }
-          ?: candidates.firstOrNull { it.kind == BazelDistContentEntry.Kind.MODULE_LIBRARY && it.ownerName in modulesInJar }
-          ?: candidates.firstOrNull { it.kind == BazelDistContentEntry.Kind.PROJECT_LIBRARY }
-          ?: candidates.firstOrNull()
-        if (picked != null) {
-          return listOf(picked)
-        }
-        error("Cannot resolve module library of module '${entry.name}' (file='$fileName', label='${entry.label}') of '${entry.path}' in JPS project")
-      }
-      BazelDistContentEntry.Kind.MODULE -> error("unreachable")
-    }
-  }
-
-  for (entry in entries) {
-    val path = virtualHome.resolve(entry.path)
-    val relativeOutputFile = entry.path.substringAfterLast('/')
-    if (entry.kind == BazelDistContentEntry.Kind.MODULE) {
-      val owner = ModuleItem(moduleName = entry.name, relativeOutputFile = relativeOutputFile, reason = null)
-      result.add(ModuleOutputEntry(path = path, owner = owner, size = 0, hash = 0, relativeOutputFile = relativeOutputFile))
-      continue
-    }
-
-    for (resolved in resolveEntry(entry)) {
-      if (!seenFiles.add(listOf(entry.path, resolved.kind.id, resolved.ownerName, resolved.file.fileName.toString()))) {
-        continue
-      }
-      when (resolved.kind) {
-        BazelDistContentEntry.Kind.PROJECT_LIBRARY -> {
-          val data = ProjectLibraryData(libraryName = resolved.ownerName, reason = null, owner = null)
-          result.add(ProjectLibraryEntry(
-            path = path,
-            data = data,
-            libraryFile = resolved.file,
-            canonicalLibraryPath = null,
-            hash = 0,
-            size = 0,
-            relativeOutputFile = relativeOutputFile,
-          ))
-        }
-        BazelDistContentEntry.Kind.MODULE_LIBRARY -> {
-          result.add(ModuleLibraryFileEntry(
-            path = path,
-            moduleName = resolved.ownerName,
-            libraryName = getLibraryFileName(resolved.library),
-            libraryFile = resolved.file,
-            canonicalLibraryPath = null,
-            size = 0,
-            hash = 0,
-            relativeOutputFile = relativeOutputFile,
-            owner = null,
-          ))
-        }
-        BazelDistContentEntry.Kind.MODULE -> error("unreachable")
-      }
-    }
-  }
-  return result
+  checkNtiaConformance(documents, context)
 }

@@ -17,33 +17,17 @@ import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildLifetime
 import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.BuildPaths.Companion.COMMUNITY_ROOT
-import org.jetbrains.intellij.build.BuildPaths.Companion.ULTIMATE_HOME
 import org.jetbrains.intellij.build.BuiltinModulesFileData
 import org.jetbrains.intellij.build.IdeaCommunityProperties
-import org.jetbrains.intellij.build.JetBrainsRuntimeDistribution
 import org.jetbrains.intellij.build.JvmArchitecture
-import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.LinuxLibcImpl
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.PLUGIN_XML_RELATIVE_PATH
-import org.jetbrains.intellij.build.ResolvedDownload
 import org.jetbrains.intellij.build.classPath.PluginBuildDescriptor
 import org.jetbrains.intellij.build.classPath.PluginBuildResult
 import org.jetbrains.intellij.build.executeStep
-import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleLibraryFileEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEntry
-import org.jetbrains.intellij.build.impl.projectStructureMapping.ProjectLibraryEntry
-import org.jetbrains.intellij.build.impl.sbom.SoftwareBillOfMaterialsImpl
-import org.jetbrains.intellij.build.impl.sbom.resolveDistributionFileChecksums
-import org.jetbrains.intellij.build.impl.sbom.resolveRuntimeArchiveChecksums
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
-import org.jetbrains.jps.model.JpsElementFactory
-import org.jetbrains.jps.model.java.JpsJavaDependencyScope
-import org.jetbrains.jps.model.java.JpsJavaExtensionService
-import org.jetbrains.jps.model.java.JpsJavaLibraryType
-import org.jetbrains.jps.model.java.JpsJavaModuleType
-import org.jetbrains.jps.model.library.JpsOrderRootType
-import org.jetbrains.jps.util.JpsPathUtil
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -62,32 +46,6 @@ class BazelDistInstallersTest {
     assertThat(bazelDistPlatform(OsFamily.MACOS, JvmArchitecture.aarch64)).isEqualTo("darwin_aarch64")
     assertThat(bazelDistPlatform(OsFamily.LINUX, JvmArchitecture.x64)).isEqualTo("linux_x64")
     assertThat(bazelDistPlatform(OsFamily.WINDOWS, JvmArchitecture.aarch64)).isEqualTo("windows_aarch64")
-  }
-
-  @Test
-  fun `jar checksums table is parsed and validated`(@TempDir tempDir: Path) {
-    val file = tempDir.resolve("jar-checksums.json")
-    val sha256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
-    val sha1 = "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3"
-    file.writeText("""
-      {
-        "version": 1,
-        "jars": {
-          "lib/app.jar": {"sha256": "${sha256.uppercase()}", "sha1": "${sha1.uppercase()}"}
-        }
-      }
-    """.trimIndent())
-
-    val checksums = readJarChecksums(file)
-    assertThat(checksums).containsOnlyKeys("lib/app.jar")
-    assertThat(checksums["lib/app.jar"]!!.sha256sum).isEqualTo(sha256)
-    assertThat(checksums["lib/app.jar"]!!.sha1sum).isEqualTo(sha1)
-
-    file.writeText("""{"version": 2, "jars": {}}""")
-    assertThatThrownBy { readJarChecksums(file) }.hasMessageContaining("Unsupported jar checksums version")
-
-    file.writeText("""{"version": 1, "jars": {"lib/app.jar": {"sha256": "short", "sha1": "$sha1"}}}""")
-    assertThatThrownBy { readJarChecksums(file) }.hasMessageContaining("Invalid SHA-256")
   }
 
   @Test
@@ -194,9 +152,9 @@ class BazelDistInstallersTest {
         "artifacts": "_main/build/light_installer_artifacts",
         "crossPlatformZip": "_main/build/light_installer_cross_platform_zip.zip",
         "exports": [
-          {"platform": "darwin_aarch64", "content": "_main/build/darwin.json", "jarChecksums": "_main/build/darwin.jar-checksums.json", "productInfo": "_main/build/darwin-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macZip": "_main/build/darwin.mac.zip", "macZipWithoutRuntime": "_main/build/darwin-no-jdk.mac.zip", "runtimeChecksums": "+platform_downloads+jbr_runtime_darwin_aarch64_extracted/archive-checksums.json"},
-          {"platform": "linux_x64", "content": "_main/build/linux.json", "jarChecksums": "_main/build/linux.jar-checksums.json", "productInfo": "_main/build/linux-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": "_main/build/linux.tar.gz", "runtimeChecksums": "+platform_downloads+jbr_runtime_linux_x64_extracted/archive-checksums.json"},
-          {"platform": "windows_x64", "content": "_main/build/win.json", "jarChecksums": "_main/build/win.jar-checksums.json", "productInfo": "_main/build/win-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/win-product-info.json", "windowsZip": "_main/build/win.zip", "windowsZipWithoutRuntime": "_main/build/win-no-jbr.zip", "windowsExe": "_main/build/win.exe", "windowsUninstaller": "_main/build/win.Uninstall.exe"}
+          {"platform": "darwin_aarch64", "content": "_main/build/darwin.json", "jarChecksums": "_main/build/darwin.jar-checksums.json", "libraryMetadata": "_main/build/darwin-library-metadata.json", "productInfo": "_main/build/darwin-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macZip": "_main/build/darwin.mac.zip", "macZipWithoutRuntime": "_main/build/darwin-no-jdk.mac.zip", "runtimeChecksums": "+platform_downloads+jbr_runtime_darwin_aarch64_extracted/archive-checksums.json"},
+          {"platform": "linux_x64", "content": "_main/build/linux.json", "jarChecksums": "_main/build/linux.jar-checksums.json", "libraryMetadata": "_main/build/linux-library-metadata.json", "productInfo": "_main/build/linux-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": "_main/build/linux.tar.gz", "runtimeChecksums": "+platform_downloads+jbr_runtime_linux_x64_extracted/archive-checksums.json"},
+          {"platform": "windows_x64", "content": "_main/build/win.json", "jarChecksums": "_main/build/win.jar-checksums.json", "libraryMetadata": "_main/build/win-library-metadata.json", "productInfo": "_main/build/win-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/win-product-info.json", "windowsZip": "_main/build/win.zip", "windowsZipWithoutRuntime": "_main/build/win-no-jbr.zip", "windowsExe": "_main/build/win.exe", "windowsUninstaller": "_main/build/win.Uninstall.exe"}
         ],
         "publishedPlugins": "_main/build/light_installer_published_plugins",
         "skippedSteps": ["search_index", "windows_exe_installer"]
@@ -208,6 +166,7 @@ class BazelDistInstallersTest {
     assertThat(inputs.exports.map { bazelDistPlatform(it.os, it.arch) }).containsExactly("windows_x64", "darwin_aarch64", "linux_x64")
     val (win, mac, linux) = inputs.exports
     assertThat(mac.jarChecksums).isEqualTo(runfiles.resolve("_main/build/darwin.jar-checksums.json"))
+    assertThat(mac.libraryMetadata).isEqualTo(runfiles.resolve("_main/build/darwin-library-metadata.json"))
     assertThat(mac.productInfo).isEqualTo(runfiles.resolve("_main/build/darwin-product-info-with-runtime.json"))
     assertThat(mac.linuxArchive).isNull()
     assertThat(mac.macZip).isEqualTo(runfiles.resolve("_main/build/darwin.mac.zip"))
@@ -232,9 +191,12 @@ class BazelDistInstallersTest {
     assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'jarChecksums'")
 
     manifest.writeText("""{"exports": [{"platform": "linux_x64", "content": "c", "jarChecksums": "j", "productInfo": "p"}]}""")
+    assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'libraryMetadata'")
+
+    manifest.writeText("""{"exports": [{"platform": "linux_x64", "content": "c", "jarChecksums": "j", "libraryMetadata": "m", "productInfo": "p"}]}""")
     assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'productInfoWithoutRuntime'")
 
-    manifest.writeText("""{"exports": [{"platform": "linux_x64", "content": "c", "jarChecksums": "j", "productInfo": "p", "productInfoWithoutRuntime": "d"}]}""")
+    manifest.writeText("""{"exports": [{"platform": "linux_x64", "content": "c", "jarChecksums": "j", "libraryMetadata": "m", "productInfo": "p", "productInfoWithoutRuntime": "d"}]}""")
     assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'linuxArchive'")
 
     manifest.writeText("""{"exports": [], "publishedPlugins": "_main/published"}""")
@@ -254,6 +216,7 @@ class BazelDistInstallersTest {
             productInfo = tempDir,
             productInfoWithoutRuntime = tempDir,
             jarChecksums = tempDir,
+            libraryMetadata = tempDir,
           )
         },
         skippedSteps = skippedSteps,
@@ -279,75 +242,6 @@ class BazelDistInstallersTest {
     assertThatThrownBy { check(inputs(linux, skippedSteps = listOf(BuildOptions.NON_BUNDLED_PLUGINS_STEP))) }
       .hasMessageContaining(BuildOptions.NON_BUNDLED_PLUGINS_STEP)
       .hasMessageContaining("--//build:installer_skip_steps")
-  }
-
-  @Test
-  fun `runtime archive checksums are parsed and validated`(@TempDir tempDir: Path) {
-    val file = tempDir.resolve("archive-checksums.json")
-    val sha256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
-    val sha1 = "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3"
-    file.writeText("""{"archiveName": "jbr-25.0.5.1-linux-x64-b765.38.tar.gz", "sha256": "${sha256.uppercase()}", "sha1": "${sha1.uppercase()}"}""")
-
-    val checksums = readRuntimeArchiveChecksums(file)
-    assertThat(checksums.archiveName).isEqualTo("jbr-25.0.5.1-linux-x64-b765.38.tar.gz")
-    assertThat(checksums.sha256sum).isEqualTo(sha256)
-    assertThat(checksums.sha1sum).isEqualTo(sha1)
-
-    file.writeText("""{"archiveName": "jbr.tar.gz", "sha256": "short", "sha1": "$sha1"}""")
-    assertThatThrownBy { readRuntimeArchiveChecksums(file) }.hasMessageContaining("Invalid SHA-256")
-
-    file.writeText("""{"archiveName": "jbr.tar.gz", "sha256": "$sha256", "sha1": "short"}""")
-    assertThatThrownBy { readRuntimeArchiveChecksums(file) }.hasMessageContaining("Invalid SHA-1")
-  }
-
-  @Test
-  fun `SBOM uses precomputed JBR checksums without downloading and falls back on archive name mismatch`(@TempDir tempDir: Path) {
-    val fallbackFile = tempDir.resolve("fallback.tar.gz").apply { writeText("test") }
-    var resolveArchiveCalls = 0
-    val stubRuntime = object : BundledRuntime {
-      override val prefix: String = "jbr-"
-      override val build: String = "25.0.5.1b765.38"
-      override fun getHomeForCurrentOsAndArch(): Path = error("unused")
-      override fun extract(os: OsFamily, arch: JvmArchitecture, libc: LibcImpl, prefix: String): Path = error("unused")
-      override fun extractTo(os: OsFamily, arch: JvmArchitecture, libc: LibcImpl, destinationDir: Path) = error("unused")
-      override fun downloadUrlFor(os: OsFamily, arch: JvmArchitecture, libc: LibcImpl, prefix: String): String = error("unused")
-      override fun resolveArchive(os: OsFamily, arch: JvmArchitecture, libc: LibcImpl, prefix: String): ResolvedDownload {
-        resolveArchiveCalls++
-        return ResolvedDownload(file = fallbackFile, sha256 = null)
-      }
-      override fun archiveName(os: OsFamily, arch: JvmArchitecture, libc: LibcImpl, prefix: String, forceVersionWithUnderscores: Boolean): String =
-        if (libc == LinuxLibcImpl.MUSL) "jbr-25.0.5.1-linux-musl-x64-b765.38.tar.gz" else "jbr-25.0.5.1-linux-x64-b765.38.tar.gz"
-      override fun executableFilesPatterns(os: OsFamily, distribution: JetBrainsRuntimeDistribution): Sequence<String> = emptySequence()
-    }
-
-    val precomputed = SoftwareBillOfMaterialsImpl.RuntimeArchiveChecksums(
-      archiveName = "jbr-25.0.5.1-linux-x64-b765.38.tar.gz",
-      sha256sum = "0".repeat(64),
-      sha1sum = "1".repeat(40),
-    )
-    val resolved = resolveRuntimeArchiveChecksums(
-      bundledRuntime = stubRuntime,
-      os = OsFamily.LINUX,
-      arch = JvmArchitecture.x64,
-      libc = LinuxLibcImpl.GLIBC,
-      precomputed = mapOf(precomputed.archiveName to precomputed),
-    )
-    assertThat(resolveArchiveCalls).isEqualTo(0)
-    assertThat(resolved.archiveName).isEqualTo(precomputed.archiveName)
-    assertThat(resolved.sha256sum).isEqualTo(precomputed.sha256sum)
-    assertThat(resolved.sha1sum).isEqualTo(precomputed.sha1sum)
-
-    val fallback = resolveRuntimeArchiveChecksums(
-      bundledRuntime = stubRuntime,
-      os = OsFamily.LINUX,
-      arch = JvmArchitecture.x64,
-      libc = LinuxLibcImpl.MUSL,
-      precomputed = mapOf(precomputed.archiveName to precomputed),
-    )
-    assertThat(resolveArchiveCalls).isEqualTo(1)
-    assertThat(fallback.archiveName).isEqualTo("jbr-25.0.5.1-linux-musl-x64-b765.38.tar.gz")
-    assertThat(fallback.sha256sum).isEqualTo("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08")
-    assertThat(fallback.sha1sum).isEqualTo("a94a8fe5ccb19ba61c4c0873d391e987982fbbd3")
   }
 
   @Test
@@ -752,143 +646,6 @@ class BazelDistInstallersTest {
       )
       assertThat(readBazelBuiltinModules(skipBuiltinContext)).isNull()
     }
-  }
-
-  @Test
-  fun `resolveContentFileEntries matches project and module libraries deterministically and handles null libraryFile`(@TempDir tempDir: Path) {
-    val model = JpsElementFactory.getInstance().createModel()
-    val project = model.project
-
-    val projectSharedJar = tempDir.resolve("proj/shared-1.0.jar").apply { parent.createDirectories(); writeBytes(byteArrayOf(1)) }
-    val multiRootA = tempDir.resolve("multi/a-1.0.jar").apply { parent.createDirectories(); writeBytes(byteArrayOf(2)) }
-    val multiRootB = tempDir.resolve("multi/b-1.0.jar").apply { parent.createDirectories(); writeBytes(byteArrayOf(3)) }
-    val alphaSharedJar = tempDir.resolve("alpha/shared-1.0.jar").apply { parent.createDirectories(); writeBytes(byteArrayOf(4)) }
-    val betaSharedJar = tempDir.resolve("beta/shared-1.0.jar").apply { parent.createDirectories(); writeBytes(byteArrayOf(5)) }
-
-    val projSharedLib = project.addLibrary("kotlin-stdlib", JpsJavaLibraryType.INSTANCE)
-    projSharedLib.addRoot(JpsPathUtil.pathToUrl(projectSharedJar.toString()), JpsOrderRootType.COMPILED)
-
-    val multiRootLib = project.addLibrary("multi-root-lib", JpsJavaLibraryType.INSTANCE)
-    multiRootLib.addRoot(JpsPathUtil.pathToUrl(multiRootA.toString()), JpsOrderRootType.COMPILED)
-    multiRootLib.addRoot(JpsPathUtil.pathToUrl(multiRootB.toString()), JpsOrderRootType.COMPILED)
-
-    val alphaModule = project.addModule("mod.alpha", JpsJavaModuleType.INSTANCE)
-    val alphaLib = alphaModule.libraryCollection.addLibrary("alpha-lib", JpsJavaLibraryType.INSTANCE)
-    alphaLib.addRoot(JpsPathUtil.pathToUrl(alphaSharedJar.toString()), JpsOrderRootType.COMPILED)
-    alphaModule.dependenciesList.addLibraryDependency(alphaLib).also {
-      JpsJavaExtensionService.getInstance().getOrCreateDependencyExtension(it).scope = JpsJavaDependencyScope.COMPILE
-    }
-    alphaModule.dependenciesList.addLibraryDependency(projSharedLib).also {
-      JpsJavaExtensionService.getInstance().getOrCreateDependencyExtension(it).scope = JpsJavaDependencyScope.COMPILE
-    }
-
-    val betaModule = project.addModule("mod.beta", JpsJavaModuleType.INSTANCE)
-    val betaLib = betaModule.libraryCollection.addLibrary("beta-lib", JpsJavaLibraryType.INSTANCE)
-    betaLib.addRoot(JpsPathUtil.pathToUrl(betaSharedJar.toString()), JpsOrderRootType.COMPILED)
-    betaModule.dependenciesList.addLibraryDependency(betaLib).also {
-      JpsJavaExtensionService.getInstance().getOrCreateDependencyExtension(it).scope = JpsJavaDependencyScope.COMPILE
-    }
-
-    val outputProvider = JpsModuleOutputProvider(
-      project = project,
-      useTestCompilationOutput = false,
-    )
-    val virtualHome = tempDir.resolve("non-existent-home")
-    val content = BazelDistContent(
-      core = BazelDistPlugin(
-        mainModule = "mod.alpha",
-        entries = listOf(
-          BazelDistContentEntry(BazelDistContentEntry.Kind.MODULE, "mod.alpha", "lib/app.jar"),
-          BazelDistContentEntry(BazelDistContentEntry.Kind.MODULE, "mod.beta", "lib/app.jar"),
-          BazelDistContentEntry(BazelDistContentEntry.Kind.PROJECT_LIBRARY, "lib.kotlin-stdlib", "lib/app.jar", libraryFile = "shared-1.0.jar"),
-          BazelDistContentEntry(BazelDistContentEntry.Kind.PROJECT_LIBRARY, "lib.multi-root-lib", "lib/multi.jar", libraryFile = null),
-          BazelDistContentEntry(BazelDistContentEntry.Kind.MODULE_LIBRARY, "mod.beta", "lib/app.jar", libraryFile = "shared-1.0.jar"),
-          BazelDistContentEntry(BazelDistContentEntry.Kind.MODULE_LIBRARY, "mod.alpha", "lib/app.jar", libraryFile = "shared-1.0.jar"),
-        ),
-      ),
-      bundledPlugins = emptyList(),
-    )
-
-    val resolved = resolveContentFileEntries(content, virtualHome, project, outputProvider)
-
-    val projEntries = resolved.filterIsInstance<ProjectLibraryEntry>()
-    assertThat(projEntries.map { it.data.libraryName to it.libraryFile }).containsExactly(
-      "kotlin-stdlib" to projectSharedJar,
-      "multi-root-lib" to multiRootA,
-      "multi-root-lib" to multiRootB,
-    )
-    val modEntries = resolved.filterIsInstance<ModuleLibraryFileEntry>()
-    assertThat(modEntries.map { it.moduleName to it.libraryFile }).containsExactly(
-      "mod.beta" to betaSharedJar,
-      "mod.alpha" to alphaSharedJar,
-    )
-
-    val unresolvedContent = BazelDistContent(
-      core = BazelDistPlugin(
-        mainModule = "mod.alpha",
-        entries = listOf(
-          BazelDistContentEntry(BazelDistContentEntry.Kind.PROJECT_LIBRARY, "lib.unknown", "lib/app.jar", libraryFile = "missing.jar"),
-        ),
-      ),
-      bundledPlugins = emptyList(),
-    )
-    assertThatThrownBy { resolveContentFileEntries(unresolvedContent, virtualHome, project, outputProvider) }
-      .hasMessageContaining("Cannot resolve project library 'lib.unknown'")
-  }
-
-  @Test
-  fun `SBOM uses precomputed jar checksums without reading dist files and fails clearly on missing jar key`(@TempDir tempDir: Path) {
-    val virtualHome = tempDir.resolve("does-not-exist-on-disk")
-    val distAll = tempDir.resolve("dist-all-does-not-exist")
-    val tempSubdir = tempDir.resolve("tmp")
-    assertThat(Files.exists(virtualHome)).isFalse()
-
-    val appJar = virtualHome.resolve("lib/app.jar")
-    val dummyLibraryFile = tempDir.resolve("dummy-lib.jar").apply { writeBytes(byteArrayOf(0)) }
-    val entries = listOf(
-      ProjectLibraryEntry(
-        path = appJar,
-        data = ProjectLibraryData(libraryName = "kotlin-stdlib", reason = null, owner = null),
-        libraryFile = dummyLibraryFile,
-        canonicalLibraryPath = null,
-        hash = 0,
-        size = 0,
-        relativeOutputFile = "app.jar",
-      )
-    )
-    val sha256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
-    val sha1 = "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3"
-
-    var diskCalls = 0
-    val resolved = resolveDistributionFileChecksums(
-      distributionFiles = entries,
-      distributionDir = virtualHome,
-      distAllDir = distAll,
-      tempDir = tempSubdir,
-      precomputedJarChecksums = mapOf("lib/app.jar" to SoftwareBillOfMaterialsImpl.JarChecksums(sha256sum = sha256, sha1sum = sha1)),
-      computeFromDisk = {
-        diskCalls++
-        error("must not read dist files from disk when precomputedJarChecksums are provided")
-      },
-    ).toMap()
-
-    assertThat(diskCalls).isEqualTo(0)
-    val checksum = checkNotNull(resolved[appJar])
-    assertThat(checksum.relativePath.toString().replace('\\', '/')).isEqualTo("lib/app.jar")
-    assertThat(checksum.sha256sum).isEqualTo(sha256)
-    assertThat(checksum.sha1sum).isEqualTo(sha1)
-    assertThat(Files.exists(virtualHome)).isFalse()
-
-    assertThatThrownBy {
-      resolveDistributionFileChecksums(
-        distributionFiles = entries,
-        distributionDir = virtualHome,
-        distAllDir = distAll,
-        tempDir = tempSubdir,
-        precomputedJarChecksums = mapOf("lib/other.jar" to SoftwareBillOfMaterialsImpl.JarChecksums(sha256sum = sha256, sha1sum = sha1)),
-        computeFromDisk = { error("must not read dist files from disk") },
-      )
-    }.hasMessageContaining("Missing precomputed jar checksum for 'lib/app.jar'")
   }
 }
 

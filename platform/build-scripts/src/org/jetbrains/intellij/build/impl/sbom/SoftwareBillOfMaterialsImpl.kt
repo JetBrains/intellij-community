@@ -97,39 +97,20 @@ import kotlin.io.path.name
 import kotlin.io.path.nameWithoutExtension
 import kotlin.io.path.outputStream
 
+/**
+ * Cannot be enabled by default because the Maven resolver doesn't resolve pom.xml reproducibly, see IJI-1882.
+ * It may resolve nothing, hence no metadata like a supplier value, hence sporadic failures of [checkNtiaConformance].
+ *
+ * Also, the full verification is required, see IJI-2119.
+ */
+private val STRICT_MODE: Boolean = System.getProperty("intellij.build.sbom.strictMode", "false").toBoolean()
+
 @ApiStatus.Internal
 class SoftwareBillOfMaterialsImpl(
   private val context: BuildContext,
   private val distributions: List<DistributionForOsTaskResult>,
   private val distributionFiles: List<DistributionFileEntry>,
-  private val runtimeArchiveChecksums: Map<String, RuntimeArchiveChecksums> = emptyMap(),
-  private val precomputedJarChecksums: Map<String, JarChecksums> = emptyMap(),
 ) : SoftwareBillOfMaterials {
-  /** Precomputed checksums of a bundled JBR archive supplied by Bazel so SBOM generation does not download the archive again. */
-  @ApiStatus.Internal
-  class RuntimeArchiveChecksums(
-    @JvmField val archiveName: String,
-    @JvmField val sha256sum: String,
-    @JvmField val sha1sum: String,
-  )
-
-  /** Precomputed SHA-256 and SHA-1 checksums of a distribution jar supplied by Bazel so SBOM generation needs no `.dist` copy. */
-  @ApiStatus.Internal
-  class JarChecksums(
-    @JvmField val sha256sum: String,
-    @JvmField val sha1sum: String,
-  )
-
-  private companion object {
-    /**
-     * Cannot be enabled by default because the Maven resolver doesn't resolve pom.xml reproducibly, see IJI-1882.
-     * It may resolve nothing, hence no metadata like a supplier value, hence sporadic failures of [checkNtiaConformance].
-     *
-     * Also, the full verification is required, see IJI-2119.
-     */
-    val STRICT_MODE: Boolean = System.getProperty("intellij.build.sbom.strictMode", "false").toBoolean()
-  }
-
   private val specVersion: String = Version.TWO_POINT_THREE_VERSION
 
   private val creator: String
@@ -286,17 +267,11 @@ class SoftwareBillOfMaterialsImpl(
    * then should be replaced with [addRuntimeDocumentRef]
    */
   private fun SpdxDocument.runtimePackage(os: OsFamily, arch: JvmArchitecture, libc: LibcImpl): SpdxPackage {
-    val checksums = resolveRuntimeArchiveChecksums(
-      bundledRuntime = context.bundledRuntime,
-      os = os,
-      arch = arch,
-      libc = libc,
-      precomputed = runtimeArchiveChecksums,
-    )
+    val checksums = Checksums.compute(context.bundledRuntime.resolveArchive(os = os, arch = arch, libc = libc).file)
     val version = context.bundledRuntime.build
     val runtimeArchivePackage = spdxPackageForFile(
       this,
-      name = checksums.archiveName,
+      name = context.bundledRuntime.archiveName(os = os, arch = arch, libc = libc),
       sha256sum = checksums.sha256sum,
       sha1sum = checksums.sha1sum
     ) {
@@ -482,18 +457,14 @@ class SoftwareBillOfMaterialsImpl(
   }
 
   private fun generatePackagesForDistributionFiles(document: SpdxDocument, distributionDir: Path): Map<Path, SpdxPackage?> {
-    return resolveDistributionFileChecksums(
-      distributionFiles = distributionFiles,
-      distributionDir = distributionDir,
-      distAllDir = context.paths.distAllDir,
-      tempDir = context.paths.tempDir,
-      precomputedJarChecksums = precomputedJarChecksums,
-      computeFromDisk = distributionFilesChecksums::get,
-    ).associate { (path, resolved) ->
-      if (resolved == null) {
-        return@associate path to null
+    return distributionFilesChecksums.get().associate { checksums ->
+      val path = checksums.path
+      val relativePath = when {
+        path.startsWith(distributionDir) -> distributionDir.relativize(path)
+        path.startsWith(context.paths.distAllDir) -> context.paths.distAllDir.relativize(path)
+        else -> return@associate path to null
       }
-      val filePackage = spdxPackageForFile(document, "./${resolved.relativePath}", sha256sum = resolved.sha256sum, sha1sum = resolved.sha1sum) {
+      val filePackage = spdxPackageForFile(document, "./$relativePath", sha256sum = checksums.sha256sum, sha1sum = checksums.sha1sum) {
         setVersionInfo(version)
           .setDownloadLocation(SpdxConstants.NOASSERTION_VALUE)
       }
@@ -1014,55 +985,6 @@ class SoftwareBillOfMaterialsImpl(
       .let(::sha1Hex)
   }
 
-  /**
-   * See https://pypi.org/project/ntia-conformance-checker/
-   */
-  private fun checkNtiaConformance(documents: List<Path>, context: BuildContext) {
-    if (!STRICT_MODE || !Docker.isAvailable || SystemInfoRt.isWindows) {
-      return
-    }
-
-    val ntiaChecker = "ntia-checker"
-    retryWithExponentialBackOff {
-      // the free runner, because the retry takes a plain action and the `BuildContext` member still suspends
-      runProcess(
-        args = listOf("docker", "build", ".", "--tag", ntiaChecker),
-        workingDir = context.paths.communityHomeDir.resolve("platform/build-scripts/resources/sbom/$ntiaChecker"),
-        stdOutConsumer = context.messages::info,
-        stdErrConsumer = context.messages::warning,
-      )
-    }
-    taskScope(joiner = Joiner.awaitAllOrThrow()) {
-      for (document in documents) {
-        fork("NTIA conformance check for ${document.name}") {
-          try {
-            context.runProcess(
-              args = listOf(
-                "docker", "run", "--rm",
-                "--volume=${document.parent}:${document.parent}:ro",
-                ntiaChecker, "--file", "${document.toAbsolutePath()}", "--verbose"
-              ),
-              attachStdOutToException = true,
-            )
-          }
-          catch (e: CancellationException) {
-            throw e
-          }
-          catch (e: Exception) {
-            context.messages.logErrorAndThrow(
-              """
-             Generated SBOM $document is not NTIA-conformant. 
-             Please look for 'Components missing a supplier' in the suppressed exceptions and specify all missing suppliers.
-             You may use https://package-search.jetbrains.com/ to search for them.
-            """.trimIndent(), e
-            )
-          }
-        }
-      }
-      join()
-    }
-  }
-
   private fun checkCopyrightTextForLibraries(mavenLibraries: List<MavenLibrary>) {
     val sortedLibraries = mavenLibraries.sortedBy {
       it.library.name ?: it.library.libraryName
@@ -1087,62 +1009,51 @@ class SoftwareBillOfMaterialsImpl(
   }
 }
 
-internal fun resolveRuntimeArchiveChecksums(
-  bundledRuntime: BundledRuntime,
-  os: OsFamily,
-  arch: JvmArchitecture,
-  libc: LibcImpl,
-  precomputed: Map<String, SoftwareBillOfMaterialsImpl.RuntimeArchiveChecksums>,
-): SoftwareBillOfMaterialsImpl.RuntimeArchiveChecksums {
-  val archiveName = bundledRuntime.archiveName(os = os, arch = arch, libc = libc)
-  precomputed[archiveName]?.let { return it }
-  val checksums = Checksums.compute(bundledRuntime.resolveArchive(os = os, arch = arch, libc = libc).file)
-  return SoftwareBillOfMaterialsImpl.RuntimeArchiveChecksums(
-    archiveName = archiveName,
-    sha256sum = checksums.sha256sum,
-    sha1sum = checksums.sha1sum,
-  )
-}
-
-internal class ResolvedDistributionFileChecksum(
-  @JvmField val relativePath: Path,
-  @JvmField val sha256sum: String,
-  @JvmField val sha1sum: String,
-)
-
-internal fun resolveDistributionFileChecksums(
-  distributionFiles: List<DistributionFileEntry>,
-  distributionDir: Path,
-  distAllDir: Path,
-  tempDir: Path,
-  precomputedJarChecksums: Map<String, SoftwareBillOfMaterialsImpl.JarChecksums>,
-  computeFromDisk: () -> List<Checksums>,
-): List<Pair<Path, ResolvedDistributionFileChecksum?>> {
-  if (precomputedJarChecksums.isNotEmpty()) {
-    return distributionFiles.asSequence()
-      .filterIsInstance<LibraryFileEntry>()
-      .map { it.path }.distinct()
-      .filterNot { it.startsWith(tempDir) }
-      .map { path ->
-        val filePath = when {
-          path.startsWith(distributionDir) -> distributionDir.relativize(path)
-          path.startsWith(distAllDir) -> distAllDir.relativize(path)
-          else -> return@map path to null
-        }
-        val key = filePath.toString().replace('\\', '/')
-        val checksums = checkNotNull(precomputedJarChecksums[key]) {
-          "Missing precomputed jar checksum for '$key'"
-        }
-        path to ResolvedDistributionFileChecksum(relativePath = filePath, sha256sum = checksums.sha256sum, sha1sum = checksums.sha1sum)
-      }
-      .toList()
+/**
+ * See https://pypi.org/project/ntia-conformance-checker/
+ */
+internal fun checkNtiaConformance(documents: List<Path>, context: BuildContext) {
+  if (!STRICT_MODE || !Docker.isAvailable || SystemInfoRt.isWindows) {
+    return
   }
-  return computeFromDisk().map {
-    val filePath = when {
-      it.path.startsWith(distributionDir) -> distributionDir.relativize(it.path)
-      it.path.startsWith(distAllDir) -> distAllDir.relativize(it.path)
-      else -> return@map it.path to null
+
+  val ntiaChecker = "ntia-checker"
+  retryWithExponentialBackOff {
+    // the free runner, because the retry takes a plain action and the `BuildContext` member still suspends
+    runProcess(
+      args = listOf("docker", "build", ".", "--tag", ntiaChecker),
+      workingDir = context.paths.communityHomeDir.resolve("platform/build-scripts/resources/sbom/$ntiaChecker"),
+      stdOutConsumer = context.messages::info,
+      stdErrConsumer = context.messages::warning,
+    )
+  }
+  taskScope(joiner = Joiner.awaitAllOrThrow()) {
+    for (document in documents) {
+      fork("NTIA conformance check for ${document.name}") {
+        try {
+          context.runProcess(
+            args = listOf(
+              "docker", "run", "--rm",
+              "--volume=${document.parent}:${document.parent}:ro",
+              ntiaChecker, "--file", "${document.toAbsolutePath()}", "--verbose"
+            ),
+            attachStdOutToException = true,
+          )
+        }
+        catch (e: CancellationException) {
+          throw e
+        }
+        catch (e: Exception) {
+          context.messages.logErrorAndThrow(
+            """
+           Generated SBOM $document is not NTIA-conformant. 
+           Please look for 'Components missing a supplier' in the suppressed exceptions and specify all missing suppliers.
+           You may use https://package-search.jetbrains.com/ to search for them.
+          """.trimIndent(), e
+          )
+        }
+      }
     }
-    it.path to ResolvedDistributionFileChecksum(relativePath = filePath, sha256sum = it.sha256sum, sha1sum = it.sha1sum)
+    join()
   }
 }
