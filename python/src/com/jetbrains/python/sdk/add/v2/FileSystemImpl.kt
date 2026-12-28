@@ -63,6 +63,8 @@ import com.intellij.python.sdk.backend.NativePythonInterpreter
 import com.intellij.python.sdk.backend.PySdkBundle
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterRegistry
+import com.intellij.python.sdk.backend.USER_HOME_ENV_REF_PREFIX
+import com.intellij.python.sdk.backend.portablePathEnvRef
 import com.intellij.python.sdk.backend.TargetPythonInterpreter
 import com.intellij.python.sdk.backend.binaryPathString
 import com.intellij.python.sdk.backend.detectPythonEnvironment
@@ -470,7 +472,9 @@ data class EelFileSystem(
   override suspend fun flavorAndDataOf(pythonBinary: PathHolder.Eel): PyFlavorAndData<*, *> = guessLocalFlavorAndData(pythonBinary.path)
 
   override suspend fun resolveEnvRef(projectDir: Path, envRef: PyEnvRef): PathHolder.Eel? = withContext(Dispatchers.IO) {
-    val path = envRef.value.toNioPathOrNull() ?: return@withContext null
+    val text = envRef.value
+    val path = if (text.startsWith(USER_HOME_ENV_REF_PREFIX)) userHome.resolve(text.removePrefix(USER_HOME_ENV_REF_PREFIX))
+    else text.toNioPathOrNull() ?: return@withContext null
     // A relative env ref and an absolute directory name the root of an environment, an absolute file names its binary.
     val absolute = path.takeIf { it.isAbsolute }?.normalize()
     val binary = when {
@@ -480,6 +484,16 @@ data class EelFileSystem(
     }
     binary?.let { PathHolder.Eel(it) }
   }
+
+  override suspend fun portableEnvRef(projectDir: Path, envRef: PyEnvRef): PyEnvRef = withContext(Dispatchers.IO) {
+    val path = envRef.value.toNioPathOrNull()
+    // Any other relative path is inside the project, so it is portable.
+    if (path == null || !path.isAbsolute && !path.startsWith("..")) return@withContext envRef
+    val base = projectDir.normalize()
+    portablePathEnvRef(base.resolve(path).normalize(), base, userHome)
+  }
+
+  private val userHome: Path get() = eelApi.userInfo.home.asNioPath()
 
   override suspend fun sdkHomeAndData(pyProject: PyProject, ref: PyInterpreterRef): PyResult<Pair<String, PythonSdkAdditionalData>> {
     val pythonBinary = evoProviderOf(ref).getOr { return it }.pythonBinaryOf(pyProject, ref.envRef, this).getOr { return it }
@@ -900,6 +914,8 @@ internal data class TargetFileSystem(
 
   override suspend fun resolveEnvRef(projectDir: Path, envRef: PyEnvRef): PathHolder.Target =
     PathHolder.Target(envRef.value)
+
+  override suspend fun portableEnvRef(projectDir: Path, envRef: PyEnvRef): PyEnvRef = envRef
 
   override suspend fun sdkHomeAndData(pyProject: PyProject, ref: PyInterpreterRef): PyResult<Pair<String, PythonSdkAdditionalData>> {
     val pythonBinary = evoProviderOf(ref).getOr { return it }.pythonBinaryOf(pyProject, ref.envRef, this).getOr { return it }

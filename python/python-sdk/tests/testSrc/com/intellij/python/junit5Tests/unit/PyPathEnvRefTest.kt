@@ -3,7 +3,16 @@ package com.intellij.python.junit5Tests.unit
 
 import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.sdk.add.v2.toFileSystem
+import com.intellij.platform.eel.EelApi
+import com.intellij.platform.eel.EelUserInfo
+import com.intellij.platform.eel.EelUserPosixInfo
+import com.intellij.platform.eel.EelUserWindowsInfo
+import com.intellij.platform.eel.path.EelPath
+import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.eel.provider.localEel
+import com.intellij.python.sdk.backend.portablePathEnvRef
+import com.intellij.python.sdk.backend.resolveHomeEnvRef
+import kotlin.io.path.invariantSeparatorsPathString
 import kotlinx.coroutines.runBlocking
 import kotlin.io.path.createFile
 import kotlin.io.path.createDirectories
@@ -124,6 +133,75 @@ class PyPathEnvRefTest {
     val binary = if (SystemInfo.isWindows) home.resolve("Scripts/python.exe") else home.resolve("bin/python")
     binary.parent.createDirectories()
     return binary.createFile()
+  }
+
+  @Test
+  fun `a virtual environment near the project is relative to the project`() {
+    val project = root.resolve("me/work/app")
+    val userHome = root.resolve("me")
+
+    assertEquals(PyEnvRef(".venv"), portable(venvWithConfig(project.resolve(".venv")), project, userHome))
+    assertEquals(PyEnvRef("../.venv"), portable(venvWithConfig(root.resolve("me/work/.venv")), project, userHome))
+  }
+
+  @Test
+  fun `an environment elsewhere under the user home is relative to the user home`() {
+    val userHome = root.resolve("me")
+    val binary = venvWithConfig(userHome.resolve(".virtualenvs/app"))
+
+    assertEquals(PyEnvRef("~/.virtualenvs/app"), portable(binary, userHome.resolve("work/app"), userHome))
+    assertEquals(PyEnvRef("~/.virtualenvs/app"), portable(binary, root.resolve("data/app"), userHome))
+    // No virtual environment, so its binary names it.
+    val system = venv(userHome.resolve(".pyenv/versions/3.12"))
+    assertEquals(PyEnvRef("~/" + userHome.relativize(system).invariantSeparatorsPathString), portable(system, userHome.resolve("work/app"), userHome))
+  }
+
+  @Test
+  fun `any other environment is absolute, with slashes`() {
+    val userHome = root.resolve("me")
+    val system = venv(root.resolve("usr"))
+    assertEquals(PyEnvRef(system.invariantSeparatorsPathString), portable(system, userHome.resolve("work/app"), userHome))
+    // The project is under the user home and the environment is not, so no relative path between them is stable.
+    val outside = venvWithConfig(root.resolve("opt/venvs/app"))
+    assertEquals(PyEnvRef(outside.invariantSeparatorsPathString), portable(outside, userHome.resolve("work/app"), userHome))
+  }
+
+  @Test
+  fun `each form of an env ref resolves to the binary, also for another user`() {
+    for (user in listOf("ivan", "foo-bar")) {
+      val userHome = root.resolve(user)
+      val project = userHome.resolve("work/app")
+      val binary = venvWithConfig(userHome.resolve(".virtualenvs/app"))
+      val fileSystem = eelOf(userHome).toFileSystem()
+
+      val stored = runBlocking { fileSystem.portableEnvRef(project, PyEnvRef(binary.toString())) }
+
+      assertEquals(PyEnvRef("~/.virtualenvs/app"), stored)
+      assertEquals(binary, runBlocking { fileSystem.resolveEnvRef(project, stored) }?.path)
+      assertEquals(stored, runBlocking { fileSystem.portableEnvRef(project, PyEnvRef("../../.virtualenvs/app")) })
+      assertEquals(stored, runBlocking { fileSystem.portableEnvRef(project, stored) })
+    }
+  }
+
+  @Test
+  fun `an env ref relative to the user home names no home of the project`() {
+    assertNull(resolveHomeEnvRef(projectDir, PyEnvRef("~/.virtualenvs/app")))
+  }
+
+  private fun portable(path: Path, projectDir: Path, userHome: Path): PyEnvRef = portablePathEnvRef(path, projectDir, userHome)
+
+  private fun venvWithConfig(home: Path): Path = venv(home).also { home.resolve("pyvenv.cfg").createFile() }
+
+  /** The local machine with another home directory of the user. */
+  private fun eelOf(userHome: Path): EelApi = object : EelApi by localEel {
+    override val userInfo: EelUserInfo = when (val info = localEel.userInfo) {
+      is EelUserPosixInfo -> object : EelUserPosixInfo by info {
+        override val home: EelPath = userHome.asEelPath()
+      }
+      is EelUserWindowsInfo -> object : EelUserWindowsInfo by info {
+        override val home: EelPath = userHome.asEelPath()
+      }
+    }
   }
 
   @Test

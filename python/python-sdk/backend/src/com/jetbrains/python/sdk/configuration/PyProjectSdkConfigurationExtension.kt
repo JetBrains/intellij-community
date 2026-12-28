@@ -2,6 +2,13 @@
 package com.jetbrains.python.sdk.configuration
 
 import kotlin.io.path.exists
+import kotlin.io.path.extension
+import kotlin.io.path.name
+import com.intellij.platform.eel.provider.asNioPath
+import com.intellij.platform.eel.provider.getEelDescriptor
+import com.intellij.platform.eel.provider.toEelApi
+import com.intellij.python.sdk.backend.USER_HOME_ENV_REF_PREFIX
+import com.intellij.python.sdk.common.PyEnvRef
 import java.nio.file.Path
 import com.intellij.python.sdk.common.PyInterpreterRef
 import com.intellij.python.sdk.backend.resolveHomeEnvRef
@@ -178,7 +185,8 @@ interface PyProjectSdkConfigurationExtension {
 
 /**
  * The home of the environment of [key] for [PyProjectSdkConfigurationExtension.prepareSdkCreatorFor], or `null`. Only a
- * native ref whose env ref is a path relative to the owner names a home, see [resolveHomeEnvRef]. A home that is there
+ * native ref whose env ref is a path relative to the owner, see [resolveHomeEnvRef], or relative to the home directory of
+ * the user, such as `~/.virtualenvs/app`, names a home. A home that is there
  * gives `null` too: it needs no creator, because the registry builds its interpreter.
  */
 @ApiStatus.Internal
@@ -187,8 +195,18 @@ suspend fun nativeHomeOf(key: PythonInterpreterKey): Path? {
     PyInterpreterRef.Mode.Native -> Unit
     is PyInterpreterRef.Mode.Target -> return null
   }
-  val home = resolveHomeEnvRef(key.ownerDir, key.ref.env.envRef) ?: return null
+  val envRef = key.ref.env.envRef
+  val home = resolveHomeEnvRef(key.ownerDir, envRef) ?: userHomeEnvRefHome(key.ownerDir, envRef) ?: return null
   return home.takeUnless { withContext(Dispatchers.IO) { it.exists() } }
+}
+
+/** The Python home of an [envRef] under the home directory of the user, or `null`, also when [envRef] names a binary. */
+private suspend fun userHomeEnvRefHome(ownerDir: Path, envRef: PyEnvRef): Path? {
+  val inHome = envRef.value.takeIf { it.startsWith(USER_HOME_ENV_REF_PREFIX) }?.removePrefix(USER_HOME_ENV_REF_PREFIX) ?: return null
+  val path = ownerDir.getEelDescriptor().toEelApi().userInfo.home.asNioPath().resolve(inHome)
+  // A binary is in `bin`, or in `Scripts` on Windows, or it is an `.exe` in the root of a Windows Python.
+  val namesBinary = path.parent?.name in setOf("bin", "Scripts") || path.extension == "exe"
+  return path.takeUnless { namesBinary }
 }
 
 /**

@@ -171,11 +171,17 @@ interface FileSystem<P : PathHolder> {
 
   /**
    * The Python binary that the path-based [envRef] names in the project at [projectDir], on this machine, or `null`
-   * when there is none. On an Eel machine a relative env ref is a Python home inside [projectDir], and an absolute one
-   * is the binary itself. On a target an env ref is always the absolute path of the binary. See
-   * `com.intellij.python.sdk.backend.pathEnvRef`.
+   * when there is none. On an Eel machine a relative env ref is a Python home, an env ref that starts with `~/` is a
+   * Python home or a binary under the home directory of the user, and an absolute one is the binary itself. On a target an
+   * env ref is always the absolute path of the binary. See `com.intellij.python.sdk.backend.portablePathEnvRef`.
    */
   suspend fun resolveEnvRef(projectDir: Path, envRef: PyEnvRef): P?
+
+  /**
+   * The form of the path-based [envRef] that the interpreter entry of the project at [projectDir] stores, so users can
+   * share it, see `com.intellij.python.sdk.backend.portablePathEnvRef`. A target keeps [envRef] as it is.
+   */
+  suspend fun portableEnvRef(projectDir: Path, envRef: PyEnvRef): PyEnvRef
 
   /**
    * The flavor of the interpreter at [pythonBinary] on this machine, for an interpreter that no tool manages, such as a

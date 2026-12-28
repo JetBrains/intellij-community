@@ -38,6 +38,7 @@ import com.intellij.python.sdk.backend.interpreterRefOf
 import com.intellij.python.sdk.backend.isFor
 import com.intellij.python.sdk.backend.isInterpreterLibraryFlowEnabled
 import com.intellij.python.sdk.backend.key
+import com.intellij.python.sdk.backend.toFileSystem
 import com.intellij.python.sdk.backend.pathEnvRef
 import com.intellij.python.sdk.backend.projectDirOf
 import com.intellij.python.sdk.backend.pythonInterpreterOfKey
@@ -176,20 +177,38 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
     val (homePath, data) = fileSystem.sdkHomeAndData(pyProject, ref).getOr { return it }
     data.associatedModulePath = pyProject.baseDir.toString()
     if (!isInterpreterLibraryFlowEnabled()) return build(homePath, data, suggestedName = null)
-    owned.firstOrNull { fileSystem.isSamePath(pyProject, it.ref, ref) }?.let { return PyResult.success(it) }
+    owned.firstOrNull { fileSystem.isSamePath(pyProject.baseDir, it.ref, ref) }?.let { return PyResult.success(it) }
     // The SDK gives only the path of its binary, so a ref computed from it loses the form of [ref], such as `../.venv`.
-    return newSdk(homePath, data, suggestedName = null, knownVersion = null)
-      .pythonInterpreterOfKey(project, PythonInterpreterKey(pyProject.baseDir, ref))
+    val key = PythonInterpreterKey(pyProject.baseDir, fileSystem.portableRef(pyProject.baseDir, ref, data, homePath))
+    return newSdk(homePath, data, suggestedName = null, knownVersion = null).pythonInterpreterOfKey(project, key)
+  }
+
+  /**
+   * [ref] in the form that an interpreter entry stores, see [FileSystem.portableEnvRef]. This is the one place that
+   * chooses the form. A ref whose env ref is the name that the tool gives the environment at [homePath] stays as it is.
+   */
+  private suspend fun FileSystem<*>.portableRef(
+    ownerDir: Path,
+    ref: PyInterpreterRef,
+    data: PythonSdkAdditionalData,
+    homePath: String,
+  ): PyInterpreterRef {
+    val binary = when (eelOrTarget) {
+      is EelOrTarget.IsEel -> PathHolder.Eel(Path.of(homePath))
+      is EelOrTarget.IsTarget -> PathHolder.Target(homePath)
+    }
+    if (data.flavorAndData.toolEnvRefOf(binary) != null) return ref
+    return PyInterpreterRef(ref.mode, ref.manager, portableEnvRef(ownerDir, ref.envRef))
   }
 
   /**
    * Whether [first] and [second] are two forms of one path, such as an absolute path and `../.venv`, for one manager on
    * this machine. A ref that names its environment, such as one of hatch, is no path, so it gives `false`.
    */
-  private suspend fun FileSystem<*>.isSamePath(pyProject: PyProject, first: PyInterpreterRef, second: PyInterpreterRef): Boolean {
+  private suspend fun FileSystem<*>.isSamePath(ownerDir: Path, first: PyInterpreterRef, second: PyInterpreterRef): Boolean {
     if (first.mode != second.mode || first.manager != second.manager) return false
-    val binary = resolveEnvRef(pyProject.baseDir, second.envRef) ?: return false
-    return resolveEnvRef(pyProject.baseDir, first.envRef) == binary
+    val binary = resolveEnvRef(ownerDir, second.envRef) ?: return false
+    return resolveEnvRef(ownerDir, first.envRef) == binary
   }
 
   /**
@@ -222,7 +241,10 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
       is PathHolder.Target -> pythonBinary.pathString
     }
     data.associatedModulePath = ownerDir.toString()
-    return build(homePath, data, suggestedName)
+    val built = build(homePath, data, suggestedName).getOr { return it }
+    if (!isInterpreterLibraryFlowEnabled()) return PyResult.success(built)
+    val ref = built.toFileSystem().portableRef(built.ownerDir, built.ref, data, homePath)
+    return if (ref == built.ref) PyResult.success(built) else built.sdk.pythonInterpreterOfKey(project, PythonInterpreterKey(built.ownerDir, ref))
   }
 
   /**
@@ -300,12 +322,17 @@ internal class PythonInterpreterStore(val project: Project, scope: CoroutineScop
 
   /**
    * Registers [interpreter], see [com.intellij.python.sdk.backend.PythonInterpreterRegistry.register].
-   * The owner keeps an interpreter it already has for the ref of [interpreter]. Otherwise a local SDK for the same
-   * binary is adopted, when it has the same owner or none.
+   * The owner keeps an interpreter it already has for the ref of [interpreter], or for another form of its path, see
+   * [isSamePath]. Otherwise a local SDK for the same binary is adopted, when it has the same owner or none.
    */
   suspend fun register(interpreter: PythonInterpreter): PyResult<PythonInterpreter> {
     if (isRegistered(interpreter)) return PyResult.success(interpreter)
     allFlow.first().firstOrNull { it.ownerDir == interpreter.ownerDir && it.ref == interpreter.ref }?.let { return PyResult.success(it) }
+    if (isInterpreterLibraryFlowEnabled()) {
+      val fileSystem = interpreter.toFileSystem()
+      allFlow.first().firstOrNull { it.ownerDir == interpreter.ownerDir && fileSystem.isSamePath(it.ownerDir, it.ref, interpreter.ref) }
+        ?.let { return PyResult.success(it) }
+    }
     return registerInterpreter(interpreter) { it == null || it == interpreter.ownerDir }
   }
 

@@ -23,6 +23,9 @@ keeps one flow.
      `PyInterpreterOwnerDir`. It is relative to the project, with `/` separators. `.` is the project directory.
    - The ref is a `PyInterpreterRef` (`common/`): `native:<tool>:<env ref>` or `target:<target id>:<tool>:<env ref>`.
      Only the tool reads the env ref.
+   - The store chooses the form of a path in the ref once, when the user selects or creates the interpreter, see
+     `portablePathEnvRef`: `.venv`, `../.venv`, `~/.virtualenvs/app`, or an absolute path with `/`. After that the ref is
+     only passed on. Do not compute it from an SDK.
    - A uv workspace member names the owner dir of the workspace root. The members so share one library.
 2. **The library is not saved.** `PyInterpreterLibrarySync` (`python-pyproject`) builds the `LibraryEntity`, its
    roots, and the `sys.path` source roots of each module. These entities have `PyInterpreterLibraryEntitySource`, so
