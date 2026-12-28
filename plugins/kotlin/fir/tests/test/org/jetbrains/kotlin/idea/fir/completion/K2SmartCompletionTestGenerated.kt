@@ -897,6 +897,54 @@ abstract class K2SmartCompletionTestGenerated {
             fun testGenericClass6() {
                 runTest("../../completion/testData/smart/inheritors/GenericClass6.kt")
             }
+
+            @Test
+            @TestMetadata("GenericClassCalleeTypeParameter.kt")
+            fun testGenericClassCalleeTypeParameter() {
+                runTest("../../completion/testData/smart/inheritors/GenericClassCalleeTypeParameter.kt")
+            }
+
+            @Test
+            @TestMetadata("GenericClassCovariantTypeArgument.kt")
+            fun testGenericClassCovariantTypeArgument() {
+                runTest("../../completion/testData/smart/inheritors/GenericClassCovariantTypeArgument.kt")
+            }
+
+            @Test
+            @TestMetadata("GenericClassEnclosingTypeParameter.kt")
+            fun testGenericClassEnclosingTypeParameter() {
+                runTest("../../completion/testData/smart/inheritors/GenericClassEnclosingTypeParameter.kt")
+            }
+
+            @Test
+            @TestMetadata("GenericClassNestedTypeArgument.kt")
+            fun testGenericClassNestedTypeArgument() {
+                runTest("../../completion/testData/smart/inheritors/GenericClassNestedTypeArgument.kt")
+            }
+
+            @Test
+            @TestMetadata("GenericClassRecursiveCall.kt")
+            fun testGenericClassRecursiveCall() {
+                runTest("../../completion/testData/smart/inheritors/GenericClassRecursiveCall.kt")
+            }
+
+            @Test
+            @TestMetadata("GenericClassStarProjectionExpected.kt")
+            fun testGenericClassStarProjectionExpected() {
+                runTest("../../completion/testData/smart/inheritors/GenericClassStarProjectionExpected.kt")
+            }
+
+            @Test
+            @TestMetadata("GenericClassTypeArgumentMismatch.kt")
+            fun testGenericClassTypeArgumentMismatch() {
+                runTest("../../completion/testData/smart/inheritors/GenericClassTypeArgumentMismatch.kt")
+            }
+
+            @Test
+            @TestMetadata("GenericObjectTypeArgumentMismatch.kt")
+            fun testGenericObjectTypeArgumentMismatch() {
+                runTest("../../completion/testData/smart/inheritors/GenericObjectTypeArgumentMismatch.kt")
+            }
         }
     }
 
