@@ -9,28 +9,6 @@ import com.intellij.util.application
 import org.junit.jupiter.api.Assertions
 import java.io.File
 
-internal fun WriteOnlyFileIndexingStampImpl(
-  stamp: Long,
-  forceCheckingForOutdatedIndexesUsingFileModCount: Boolean = false,
-): FileIndexingStampImpl {
-  return FileIndexingStampImpl(
-    stamp,
-    allowReadingExistingStamp = false,
-    forceCheckingForOutdatedIndexesUsingFileModCount = forceCheckingForOutdatedIndexesUsingFileModCount,
-  )
-}
-
-internal fun ReadWriteFileIndexingStampImpl(
-  stamp: Long,
-  forceCheckingForOutdatedIndexesUsingFileModCount: Boolean = false,
-): FileIndexingStampImpl {
-  return FileIndexingStampImpl(
-    stamp,
-    allowReadingExistingStamp = true,
-    forceCheckingForOutdatedIndexesUsingFileModCount = forceCheckingForOutdatedIndexesUsingFileModCount,
-  )
-}
-
 class TestFactories(private val tmpDir: File,
                     private val testDisposable: Disposable,
                     private val useApplication: Boolean) {

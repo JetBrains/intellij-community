@@ -11,7 +11,7 @@ import com.intellij.testFramework.junit5.RunInEdt
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.testFramework.newVirtualFile
-import com.intellij.util.indexing.dependencies.ReadWriteFileIndexingStampImpl
+import com.intellij.util.indexing.dependencies.FileIndexingStampImpl
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.io.path.writeBytes
@@ -29,7 +29,7 @@ class IndexingFlagTest {
       val vFile = tempDirFixture.get().newVirtualFile("test", "content".toByteArray())
 
 
-      val fileIndexingStamp = ReadWriteFileIndexingStampImpl(1)
+      val fileIndexingStamp = FileIndexingStampImpl(1, allowReadingExistingStamp = true)
       IndexingFlag.setFileIndexed(vFile, fileIndexingStamp)
 
       try {
@@ -51,7 +51,7 @@ class IndexingFlagTest {
       val file = tempDirFixture.get().resolve("test").apply { writeBytes("content".toByteArray()) }
       val vFileBefore = VfsUtil.findFile(file, true) ?: throw AssertionError("File not found: $file")
 
-      val fileIndexingStamp = ReadWriteFileIndexingStampImpl(1)
+      val fileIndexingStamp = FileIndexingStampImpl(1, allowReadingExistingStamp = true)
       IndexingFlag.setFileIndexed(vFileBefore, fileIndexingStamp)
 
       switchIndexAndVfs(

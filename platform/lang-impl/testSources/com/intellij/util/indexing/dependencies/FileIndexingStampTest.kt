@@ -2,50 +2,137 @@
 package com.intellij.util.indexing.dependencies
 
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
+
+private const val STORED_NULL_STAMP = 0L
 
 class FileIndexingStampTest {
-  @Test
-  fun `test WriteOnlyFileIndexingStampImpl is not equal to any other int`() {
-    assertThat(WriteOnlyFileIndexingStampImpl(1).isFileChanged(1)).isEqualTo(IsFileChangedResult.UNKNOWN)
-    assertThat(WriteOnlyFileIndexingStampImpl(1, true).isFileChanged(1)).isEqualTo(IsFileChangedResult.NO)
-    assertThat(WriteOnlyFileIndexingStampImpl(1, true).isFileChanged(42)).isEqualTo(IsFileChangedResult.YES)
-    assertThat(WriteOnlyFileIndexingStampImpl(42.withIndexingRequestId(1), true).isFileChanged(1.withIndexingRequestId(1))).isEqualTo(IsFileChangedResult.YES)
-    assertThat(WriteOnlyFileIndexingStampImpl(1.withIndexingRequestId(42), true).isFileChanged(1.withIndexingRequestId(42))).isEqualTo(IsFileChangedResult.NO)
+  private val matchingStamp = 42.withIndexingRequestId(67)
+  private val matchingStampWithZeroRequestId = 42.withIndexingRequestId(0)
+  private val mismatchingStamps = listOf(
+    41.withIndexingRequestId(66),
+    42.withIndexingRequestId(66),
+    43.withIndexingRequestId(66),
+    41.withIndexingRequestId(67),
+    43.withIndexingRequestId(67),
+    41.withIndexingRequestId(68),
+    42.withIndexingRequestId(68),
+    43.withIndexingRequestId(68),
+    41.withIndexingRequestId(0),
+    43.withIndexingRequestId(0),
+  )
+  private val nullStamp = ProjectIndexingDependenciesService.NULL_STAMP
 
-    Assertions.assertEquals(WriteOnlyFileIndexingStampImpl(1), WriteOnlyFileIndexingStampImpl(1))
-    Assertions.assertEquals(WriteOnlyFileIndexingStampImpl(42), WriteOnlyFileIndexingStampImpl(42))
-    Assertions.assertNotEquals(WriteOnlyFileIndexingStampImpl(41), WriteOnlyFileIndexingStampImpl(42))
+  @ParameterizedTest
+  @CsvSource("true, true", "true, false", "false, true", "false, false")
+  fun `isSame respects only the reading flag`(allowReading: Boolean, checkOutdated: Boolean) {
+    val stamp = FileIndexingStampImpl(matchingStamp, allowReading, checkOutdated)
+    val stampWithZeroRequestId = FileIndexingStampImpl(matchingStampWithZeroRequestId, allowReading, checkOutdated)
+
+    assertThat(stamp.isSame(matchingStamp)).isEqualTo(allowReading)
+    assertThat(stampWithZeroRequestId.isSame(matchingStampWithZeroRequestId)).isEqualTo(allowReading)
+    assertThat(stamp.isSame(matchingStampWithZeroRequestId)).isFalse()
+    assertThat(stampWithZeroRequestId.isSame(matchingStamp)).isFalse()
+    assertThat(stamp.isSame(STORED_NULL_STAMP)).isFalse()
+    assertThat(stampWithZeroRequestId.isSame(STORED_NULL_STAMP)).isFalse()
+
+    mismatchingStamps.forEach { storedStamp ->
+      assertThat(stamp.isSame(storedStamp))
+        .describedAs("stamp = 0x%x, storedStamp = 0x%x", matchingStamp, storedStamp)
+        .isFalse()
+      assertThat(stampWithZeroRequestId.isSame(storedStamp))
+        .describedAs("stamp = 0x%x, storedStamp = 0x%x", matchingStampWithZeroRequestId, storedStamp)
+        .isFalse()
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+    "true,  true,  NO,      YES",
+    "false, true,  NO,      YES",
+    "true,  false, UNKNOWN, UNKNOWN",
+    "false, false, UNKNOWN, UNKNOWN",
+  )
+  fun `isFileChanged respects only the outdated index check flag`(
+    allowReading: Boolean,
+    checkOutdated: Boolean,
+    expectedMatch: IsFileChangedResult,
+    expectedMismatch: IsFileChangedResult,
+  ) {
+    val stamp = FileIndexingStampImpl(matchingStamp, allowReading, checkOutdated)
+    val stampWithZeroRequestId = FileIndexingStampImpl(matchingStampWithZeroRequestId, allowReading, checkOutdated)
+
+    assertThat(stamp.isFileChanged(matchingStamp)).isEqualTo(expectedMatch)
+    assertThat(stampWithZeroRequestId.isFileChanged(matchingStampWithZeroRequestId)).isEqualTo(expectedMatch)
+    assertThat(stamp.isFileChanged(matchingStampWithZeroRequestId)).isEqualTo(expectedMismatch)
+    assertThat(stampWithZeroRequestId.isFileChanged(matchingStamp)).isEqualTo(expectedMismatch)
+    assertThat(stamp.isFileChanged(STORED_NULL_STAMP)).isEqualTo(IsFileChangedResult.UNKNOWN)
+    assertThat(stampWithZeroRequestId.isFileChanged(STORED_NULL_STAMP)).isEqualTo(IsFileChangedResult.UNKNOWN)
+
+    mismatchingStamps.forEach { storedStamp ->
+      assertThat(stamp.isFileChanged(storedStamp))
+        .describedAs("stamp = 0x%x, storedStamp = 0x%x", matchingStamp, storedStamp)
+        .isEqualTo(expectedMismatch)
+      assertThat(stampWithZeroRequestId.isFileChanged(storedStamp))
+        .describedAs("stamp = 0x%x, storedStamp = 0x%x", matchingStampWithZeroRequestId, storedStamp)
+        .isEqualTo(expectedMismatch)
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+    "0,  0, false, UNKNOWN",
+    "0, 42, true,  NO",
+    "1,  0, true,  NO",
+  )
+  fun `enabled checks treat a stamp as missing only when both components are zero`(
+    requestId: Int,
+    fileModCount: Int,
+    expectedMatch: Boolean,
+    expectedChange: IsFileChangedResult,
+  ) {
+    val storedStamp = fileModCount.withIndexingRequestId(requestId)
+    val stamp = FileIndexingStampImpl.create(
+      requestId, fileModCount, allowReadingExistingStamp = true, forceCheckingForOutdatedIndexesUsingFileModCount = true,
+    )
+
+    assertThat(stamp.isSame(storedStamp)).isEqualTo(expectedMatch)
+    assertThat(stamp.isFileChanged(storedStamp)).isEqualTo(expectedChange)
   }
 
   @Test
-  fun `test ReadWriteFileIndexingStampImpl`() {
-    assertThat(ReadWriteFileIndexingStampImpl(1).isFileChanged(1)).isEqualTo(IsFileChangedResult.UNKNOWN)
-    assertThat(ReadWriteFileIndexingStampImpl(1, true).isFileChanged(1)).isEqualTo(IsFileChangedResult.NO)
-    assertThat(ReadWriteFileIndexingStampImpl(1, true).isFileChanged(42)).isEqualTo(IsFileChangedResult.YES)
-    assertThat(ReadWriteFileIndexingStampImpl(42.withIndexingRequestId(1), true).isFileChanged(1.withIndexingRequestId(1))).isEqualTo(IsFileChangedResult.YES)
-    assertThat(ReadWriteFileIndexingStampImpl(1.withIndexingRequestId(42), true).isFileChanged(1.withIndexingRequestId(42))).isEqualTo(IsFileChangedResult.NO)
-
-    Assertions.assertEquals(ReadWriteFileIndexingStampImpl(1), ReadWriteFileIndexingStampImpl(1));
-    Assertions.assertEquals(ReadWriteFileIndexingStampImpl(42), ReadWriteFileIndexingStampImpl(42))
-    Assertions.assertNotEquals(ReadWriteFileIndexingStampImpl(41), ReadWriteFileIndexingStampImpl(42))
+  fun `a missing stamp stores zero`() {
+    assertThat(nullStamp.storedValue()).isEqualTo(STORED_NULL_STAMP)
   }
 
-  @Test
-  fun `test NULL_STAMP is not equal to any other int, not even to NULL_INDEXING_STAMP`() {
-    assertThat(ProjectIndexingDependenciesService.NULL_STAMP.isFileChanged(0)).isEqualTo(IsFileChangedResult.UNKNOWN)
-    assertThat(ProjectIndexingDependenciesService.NULL_STAMP.isFileChanged(42)).isEqualTo(IsFileChangedResult.UNKNOWN)
+  @ParameterizedTest
+  @ValueSource(longs = [STORED_NULL_STAMP, 42L])
+  fun `a missing stamp never matches`(storedStamp: Long) {
+    assertThat(nullStamp.isSame(storedStamp)).isFalse()
+  }
 
-    Assertions.assertNotEquals(ProjectIndexingDependenciesService.NULL_STAMP, ReadWriteFileIndexingStampImpl(0))
-    Assertions.assertNotEquals(ProjectIndexingDependenciesService.NULL_STAMP, WriteOnlyFileIndexingStampImpl(0))
-    Assertions.assertNotEquals(ReadWriteFileIndexingStampImpl(0), ProjectIndexingDependenciesService.NULL_STAMP)
-    Assertions.assertNotEquals(WriteOnlyFileIndexingStampImpl(0), ProjectIndexingDependenciesService.NULL_STAMP)
-    Assertions.assertNotEquals(ProjectIndexingDependenciesService.NULL_STAMP, ReadWriteFileIndexingStampImpl(42))
-    Assertions.assertNotEquals(ReadWriteFileIndexingStampImpl(42), ProjectIndexingDependenciesService.NULL_STAMP)
-    Assertions.assertNotEquals(WriteOnlyFileIndexingStampImpl(42), ProjectIndexingDependenciesService.NULL_STAMP)
+  @ParameterizedTest
+  @ValueSource(longs = [STORED_NULL_STAMP, 42L])
+  fun `a missing stamp always reports UNKNOWN for outdated index checks`(storedStamp: Long) {
+    assertThat(nullStamp.isFileChanged(storedStamp)).isEqualTo(IsFileChangedResult.UNKNOWN)
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = [true, false])
+  fun `test object equality`(allowReadingExistingStamp: Boolean) {
+    val stamp = FileIndexingStampImpl(42, allowReadingExistingStamp)
+    val zeroStamp = FileIndexingStampImpl(0, allowReadingExistingStamp)
+
+    assertThat(zeroStamp).isEqualTo(FileIndexingStampImpl(0, allowReadingExistingStamp))
+    assertThat(stamp).isEqualTo(FileIndexingStampImpl(42, allowReadingExistingStamp))
+    assertThat(stamp).isNotEqualTo(FileIndexingStampImpl(41, allowReadingExistingStamp))
+    assertThat(stamp).isNotEqualTo(nullStamp)
+    assertThat(zeroStamp).isNotEqualTo(nullStamp)
+    assertThat(nullStamp).isNotEqualTo(stamp)
+    assertThat(nullStamp).isNotEqualTo(zeroStamp)
   }
 
   @ParameterizedTest
@@ -65,11 +152,14 @@ class FileIndexingStampTest {
       requestId, fileModCount, allowReadingExistingStamp = false, forceCheckingForOutdatedIndexesUsingFileModCount = true,
     )
     val expectedStamp = expectedStampHex.removePrefix("0x").toULong(radix = 16)
-    val storedStamps = mutableListOf<ULong>()
-    readWriteStamp.store { storedStamps.add(it.toULong()) }
-    writeOnlyStamp.store { storedStamps.add(it.toULong()) }
-    assertThat(storedStamps).hasSize(2)
-    assertThat(storedStamps).containsExactly(expectedStamp, expectedStamp)
-    assertThat(storedStamps[0]).isEqualTo(storedStamps[1])
+
+    assertThat(readWriteStamp.storedValue().toULong()).isEqualTo(expectedStamp)
+    assertThat(writeOnlyStamp.storedValue().toULong()).isEqualTo(expectedStamp)
+  }
+
+  private fun FileIndexingStamp.storedValue(): Long {
+    val values = mutableListOf<Long>()
+    store { values.add(it) }
+    return values.single()
   }
 }
