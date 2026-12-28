@@ -65,6 +65,8 @@ jvm_library(
         "//platform/lang-api:lang",
         "//platform/statistics",
         "//libraries/junit6",
+        "//libraries/junit6-params",
+        "//libraries/testng",
     ],
 )
 ### auto-generated section `build intellij.testng.rt.tests` end
