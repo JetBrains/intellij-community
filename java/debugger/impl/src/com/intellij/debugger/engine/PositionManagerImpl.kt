@@ -500,13 +500,19 @@ open class PositionManagerImpl(private val myDebugProcess: DebugProcessImpl) : P
       val classPosition: SourcePosition?,
     )
 
-    val candidates = runReadActionBlocking {
+    val candidates = ReadAction.nonBlocking<List<MethodCandidate>> {
       val result = ArrayList<MethodCandidate>()
       if (container.isValid) {
         // JavaRecursiveElementWalkingVisitor.getNextSibling() is slow for compiled elements.
         container.accept(object : JavaRecursiveElementVisitor() {
+          override fun visitElement(element: PsiElement) {
+            ProgressManager.checkCanceled()
+            super.visitElement(element)
+          }
+
           @RequiresReadLock
           override fun visitMethod(method: PsiMethod) {
+            ProgressManager.checkCanceled()
             val containingClass = method.containingClass ?: return
             if (JVMNameUtil.getJVMMethodName(method) == methodName) {
               result.add(MethodCandidate(SmartPointerManager.createPointer(method),
@@ -517,7 +523,7 @@ open class PositionManagerImpl(private val myDebugProcess: DebugProcessImpl) : P
         })
       }
       result
-    }
+    }.executeSynchronously()
     val matchingClasses = HashMap<SmartPsiElementPointer<PsiClass>, Boolean>()
     for ([methodPointer, classPointer, classPosition] in candidates) {
       val matches = matchingClasses.getOrPut(classPointer) {
