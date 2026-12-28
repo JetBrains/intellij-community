@@ -8,7 +8,7 @@ class Foo {
         J.notNullBound<String>(s)
 
         // the type argument is written explicitly: a different branch of getExplicitTypeArguments
-        J.notNullTypeParameter<String>(s)
+        J.notNullTypeParameter(s)
 
         // a null argument must keep the type argument nullable, or the result would not compile
         J.notNullTypeParameter<Any?>(null)

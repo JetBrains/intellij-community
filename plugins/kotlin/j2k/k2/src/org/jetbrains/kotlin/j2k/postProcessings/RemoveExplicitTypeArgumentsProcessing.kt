@@ -4,14 +4,13 @@ package org.jetbrains.kotlin.j2k.postProcessings
 
 import com.intellij.openapi.editor.RangeMarker
 import com.intellij.openapi.editor.asTextRange
-import com.intellij.openapi.progress.ProgressManager
 import com.intellij.psi.PsiComment
 import com.intellij.psi.SmartPsiElementPointer
 import com.intellij.psi.createSmartPointer
 import com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.idea.codeinsight.utils.RemoveExplicitTypeArgumentsUtils
-import org.jetbrains.kotlin.idea.k2.refactoring.util.canRemoveTypeArgumentsPreservingResolution
+import org.jetbrains.kotlin.idea.k2.refactoring.util.filterRemovableTypeArgumentsPreservingResolution
 import org.jetbrains.kotlin.j2k.ConverterContext
 import org.jetbrains.kotlin.j2k.FileBasedPostProcessing
 import org.jetbrains.kotlin.j2k.PostProcessingApplier
@@ -53,10 +52,7 @@ internal class RemoveExplicitTypeArgumentsProcessing : FileBasedPostProcessing()
         if (candidates.isEmpty()) return Applier(emptyList())
 
         return analyze(file) {
-            Applier(candidates.mapNotNull { typeArguments ->
-                ProgressManager.checkCanceled()
-                if (canRemoveTypeArgumentsPreservingResolution(typeArguments)) typeArguments.createSmartPointer() else null
-            })
+            Applier(filterRemovableTypeArgumentsPreservingResolution(candidates).map { it.createSmartPointer() })
         }
     }
 

@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.analysis.api.diagnostics.KaSeverity
 import org.jetbrains.kotlin.analysis.api.diagnostics.diagnostics
 import org.jetbrains.kotlin.analysis.api.expressions.expressionType
 import org.jetbrains.kotlin.analysis.api.fir.diagnostics.KaFirDiagnostic
+import org.jetbrains.kotlin.analysis.api.projectStructure.KaDanglingFileResolutionMode
 import org.jetbrains.kotlin.analysis.api.projectStructure.copyOrigin
 import org.jetbrains.kotlin.analysis.api.resolution.KaFunctionCall
 import org.jetbrains.kotlin.analysis.api.resolution.function
@@ -20,9 +21,11 @@ import org.jetbrains.kotlin.analysis.api.resolution.single
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.resolution.tryResolveCall
 import org.jetbrains.kotlin.analysis.api.session.analyze
+import org.jetbrains.kotlin.analysis.api.session.analyzeCopy
 import org.jetbrains.kotlin.analysis.api.symbols.KaFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.importableFqName
+import org.jetbrains.kotlin.analysis.api.symbols.pointers.KaSymbolPointer
 import org.jetbrains.kotlin.analysis.api.symbols.pointers.restoreSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.receiverType
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
@@ -76,29 +79,50 @@ fun areTypeArgumentsRedundant(
 }
 
 /**
- * Checks a call with and without its type arguments. Use this for automatic rewrites
- * when the call's target, inferred types, and result type must remain the same.
+ * Returns the type argument lists of [typeArgumentLists] that are safe to remove together. All the lists must be in one file.
+ * Each call keeps its target, its inferred type arguments and its result type. Use this for automatic rewrites.
  */
 context(_: KaSession)
-fun canRemoveTypeArgumentsPreservingResolution(typeArgumentList: KtTypeArgumentList): Boolean {
-    val call = typeArgumentList.parent as? KtCallExpression ?: return false
-    val resolution = call.resolveSuccessfulCall()?.function ?: return false
-    val symbol = resolution.symbol
-    if (isInlineReifiedFunction(symbol)) return false
+fun filterRemovableTypeArgumentsPreservingResolution(typeArgumentLists: List<KtTypeArgumentList>): List<KtTypeArgumentList> {
+    var candidates = typeArgumentLists.mapNotNull { typeArgumentList ->
+        val call = typeArgumentList.parent as? KtCallExpression ?: return@mapNotNull null
+        val resolution = call.resolveSuccessfulCall()?.function ?: return@mapNotNull null
+        val symbol = resolution.symbol
+        if (isInlineReifiedFunction(symbol)) return@mapNotNull null
 
-    val types = resolution.collectRigidCallTypes(call) ?: return false
-    if (call.hasErrors()) return false
-    val symbolPointer = symbol.createPointer()
-    val updatedCall = buildCallExpressionWithoutTypeArgs(call) ?: return false
-    return analyze(updatedCall) {
-        val updatedResolution = updatedCall.resolveSuccessfulCall()?.function ?: return false
-        if (updatedResolution.symbol != symbolPointer.restoreSymbol()) return false
-
-        val updatedTypes = updatedResolution.collectRigidCallTypes(updatedCall) ?: return false
-        val originalTypes = restoreTypes(types) ?: return false
-        val inferredTypes = restoreTypes(updatedTypes) ?: return false
-        areAllTypesEqual(originalTypes, inferredTypes, approximateFlexible = false) && !updatedCall.hasErrors()
+        val types = resolution.collectRigidCallTypes(call) ?: return@mapNotNull null
+        if (call.hasErrors()) return@mapNotNull null
+        TypeArgumentsCandidate(call, symbol.createPointer(), types)
     }
+    while (candidates.isNotEmpty()) {
+        val fileCopy = candidates.first().call.containingKtFile.copied()
+        val updatedCalls = candidates.map { PsiTreeUtil.findSameElementInCopy(it.call, fileCopy) }
+        updatedCalls.forEach { it.typeArgumentList?.delete() }
+        val confirmed = analyzeCopy(fileCopy, KaDanglingFileResolutionMode.PREFER_SELF) {
+            candidates.filterIndexed { index, candidate -> candidate.hasSameResolution(updatedCalls[index]) }
+        }
+        if (confirmed.size == candidates.size) break
+        // A removal that fails can change the check of another call, so check the rest again without it.
+        candidates = confirmed
+    }
+    return candidates.mapNotNull { it.call.typeArgumentList }
+}
+
+private class TypeArgumentsCandidate(
+    val call: KtCallExpression,
+    val symbolPointer: KaSymbolPointer<KaFunctionSymbol>,
+    val types: List<KaTypePointer<KaType>>,
+)
+
+context(_: KaSession)
+private fun TypeArgumentsCandidate.hasSameResolution(updatedCall: KtCallExpression): Boolean {
+    val updatedResolution = updatedCall.resolveSuccessfulCall()?.function ?: return false
+    if (updatedResolution.symbol != symbolPointer.restoreSymbol()) return false
+
+    val updatedTypes = updatedResolution.collectRigidCallTypes(updatedCall) ?: return false
+    val originalTypes = restoreTypes(types) ?: return false
+    val inferredTypes = restoreTypes(updatedTypes) ?: return false
+    return areAllTypesEqual(originalTypes, inferredTypes, approximateFlexible = false) && !updatedCall.hasErrors()
 }
 
 context(_: KaSession)
