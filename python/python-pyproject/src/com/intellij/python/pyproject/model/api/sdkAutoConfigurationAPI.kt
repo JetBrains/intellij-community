@@ -122,6 +122,12 @@ sealed interface InterpreterConfigurationResult<T : Any> {
     InterpreterConfigurationResult<T>, InterpreterConfigurationError<T>
 
   /**
+   * To configure SDK the user needs to repair [tool]: it is installed and does not start
+   */
+  class ToolBroken<T : Any> internal constructor(val tool: CreateInterpreterInfo.BrokenTool) :
+    InterpreterConfigurationResult<T>, InterpreterConfigurationError<T>
+
+  /**
    * The project should have the same interpreter as [parent], but [parent] has none due to [reason].
    * `null` is the same as `null` in [ModuleSdkState.NoSdk.sdkConfigInstruction]: [parent] has no suggestions.
    */

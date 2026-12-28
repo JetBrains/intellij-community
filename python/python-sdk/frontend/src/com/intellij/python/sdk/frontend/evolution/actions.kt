@@ -11,6 +11,7 @@ import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.CommonBundle
+import com.intellij.ide.actions.ShowSettingsUtilImpl
 import com.intellij.openapi.ui.MessageDialogBuilder
 import com.intellij.openapi.ui.Messages
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -23,6 +24,7 @@ import com.intellij.python.sdk.common.evolution.EvoLeafDto
 import com.intellij.python.sdk.common.evolution.EvoSelectResultDto
 import com.intellij.python.sdk.common.evolution.PyInterpreterDto
 import com.intellij.python.sdk.common.EvoRowAction
+import com.intellij.python.sdk.common.PACKAGE_MANAGERS_CONFIGURABLE_ID
 import com.intellij.python.sdk.common.evolution.EvoNodeIds
 import com.intellij.python.sdk.common.evolution.EvoNodeStats
 import com.intellij.python.sdk.common.evolution.EvoRecreateRequestDto
@@ -159,8 +161,10 @@ internal class SelectEnvAction(
     secondaryText?.let { templatePresentation.putClientProperty(ActionUtil.SECONDARY_TEXT, it) }
   }
 
-  override fun actionPerformed(e: AnActionEvent) =
-    selectInterpreter(project, pyProjectKey, action, nodeId, nodeStats, evoSourceForNode(nodeId), traceId, scope)
+  override fun actionPerformed(e: AnActionEvent) {
+    if (action == EvoRowAction.ConfigureTool) ShowSettingsUtilImpl.showSettingsDialog(project, PACKAGE_MANAGERS_CONFIGURABLE_ID, null)
+    else selectInterpreter(project, pyProjectKey, action, nodeId, nodeStats, evoSourceForNode(nodeId), traceId, scope)
+  }
 
   /** Resolves the interpreter version once, on first focus, for a detected env that has no version yet. */
   override fun resolveOnFocus(onResolved: () -> Unit) {

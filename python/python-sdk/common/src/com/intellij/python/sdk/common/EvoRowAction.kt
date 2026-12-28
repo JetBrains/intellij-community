@@ -6,6 +6,13 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.NonNls
 
 /**
+ * The id of the page Settings | Python | Package Managers. A string literal on purpose: this module does not depend on
+ * `intellij.python.pytools.frontend`, which owns the page. Keep in sync with `PyPackageManagersConfigurable.ID`.
+ */
+@ApiStatus.Internal
+const val PACKAGE_MANAGERS_CONFIGURABLE_ID: String = "python.package.managers.group.settings"
+
+/**
  * What a row of the interpreter widget does when it is chosen: select an environment, create one, or run a setup
  * option. Carried by `PyEvoSdkApi.selectInterpreter` and the row DTOs, and resolved on the backend by
  * `PyEvoSdkApiProvider`. An interpreter list outside the widget names its interpreters by [PyInterpreterRef].
@@ -54,4 +61,11 @@ sealed interface EvoRowAction {
    */
   @Serializable
   data class Autoconfigure(val configurator: @NonNls String) : EvoRowAction
+
+  /**
+   * Open the settings page [PACKAGE_MANAGERS_CONFIGURABLE_ID], for a setup option whose tool does not start. The frontend
+   * does it alone, so the backend never gets this action.
+   */
+  @Serializable
+  data object ConfigureTool : EvoRowAction
 }

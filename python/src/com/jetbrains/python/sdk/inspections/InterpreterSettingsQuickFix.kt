@@ -4,6 +4,7 @@ package com.jetbrains.python.sdk.inspections
 import com.intellij.codeInspection.LocalQuickFix
 import com.intellij.codeInspection.ProblemDescriptor
 import com.intellij.ide.DataManager
+import com.intellij.ide.actions.ShowSettingsUtilImpl
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.diagnostic.fileLogger
@@ -31,6 +32,7 @@ import com.intellij.python.pyproject.statistics.PyProjectTomlCollector
 import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.pytools.backend.performToolInstallation
 import com.intellij.python.sdk.backend.PySdkBundle
+import com.intellij.python.sdk.common.PACKAGE_MANAGERS_CONFIGURABLE_ID
 import com.intellij.ui.components.ActionLink
 import com.intellij.ui.components.DropDownLink
 import com.intellij.util.PlatformUtils
@@ -54,6 +56,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.Nls
 
 /**
  * Executor that accepts at most one concurrent task.
@@ -90,6 +93,9 @@ interface BusyGuardExecutor {
  */
 @ApiStatus.Internal
 interface InterpreterFix {
+  /** Why the IDE cannot set up the interpreter itself, for the text of the notification, or `null`. */
+  val problem: @Nls String? get() = null
+
   fun createActionLink(
     module: Module,
     project: Project,
@@ -205,6 +211,16 @@ private class SuggestToolInstallationFix(
   }
 }
 
+/** Opens the settings page where the user can choose another executable for a tool that does not start. */
+private class ConfigureBrokenToolFix(private val brokenTool: CreateInterpreterInfo.BrokenTool) : InterpreterFix {
+  override val problem: @Nls String get() = brokenTool.reason
+
+  override fun createActionLink(module: Module, project: Project, psiFile: PsiFile, executor: BusyGuardExecutor): ActionLink =
+    ActionLink(brokenTool.intentionName) {
+      ShowSettingsUtilImpl.showSettingsDialog(project, PACKAGE_MANAGERS_CONFIGURABLE_ID, null)
+    }
+}
+
 private suspend fun Module.getQuickFixBySdkSuggestion(): FindQuickFixResult {
   // The snapshot does not wait for the JPS model, so a module with an interpreter gets its answer while the project opens.
   if (EvoPyProjectModel.getInstance(project).snapshot().forModule(this)?.interpreter != null) return FindQuickFixResult.SdkAppliedAutomatically
@@ -220,7 +236,9 @@ private suspend fun Module.getQuickFixBySdkSuggestion(): FindQuickFixResult {
   }
   return instruction?.let {
     when (val r = it.autoConfigureSdkDoNotCreateFiles()) {
-      is InterpreterConfigurationResult.ToolNotInstalled, is InterpreterConfigurationResult.NotConfigured -> r
+      is InterpreterConfigurationResult.ToolNotInstalled, is InterpreterConfigurationResult.ToolBroken,
+      is InterpreterConfigurationResult.NotConfigured,
+        -> r
       is InterpreterConfigurationResult.ParentHasNoInterpreter -> r.reason
       is InterpreterConfigurationResult.Configured -> return FindQuickFixResult.SdkAppliedAutomatically // SDK was configured automatically (e.g. existing env attached)
     }
@@ -248,6 +266,7 @@ private fun InterpreterConfigurationError<CreateSdkNotFilesResult>.toQuickFix(mo
       logger.trace { "$this: Tool installation will be suggested to the user" }
       SuggestToolInstallationFix(module, r.tool)
     }
+    is InterpreterConfigurationResult.ToolBroken -> ConfigureBrokenToolFix(r.tool)
     is InterpreterConfigurationResult.NotConfigured -> {
       when (val r = r.reason) {
         is CreateSdkNotFilesResult.NoFiles -> {
@@ -272,6 +291,7 @@ private suspend fun setSdkUsingCreateSdkInfo(module: Module, createSdkInfoWithTo
         // This specific CreateSdkInfo is only supposed to be used for proposing tool installation,
         // it never should be used for SDK creation.
         PyResult.localizedError(PySdkBundle.message("python.sdk.cannot.create.tool.should.be.installed"))
+      is CreateInterpreterInfo.BrokenTool -> PyResult.localizedError(createSdkInfo.reason)
       is CreateInterpreterInfo.ExistingEnv, is CreateInterpreterInfo.WillCreateEnv -> createSdkInfo.getInterpreterCreator(module.name).createInterpreter()
     }.getOr {
       ErrorSink().emit(it.error, module.project)

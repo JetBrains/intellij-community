@@ -65,7 +65,10 @@ class PyInterpreterNotificationProvider : EditorNotificationProvider, DumbAware 
     return Function { fileEditor ->
       object : EditorNotificationPanel(fileEditor, Status.Warning) {
         init {
-          text = PyBundle.message("python.sdk.no.interpreter.configured.for.module", module.name)
+          val noInterpreter = PyBundle.message("python.sdk.no.interpreter.configured.for.module", module.name)
+          text = interpreterFixes.firstNotNullOfOrNull { it.problem }
+                   ?.let { PyBundle.message("python.sdk.no.interpreter.configured.reason", noInterpreter, it) }
+                 ?: noInterpreter
           if (executor.isBusy.value) {
             val label = JLabel(PyBundle.message("python.sdk.interpreter.fix.already.in.progress"))
             label.foreground = UIUtil.getInactiveTextColor()

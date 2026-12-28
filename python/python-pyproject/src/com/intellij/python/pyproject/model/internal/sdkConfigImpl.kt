@@ -59,6 +59,7 @@ internal suspend fun <T : Any> SdkForModuleConfigInstruction.autoConfigureSdk(co
     is ConfigOutcome.Failed -> when (val error = outcome.error) {
       is InterpreterConfigurationResult.NotConfigured -> error
       is InterpreterConfigurationResult.ToolNotInstalled -> error
+      is InterpreterConfigurationResult.ToolBroken -> error
       is InterpreterConfigurationResult.ParentHasNoInterpreter -> error
     }
   }
@@ -145,6 +146,7 @@ private suspend fun <T : Any> SdkForModuleConfigInstruction.autoConfigureSdkImpl
         }
         // We do not install tools automatically
         is CreateInterpreterInfo.WillInstallTool -> ConfigOutcome.Failed(InterpreterConfigurationResult.ToolNotInstalled(r))
+        is CreateInterpreterInfo.BrokenTool -> ConfigOutcome.Failed(InterpreterConfigurationResult.ToolBroken(r))
       }
     }
     is SdkForModuleConfigInstruction.SameAs -> { // Same as a parent module

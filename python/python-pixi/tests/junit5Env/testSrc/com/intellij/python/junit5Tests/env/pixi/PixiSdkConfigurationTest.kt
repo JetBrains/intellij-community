@@ -310,7 +310,7 @@ internal class PixiSdkConfigurationTest {
         assertThat(proposal).isInstanceOf(CreateInterpreterInfo.WillCreateEnv::class.java)
         val creator = when (proposal) {
           is CreateInterpreterInfoWithInterpreterCreator -> proposal.interpreterCreator
-          is CreateInterpreterInfo.WillInstallTool, null -> error("The manifest must offer a Pixi interpreter creator")
+          is CreateInterpreterInfo.WillInstallTool, is CreateInterpreterInfo.BrokenTool, null -> error("The manifest must offer a Pixi interpreter creator")
         }
         manifest.writeText("[broken\n")
 

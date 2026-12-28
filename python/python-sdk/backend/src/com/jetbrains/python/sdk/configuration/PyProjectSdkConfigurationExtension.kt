@@ -100,7 +100,7 @@ interface PyProjectSdkConfigurationExtension {
     suspend fun findAllSorted(pyProject: PyProject, venvs: List<PythonBinary>): List<CreateSdkInfoWithTool> {
       val offered = EP_NAME.extensionsIfPointIsRegistered
         .concurrentMapNotNull { e ->
-          e.checkEnvironmentAndPrepareSdkCreator(pyProject, venvs)?.let { e to CreateSdkInfoWithTool(it, e) }
+          e.checkEnvironmentAndPrepareSdkCreator(pyProject, venvs)?.let { e to CreateSdkInfoWithTool(it.orBrokenTool(pyProject, e.tool), e) }
         }
       // A configurator that owns this project's setup leaves no room for the others — see [isExclusiveFor]. Only one
       // that actually offered something can claim it, so a tool that is missing from the machine blanks no list.

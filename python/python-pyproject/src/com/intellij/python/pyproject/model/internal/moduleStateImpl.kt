@@ -13,6 +13,7 @@ import com.jetbrains.python.sdk.configuration.CreateSdkInfoWithTool
 import com.jetbrains.python.sdk.configuration.PyProjectConfigurators
 import com.jetbrains.python.sdk.configuration.PyProjectSdkConfigurationExtension
 import com.jetbrains.python.sdk.configuration.findPythonVirtualEnvironments
+import com.jetbrains.python.sdk.configuration.orBrokenTool
 
 /**
  * See usage for an API doc
@@ -49,7 +50,7 @@ private suspend fun PyProject.unavailableInstruction(
   // so the interpreter keeps the owner that the entry names.
   val owner = project.getPyProjects().firstOrNull { it.baseDir == key.ownerDir } ?: this
   val info = configurators.firstNotNullOfOrNull { configurator ->
-    configurator.prepareSdkCreatorFor(owner, key)?.let { CreateSdkInfoWithTool(it, configurator) }
+    configurator.prepareSdkCreatorFor(owner, key)?.let { CreateSdkInfoWithTool(it.orBrokenTool(owner, configurator.tool), configurator) }
   } ?: return null
   return SdkForModuleConfigInstruction.CreateSdkInfoWrapper(this, info)
 }
@@ -68,7 +69,7 @@ private suspend fun PyProject.suggestConfigInstruction(fresh: Boolean): SdkForMo
       when (bestProposalFromTools?.createSdkInfo) {
         is CreateInterpreterInfo.ExistingEnv -> bestProposalFromTools
         // Each configurator answers by its own evidence. Among those answers, a tool that the toml names comes first.
-        is CreateInterpreterInfo.WillCreateEnv, is CreateInterpreterInfo.WillInstallTool, null ->
+        is CreateInterpreterInfo.WillCreateEnv, is CreateInterpreterInfo.WillInstallTool, is CreateInterpreterInfo.BrokenTool, null ->
           suggestedSdk?.let { suggestedSdk -> configurators.options.firstOrNull { it.configurator.tool.fusId in suggestedSdk.preferTools } }
           ?: bestProposalFromTools
       }?.let { SdkForModuleConfigInstruction.CreateSdkInfoWrapper(this, it) }

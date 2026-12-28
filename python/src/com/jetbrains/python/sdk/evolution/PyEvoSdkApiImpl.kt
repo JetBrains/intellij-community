@@ -670,7 +670,15 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     // running its tool — one project open used to mean several `poetry check --lock` runs.
     return setupOptionsOf(workspace, fresh = false).distinctBy { it.createSdkInfo.intentionName }
       .mapIndexed { index, option ->
-        EvoLeafDto(
+        val info = option.createSdkInfo
+        if (info is CreateInterpreterInfo.BrokenTool) EvoLeafDto(
+          title = info.intentionName,
+          description = info.reason,
+          icon = AllIcons.General.Warning.rpcId(),
+          kind = EvoLeafKind.SELECT_ENV,
+          action = EvoRowAction.ConfigureTool,
+        )
+        else EvoLeafDto(
           title = option.createSdkInfo.intentionName,
           // Rank by position, best-first (as the old Autoconfigure node did): only the top option gets a full star.
           icon = AUTOCONFIG_RATING_ICONS.getOrElse(index) { AllIcons.Ide.Rating1 }.rpcId(),
@@ -805,6 +813,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
           provider.createSdkForNewEnv(context, ref)
         }.getOr { return@withSdkConfigurationLock it.error.toSelectError(workspace.project) }
         is EvoRowAction.Autoconfigure -> error("handled above")
+        EvoRowAction.ConfigureTool -> error("the frontend opens the settings")
       }
       val applied =
         workspace.applySdk(pythonInterpreter).getOr { return@withSdkConfigurationLock it.error.toSelectError(workspace.project) }
@@ -1065,6 +1074,8 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
           workspace.applyAutoconfigOption(option).getOr { return@withSdkConfigurationLock it.error.toSelectError(workspace.project) }
           EvoSelectResultDto.Ok
         }
+        // The tool broke after the row was built.
+        is CreateInterpreterInfo.BrokenTool -> EvoSelectResultDto.Error(info.reason)
         is CreateInterpreterInfo.WillInstallTool -> {
           // The option's tool isn't installed: install it (like the inspection's install fix), then re-resolve and,
           // if the option became creatable, create & apply the env in the same click.
@@ -1116,6 +1127,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
         .getOr { return it }
       // Never taken: every caller checks the option kind first. Stated as an error rather than a silent `false`.
       is CreateInterpreterInfo.WillInstallTool -> return PyResult.localizedError(PySdkBundle.message("evolution.error.select.failed"))
+      is CreateInterpreterInfo.BrokenTool -> return PyResult.localizedError(info.reason)
     }
     // A tool root outside the widget's own workspace (a differently-scoped tool) still gets the SDK, as before. The
     // widget's workspace is tool-agnostic, so a tool that declares another root is not covered by [EvoWorkspace].

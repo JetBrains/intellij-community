@@ -101,6 +101,8 @@ class PythonEnvironmentMcpToolset : McpToolset {
             "PyCharm can create a new ${r.tool.value} environment — $CONFIGURE_PYTHON_INTERPRETER_SUFFIX"
           is CreateInterpreterInfo.WillInstallTool ->
             "PyCharm expects this project to use ${createSdkInfo.toolToInstall}, but ${createSdkInfo.toolToInstall} is not installed."
+          is CreateInterpreterInfo.BrokenTool ->
+            "PyCharm expects this project to use ${r.tool.value}, but ${createSdkInfo.reason}."
         }
       }
       is SdkForModuleConfigInstruction.SameAs -> {
@@ -150,6 +152,9 @@ class PythonEnvironmentMcpToolset : McpToolset {
           "(e.g. 'brew install $tool', 'pipx install $tool', or 'pip install --user $tool') " +
           "and then re-call configure_python_interpreter.")
       }
+      is InterpreterConfigurationResult.ToolBroken ->
+        throw McpExpectedError("PyCharm cannot configure an interpreter for '$filePath': ${r.tool.reason}. " +
+                               "Repair the tool manually and then re-call configure_python_interpreter.")
     }
     return buildResult(pythonInterpreter, filePath)
   }

@@ -90,6 +90,9 @@ private fun <T : Any> InterpreterConfigurationResult<T>.log(pyProject: PyProject
     is InterpreterConfigurationResult.ToolNotInstalled -> {
       Pair(false, "no required tool installed: ${this.tool.toolToInstall}")
     }
+    is InterpreterConfigurationResult.ToolBroken -> {
+      Pair(false, this.tool.reason)
+    }
   }
   logger.debug { "Python project ${pyProject.name} config:${if (success) "success" else "error"}: $message" }
 }

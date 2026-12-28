@@ -8,6 +8,7 @@ import com.intellij.python.sdk.backend.tool
 import com.intellij.python.sdk.backend.PySdkBundle
 import com.intellij.python.sdk.backend.PIP_MANAGER
 import com.intellij.python.pytools.backend.PyExecutableCache
+import com.intellij.python.pytools.backend.PyTool
 import com.intellij.codeInspection.util.IntentionName
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.python.sdk.backend.PythonInterpreter
@@ -16,6 +17,7 @@ import com.jetbrains.python.TraceContext
 import com.jetbrains.python.errorProcessing.PyResult
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.Nls
 import java.nio.file.Path
 
 typealias EnvExists = Boolean
@@ -82,6 +84,14 @@ sealed interface CreateInterpreterInfo :
   ) : CreateInterpreterInfo
 
   /**
+   * The executable of [tool] is there and does not start, so it can make no environment. [reason] says why. Only the user
+   * can repair the tool, so this offers the settings of the tool.
+   */
+  class BrokenTool internal constructor(val tool: PyTool, val reason: @Nls String) : CreateInterpreterInfo {
+    override val intentionName: @IntentionName String = PySdkBundle.message("python.sdk.configure.tool", tool.packageName.name)
+  }
+
+  /**
    * Required tool exists, but [interpreterCreator] will also create files on disk.
    */
   class WillCreateEnv internal constructor(
@@ -94,6 +104,8 @@ sealed interface CreateInterpreterInfo :
       is ExistingEnv -> 0
       is WillInstallTool -> 1
       is WillCreateEnv -> 2
+      // Last, so a tool that the project does not name never hides an offer that works.
+      is BrokenTool -> 3
     }
 }
 

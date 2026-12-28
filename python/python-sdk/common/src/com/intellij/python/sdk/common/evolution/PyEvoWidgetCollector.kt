@@ -238,7 +238,8 @@ data class EvoNodeStats(val kind: EvoNodeKind, val fusId: @NonNls String? = null
 fun EvoRowAction.evoRefKind(): PyEvoWidgetCollector.RefKind = when (this) {
   is EvoRowAction.Select -> PyEvoWidgetCollector.RefKind.SELECT_ENV
   is EvoRowAction.CreateEnv -> PyEvoWidgetCollector.RefKind.CREATE_ENV
-  is EvoRowAction.Autoconfigure -> PyEvoWidgetCollector.RefKind.AUTOCONFIGURE
+  // `ConfigureTool` stands in place of a setup option. It selects nothing, so no event reports it.
+  is EvoRowAction.Autoconfigure, EvoRowAction.ConfigureTool -> PyEvoWidgetCollector.RefKind.AUTOCONFIGURE
 }
 
 /** True when this action adopts an environment that already exists, rather than creating a new one. */
@@ -247,5 +248,5 @@ fun EvoRowAction.evoReusesExistingEnv(): Boolean = when (this) {
   is EvoRowAction.Select -> true
   // A created env is new by definition; an autoconfigure option may go either way, and the pessimistic answer keeps
   // "previously configured" from over-counting.
-  is EvoRowAction.CreateEnv, is EvoRowAction.Autoconfigure -> false
+  is EvoRowAction.CreateEnv, is EvoRowAction.Autoconfigure, EvoRowAction.ConfigureTool -> false
 }

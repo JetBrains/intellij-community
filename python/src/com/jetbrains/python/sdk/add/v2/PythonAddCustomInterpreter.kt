@@ -243,7 +243,7 @@ internal class PythonAddCustomInterpreter<P : PathHolder>(
 
   private fun selectBestTool(createSdkInfoWithTool: CreateSdkInfoWithTool) {
     val (manager, configurators) = when (createSdkInfoWithTool.createSdkInfo) {
-      is CreateInterpreterInfo.WillCreateEnv, is CreateInterpreterInfo.WillInstallTool -> {
+      is CreateInterpreterInfo.WillCreateEnv, is CreateInterpreterInfo.WillInstallTool, is CreateInterpreterInfo.BrokenTool -> {
         selectionMethod.set(PythonInterpreterSelectionMethod.CREATE_NEW)
         newInterpreterManager to newInterpreterCreators
       }
