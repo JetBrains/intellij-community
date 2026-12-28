@@ -559,6 +559,8 @@ internal class LightweightDocumentCommitInvariantsTest {
 
     withContext(Dispatchers.UiWithModelAccess) {
       WriteCommandAction.runWriteCommandAction(project) {
+        // The platform commits a change at once when the document has no cached PSI. A late PSI reload can drop that PSI.
+        currentPsiFile(otherDocument)
         document.setText(UPDATED_TEXT)
         otherDocument.setText("class Other { void added() {} }")
       }
