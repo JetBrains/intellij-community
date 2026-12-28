@@ -43,9 +43,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.annotations.ApiStatus
 import org.kodein.di.direct
 import org.kodein.di.instance
-import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.bufferedReader
@@ -261,19 +261,14 @@ data class IDERunContext(
   }
 
 
+  /** The failure of the script command that stopped the IDE. The IDE writes it before it exits. */
+  @ApiStatus.Internal
+  fun readFailureCause(): String? =
+    lastIdeReportingData.logsDir.resolve("failure_cause.txt").takeIf { it.exists() }?.readText()
+
   internal fun getErrorMessage(t: Throwable, ciFailureDetails: String?): String? {
-    val failureCauseFile = lastIdeReportingData.logsDir.resolve("failure_cause.txt")
-    val errorMessage = if (Files.exists(failureCauseFile)) {
-      Files.readString(failureCauseFile)
-    }
-    else {
-      t.message ?: t.javaClass.name
-    }
-    return when {
-      ciFailureDetails == null -> errorMessage
-      errorMessage == null -> ciFailureDetails
-      else -> "$ciFailureDetails\n$errorMessage"
-    }
+    val errorMessage = readFailureCause() ?: t.message ?: t.javaClass.name
+    return if (ciFailureDetails == null) errorMessage else "$ciFailureDetails\n$errorMessage"
   }
 
   internal fun logDisabledPlugins(paths: IDEDataPaths) {

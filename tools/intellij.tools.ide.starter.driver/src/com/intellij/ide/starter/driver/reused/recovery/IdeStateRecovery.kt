@@ -268,10 +268,17 @@ internal class IdeStateRecovery(
    * The project comes first, because a headless IDE opens it only here and runs the setup script after that.
    */
   fun awaitReady(context: ExtensionContext, bgRun: BackgroundRun) {
-    openInitialProject(bgRun)
-    bgRun.awaitReady()
-    bgRun.waitForIdeFrameIfNeeded()
-    settleOrKill(bgRun) { waitForProjectsSettled() }
+    try {
+      openInitialProject(bgRun)
+      bgRun.awaitReady()
+      bgRun.waitForIdeFrameIfNeeded()
+      settleOrKill(bgRun) { waitForProjectsSettled() }
+    }
+    catch (failure: Throwable) {
+      // a failed setup script stops the IDE, so a wait can fail with a lost connection
+      val reason = ((bgRun as? RemoteDevBackgroundRun)?.backendRun ?: bgRun).runContext.readFailureCause() ?: throw failure
+      throw IllegalStateException("The setup script failed: $reason", failure)
+    }
     strategy.waitUntilReady(context, bgRun)
   }
 
@@ -296,10 +303,10 @@ internal class IdeStateRecovery(
 
     bgRun.driver.step("Ensure configured project is open") {
       val projectPath = testContext.resolvedProjectHome.toAbsolutePath().toString()
+      bgRun.driver.waitForOpenedProject(projectPath, RdTarget.BACKEND, INITIAL_PROJECT_OPEN_TIMEOUT)
       if (bgRun is RemoteDevBackgroundRun) {
         bgRun.driver.waitForOpenedProject(projectPath, RdTarget.FRONTEND, INITIAL_PROJECT_OPEN_TIMEOUT)
       }
-      bgRun.driver.waitForOpenedProject(projectPath, RdTarget.BACKEND, INITIAL_PROJECT_OPEN_TIMEOUT)
     }
   }
 

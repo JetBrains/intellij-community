@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtensionContext
@@ -52,9 +53,9 @@ class WaitUntilReadyTest {
   fun `a failed setup script fails the first start with its reason`() {
     val summary = executeReusedIdeRecoveryScenario(FailingSetupScriptScenario::class.java)
 
-    // The Driver wraps an exception of the IDE.
-    val reason = generateSequence(summary.failures.single().exception) { it.cause }.last().message
-    assertEquals("The setup script failed: java.lang.IllegalArgumentException: Failed to find SdkType: $UNKNOWN_SDK_TYPE", reason)
+    val failure = summary.failures.single().exception
+    val messages = generateSequence(failure) { it.cause }.map { it.message.orEmpty() }
+    assertTrue(messages.any { "Failed to find SdkType: $UNKNOWN_SDK_TYPE" in it }, failure::stackTraceToString)
   }
 
   @Test
