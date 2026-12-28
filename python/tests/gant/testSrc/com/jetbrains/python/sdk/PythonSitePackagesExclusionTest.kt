@@ -13,6 +13,9 @@ import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.backend.workspace.workspaceModel
+import com.intellij.platform.workspace.jps.entities.LibraryEntity
+import com.intellij.platform.workspace.storage.entities
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.intellij.python.pyproject.model.evolution.PyInterpreterLibrarySync
 import com.intellij.python.pyproject.model.evolution.setPythonInterpreter
@@ -179,4 +182,39 @@ internal class PythonSitePackagesExclusionLegacyFlowTest : PythonSitePackagesExc
 @RegistryKeyAppLevel(key = "python.interpreter.library.entries", value = "true")
 @Subsystems.Interpreters
 @Layers.Functional
-internal class PythonSitePackagesExclusionLibraryFlowTest : PythonSitePackagesExclusionTest()
+internal class PythonSitePackagesExclusionLibraryFlowTest : PythonSitePackagesExclusionTest() {
+  @Test
+  @TestFor(issues = ["PY-95197"])
+  fun `only an existing directory is an excluded root of the library`(): Unit = timeoutRunBlocking {
+    val lib = newDir("lib")
+    val sitePackages = newDir(lib, "site-packages")
+    val dynload = newDir(lib, "lib-dynload")
+    withMockInterpreter(listOf(lib.path, dynload.path)) {
+      assertThat(excludedLibraryRoots())
+        .describedAs("the Libraries page draws a missing directory red, so the library names none")
+        .containsExactly(sitePackages.url)
+    }
+  }
+
+  @Test
+  @TestFor(issues = ["PY-95197"])
+  fun `a site-packages that appears later is excluded after the next sync`(): Unit = timeoutRunBlocking {
+    val lib = newDir("lib")
+    withMockInterpreter(listOf(lib.path)) {
+      assertThat(excludedLibraryRoots()).isEmpty()
+
+      val packageFile = newFile(newDir(lib, "site-packages"), "pkg.py")
+      PyInterpreterLibrarySync.getInstance(projectFixture.get()).syncForTests()
+      IndexingTestUtil.suspendUntilIndexesAreReady(projectFixture.get())
+
+      assertThat(isExcluded(packageFile)).isTrue()
+    }
+  }
+
+  /** The URLs of the excluded roots of the libraries of the project. */
+  private fun excludedLibraryRoots(): List<String> =
+    projectFixture.get().workspaceModel.currentSnapshot.entities<LibraryEntity>()
+      .flatMap { it.excludedRoots }
+      .map { it.url.url }
+      .toList()
+}

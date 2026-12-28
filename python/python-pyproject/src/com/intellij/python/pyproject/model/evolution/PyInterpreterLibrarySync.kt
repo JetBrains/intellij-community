@@ -9,6 +9,7 @@ import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.platform.backend.workspace.storeAndGet
+import com.intellij.platform.backend.workspace.virtualFile
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.ContentRootEntity
 import com.intellij.platform.workspace.jps.entities.ExcludeUrlEntity
@@ -130,7 +131,9 @@ class PyInterpreterLibrarySync(private val project: Project, private val scope: 
     val details = PythonInterpreterDetails.getInstance(project)
     val wanted = classRoots.mapValues { (name, roots) ->
       val folders = details.facts(interpreters.getValue(name)).excludedFolders.map { urlManager.storeAndGet(pathToUrl(it)) }
-      LibraryRoots(roots, (sitePackagesToExclude(roots, kept) + folders).distinct(), PyInterpreterLibraryName.parse(name)?.let(PyInterpreterLibraryProperties::xmlTagOf))
+      // The Libraries page draws a root without a file red. A folder that the user excluded stays, as the user set it.
+      val sitePackages = sitePackagesToExclude(roots, kept).filter { it.virtualFile != null }
+      LibraryRoots(roots, (sitePackages + folders).distinct(), PyInterpreterLibraryName.parse(name)?.let(PyInterpreterLibraryProperties::xmlTagOf))
     }
 
     val current = currentLibraries(storage)
@@ -148,8 +151,9 @@ class PyInterpreterLibrarySync(private val project: Project, private val scope: 
   }
 
   /**
-   * The roots of an interpreter library: the class roots of its interpreter, and the `site-packages` that the project
-   * excludes, see [sitePackagesToExclude]. The platform excludes them for the project, see `ExcludedRootFileIndexContributor`.
+   * The roots of an interpreter library: the class roots of its interpreter, and the existing `site-packages` that the
+   * project excludes, see [sitePackagesToExclude]. One that appears later is excluded from the next sync on. The platform
+   * excludes them for the project, see `ExcludedRootFileIndexContributor`.
    * [propertiesTag] names the tool of the interpreter, so the Libraries page draws its icon, see [PyInterpreterLibraryProperties].
    */
   private data class LibraryRoots(val classRoots: List<VirtualFileUrl>, val excludedRoots: List<VirtualFileUrl>, val propertiesTag: String?) {
