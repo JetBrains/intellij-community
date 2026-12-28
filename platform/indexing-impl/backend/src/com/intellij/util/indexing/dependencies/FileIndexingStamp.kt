@@ -89,12 +89,7 @@ data class FileIndexingStampImpl(
       allowReadingExistingStamp: Boolean,
       forceCheckingForOutdatedIndexesUsingFileModCount: Boolean,
     ): FileIndexingStamp {
-      val stamp = if (allowReadingExistingStamp) {
-        fileStamp.withIndexingRequestId(requestId)
-      }
-      else {
-        (requestId.toLong() shl 32) + fileStamp
-      }
+      val stamp = fileStamp.withIndexingRequestId(requestId)
       return FileIndexingStampImpl(stamp, allowReadingExistingStamp, forceCheckingForOutdatedIndexesUsingFileModCount)
     }
   }
