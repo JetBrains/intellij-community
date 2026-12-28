@@ -44,6 +44,12 @@ class WorkspaceModelCacheSerializer(vfuManager: VirtualFileUrlManager, urlRelati
       ijBuildVersion = ApplicationInfo.getInstance().build.toString(),
     )
 
+  /** Is `false` after the first [AtomicMoveNotSupportedException]. The later saves then use a non-atomic move. */
+  @Volatile
+  private var atomicMoveSupported: Boolean = true
+  private val moveOptions: Array<StandardCopyOption>
+    get() = if (atomicMoveSupported) moveOptionsWithAtomicMove else moveOptionsWithoutAtomicMove
+
   fun loadCacheFromFile(
     file: Path,
     invalidateGlobalCachesMarkerFile: Path,
@@ -97,32 +103,52 @@ class WorkspaceModelCacheSerializer(vfuManager: VirtualFileUrlManager, urlRelati
         is SerializationResult.Success -> cacheSize = serializationResult.size
       }
 
-      try {
-        Files.move(tmpFile, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-      }
-      catch (e: AtomicMoveNotSupportedException) {
-        LOG.warn(e)
-        Files.move(tmpFile, file, StandardCopyOption.REPLACE_EXISTING)
-      }
-      catch (e: AccessDeniedException) {
-        val attachments = try {
-          val dumpPath = PerformanceWatcher.getInstanceIfCreated()?.dumpThreads("workspaceCacheAccessDenied", true, false)
-          val attachment = dumpPath?.let { AttachmentFactory.createAttachment(it, false) }
-          listOfNotNull(attachment)
-        }
-        catch (e: Throwable) {
-          rethrowControlFlowException(e)
-          LOG.warn("Failed to write a thread dump for the workspace cache access denied report", e)
-          emptyList()
-        }
-        LOG.error(RuntimeExceptionWithAttachments("AccessDenied in save workspace cache", e, *attachments.toTypedArray()))
-      }
+      moveCacheFile(tmpFile, file)
     }
     finally {
       Files.deleteIfExists(tmpFile)
     }
 
     return@addMeasuredTime SaveInfo(System.currentTimeMillis() - start, cacheSize)
+  }
+
+  /**
+   * Moves [tmpFile] to [file] and replaces [file]. The move is atomic when the file system supports it.
+   *
+   * On Windows, another process can open [file] for a short time without `FILE_SHARE_DELETE`.
+   * Antivirus software, EDR agents and search indexers do this.
+   * During this time, the move fails with [AccessDeniedException].
+   * The lock is transient, so the function retries the move after a short pause.
+   * See IJPL-180863.
+   */
+  private fun moveCacheFile(tmpFile: Path, file: Path) {
+    for (attempt in 1..CACHE_FILE_MOVE_MAX_ATTEMPTS) {
+      try {
+        Files.move(tmpFile, file, *moveOptions)
+        return
+      }
+      catch (e: AtomicMoveNotSupportedException) {
+        LOG.warn("Atomic move is not supported for $file", e)
+        atomicMoveSupported = false
+      }
+      catch (e: AccessDeniedException) {
+        if (attempt == CACHE_FILE_MOVE_MAX_ATTEMPTS) {
+          val attachments = try {
+            val dumpPath = PerformanceWatcher.getInstanceIfCreated()?.dumpThreads("workspaceCacheAccessDenied", true, false)
+            val attachment = dumpPath?.let { AttachmentFactory.createAttachment(it, false) }
+            listOfNotNull(attachment)
+          }
+          catch (e: Throwable) {
+            rethrowControlFlowException(e)
+            LOG.warn("Failed to write a thread dump for the workspace cache access denied report", e)
+            emptyList()
+          }
+          LOG.error(RuntimeExceptionWithAttachments("AccessDenied in save workspace cache", e, *attachments.toTypedArray()))
+          return
+        }
+        Thread.sleep(CACHE_FILE_MOVE_RETRY_DELAY_MS)
+      }
+    }
   }
 
   // Looks like https://opentelemetry.io/docs/specs/otel/metrics/api/#histogram
@@ -160,8 +186,14 @@ class WorkspaceModelCacheSerializer(vfuManager: VirtualFileUrlManager, urlRelati
   }
 
   companion object {
+    private const val CACHE_FILE_MOVE_MAX_ATTEMPTS = 3
+    private const val CACHE_FILE_MOVE_RETRY_DELAY_MS = 100L
+
     private val loadCacheFromFileTimeMs = MillisecondsMeasurer()
     private val saveCacheToFileTimeMs = MillisecondsMeasurer()
+
+    private val moveOptionsWithAtomicMove = arrayOf(StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    private val moveOptionsWithoutAtomicMove = arrayOf(StandardCopyOption.REPLACE_EXISTING)
 
     private fun setupOpenTelemetryReporting(meter: Meter) {
       val loadCacheFromFileTimeCounter = meter.counterBuilder("workspaceModel.load.cache.from.file.ms").buildObserver()
