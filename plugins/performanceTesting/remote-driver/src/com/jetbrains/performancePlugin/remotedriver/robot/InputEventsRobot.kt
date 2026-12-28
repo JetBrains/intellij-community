@@ -206,12 +206,16 @@ internal class InputEventsRobot(
     // a double-click arrived as two single clicks: the tree row selected, and
     // `EditSourceOnDoubleClickHandler` never fired. `java.awt.Robot` never showed this because it delivers
     // the two clicks milliseconds apart.
+    //
+    // Each event of the gesture has the time of its first press. `postInputEvent` waits until the UI thread ran the
+    // event, so on a busy UI thread the real times of two presses can be further apart than that interval.
+    val gestureTime = System.currentTimeMillis()
     for (i in 1..clickCount) {
-      postInputEvent(MouseEvent(window, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), keyboardModifiers or buttonDownMask or buttonLegacyMask,
+      postInputEvent(MouseEvent(window, MouseEvent.MOUSE_PRESSED, gestureTime, keyboardModifiers or buttonDownMask or buttonLegacyMask,
                                 clickPoint.x, clickPoint.y, i, awtBtn == MouseEvent.BUTTON3, awtBtn))
-      postInputEvent(MouseEvent(window, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), keyboardModifiers or buttonLegacyMask,
+      postInputEvent(MouseEvent(window, MouseEvent.MOUSE_RELEASED, gestureTime, keyboardModifiers or buttonLegacyMask,
                                 clickPoint.x, clickPoint.y, i, false, awtBtn))
-      postInputEvent(MouseEvent(window, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), keyboardModifiers or buttonLegacyMask,
+      postInputEvent(MouseEvent(window, MouseEvent.MOUSE_CLICKED, gestureTime, keyboardModifiers or buttonLegacyMask,
                                 clickPoint.x, clickPoint.y, i, false, awtBtn))
     }
     pauseBetweenEvents()
