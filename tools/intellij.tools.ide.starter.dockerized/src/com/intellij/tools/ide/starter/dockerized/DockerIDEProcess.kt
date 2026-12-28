@@ -69,9 +69,6 @@ class DockerIDEProcess : IDEProcess {
           // The system directory is a bind mount. On Docker Desktop for macOS a socket there takes no permission change,
           // and the IDE could not lock the directory, so the socket of `DirectoryLock` goes into /tmp of the container (AT-5778).
           addSystemProperty("ij.dir.lock.redirect", true)
-          if (data().any { it.contains("-Drdct.tests.backendJmxHost") }) {
-            addSystemProperty("rdct.tests.backendJmxHost", DockerAliasResolverProvider.backendAlias)
-          }
         }
         val repoDir = GlobalPaths.instance.intelliJOutDirectory.toAbsolutePath().toString().substringBefore("/out")
 

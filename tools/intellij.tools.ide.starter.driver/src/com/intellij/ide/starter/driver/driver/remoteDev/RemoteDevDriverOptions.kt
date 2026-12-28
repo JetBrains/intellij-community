@@ -1,5 +1,8 @@
 package com.intellij.ide.starter.driver.driver.remoteDev
 
+import com.intellij.ide.starter.config.ConfigurationStorage
+import com.intellij.ide.starter.config.DOCKER_BACKEND_HOST
+import com.intellij.ide.starter.config.useDockerContainer
 import com.intellij.ide.starter.driver.engine.DriverOptions
 import com.intellij.ide.starter.utils.PortUtil.getAvailablePort
 
@@ -14,9 +17,12 @@ class RemoteDevDriverOptions {
                   rmiPort = getAvailablePort(proposedPort = 11500),
                   webServerPort = getAvailablePort(proposedPort = 7778),
                   additionalProperties = mapOf("rdct.tests.backendJmxPort" to backendOptions.port.toString(),
-                                               "rdct.tests.backendJmxHost" to backendOptions.host.hostAddress)
+                                               "rdct.tests.backendJmxHost" to backendJmxHost)
                                          + remoteDevVmOptions)
   }
+
+  private val backendJmxHost: String
+    get() = if (ConfigurationStorage.useDockerContainer()) DOCKER_BACKEND_HOST else backendOptions.host.hostAddress
 
   val debugPort: Int by lazy { getAvailablePort(proposedPort = 5010) }
 

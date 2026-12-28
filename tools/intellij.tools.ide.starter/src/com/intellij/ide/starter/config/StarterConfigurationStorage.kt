@@ -62,6 +62,9 @@ fun ConfigurationStorage.Companion.useDockerContainer(value: Boolean) = instance
 /** The name of the test machine inside the container of an IDE. */
 const val DOCKER_TEST_MACHINE_HOST: String = "host.docker.internal"
 
+/** The name of the backend container of a split mode run. The frontend container reaches the backend by it. */
+const val DOCKER_BACKEND_HOST: String = "ide-starter-backend"
+
 /**
  *  Is it necessary to include [runtime module repository](psi_element://com.intellij.platform.runtime.repository) in the installed IDE?
  */

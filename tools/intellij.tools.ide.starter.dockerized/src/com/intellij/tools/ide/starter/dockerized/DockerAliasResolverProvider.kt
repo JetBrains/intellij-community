@@ -1,5 +1,6 @@
 package com.intellij.tools.ide.starter.dockerized
 
+import com.intellij.ide.starter.config.DOCKER_BACKEND_HOST
 import java.net.InetAddress
 import java.net.spi.InetAddressResolver
 import java.net.spi.InetAddressResolverProvider
@@ -43,7 +44,7 @@ import java.util.stream.Stream
  */
 class DockerAliasResolverProvider : InetAddressResolverProvider() {
   companion object {
-    internal const val backendAlias = "ide-starter-backend"
+    internal const val backendAlias = DOCKER_BACKEND_HOST
     internal const val frontendAlias = "ide-starter-frontend"
   }
   override fun name(): String = "ide-starter-docker-aliases"
