@@ -7,8 +7,6 @@ import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
 import com.intellij.util.containers.ContainerUtil
 import org.jetbrains.kotlin.analysis.api.KaSession
-import org.jetbrains.kotlin.analysis.api.components.KaScopeKind
-import org.jetbrains.kotlin.analysis.api.components.compositeScope
 import org.jetbrains.kotlin.analysis.api.javaInterop.namedClassSymbol
 import org.jetbrains.kotlin.analysis.api.scopes.memberScope
 import org.jetbrains.kotlin.analysis.api.session.canBeAnalysed
@@ -28,7 +26,6 @@ import org.jetbrains.kotlin.analysis.api.types.KaTypeArgumentWithVariance
 import org.jetbrains.kotlin.analysis.api.types.KaTypeParameterType
 import org.jetbrains.kotlin.analysis.api.types.KaTypeProjection
 import org.jetbrains.kotlin.analysis.api.types.allSupertypes
-import org.jetbrains.kotlin.analysis.api.types.createSubtypingUnificationSubstitutor
 import org.jetbrains.kotlin.analysis.api.types.defaultType
 import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.analysis.api.types.symbol
@@ -45,14 +42,15 @@ import org.jetbrains.kotlin.idea.completion.impl.k2.K2CompletionContributor
 import org.jetbrains.kotlin.idea.completion.impl.k2.K2CompletionSectionContext
 import org.jetbrains.kotlin.idea.completion.impl.k2.K2CompletionSetupScope
 import org.jetbrains.kotlin.idea.completion.impl.k2.K2ContributorSectionPriority
-import org.jetbrains.kotlin.idea.completion.impl.k2.LazyCompletionSessionProperty
 import org.jetbrains.kotlin.idea.completion.impl.k2.allowsOnlyNamedArguments
+import org.jetbrains.kotlin.idea.completion.impl.k2.availableTypeParameters
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.K2TypeInstantiationContributor.InheritanceSubstitutionResult.SubstitutionNotPossible
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.K2TypeInstantiationContributor.InheritanceSubstitutionResult.SuccessfulSubstitution
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.K2TypeInstantiationContributor.InheritanceSubstitutionResult.UnresolvedParameter
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.helpers.KtSymbolWithOrigin
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.helpers.getAliasNameIfExists
 import org.jetbrains.kotlin.idea.completion.impl.k2.isAfterRangeOperator
+import org.jetbrains.kotlin.idea.completion.impl.k2.isUnifiableSubtypeOf
 import org.jetbrains.kotlin.idea.completion.impl.k2.lookups.ImportStrategy
 import org.jetbrains.kotlin.idea.completion.impl.k2.lookups.factories.KotlinFirLookupElementFactory
 import org.jetbrains.kotlin.idea.completion.impl.k2.lookups.factories.KotlinFirLookupElementFactory.createAnonymousObjectLookupElement
@@ -322,7 +320,7 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
 
         val superType = inheritorSymbol.defaultType.allSupertypes.firstOrNull { it.symbol == expectedSuperType.symbol }
                 as? KaClassType ?: return SubstitutionNotPossible
-        if (!canUnifyWithExpectedSupertype(inheritorSymbol, superType, expectedSuperType)) return SubstitutionNotPossible
+        if (!inheritorSymbol.isUnifiableSubtypeOf(expectedSuperType)) return SubstitutionNotPossible
 
         val superTypeMapping = superType.getTypeParameterMapping()
 
@@ -351,37 +349,6 @@ internal class K2TypeInstantiationContributor : K2CompletionContributor<KotlinNa
 
         // Return the types that will be used to instantiate the type parameters in symbol.
         return SuccessfulSubstitution(mappedTypeArgs)
-    }
-
-    /**
-     * Checks whether the [inheritorSymbol] can be unified to be subtype of the [expectedSuperType].
-     * The [superType] is the unsubstituted super type of [inheritorSymbol] that is unified against [expectedSuperType].
-     *
-     * Type parameters are free if the user can choose a type for them at the position of the [context], and fixed otherwise.
-     */
-    context(_: KaSession, context: K2CompletionSectionContext<KotlinNameReferencePositionContext>)
-    private fun canUnifyWithExpectedSupertype(
-        inheritorSymbol: KaClassLikeSymbol,
-        superType: KaClassType,
-        expectedSuperType: KaClassType,
-    ): Boolean {
-        val substitutor = createSubtypingUnificationSubstitutor(
-            listOf(superType to expectedSuperType)
-        ) { typeParameter ->
-            typeParameter in inheritorSymbol.typeParameters || typeParameter !in context.availableTypeParameters
-        }
-        return substitutor != null
-    }
-
-    /**
-     * The type parameters that can be used at the position.
-     */
-    private val K2CompletionSectionContext<*>.availableTypeParameters: Set<KaTypeParameterSymbol> by LazyCompletionSessionProperty {
-        contextOf<K2CompletionSectionContext<*>>().scopeContext
-            .compositeScope { it is KaScopeKind.TypeParameterScope }
-            .classifiers
-            .filterIsInstance<KaTypeParameterSymbol>()
-            .toSet()
     }
 
     /**

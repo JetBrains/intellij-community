@@ -923,6 +923,12 @@ abstract class K2SmartCompletionTestGenerated {
             }
 
             @Test
+            @TestMetadata("GenericClassPositionInsideInheritor.kt")
+            fun testGenericClassPositionInsideInheritor() {
+                runTest("../../completion/testData/smart/inheritors/GenericClassPositionInsideInheritor.kt")
+            }
+
+            @Test
             @TestMetadata("GenericClassRecursiveCall.kt")
             fun testGenericClassRecursiveCall() {
                 runTest("../../completion/testData/smart/inheritors/GenericClassRecursiveCall.kt")
