@@ -623,7 +623,7 @@ open class PolySymbolsFixture(
    * Checks the highlighting of [configureFileName] against the markers in the file.
    * With [removeHighlightingMarkersBeforeConfigurators], the markers leave the file before the configurators run.
    * The removal saves the file, so a language server that reads the file from the disk sees no markers.
-   * The removal applies only in the dir mode, and not with [checkSymbolNames] or [checkInjections].
+   * The removal applies only in the dir mode, and not with [checkInjections].
    * A file with caret or selection markup keeps the markers until the check, because the editor removes that markup first.
    * The [setup] then must not change the text of the file.
    */
@@ -645,10 +645,12 @@ open class PolySymbolsFixture(
   ) {
     var expectedHighlighting: ExpectedHighlightingData? = null
     val markerRemoval =
-      if (dir && !checkSymbolNames && !checkInjections && removeHighlightingMarkersBeforeConfigurators)
+      if (dir && !checkInjections && removeHighlightingMarkersBeforeConfigurators)
         listOf(object : PolySymbolsTestConfigurator {
           override fun configure(fixture: CodeInsightTestFixture) {
-            expectedHighlighting = fixture.removeHighlightingMarkers(configureFileName, checkWarnings, checkWeakWarnings, checkInformation)
+            expectedHighlighting = fixture.removeHighlightingMarkers(
+              configureFileName, checkWarnings, checkWeakWarnings, checkInformation, checkSymbolNames,
+            )
           }
         })
       else
@@ -684,6 +686,7 @@ open class PolySymbolsFixture(
     checkWarnings: Boolean,
     checkWeakWarnings: Boolean,
     checkInfos: Boolean,
+    checkSymbolNames: Boolean,
   ): ExpectedHighlightingData? =
     runInEdtAndGet {
       val file = tempDirFixture.getFile(fileName) ?: throw FileNotFoundException(fileName)
@@ -695,6 +698,9 @@ open class PolySymbolsFixture(
         return@runInEdtAndGet null
       }
       val data = ExpectedHighlightingData(document, checkWarnings, checkWeakWarnings, checkInfos)
+      if (checkSymbolNames) {
+        data.checkSymbolNames()
+      }
       data.init()
       documentManager.saveDocument(document)
       data
