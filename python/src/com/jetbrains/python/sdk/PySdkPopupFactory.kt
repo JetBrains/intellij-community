@@ -28,7 +28,6 @@ import com.intellij.ui.popup.ActionPopupOptions
 import com.intellij.ui.popup.ActionPopupStep
 import com.intellij.ui.popup.PopupFactoryImpl
 import com.intellij.ui.popup.list.ListPopupImpl
-import com.intellij.ui.popup.list.ListPopupModel
 import com.intellij.util.ui.SwingHelper
 import com.intellij.util.ui.launchOnShow
 import com.jetbrains.python.PyBundle
@@ -107,7 +106,8 @@ class PySdkPopupFactory(val module: Module) {
     }
     val popup = ListPopupImpl(module.project, null, step, null).apply { setHandleAutoSelectionBeforeShow(true) }
 
-    fun rerender() = (popup.list.model as? ListPopupModel<*>)?.syncModel()
+    // It also resizes the popup, which opens without the interpreter rows.
+    fun rerender() = popup.onModelChanged()
 
     // Replays its one value, so the collector below loads the rows as soon as the popup shows, and again whenever a
     // configuration finishes and a newly created interpreter has to appear.
