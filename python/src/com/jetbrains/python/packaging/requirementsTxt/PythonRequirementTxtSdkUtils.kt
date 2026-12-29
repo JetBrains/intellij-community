@@ -41,11 +41,12 @@ object PythonRequirementTxtSdkUtils {
   /**
    * Resolves the requirements file explicitly stored for [sdk] ([PythonSdkAdditionalData.requirementsFile]).
    * Returns `null` when no path is stored, or the stored path cannot be resolved to an existing file.
+   * A broken SDK without [PythonSdkAdditionalData] stores no path.
    * The default when nothing is stored is intentionally left to the caller (it differs per package manager).
    */
   @JvmStatic
   fun resolvePersistedRequirementsFile(sdk: Sdk): VirtualFile? {
-    val requirementsPath = sdk.pySdkAdditionalData.requirementsPath ?: return null
+    val requirementsPath = (sdk.sdkAdditionalData as? PythonSdkAdditionalData)?.requirementsPath ?: return null
     return VirtualFileManager.getInstance().findFileByNioPath(requirementsPath)
   }
 
