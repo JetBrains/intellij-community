@@ -1444,12 +1444,14 @@ open class JBTabsImpl internal constructor(
       return tabs.get(tabs.indexOf(info))
     }
 
-    updateAll(forcedRelayout = false)
-    if (info.isHidden) {
+    if (info.isHidden && !isDropTarget) {
       updateHiding()
     }
+    else {
+      updateAll(forcedRelayout = false)
+    }
     if (!isDropTarget && fireEvents) {
-      if (tabCount == 1) {
+      if (!info.isHidden && visibleInfos.size == 1) {
         fireBeforeSelectionChanged(oldInfo = null, newInfo = info)
         fireSelectionChanged(oldInfo = null, newInfo = info)
       }
@@ -2845,19 +2847,26 @@ open class JBTabsImpl internal constructor(
         }
       }
       else {
-        if (component.parent == null) {
-          continue
-        }
-        if (isToDeferRemoveForLater(component)) {
-          addToDeferredRemove(component)
-        }
-        else {
-          remove(component)
-        }
+        removeTabComponent(component)
       }
+    }
+    for (tabInfo in java.util.List.copyOf(hiddenInfos.keys)) {
+      removeTabComponent(tabInfo.component)
     }
     updateEntryPointToolbar(tabActionGroup = selectedInfo?.tabPaneActions)
     relayout(forced, layoutNow)
+  }
+
+  private fun removeTabComponent(component: JComponent) {
+    if (component.parent !== this) {
+      return
+    }
+    if (isToDeferRemoveForLater(component)) {
+      addToDeferredRemove(component)
+    }
+    else {
+      remove(component)
+    }
   }
 
   @Internal
