@@ -46,7 +46,7 @@ use std::path::{Component, Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
 use appinfo::descriptorxml::{self, Element};
-use appinfo::plugin_stamps::{CompatibleBuildRange, stamp_version_and_range};
+use appinfo::plugin_stamps::{CompatibleBuildRange, VersionStamp};
 use jarpack::{Jar, Writer};
 use rayon::prelude::*;
 use walkdir::WalkDir;
@@ -227,8 +227,9 @@ pub enum ZipItem {
     },
 }
 
-/// The publish facts of one plugin of a pool: its line `<main module>\t<version suffix>\t<range>` of the stamps file. A
-/// bundled descriptor states no version and no range, so the zip of a published plugin gets them from these facts.
+/// The facts of one plugin: its line `<main module>\t<version suffix>\t<range>` of the stamps file of a pool or of a
+/// distribution. The descriptor of the plugin states no version and no range, so a published zip and an installer get them
+/// from these facts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PluginStamps {
     /// What the version appends to the plugin build number, such as `-IJ` or `-linux-x86_64`. Empty for most plugins.
@@ -237,36 +238,61 @@ pub struct PluginStamps {
     pub range: Option<CompatibleBuildRange>,
 }
 
-/// Reads the facts of `module` from the stamps file `file`. A missing file, a malformed line and a module without a line
-/// fail, so a pool without its facts publishes no zip.
+impl PluginStamps {
+    /// The stamp of the plugin in a build with `build_number`. A plugin that states no range gets `default_range`.
+    pub fn stamp(&self, build_number: &str, default_range: CompatibleBuildRange) -> Result<VersionStamp> {
+        VersionStamp::compute(build_number, &self.version_suffix, self.range.unwrap_or(default_range))
+    }
+}
+
+/// Reads the facts of `module` from the stamps file `file`. A module without a line fails, so a pool without its facts
+/// publishes no zip.
 pub fn read_plugin_stamps(file: &Path, module: &str) -> Result<PluginStamps> {
+    read_stamps_table(file)?
+        .remove(module)
+        .with_context(|| format!("the stamps file {} has no line of the plugin {module}", file.display()))
+}
+
+/// Reads the facts of every plugin of the stamps file `file`, by main module. A missing file, a malformed line and two
+/// lines of one plugin fail.
+pub fn read_stamps_table(file: &Path) -> Result<BTreeMap<String, PluginStamps>> {
     let text = fs::read_to_string(file).with_context(|| format!("cannot read the stamps file {}", file.display()))?;
+    let mut table = BTreeMap::new();
     for (index, line) in text.lines().enumerate() {
         if line.is_empty() {
             continue;
         }
         let fields: Vec<&str> = line.split('\t').collect();
-        let [name, version_suffix, range] = fields[..] else {
+        let [module, version_suffix, range] = fields[..] else {
             bail!(
                 "{} line {}: expected <main module>\\t<version suffix>\\t<range>, got {line:?}",
                 file.display(),
                 index + 1
             );
         };
-        if name != module {
-            continue;
-        }
         let range = if range.is_empty() {
             None
         } else {
             Some(CompatibleBuildRange::parse(range).with_context(|| format!("{} line {}", file.display(), index + 1))?)
         };
-        return Ok(PluginStamps {
+        let stamps = PluginStamps {
             version_suffix: version_suffix.to_owned(),
             range,
-        });
+        };
+        if table.insert(module.to_owned(), stamps).is_some() {
+            bail!("{} line {}: a second line of the plugin {module}", file.display(), index + 1);
+        }
     }
-    bail!("the stamps file {} has no line of the plugin {module}", file.display())
+    Ok(table)
+}
+
+/// The plugin descriptor `text` with `stamp`, and its element tree. The descriptor writer wrote `text`, so its CDATA
+/// sections stay and only the stamp changes bytes. A published zip and an installer stamp a main jar with this one
+/// operation.
+pub fn stamp_descriptor(text: &str, stamp: &VersionStamp) -> Result<(String, Element)> {
+    let mut root = descriptorxml::read_written(text)?;
+    stamp.write(&mut root);
+    Ok((descriptorxml::write(&root), root))
 }
 
 /// Returns the entries of the zip of one pool, by entry name. A directory entry name ends with `/`.
@@ -476,16 +502,10 @@ pub fn stamp_main_jar(
     default_range: CompatibleBuildRange,
 ) -> Result<String> {
     let (name, descriptor) = main_jar(directory, entries)?;
-    // The descriptor writer wrote the descriptor, so its CDATA sections stay and only the stamp changes bytes.
-    let mut root = descriptorxml::read_written(&descriptor).with_context(|| format!("cannot read {PLUGIN_XML_ENTRY} of {name}"))?;
-    stamp_version_and_range(
-        &mut root,
-        build_number,
-        &stamps.version_suffix,
-        stamps.range.unwrap_or(default_range),
-    )
-    .with_context(|| format!("cannot stamp {PLUGIN_XML_ENTRY} of {name}"))?;
-    let stamped = descriptorxml::write(&root);
+    let (stamped, _) = stamps
+        .stamp(build_number, default_range)
+        .and_then(|stamp| stamp_descriptor(&descriptor, &stamp))
+        .with_context(|| format!("cannot stamp {PLUGIN_XML_ENTRY} of {name}"))?;
     let Some(ZipItem::File { source, mode }) = entries.get(&name) else {
         unreachable!("the main jar is a file entry");
     };

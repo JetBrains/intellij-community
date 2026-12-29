@@ -10,23 +10,26 @@
 //!
 //! The embedded body of a module is the round trip of its `<module>.xml` through `appinfo::descriptorxml`, the form of
 //! the descriptor writer. A body that is not the round trip of the old descriptor fails, so the new body follows the
-//! same rule. ZKM also renames the classes of `META-INF/plugin.xml` of a bundled plugin that it scrambles. The record of
-//! the plugin directory embeds the round trip of that descriptor, so the record takes the round trip of the new one. A
-//! record that is not the round trip of the old descriptor fails, and so does a change of `META-INF/plugin.xml` outside a
-//! plugin directory and a descriptor that only the replacement has.
+//! same rule.
+//!
+//! An installer also changes `META-INF/plugin.xml` of each bundled plugin: it stamps the version and the range, and ZKM
+//! renames the classes of a plugin that it scrambles. The record of the plugin directory embeds the round trip of that
+//! descriptor, so the record takes the round trip of the new one. A plugin whose jar does not embed each content
+//! module has bodies only in its record, and such a record takes only the stamp. Any other record or change fails, and so does a change
+//! of `META-INF/plugin.xml` outside a plugin directory and a descriptor that only the replacement has.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use anyhow::{Context as _, Result, bail};
-use appinfo::descriptorxml;
+use appinfo::descriptorxml::{self, Element, Node};
+use appinfo::plugin_stamps::VersionStamp;
 use component::manifest::ComponentEntry;
+use component::plugin_classpath::{FORMAT_VERSION, Reader};
 use jarpack::Jar;
 
 use crate::compose::{DevBuildComponent, ReplacedFiles};
 
-/// `PLUGIN_CLASSPATH_FORMAT_VERSION` of `classpath.kt`, the first byte of the prefix.
-const PLUGIN_CLASSPATH_FORMAT_VERSION: u8 = 3;
 const PLUGIN_DESCRIPTOR: &str = "META-INF/plugin.xml";
 const CDATA_START: &str = "<![CDATA[";
 const CDATA_END: &str = "]]></module>";
@@ -148,15 +151,11 @@ fn descriptors(jar_file: &Path) -> Result<BTreeMap<String, String>> {
 
 /// The prefix with the changed descriptors: the format version, the size and the product descriptor.
 pub(crate) fn reembed_prefix(data: &[u8], changed: &BTreeMap<String, ChangedDescriptor>) -> Result<Vec<u8>> {
-    let mut reader = Reader { data, offset: 0 };
-    let version = reader.bytes(1)?[0];
-    if version != PLUGIN_CLASSPATH_FORMAT_VERSION {
-        bail!("the prefix has the format version {version}, not {PLUGIN_CLASSPATH_FORMAT_VERSION}");
-    }
-    let descriptor = reader.sized_text()?;
+    let mut reader = Reader::new(data);
+    let descriptor = reader.prefix()?;
     reader.finish()?;
     let descriptor = reembed(descriptor, changed).context("the product descriptor of the prefix")?;
-    let mut result = vec![PLUGIN_CLASSPATH_FORMAT_VERSION];
+    let mut result = vec![FORMAT_VERSION];
     append_sized(&mut result, &descriptor)?;
     Ok(result)
 }
@@ -165,31 +164,81 @@ pub(crate) fn reembed_prefix(data: &[u8], changed: &BTreeMap<String, ChangedDesc
 /// directory, the sized descriptor and the jar names of each record. The record of a plugin directory with a changed
 /// plugin descriptor takes the round trip of the new descriptor first.
 pub(crate) fn reembed_part(data: &[u8], changed: &DescriptorChanges) -> Result<Vec<u8>> {
-    let mut reader = Reader { data, offset: 0 };
+    let mut reader = Reader::new(data);
     let mut result = Vec::with_capacity(data.len());
     while !reader.is_empty() {
-        let count = reader.u16()?;
-        let directory = reader.java_utf()?;
-        let mut descriptor = reader.sized_text()?.to_owned();
+        let record = reader.record()?;
+        let directory = record.plugin_directory;
+        let mut descriptor = record.descriptor.to_owned();
         if let Some(plugin) = changed.plugins.get(directory) {
-            let expected = round_trip(&plugin.original).with_context(|| format!("the replaced {PLUGIN_DESCRIPTOR} of {directory}"))?;
-            if descriptor != expected {
-                bail!(
-                    "the record of the plugin {directory} is not the round trip of the replaced {PLUGIN_DESCRIPTOR}, so the \
-                     new descriptor cannot take its place"
-                );
-            }
-            descriptor = round_trip(&plugin.replacement).with_context(|| format!("the new {PLUGIN_DESCRIPTOR} of {directory}"))?;
+            descriptor = replace_plugin_descriptor(&descriptor, plugin).with_context(|| format!("the record of the plugin {directory}"))?;
         }
         let descriptor = reembed(&descriptor, &changed.modules).with_context(|| format!("the record of the plugin {directory}"))?;
-        result.extend_from_slice(&count.to_be_bytes());
+        // The jars keep their order and their number, which the collector checked.
+        result.extend_from_slice(&u16::try_from(record.jars.len())?.to_be_bytes());
         append_java_utf(&mut result, directory)?;
         append_sized(&mut result, &descriptor)?;
-        for _ in 0..count {
-            append_java_utf(&mut result, reader.java_utf()?)?;
+        for jar in record.jars {
+            append_java_utf(&mut result, jar)?;
         }
     }
     Ok(result)
+}
+
+/// The record descriptor `record` with the change `plugin` of the plugin descriptor.
+///
+/// The record of a plugin can embed content modules that its jar does not embed. The record then keeps the bodies, and only
+/// the version and the range of the plugin can change.
+fn replace_plugin_descriptor(record: &str, plugin: &ChangedDescriptor) -> Result<String> {
+    let original = round_trip(&plugin.original).with_context(|| format!("the replaced {PLUGIN_DESCRIPTOR}"))?;
+    let replacement = round_trip(&plugin.replacement).with_context(|| format!("the new {PLUGIN_DESCRIPTOR}"))?;
+    if record == original {
+        return Ok(replacement);
+    }
+    let mut root = descriptorxml::read_written(record)?;
+    let mut stamped = descriptorxml::read(&plugin.original)?;
+    if round_trip(&descriptorxml::write(&without_bodies_of_record_only(&root, &stamped)))? != original {
+        bail!("the record is not the round trip of the replaced {PLUGIN_DESCRIPTOR}, so the new descriptor cannot take its place");
+    }
+    let stamp = VersionStamp::read(&descriptorxml::read(&plugin.replacement)?);
+    if let Some(stamp) = &stamp {
+        stamp.write(&mut stamped);
+        stamp.write(&mut root);
+    }
+    if stamp.is_none() || descriptorxml::write(&stamped) != replacement {
+        bail!(
+            "the jar does not embed each content module, and the new {PLUGIN_DESCRIPTOR} changes more than the version and the range, so \
+             the record cannot take the change"
+        );
+    }
+    Ok(descriptorxml::write(&root))
+}
+
+/// The record descriptor `record` without the bodies that the jar descriptor `jar` does not have.
+///
+/// The jar of such a plugin still embeds the body of a content module that the mode of the product refuses, so that body
+/// stays.
+fn without_bodies_of_record_only(record: &Element, jar: &Element) -> Element {
+    let bodiless: BTreeSet<&str> = jar
+        .children
+        .iter()
+        .filter_map(Node::as_element)
+        .filter(|child| child.name == "content")
+        .flat_map(|content| content.children.iter().filter_map(Node::as_element))
+        .filter(|module| module.children.is_empty())
+        .filter_map(|module| module.attribute("name"))
+        .collect();
+    let mut record = record.clone();
+    for content in record.children.iter_mut().filter_map(Node::as_element_mut) {
+        if content.name == "content" {
+            for module in content.children.iter_mut().filter_map(Node::as_element_mut) {
+                if module.attribute("name").is_some_and(|name| bodiless.contains(name)) {
+                    module.children.retain(|child| !matches!(child, Node::CData(_)));
+                }
+            }
+        }
+    }
+    record
 }
 
 /// Replaces the embedded body of each changed module of `descriptor`. A module without a body stays as it is.
@@ -241,55 +290,6 @@ fn body_range(descriptor: &str, module: &str) -> Result<Option<(usize, usize)>> 
 
 fn round_trip(text: &str) -> Result<String> {
     Ok(descriptorxml::write(&descriptorxml::read(text)?))
-}
-
-struct Reader<'a> {
-    data: &'a [u8],
-    offset: usize,
-}
-
-impl<'a> Reader<'a> {
-    const fn is_empty(&self) -> bool {
-        self.offset == self.data.len()
-    }
-
-    fn bytes(&mut self, length: usize) -> Result<&'a [u8]> {
-        let Some(slice) = self.data.get(self.offset..self.offset + length) else {
-            bail!("the data ends at byte {} inside a field of {length} bytes", self.data.len());
-        };
-        self.offset += length;
-        Ok(slice)
-    }
-
-    fn u16(&mut self) -> Result<u16> {
-        let bytes = self.bytes(2)?;
-        Ok(u16::from_be_bytes([bytes[0], bytes[1]]))
-    }
-
-    fn text(&mut self, length: usize) -> Result<&'a str> {
-        let offset = self.offset;
-        std::str::from_utf8(self.bytes(length)?).with_context(|| format!("the text at byte {offset} is not UTF-8"))
-    }
-
-    /// Java `readUTF` of an ASCII name: a big-endian `u16` length and the text.
-    fn java_utf(&mut self) -> Result<&'a str> {
-        let length = self.u16()?;
-        self.text(usize::from(length))
-    }
-
-    /// A big-endian `u32` length and the text.
-    fn sized_text(&mut self) -> Result<&'a str> {
-        let bytes = self.bytes(4)?;
-        let length = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
-        self.text(usize::try_from(length).context("the size does not fit the host")?)
-    }
-
-    fn finish(&self) -> Result<()> {
-        if !self.is_empty() {
-            bail!("{} bytes follow the descriptor", self.data.len() - self.offset);
-        }
-        Ok(())
-    }
 }
 
 fn append_java_utf(data: &mut Vec<u8>, value: &str) -> Result<()> {

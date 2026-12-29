@@ -78,6 +78,11 @@ gives the order of Java `String.compareTo` for the entries and the fingerprint.
 The collector writes and checks the record of each plugin component. The composer joins the records into this file.
 
 - `plugin_classpath::PLUGIN_CLASSPATH: &str`: `plugins/plugin-classpath.txt`.
+- `plugin_classpath::FORMAT_VERSION: u8`: 3, the first byte of the file.
+- `plugin_classpath::read_file(data: &[u8]) -> Result<Vec<Record>>`: the records of a complete file.
+- `Record { plugin_directory: &str, descriptor: &str, jars: Vec<&str> }`: the record of one plugin.
+- `Reader::new(data)`: reads a part of the file. `prefix()` gives the product descriptor, `record()` gives one record,
+  and `finish()` fails when a byte is left.
 
 ## Core classpath (`classpath`)
 

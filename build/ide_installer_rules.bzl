@@ -6,6 +6,7 @@ manifest that `ide_installer_inputs` writes.
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("//platform/build-scripts/bazel-rules:dist_build_date.bzl", "DIST_PINNED_BUILD_DATE_IN_SECONDS")
+load("//platform/build-scripts/bazel-rules:dist_plugin_stamps.bzl", "PLUGIN_STAMP_ATTRS", "add_plugin_stamp_args")
 load("//platform/build-scripts/bazel-rules:dist_tool_info.bzl", "dist_tool_inputs")
 load("//platform/build-scripts/bazel-rules:intellij_dist.bzl", "DistPlacementInfo", "IntellijDevComponentInfo", "IntellijDistInfo", "dist_home_path")
 load("//platform/build-scripts/bazel-rules:native_files_signing.bzl", "NATIVE_FILES_SIGNING_ATTRS", "SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS", "check_native_files_signatures", "native_files_signing_for", "sign_home")
@@ -75,6 +76,25 @@ def _ide_installer_platform_impl(ctx):
     )
     validations.append(junk_checked)
 
+    # The composer writes the plugin classpath into the home, so the check needs no jar and no published plugin.
+    versions_checked = ctx.actions.declare_file(ctx.label.name + ".plugin-versions")
+    version_args = ctx.actions.args()
+    version_args.add("plugin-versions")
+    version_args.add(resolved_layout, format = "--layout=%s")
+    version_args.add(ctx.file.content, format = "--content=%s")
+    stamp_inputs = add_plugin_stamp_args(ctx, version_args, info.plugin_stamps)
+    version_args.add(versions_checked, format = "--out=%s")
+    ctx.actions.run(
+        executable = ctx.executable._dist_installer,
+        arguments = [version_args],
+        inputs = [resolved_layout, info.home, ctx.file.content] + stamp_inputs,
+        outputs = [versions_checked],
+        mnemonic = "DistPluginVersions",
+        execution_requirements = installer_stamps_execution_requirements(ctx),
+        progress_message = "Checking the plugin versions of %{label}",
+    )
+    validations.append(versions_checked)
+
     if native_files_signing_for(ctx, "all", ""):
         sig_checked = ctx.actions.declare_file(ctx.label.name + ".native-signatures")
         ctx.actions.run(
@@ -140,7 +160,7 @@ def _ide_installer_platform_impl(ctx):
 ide_installer_platform = rule(
     doc = """Collects and validates one platform's installer outputs from a zero-copy `resolved-layout.json`.
 
-Runs `junk-files`, `jar-checksums`, and (when native signing is enabled) `native-signatures` directly on
+Runs `junk-files`, `plugin-versions`, `jar-checksums`, and (when native signing is enabled) `native-signatures` directly on
 `resolved-layout.json` without copying a `.dist` directory. A macOS platform also takes the validation of
 `archive_signatures`. The rule exposes `IdeInstallerPlatformInfo` for downstream
 packaging and validation.""",
@@ -164,7 +184,7 @@ packaging and validation.""",
         "_native_files_signing_probe": attr.label(
             default = Label("//platform/build-scripts/bazel-rules:native_files_signing_probe"),
         ),
-    } | INSTALLER_STAMPS_ATTRS | NATIVE_FILES_SIGNING_ATTRS,
+    } | INSTALLER_STAMPS_ATTRS | NATIVE_FILES_SIGNING_ATTRS | PLUGIN_STAMP_ATTRS,
 )
 
 def _ide_installer_archive_signatures_impl(ctx):

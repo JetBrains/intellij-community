@@ -843,8 +843,8 @@ def _dev_plugin_impl(ctx):
             plugin_classpath_part = classpath,
             plugin_classpath_prefix = None,
         ),
-        # The facts of the published zip of the plugin, as its leaf states them.
-        descriptor_info.publish_stamps,
+        # The facts of the version and the range of the plugin, as its leaf states them.
+        descriptor_info.plugin_stamps,
         placement,
         OutputGroupInfo(
             dist_plugin_outputs = depset([manifest, classpath], transitive = [payload]),

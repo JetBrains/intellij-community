@@ -121,7 +121,7 @@ fn the_prefix_keeps_its_form() {
     );
     let mut long = prefix(ORIGINAL);
     long.push(0);
-    require_error(reembed_prefix(&long, &change()), "1 bytes follow the descriptor");
+    require_error(reembed_prefix(&long, &change()), "1 bytes follow the last field");
 }
 
 #[test]
@@ -284,7 +284,51 @@ fn the_record_of_a_plugin_takes_its_changed_plugin_descriptor() {
     let other = record("p", "<idea-plugin/>", &["lib/p.jar"]);
     require_error(
         reembed_part(&other, &changes),
-        "the record of the plugin p is not the round trip of the replaced META-INF/plugin.xml",
+        "the record is not the round trip of the replaced META-INF/plugin.xml",
+    );
+}
+
+/// `remdev-plugin` embeds in its jar only a content module that the mode of the product refuses, and its record embeds each
+/// one.
+#[test]
+fn the_record_with_more_bodies_than_the_jar_takes_the_stamp_and_keeps_the_bodies() {
+    let descriptor = |stamp: &str, vendor: &str, body: &str| {
+        format!(
+            "<idea-plugin>\n  <id>p</id>\n{stamp}  <vendor>{vendor}</vendor>\n  <description><![CDATA[<b>text</b>]]></description>\n  <content namespace=\"jetbrains\">\n    <module name=\"a.b\"{body}\n    <module name=\"a.refused\"><![CDATA[<idea-plugin>\n  <id>refused</id>\n</idea-plugin>]]></module>\n  </content>\n</idea-plugin>"
+        )
+    };
+    let stamp = "  <version>271.12.0</version>\n  <idea-version since-build=\"271.12\" until-build=\"271.12\" />\n";
+    let body = "><![CDATA[<idea-plugin>\n  <id>a</id>\n</idea-plugin>]]></module>";
+    let changes = |replacement: String| DescriptorChanges {
+        modules: BTreeMap::new(),
+        plugins: BTreeMap::from([(
+            "p".to_owned(),
+            ChangedDescriptor {
+                original: descriptor("", "JetBrains", " />"),
+                replacement,
+            },
+        )]),
+    };
+    let part = record("p", &descriptor("", "JetBrains", body), &["lib/p.jar"]);
+    assert_eq!(
+        reembed_part(&part, &changes(descriptor(stamp, "JetBrains", " />"))).unwrap(),
+        record("p", &descriptor(stamp, "JetBrains", body), &["lib/p.jar"])
+    );
+    for replacement in [descriptor(stamp, "Other", " />"), descriptor("", "Other", " />")] {
+        require_error(
+            reembed_part(&part, &changes(replacement)),
+            "changes more than the version and the range",
+        );
+    }
+
+    let other_body = record(
+        "p",
+        &descriptor("", "JetBrains", body).replace("<id>refused</id>", "<id>other</id>"),
+        &["lib/p.jar"],
+    );
+    require_error(
+        reembed_part(&other_body, &changes(descriptor(stamp, "JetBrains", " />"))),
+        "the record is not the round trip of the replaced META-INF/plugin.xml",
     );
 }
 

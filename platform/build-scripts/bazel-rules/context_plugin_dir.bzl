@@ -9,7 +9,7 @@ directory of the runfiles through `-Dplugin.path`, and the IDE loads it in place
 into `<context>/plugins`.
 """
 
-load(":dist_plugin_descriptor.bzl", "DIST_STAMP_CLASS_CONSUMER_ATTRS", "DistPublishStampsInfo", "dist_stamp_class_consumer_transition")
+load(":dist_plugin_descriptor.bzl", "DIST_STAMP_CLASS_CONSUMER_ATTRS", "DistPluginStampsInfo", "dist_stamp_class_consumer_transition", "plugin_stamps_table")
 load(":ij_plugin_component.bzl", "IJ_PLUGIN_COMPONENTS_ATTR", "ij_plugin_component")
 load(":intellij_dist.bzl", "DistPlacementInfo", "IntellijDevComponentInfo")
 
@@ -31,14 +31,14 @@ below a directory tree can be executable too, and only `executable_list` names i
 directory tree too, in destination order. The composer writes it from the component manifests. It is the sibling
 `<name>.context-plugin-executables.txt` of the manifest, and it is empty for a pool without an executable file.""",
         "stamps": """The stamps file `File`: one `<main module>\t<version suffix>\t<range>` line per plugin, in module order.
-It holds the `DistPublishStampsInfo` of each plugin, and a component without one gives empty fields. It is the sibling
+It holds the `DistPluginStampsInfo` of each plugin, and a component without one gives empty fields. It is the sibling
 `<name>.context-plugin-stamps.txt` of the manifest.""",
         "component_labels": "List of Label: the labels of the plugin components placed in this pool.",
     },
 )
 
-# The facts of a component that returns no `DistPublishStampsInfo`: no version suffix and the default range.
-_NO_PUBLISH_STAMPS = DistPublishStampsInfo(version_suffix = "", compatible_build_range = "")
+# The facts of a component that returns no `DistPluginStampsInfo`: no version suffix and the default range.
+_NO_PLUGIN_STAMPS = DistPluginStampsInfo(version_suffix = "", compatible_build_range = "")
 
 _PLUGINS_PREFIX = "plugins/"
 
@@ -52,15 +52,15 @@ def _parents(destination):
     return ["/".join(parts[:index]) for index in range(1, len(parts))]
 
 def _views(ctx):
-    """One `struct(label, name, manifest, payload, placement, publish_stamps)` for each plugin: a `dev_plugin` target or an `ij_plugin` component."""
+    """One `struct(label, name, manifest, payload, placement, plugin_stamps)` for each plugin: a `dev_plugin` target or an `ij_plugin` component."""
     views = []
     for plugin in ctx.attr.plugins:
         component = plugin[IntellijDevComponentInfo]
-        publish_stamps = plugin[DistPublishStampsInfo] if DistPublishStampsInfo in plugin else _NO_PUBLISH_STAMPS
-        views.append(struct(label = plugin.label, name = component.name, manifest = component.manifest, payload = component.payload, placement = plugin[DistPlacementInfo], publish_stamps = publish_stamps))
+        plugin_stamps = plugin[DistPluginStampsInfo] if DistPluginStampsInfo in plugin else _NO_PLUGIN_STAMPS
+        views.append(struct(label = plugin.label, name = component.name, manifest = component.manifest, payload = component.payload, placement = plugin[DistPlacementInfo], plugin_stamps = plugin_stamps))
     for target in ctx.attr.ij_plugins:
         component = ij_plugin_component(target, ctx.attr.stamp_class)
-        views.append(struct(label = target.label, name = component.name, manifest = component.manifest, payload = component.payload, placement = component.placement, publish_stamps = component.publish_stamps))
+        views.append(struct(label = target.label, name = component.name, manifest = component.manifest, payload = component.payload, placement = component.placement, plugin_stamps = component.plugin_stamps))
     return views
 
 def _placed_directory(plugin):
@@ -98,7 +98,7 @@ def _context_plugin_dir_impl(ctx):
     owners = {}
     owners_by_view = {}
     directories = {}
-    publish_stamps = {}
+    plugin_stamps = {}
     for plugin in views:
         directory = _placed_directory(plugin)
         owners_by_view[plugin.label] = directory
@@ -109,7 +109,7 @@ def _context_plugin_dir_impl(ctx):
         if module in directories:
             fail("Two components have the main module %s" % module, attr = "plugins")
         directories[module] = directory
-        publish_stamps[module] = plugin.publish_stamps
+        plugin_stamps[module] = plugin.plugin_stamps
 
     files = {}
     trees = {}
@@ -174,10 +174,7 @@ def _context_plugin_dir_impl(ctx):
         for module in sorted(directories)
     ]))
     stamps = ctx.actions.declare_file(ctx.label.name + ".context-plugin-stamps.txt")
-    ctx.actions.write(stamps, "".join([
-        "%s\t%s\t%s\n" % (module, publish_stamps[module].version_suffix, publish_stamps[module].compatible_build_range)
-        for module in sorted(publish_stamps)
-    ]))
+    ctx.actions.write(stamps, plugin_stamps_table(plugin_stamps))
     executable_list = ctx.actions.declare_file(ctx.label.name + ".context-plugin-executables.txt")
     component_manifests = [plugin.manifest for plugin in views]
     arguments = ctx.actions.args()

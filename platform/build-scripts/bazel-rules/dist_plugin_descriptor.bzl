@@ -8,11 +8,12 @@ Modelled on two neighbours, each for what it already settled. `ij_plugin` for th
 `content_module_jar` for the provider, for the `manual` tag and for a packer named directly rather than pushed in through
 a flag.
 
-**No installer stamp.** A bundled plugin states no version and no since and until range. The run time gives a bundled
+**No installer stamp.** The descriptor states no version and no since and until range. The run time gives a bundled
 plugin without a version the build number of the IDE, and it checks no range of a bundled plugin. So the leaf reads no
-flag of an installer build, and its action keeps one key across installer builds. `dist plugin-repository` stamps the
-version and the range into the main jar of a published plugin zip. The leaf gives it the facts of the plugin through
-`DistPublishStampsInfo`: the version suffix and the stated range.
+flag of an installer build, and its action keeps one key across installer builds. Two late steps stamp the version and
+the range into a main jar: `dist plugin-repository` for a published plugin zip, and `dist_installer_jars` for a bundled
+plugin of an installer. The leaf gives them the facts of the plugin through `DistPluginStampsInfo`: the version suffix
+and the stated range.
 
 **Remote-cacheable on purpose.** These actions read tens of small XML files, not a platform's gigabytes, so
 `_LOCAL_DISK_CACHE_ONLY` of `intellij_dist.bzl` does not apply here and `local` is not set. A cheap hermetic action
@@ -39,17 +40,29 @@ _RETAINED_PRODUCT_ATTRS = {
     ),
 }
 
-DistPublishStampsInfo = provider(
-    doc = """The facts of a published plugin zip that the bundled descriptor does not state.
+DistPluginStampsInfo = provider(
+    doc = """The facts of the version and the range of a plugin, which its descriptor does not state.
 
-`dist plugin-repository` stamps the main jar of the zip with the build number, this suffix and this range. A plugin
-component returns the instance of its leaf, and `context_plugin_dir` writes it into the stamps file of the pool.""",
+A published plugin zip and an installer stamp the main jar with the build number, this suffix and this range. A plugin
+component returns the instance of its leaf. `context_plugin_dir` writes it into the stamps file of the pool, and
+`intellij_components_dist` writes it into the stamps table of the distribution.""",
     fields = {
         "version_suffix": "What the version appends to the plugin build number, such as `-IJ`. Empty for most plugins.",
         "compatible_build_range": """`EXACT` or `NEWER_WITH_SAME_BASELINE`, or empty for the default range of the publish
 step. That default is `EXACT` for an installer build, else `NEWER_WITH_SAME_BASELINE`.""",
     },
 )
+
+def plugin_stamps_table(stamps):
+    """The text of a stamps table: one `<main module>\t<version suffix>\t<range>` line per plugin, in module order.
+
+    Args:
+        stamps: dictionary from a main module to its `DistPluginStampsInfo`.
+    """
+    return "".join([
+        "%s\t%s\t%s\n" % (module, stamps[module].version_suffix, stamps[module].compatible_build_range)
+        for module in sorted(stamps)
+    ])
 
 # The ranges that a plugin can state. `dist plugin-repository` reads the same two names.
 _COMPATIBLE_BUILD_RANGES = ["EXACT", "NEWER_WITH_SAME_BASELINE"]
@@ -73,7 +86,7 @@ DistPluginDescriptorInfo = provider(
         "stamp_class_modes": """The modes whose refusal list of this leaf is not empty, sorted.
 
         A component of the plugin states the same list, so its stamp class matches the class of this leaf.""",
-        "publish_stamps": "The `DistPublishStampsInfo` of the plugin. A plugin component returns it as it is.",
+        "plugin_stamps": "The `DistPluginStampsInfo` of the plugin. A plugin component returns it as it is.",
         "_declaration": "Private versioned metadata with the declared File objects and action parameters.",
         "_declaration_file": "The private metadata file. It is not a default output or an action input.",
     },
@@ -271,8 +284,7 @@ def _os_arch_stamps(ctx):
     Args:
         ctx: the rule context.
 
-    The leaf applies the marker rows. The version suffix is a fact of the published zip only, see
-    `DistPublishStampsInfo`.
+    The leaf applies the marker rows. The version suffix is a fact of the late steps only, see `DistPluginStampsInfo`.
 
     Returns:
         `struct(markers, version_suffix)`.
@@ -290,8 +302,8 @@ def _os_arch_stamps(ctx):
         ), attr = "markers")
     return stamps
 
-def _publish_stamps(ctx, stamps):
-    """The `DistPublishStampsInfo` of the leaf: the version suffix, and the stated range, else `EXACT` for an exact version.
+def _plugin_stamps(ctx, stamps):
+    """The `DistPluginStampsInfo` of the leaf: the version suffix, and the stated range, else `EXACT` for an exact version.
 
     The default range of the publish step applies to a plugin that states neither, so the precedence is the one of the
     old leaf: the stated range, then `exact_version` or the flag of an installer build, then `NEWER_WITH_SAME_BASELINE`.
@@ -305,7 +317,7 @@ def _publish_stamps(ctx, stamps):
         ), attr = "compatible_build_range")
     if not compatible_build_range and ctx.attr.exact_version:
         compatible_build_range = "EXACT"
-    return DistPublishStampsInfo(version_suffix = stamps.version_suffix, compatible_build_range = compatible_build_range)
+    return DistPluginStampsInfo(version_suffix = stamps.version_suffix, compatible_build_range = compatible_build_range)
 
 def _descriptor_request(ctx, module_name, refusals = {}, embed_content_modules = None, reserialize_before_content_embedding = False):
     """Collects the ordered parameters and File bindings for both descriptor producers.
@@ -652,7 +664,7 @@ def _dist_plugin_descriptor_impl(ctx):
             mode_refusals = refusals,
             embeds_content_modules = ctx.attr.embed_content_modules,
             stamp_class_modes = sorted(ctx.attr.stamp_class_modes),
-            publish_stamps = _publish_stamps(ctx, request.stamps),
+            plugin_stamps = _plugin_stamps(ctx, request.stamps),
             _declaration = declaration,
             _declaration_file = metadata,
         ),
@@ -740,16 +752,16 @@ Two shapes. `os-arch:<osId>:<marketplaceName>` is the OS and architecture depend
 occurrence of a plain string, and an unknown shape fails the action rather than emitting an unpatched text.""",
         ),
         "version_suffix": attr.string(
-            doc = """What the published zip appends to the plugin build number - `PluginLayout.versionSuffix`.
+            doc = """What the version of the plugin appends to the plugin build number - `PluginLayout.versionSuffix`.
 
-A fact of the published zip only, see `DistPublishStampsInfo`. The bundled descriptor states no version. Empty for nearly
+A fact of the late steps only, see `DistPluginStampsInfo`. The descriptor of the leaf states no version. Empty for nearly
 every layout. A variant of one platform gives the suffix of that platform, so it states none.""",
         ),
         "compatible_build_range": attr.string(
-            doc = """The since and until range of the published zip: `EXACT` or `NEWER_WITH_SAME_BASELINE`.
+            doc = """The since and until range of the plugin: `EXACT` or `NEWER_WITH_SAME_BASELINE`.
 
-A fact of the published zip only, see `DistPublishStampsInfo`. It wins over `exact_version` and over the default range of
-the publish step. The bundled descriptor states no range.""",
+A fact of the late steps only, see `DistPluginStampsInfo`. It wins over `exact_version` and over the default range of the
+build. The descriptor of the leaf states no range.""",
         ),
         "refused_content_modules": attr.string_list(
             doc = """The content modules the product's filter refuses. Normally empty.
@@ -947,7 +959,7 @@ def dist_plugin_descriptor_os_arch_stamps(variant):
     `osArchDescriptorMarker` owns, and a published plugin of one platform states that platform in its version. So the
     plan states neither, and `osArchStamps` of `distPluginDescriptorPlan.kt` verifies the layout against the same
     pair. A layout that disagrees is held out by name, which is why deriving both here is safe. The suffix goes to the
-    published zip only, see `DistPublishStampsInfo`.
+    version that a late step stamps, see `DistPluginStampsInfo`.
 
     The spellings come from `MARKETPLACE_NAMES`: `OsFamily.osId` and `JvmArchitecture.marketplaceName`, keyed
     by the token `HOST_PLATFORMS` spells. Generated, because no rule can read an enum.

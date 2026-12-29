@@ -8,6 +8,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, anyhow, bail};
+use appinfo::plugin_stamps::CompatibleBuildRange;
 use codesign::ClientOptions;
 use nativesign::home::SignHomeRequest;
 use nativesign::overlay::Input as OverlayInput;
@@ -22,8 +23,8 @@ use crate::primitives::{
     SignNativeJarRequest, SignNativeJarTarget, SignUninstallerCommandRequest, SignUninstallerOptions,
 };
 use crate::{
-    archive_signatures, check_archive, class_files, cross_platform_zip, jar_checksums, junk_files, native_signatures, primitives,
-    searchable_options,
+    archive_signatures, check_archive, class_files, cross_platform_zip, installer_jars, jar_checksums, junk_files, native_signatures,
+    plugin_versions, primitives, searchable_options,
 };
 
 const USAGE: &str = "usage: dist-installer <command> [options]
@@ -57,9 +58,15 @@ const USAGE: &str = "usage: dist-installer <command> [options]
                    (--sign-options=<file> | --content-type=<mime> [--extension=<k=v>]...)
                    [--sign-credentials=<file>] [--format=text|json]
                                                   sign an NSIS uninstaller, copy it to --copy-out, and restore --target
-  searchable-options (--spec=<file> | --options=<dir> --layout=<file> --application-info-module=<module>
-                     (--home=<dir> | --home-spec=<file>) [--base=<dir>]... --out=<dir>) [--format=text|json]
-                                                  inject searchable options into distribution jars
+  searchable-options --spec=<file> [--format=text|json]
+                                                  inject searchable options into the jars of a JPS distribution
+  installer-jars [--options=<dir>] --layout=<file> --application-info-module=<module>
+                 (--home=<dir> | --home-spec=<file>) [--base=<dir>]... --plugin-stamps=<file>
+                 --build-number-file=<file> --compatible-build-range=<range> --out=<dir> [--format=text|json]
+                                                  write the installer jars with searchable options and plugin versions
+  plugin-versions --layout=<file> --content=<file> --plugin-stamps=<file> --build-number-file=<file>
+                  --compatible-build-range=<range> [--out=<file>] [--format=text|json]
+                                                  check the versions and the ranges of the bundled plugins of an installer
   tar-gz --out=<file> --root=<name> --dir=<dir>... [--exec-glob=<glob>]... --mtime=<seconds> [--format=text|json]
                                                   pack directories into a deterministic POSIX .tar.gz archive
   zip-dir --out=<file> (--spec=<file> | [--root=<prefix>] --dir=<dir>...) [--store | --compression-level=<0-9>]
@@ -228,23 +235,46 @@ and restores it to --target.
   --sign-credentials=<file>   optional: credentials file; when omitted, --sign-client inherits the process environment
   --format=text|json          optional: output format, default text";
 
-const SEARCHABLE_OPTIONS_USAGE: &str = "usage:
-  dist-installer searchable-options --spec=<file> [--format=text|json]
-  dist-installer searchable-options --options=<dir> --layout=<file> --application-info-module=<module>
-    (--home=<dir> | --home-spec=<file>) [--base=<dir>]... --out=<dir> [--format=text|json]
+const SEARCHABLE_OPTIONS_USAGE: &str = "usage: dist-installer searchable-options --spec=<file> [--format=text|json]
 
-Injects searchable options into jars. With --spec, rewrites each listed jar in place. Otherwise writes updated jars
-into --out, preserving any --base trees.
+Injects searchable options into jars of a JPS distribution in place.
 
-  --spec=<file>                       JSON array of { jar, entries: [{ name, file }] } for in-place injection
-  --options=<dir>                     output directory of traverseUI containing content.json
+  --spec=<file>       JSON array of { jar, entries: [{ name, file }] }
+  --format=text|json  optional: output format, default text";
+
+const INSTALLER_JARS_USAGE: &str =
+    "usage: dist-installer installer-jars [--options=<dir>] --layout=<file> --application-info-module=<module>
+    (--home=<dir> | --home-spec=<file>) [--base=<dir>]... --plugin-stamps=<file> --build-number-file=<file>
+    --compatible-build-range=<range> --out=<dir> [--format=text|json]
+
+Writes the jars of an installer with their searchable options, and with the version and the range of each bundled plugin.
+It preserves any --base trees. A bundled plugin without a line in --plugin-stamps or without a main jar fails.
+
+  --options=<dir>                     optional: output directory of traverseUI containing content.json
   --layout=<file>                     runtime module repository layout JSON
   --application-info-module=<module>  core plugin module whose jar receives com.intellij options
   --home=<dir>                        composed IDE home directory (mutually exclusive with --home-spec)
   --home-spec=<file>                  JSON spec referencing local-layout.json and runfiles (mutually exclusive with --home)
-  --base=<dir>                        optional repeatable replacement tree copied into --out before injection
+  --base=<dir>                        optional repeatable replacement tree whose jars take the place of the home jars
+  --plugin-stamps=<file>              table of <main module>\\t<version suffix>\\t<range> lines
+  --build-number-file=<file>          file containing the product build number
+  --compatible-build-range=<range>    range of a plugin that states none: EXACT or NEWER_WITH_SAME_BASELINE
   --out=<dir>                         output replacement tree directory
   --format=text|json                  optional: output format, default text";
+
+const PLUGIN_VERSIONS_USAGE: &str = "usage: dist-installer plugin-versions --layout=<file> --content=<file> --plugin-stamps=<file>
+    --build-number-file=<file> --compatible-build-range=<range> [--out=<file>] [--format=text|json]
+
+Fails when a bundled plugin does not state the version and the range of its published zip. It names each such plugin. It reads
+only plugins/plugin-classpath.txt of the installer.
+
+  --layout=<file>                   the resolved-layout.json of the installer
+  --content=<file>                  runtime module repository layout JSON
+  --plugin-stamps=<file>            table of <main module>\\t<version suffix>\\t<range> lines
+  --build-number-file=<file>        file containing the product build number
+  --compatible-build-range=<range>  range of a plugin that states none: EXACT or NEWER_WITH_SAME_BASELINE
+  --out=<file>                      optional: the empty file that the check writes when it passes
+  --format=text|json                optional: output format, default text";
 
 const TAR_GZ_USAGE: &str = "usage: dist-installer tar-gz --out=<file> --root=<name> --dir=<dir>...
     [--exec-glob=<glob>]... --mtime=<seconds> [--format=text|json]
@@ -833,71 +863,87 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
             };
             finish_primitive("sign-uninstaller", format, primitives::sign_uninstaller(&request), output)
         }
+        "plugin-versions" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                writeln!(output, "{PLUGIN_VERSIONS_USAGE}")?;
+                return Ok(Outcome::Passed);
+            }
+            let request = plugin_versions::Request {
+                layout: required(&mut options, "--layout", PLUGIN_VERSIONS_USAGE)?,
+                content: required(&mut options, "--content", PLUGIN_VERSIONS_USAGE)?,
+                plugin_stamps: required(&mut options, "--plugin-stamps", PLUGIN_VERSIONS_USAGE)?,
+                build_number: build_number_from_file(&mut options, PLUGIN_VERSIONS_USAGE)?,
+                compatible_build_range: compatible_build_range(&mut options, PLUGIN_VERSIONS_USAGE)?,
+            };
+            let out = optional_path(&mut options, "--out", PLUGIN_VERSIONS_USAGE)?;
+            let format = output_format(&mut options, PLUGIN_VERSIONS_USAGE)?;
+            finish(options, PLUGIN_VERSIONS_USAGE)?;
+            finish_check(
+                "plugin-versions",
+                format,
+                out.as_deref(),
+                plugin_versions::check(&request),
+                |error| {
+                    error
+                        .downcast_ref::<plugin_versions::Problems>()
+                        .map_or_default(|problems| problems.lines().to_vec())
+                },
+                output,
+            )
+        }
         "searchable-options" => {
             let mut options = cli::parse(arguments)?;
             if options.flag("--help")? {
                 writeln!(output, "{SEARCHABLE_OPTIONS_USAGE}")?;
                 return Ok(Outcome::Passed);
             }
-            let spec = optional_path(&mut options, "--spec", SEARCHABLE_OPTIONS_USAGE)?;
-            let options_dir = optional_path(&mut options, "--options", SEARCHABLE_OPTIONS_USAGE)?;
-            let layout = optional_path(&mut options, "--layout", SEARCHABLE_OPTIONS_USAGE)?;
-            let application_info_module = optional_string(&mut options, "--application-info-module", SEARCHABLE_OPTIONS_USAGE)?;
-            let home_dir = optional_path(&mut options, "--home", SEARCHABLE_OPTIONS_USAGE)?;
-            let home_spec = optional_path(&mut options, "--home-spec", SEARCHABLE_OPTIONS_USAGE)?;
+            let spec = required(&mut options, "--spec", SEARCHABLE_OPTIONS_USAGE)?;
+            let format = output_format(&mut options, SEARCHABLE_OPTIONS_USAGE)?;
+            finish(options, SEARCHABLE_OPTIONS_USAGE)?;
+            finish_primitive("searchable-options", format, searchable_options::run_spec(&spec), output)
+        }
+        "installer-jars" => {
+            let mut options = cli::parse(arguments)?;
+            if options.flag("--help")? {
+                writeln!(output, "{INSTALLER_JARS_USAGE}")?;
+                return Ok(Outcome::Passed);
+            }
+            let options_dir = optional_path(&mut options, "--options", INSTALLER_JARS_USAGE)?;
+            let layout = required(&mut options, "--layout", INSTALLER_JARS_USAGE)?;
+            let application_info_module = required_string(&mut options, "--application-info-module", INSTALLER_JARS_USAGE)?;
+            let home_dir = optional_path(&mut options, "--home", INSTALLER_JARS_USAGE)?;
+            let home_spec = optional_path(&mut options, "--home-spec", INSTALLER_JARS_USAGE)?;
             let bases: Vec<PathBuf> = options
                 .take_all("--base")
-                .map_err(|error| anyhow!("{error:#}\n{SEARCHABLE_OPTIONS_USAGE}"))?
+                .map_err(|error| anyhow!("{error:#}\n{INSTALLER_JARS_USAGE}"))?
                 .into_iter()
                 .map(PathBuf::from)
                 .collect();
-            let out = optional_path(&mut options, "--out", SEARCHABLE_OPTIONS_USAGE)?;
-            let format = output_format(&mut options, SEARCHABLE_OPTIONS_USAGE)?;
-            finish(options, SEARCHABLE_OPTIONS_USAGE)?;
-
-            if let Some(spec_file) = spec {
-                if options_dir.is_some()
-                    || layout.is_some()
-                    || application_info_module.is_some()
-                    || home_dir.is_some()
-                    || home_spec.is_some()
-                    || !bases.is_empty()
-                    || out.is_some()
-                {
-                    bail!(
-                        "--spec cannot be combined with --options, --layout, --application-info-module, --home, --home-spec, --base, or --out\n{SEARCHABLE_OPTIONS_USAGE}"
-                    );
-                }
-                return finish_primitive("searchable-options", format, searchable_options::run_spec(&spec_file), output);
-            }
-
-            let Some(options_dir) = options_dir else {
-                bail!("--options (or --spec) is required\n{SEARCHABLE_OPTIONS_USAGE}");
-            };
-            let Some(layout) = layout else {
-                bail!("--layout is required\n{SEARCHABLE_OPTIONS_USAGE}");
-            };
-            let Some(application_info_module) = application_info_module else {
-                bail!("--application-info-module is required\n{SEARCHABLE_OPTIONS_USAGE}");
-            };
-            let Some(out) = out else {
-                bail!("--out is required\n{SEARCHABLE_OPTIONS_USAGE}");
-            };
+            let plugin_stamps = required(&mut options, "--plugin-stamps", INSTALLER_JARS_USAGE)?;
+            let build_number = build_number_from_file(&mut options, INSTALLER_JARS_USAGE)?;
+            let compatible_build_range = compatible_build_range(&mut options, INSTALLER_JARS_USAGE)?;
+            let out = required(&mut options, "--out", INSTALLER_JARS_USAGE)?;
+            let format = output_format(&mut options, INSTALLER_JARS_USAGE)?;
+            finish(options, INSTALLER_JARS_USAGE)?;
             let home = match (home_dir, home_spec) {
-                (Some(dir), None) => searchable_options::HomeInput::Directory(dir),
-                (None, Some(spec)) => searchable_options::HomeInput::Spec(spec),
-                (Some(_), Some(_)) => bail!("--home and --home-spec are mutually exclusive\n{SEARCHABLE_OPTIONS_USAGE}"),
-                (None, None) => bail!("--home or --home-spec is required\n{SEARCHABLE_OPTIONS_USAGE}"),
+                (Some(dir), None) => installer_jars::HomeInput::Directory(dir),
+                (None, Some(spec)) => installer_jars::HomeInput::Spec(spec),
+                (Some(_), Some(_)) => bail!("--home and --home-spec are mutually exclusive\n{INSTALLER_JARS_USAGE}"),
+                (None, None) => bail!("--home or --home-spec is required\n{INSTALLER_JARS_USAGE}"),
             };
-            let request = searchable_options::Request {
+            let request = installer_jars::Request {
                 options: options_dir,
                 layout,
                 application_info_module,
                 home,
                 bases,
+                plugin_stamps,
+                build_number,
+                compatible_build_range,
                 out,
             };
-            finish_primitive("searchable-options", format, searchable_options::run(&request), output)
+            finish_primitive("installer-jars", format, installer_jars::run(&request), output)
         }
         "tar-gz" => {
             let mut options = cli::parse(arguments)?;
@@ -1524,6 +1570,18 @@ fn optional_u64(options: &mut cli::Options, name: &str, usage: &str) -> Result<O
         .parse::<u64>()
         .with_context(|| format!("{name}={raw:?} is not a non-negative integer\n{usage}"))?;
     Ok(Some(parsed))
+}
+
+/// The build number in the file of `--build-number-file`.
+fn build_number_from_file(options: &mut cli::Options, usage: &str) -> Result<String> {
+    let file = required(options, "--build-number-file", usage)?;
+    let text = fs::read_to_string(&file).with_context(|| format!("cannot read {}", file.display()))?;
+    Ok(text.trim().to_owned())
+}
+
+fn compatible_build_range(options: &mut cli::Options, usage: &str) -> Result<CompatibleBuildRange> {
+    let value = required_string(options, "--compatible-build-range", usage)?;
+    CompatibleBuildRange::parse(&value).map_err(|error| anyhow!("{error:#}\n{usage}"))
 }
 
 fn kind_filter(options: &mut cli::Options, usage: &str) -> Result<KindFilter> {

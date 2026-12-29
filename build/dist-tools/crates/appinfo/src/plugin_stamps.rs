@@ -1,16 +1,19 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-//! The version and the since and until range of a published plugin.
+//! The version and the since and until range of a published plugin and of a bundled plugin of an installer.
 //!
 //! This is the part of `doPatchPluginXml`
 //! (`community/platform/build-scripts/src/org/jetbrains/intellij/build/impl/PluginXmlPatcher.kt`) that reads the build
-//! number. A bundled plugin states no stamp, because the run time gives it the build number of the IDE and checks no
-//! range. So only the tool that writes a published plugin zip stamps the main jar.
+//! number. The descriptor of a build from the sources states no stamp, because the run time gives a bundled plugin the
+//! build number of the IDE and checks no range. The tools that write a published plugin zip or the jars of an installer
+//! stamp the main jar.
 //!
 //! The **position** of a created element is data, not a detail. `getOrCreateTopElement` puts a new element straight
 //! after the first of `id` or `name`, and at position 0 when the descriptor states neither
 //! (`PluginXmlPatcher.kt:296-315`). `idea-version` is created first and `version` second, so the bytes state `version`
 //! before `idea-version`.
+
+use std::fmt;
 
 use anyhow::{Result, bail};
 
@@ -137,29 +140,54 @@ pub fn compatible_platform_version_range(compatible_build_range: CompatibleBuild
 /// The two children that a created element goes after, in priority order (`PluginXmlPatcher.kt:261`, `:264`).
 const ANCHORS: [&str; 2] = ["id", "name"];
 
-/// Stamps the version and the since and until range of a plugin descriptor, in place.
+/// The version and the since and until range that a plugin descriptor states.
 ///
-/// The version is [`plugin_build_number`] of `build_number` with `version_suffix`, and the range is
-/// [`compatible_platform_version_range`]. A stated `version` or `idea-version` keeps its position and takes the stamp.
-pub fn stamp_version_and_range(
-    root: &mut Element,
-    build_number: &str,
-    version_suffix: &str,
-    compatible_build_range: CompatibleBuildRange,
-) -> Result<()> {
-    let version = plugin_build_number(build_number)? + version_suffix;
-    let (since_build, until_build) = compatible_platform_version_range(compatible_build_range, build_number);
-    stamp(root, &version, &since_build, &until_build);
-    Ok(())
+/// A published zip and an installer take the stamp of a plugin from [`VersionStamp::compute`]. A tool that keeps two forms
+/// of one descriptor equal copies the stamp with [`VersionStamp::read`] and [`VersionStamp::write`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VersionStamp {
+    pub version: String,
+    pub since_build: String,
+    pub until_build: String,
 }
 
-/// Sets `since-build` and `until-build` on `idea-version`, then the text of `version`. Each element is created when the
-/// descriptor has none.
-fn stamp(root: &mut Element, version: &str, since_build: &str, until_build: &str) {
-    let idea_version = get_or_create_top_element(root, "idea-version");
-    idea_version.set_attribute("since-build", since_build);
-    idea_version.set_attribute("until-build", until_build);
-    get_or_create_top_element(root, "version").set_text(version);
+impl VersionStamp {
+    /// The version is [`plugin_build_number`] of `build_number` with `version_suffix`, and the range is
+    /// [`compatible_platform_version_range`].
+    pub fn compute(build_number: &str, version_suffix: &str, compatible_build_range: CompatibleBuildRange) -> Result<Self> {
+        let version = plugin_build_number(build_number)? + version_suffix;
+        let (since_build, until_build) = compatible_platform_version_range(compatible_build_range, build_number);
+        Ok(Self {
+            version,
+            since_build,
+            until_build,
+        })
+    }
+
+    /// The stamp that `root` states, or `None` when the descriptor lacks the version or an end of the range.
+    pub fn read(root: &Element) -> Option<Self> {
+        let idea_version = root.child("idea-version")?;
+        Some(Self {
+            version: root.child("version")?.text().trim().to_owned(),
+            since_build: idea_version.attribute("since-build")?.to_owned(),
+            until_build: idea_version.attribute("until-build")?.to_owned(),
+        })
+    }
+
+    /// Writes the stamp into `root`. A stated `version` or `idea-version` keeps its position and takes the stamp, and the
+    /// descriptor gets each missing element.
+    pub fn write(&self, root: &mut Element) {
+        let idea_version = get_or_create_top_element(root, "idea-version");
+        idea_version.set_attribute("since-build", &self.since_build);
+        idea_version.set_attribute("until-build", &self.until_build);
+        get_or_create_top_element(root, "version").set_text(&self.version);
+    }
+}
+
+impl fmt::Display for VersionStamp {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} ({} to {})", self.version, self.since_build, self.until_build)
+    }
 }
 
 /// `getOrCreateTopElement` (`PluginXmlPatcher.kt:296-315`).

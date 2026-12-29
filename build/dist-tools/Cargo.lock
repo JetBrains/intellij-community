@@ -453,6 +453,7 @@ dependencies = [
  "checksums",
  "cli",
  "codesign",
+ "component",
  "crc32fast",
  "flate2",
  "helpplugin",
@@ -2120,6 +2121,7 @@ name = "ziparchive"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "appinfo",
  "flate2",
  "rayon",
  "serde",

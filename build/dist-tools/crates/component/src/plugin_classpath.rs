@@ -7,8 +7,15 @@ use std::cmp::Ordering;
 
 use anyhow::{Result, bail};
 
+mod read;
+
+pub use read::{Reader, Record, read_file};
+
 /// The path of the plugin classpath file in a distribution.
 pub const PLUGIN_CLASSPATH: &str = "plugins/plugin-classpath.txt";
+
+/// `PLUGIN_CLASSPATH_FORMAT_VERSION` of `classpath.kt`, the first byte of the file.
+pub const FORMAT_VERSION: u8 = 3;
 
 /// Writes the record of one plugin in `plugins/plugin-classpath.txt`.
 ///

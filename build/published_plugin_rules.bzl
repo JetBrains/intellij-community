@@ -3,8 +3,8 @@
 `published_plugins.bzl` declares the pools and the targets of these rules.
 """
 
-load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("//platform/build-scripts/bazel-rules:context_plugin_dir.bzl", "ContextPluginInfo")
+load("//platform/build-scripts/bazel-rules:dist_plugin_stamps.bzl", "PLUGIN_STAMP_ATTRS", "default_compatible_build_range")
 load("//platform/build-scripts/bazel-rules:native_files_signing.bzl", "NATIVE_FILES_SIGNING_ATTRS", "native_files_signing_for", "sign_pool")
 load(":ide_generated_resources.bzl", "GeneratedResourceInfo")
 load(":ide_installer_rules.bzl", "rlocation_path")
@@ -63,10 +63,7 @@ def _ide_published_plugins_impl(ctx):
     arguments.add(ctx.bin_dir.path, format = "--root=%s")
     arguments.add(ctx.file._build_number, format = "--build-number=%s")
 
-    # The range of a plugin that states none. An installer build sets the flag, as `isIncludePluginsInBuiltinCustomRepository`
-    # of `patchPluginXml` does for a build with an artifacts server.
-    exact = ctx.attr._force_exact_build_compatibility[BuildSettingInfo].value
-    arguments.add("EXACT" if exact else "NEWER_WITH_SAME_BASELINE", format = "--compatible-build-range=%s")
+    arguments.add(default_compatible_build_range(ctx), format = "--compatible-build-range=%s")
     arguments.add(ctx.attr.product_code, format = "--product-code=%s")
     if ctx.file.autoupload:
         arguments.add(ctx.file.autoupload, format = "--autoupload=%s")
@@ -179,16 +176,8 @@ zip of each line of the index, so the installer build finds a zip that it signs.
         ),
         "pools": attr.label(doc = "The pools of the index, with their runfiles.", mandatory = True),
         "product_code": attr.string(doc = "The product code of the product.", mandatory = True),
-        "_build_number": attr.label(
-            allow_single_file = True,
-            default = Label("//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_build_number_file"),
-        ),
-        "_force_exact_build_compatibility": attr.label(
-            default = Label("//platform/build-scripts/bazel-rules/ij-ide-build-settings:ij_plugin_force_exact_build_compatibility"),
-            providers = [BuildSettingInfo],
-        ),
         "_plugin_repository": attr.label(default = Label(_PLUGIN_REPOSITORY_TOOL), executable = True, cfg = "exec"),
-    },
+    } | PLUGIN_STAMP_ATTRS,
 )
 
 def _ide_plugin_bundles_test_impl(ctx):

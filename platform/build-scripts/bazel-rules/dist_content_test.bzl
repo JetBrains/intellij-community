@@ -7,7 +7,7 @@ load(":content_module_jar.bzl", "ContentModuleJarInfo", "DistPlatformJarInfo")
 load(":content_module_jar_test.bzl", "content_module_jar_test_suite")
 load(":dist_content.bzl", "DistContentInfo", "DistPlatformPayloadInfo", "dist_platform_payload", "dist_plugin_content")
 load(":dist_plugin.bzl", "dist_plugin", "resolve_module_labels")
-load(":dist_plugin_descriptor.bzl", "dist_plugin_descriptor_target_name")
+load(":dist_plugin_descriptor.bzl", "DistPluginStampsInfo", "dist_plugin_descriptor_target_name")
 load(":dist_runtime_module_repository.bzl", "dist_runtime_module_repository")
 load(
     ":intellij_dist.bzl",
@@ -349,11 +349,35 @@ def _fake_component_impl(ctx):
             plugin_classpath_part = None,
             plugin_classpath_prefix = None,
         ),
-    ]
+    ] + ([DistPluginStampsInfo(
+        version_suffix = ctx.attr.version_suffix,
+        compatible_build_range = ctx.attr.compatible_build_range,
+    )] if ctx.attr.stamped else [])
 
 _fake_component = rule(
     implementation = _fake_component_impl,
-    attrs = {"component_name": attr.string(mandatory = True)},
+    attrs = {
+        "compatible_build_range": attr.string(),
+        "component_name": attr.string(mandatory = True),
+        "stamped": attr.bool(doc = "Whether the component returns `DistPluginStampsInfo`."),
+        "version_suffix": attr.string(),
+    },
+)
+
+def _plugin_stamps_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    table = analysistest.target_under_test(env)[IntellijDistInfo].plugin_stamps
+    writes = [action for action in analysistest.target_actions(env) if table in action.outputs.to_list()]
+    asserts.equals(env, 1, len(writes), "one action writes the stamps table")
+    if writes:
+        asserts.equals(env, ctx.attr.expected, writes[0].content)
+    return analysistest.end(env)
+
+_plugin_stamps_test = analysistest.make(
+    _plugin_stamps_test_impl,
+    attrs = {"expected": attr.string(doc = "The text of the stamps table.")},
+    # The table holds no build number, so the text is the same in an installer build.
+    config_settings = {str(Label("//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_build_number")): "271.12"},
 )
 
 def _distribution_groups_test_impl(ctx):
@@ -1041,6 +1065,29 @@ def dist_content_test_suite(name):
         name = tests[-1],
         target_under_test = ":" + distribution,
         production = [":" + component for component in production],
+    )
+
+    # The stamps table has a line for each component with `DistPluginStampsInfo`, in module order.
+    stamped = {
+        name + "_stamped_z": {"compatible_build_range": "EXACT", "version_suffix": "-IJ"},
+        name + "_stamped_a": {"version_suffix": "-mac-arm64"},
+    }
+    for component, facts in stamped.items():
+        _fake_component(name = component, component_name = component, stamped = True, **facts)
+    stamped_distribution = name + "_stamped_distribution"
+    intellij_components_dist(
+        name = stamped_distribution,
+        composer = ":" + fixture,
+        components = [":" + component for component in list(stamped) + production],
+        platform_prefix = "idea",
+        expect_components = list(stamped) + production,
+        tags = ["manual"],
+    )
+    tests.append(stamped_distribution + "_test")
+    _plugin_stamps_test(
+        name = tests[-1],
+        target_under_test = ":" + stamped_distribution,
+        expected = "%s_stamped_a\t-mac-arm64\t\n%s_stamped_z\t-IJ\tEXACT\n" % (name, name),
     )
 
     # The sibling vmoptions file of an export, flat and with the home in `Contents`, and the lines and the distributions

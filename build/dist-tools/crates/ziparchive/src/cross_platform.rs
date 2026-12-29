@@ -8,6 +8,7 @@ use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
+use appinfo::descriptorxml::{self, Element, Node};
 
 use crate::{
     LINK_MODE, PlannedZipEntry, S_IFLNK, S_IFREG, ZipEntryContent, ZipEntryLocation, list_zip_entries, read_zip_entry, write_planned_zip,
@@ -152,6 +153,21 @@ impl PlatformKey {
             }),
             other => bail!("unsupported cross-platform zip platform '{other}'"),
         }
+    }
+
+    /// What the version of a plugin variant for this platform appends to the build number. `MARKETPLACE_NAMES` of
+    /// `community/build/host_platforms.bzl` states the same names, `OsFamily.osId` and `JvmArchitecture.marketplaceName`.
+    fn version_suffix(self) -> String {
+        let os = match self.os {
+            TargetOs::Windows => "windows",
+            TargetOs::Linux => "linux",
+            TargetOs::Macos => "mac",
+        };
+        let arch = match self.arch {
+            TargetArch::X64 => "x86_64",
+            TargetArch::Aarch64 => "arm64",
+        };
+        format!("-{os}-{arch}")
     }
 
     pub const fn token(self) -> &'static str {
@@ -464,9 +480,9 @@ pub const fn is_macho_bytes(header: &[u8]) -> bool {
 }
 
 /// Handles per-OS plugin descriptor jars (e.g. `jna`, `pty4j`, `platform-vcs`, `webp`, `jcef`, `compose`) whose only
-/// cross-platform difference is the `<plugin id="com.intellij.modules.os.*"/>` and `<plugin id="com.intellij.modules.arch.*"/>`
-/// lines stamped into `META-INF/plugin.xml` (and the jar `__index__`). Returns a cross-platform jar with those lines
-/// removed if all other entries are byte-identical across platforms, or `None` if a genuine conflict exists.
+/// cross-platform difference is the platform in `META-INF/plugin.xml` (and the jar `__index__`). Returns a cross-platform jar
+/// with the descriptor of [`platform_neutral_descriptor`] if all other entries are byte-identical across platforms, or
+/// `None` if a genuine conflict exists, such as two versions or two ranges.
 fn try_merge_os_stamped_plugin_jar(
     rel_path: &str,
     candidates: &[(PlatformKey, PathBuf, u32)],
@@ -477,17 +493,16 @@ fn try_merge_os_stamped_plugin_jar(
     let Some(first_plugin_xml) = first_entries.get("META-INF/plugin.xml") else {
         return Ok(None);
     };
-    let normalized_xml = strip_os_arch_plugin_deps(first_plugin_xml)?;
-    if normalized_xml == *first_plugin_xml {
+    let Some(neutral_xml) = platform_neutral_descriptor(first_plugin_xml, candidates[0].0)? else {
         return Ok(None);
-    }
+    };
 
-    for (_, source, _) in &candidates[1..] {
+    for (platform, source, _) in &candidates[1..] {
         let other = read_jar_entries(source)?;
         let Some(other_xml) = other.get("META-INF/plugin.xml") else {
             return Ok(None);
         };
-        if strip_os_arch_plugin_deps(other_xml)? != normalized_xml {
+        if platform_neutral_descriptor(other_xml, *platform)?.as_ref() != Some(&neutral_xml) {
             return Ok(None);
         }
         let first_keys: Vec<&String> = first_entries
@@ -516,7 +531,7 @@ fn try_merge_os_stamped_plugin_jar(
             continue;
         }
         let payload: &[u8] = if name == "META-INF/plugin.xml" {
-            normalized_xml.as_slice()
+            neutral_xml.as_bytes()
         } else {
             bytes.as_slice()
         };
@@ -545,16 +560,43 @@ fn read_jar_entries(jar_path: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
     Ok(map)
 }
 
-fn strip_os_arch_plugin_deps(xml_bytes: &[u8]) -> Result<Vec<u8>> {
-    let text = std::str::from_utf8(xml_bytes).context("META-INF/plugin.xml is not UTF-8")?;
-    let mut out = String::with_capacity(text.len());
-    for line in text.split_inclusive('\n') {
-        if line.contains("com.intellij.modules.os.") || line.contains("com.intellij.modules.arch.") {
-            continue;
-        }
-        out.push_str(line);
+/// The plugin descriptor `xml` of the variant for `platform` without its platform: the dependencies on the OS and the
+/// architecture, and the platform suffix of the version. `None` for a descriptor without such a dependency.
+///
+/// Only the suffix of `platform` goes away, so a suffix such as `-IJ` stays. The descriptor writer wrote the descriptor, so
+/// each embedded content module keeps its bytes.
+fn platform_neutral_descriptor(xml: &[u8], platform: PlatformKey) -> Result<Option<String>> {
+    let text = std::str::from_utf8(xml).context("META-INF/plugin.xml is not UTF-8")?;
+    let mut root = descriptorxml::read_written(text)?;
+    if !remove_platform_dependencies(&mut root) {
+        return Ok(None);
     }
-    Ok(out.into_bytes())
+    let version_index = root.child_index("version");
+    if let Some(version) = version_index.and_then(|index| root.children[index].as_element_mut())
+        && let Some(neutral) = version.text().trim().strip_suffix(&platform.version_suffix())
+    {
+        version.set_text(neutral);
+    }
+    Ok(Some(descriptorxml::write(&root)))
+}
+
+/// Removes each `<plugin id="com.intellij.modules.os.*"/>` and `<plugin id="com.intellij.modules.arch.*"/>` below
+/// `element`, and reports whether it removed one.
+fn remove_platform_dependencies(element: &mut Element) -> bool {
+    let count = element.children.len();
+    element.children.retain(|child| {
+        !child.as_element().is_some_and(|child| {
+            child.name == "plugin"
+                && child
+                    .attribute("id")
+                    .is_some_and(|id| id.starts_with("com.intellij.modules.os.") || id.starts_with("com.intellij.modules.arch."))
+        })
+    });
+    let mut removed = element.children.len() != count;
+    for child in element.children.iter_mut().filter_map(Node::as_element_mut) {
+        removed |= remove_platform_dependencies(child);
+    }
+    removed
 }
 
 fn canonical_candidate(preferred_os: TargetOs, candidates: &[(PlatformKey, PathBuf, u32)]) -> &(PlatformKey, PathBuf, u32) {
@@ -740,6 +782,62 @@ mod tests {
         assert!(!xml.contains("com.intellij.modules.os."));
         assert!(!xml.contains("com.intellij.modules.arch."));
         assert!(xml.contains("com.intellij.modules.platform"));
+    }
+
+    /// An OS variant of a plugin with an embedded content module, which states a platform dependency of its own.
+    fn variant_xml(os: &str, version: &str, until_build: &str) -> String {
+        format!(
+            concat!(
+                "<idea-plugin>\n  <id>jcef</id>\n  <version>{}</version>\n",
+                "  <idea-version since-build=\"271.12\" until-build=\"{}\" />\n",
+                "  <dependencies>\n    <plugin id=\"com.intellij.modules.os.{}\" />\n  </dependencies>\n",
+                "  <content>\n    <module name=\"a\"><![CDATA[<idea-plugin>\n",
+                "  <plugin id=\"com.intellij.modules.os.mac\" />\n</idea-plugin>]]></module>\n  </content>\n</idea-plugin>"
+            ),
+            version, until_build, os
+        )
+    }
+
+    fn merge_variants(mac_xml: &str, linux_xml: &str) -> Option<String> {
+        let temp = TempDir::new();
+        let candidates = [
+            (TargetOs::Macos, TargetArch::Aarch64, "mac.jar", mac_xml),
+            (TargetOs::Linux, TargetArch::X64, "linux.jar", linux_xml),
+        ]
+        .map(|(os, arch, name, xml)| {
+            let jar = write_test_jar(temp.path(), name, &[("META-INF/plugin.xml", xml.as_bytes())]);
+            (PlatformKey { os, arch }, jar, 0o644)
+        });
+        let merged = try_merge_os_stamped_plugin_jar("plugins/jcef/lib/jcef.jar", &candidates, temp.path(), 1_700_000_000).unwrap()?;
+        Some(String::from_utf8(read_jar_entries(&merged).unwrap().remove("META-INF/plugin.xml").unwrap()).unwrap())
+    }
+
+    #[test]
+    fn merges_the_versions_of_an_os_stamped_plugin_jar() {
+        for suffix in ["", "-IJ"] {
+            let merged = merge_variants(
+                &variant_xml("mac", &format!("271.12.0{suffix}-mac-arm64"), "271.12"),
+                &variant_xml("linux", &format!("271.12.0{suffix}-linux-x86_64"), "271.12"),
+            )
+            .expect("expected merged jar");
+            assert!(merged.contains(&format!("<version>271.12.0{suffix}</version>")), "{merged}");
+            assert!(!merged.contains("com.intellij.modules.os.linux"), "{merged}");
+            // The embedded content module keeps its dependency.
+            assert_eq!(merged.matches("com.intellij.modules.os.mac").count(), 1, "{merged}");
+        }
+    }
+
+    #[test]
+    fn rejects_plugin_jar_merge_when_versions_or_ranges_differ() {
+        let mac = variant_xml("mac", "271.12.0-mac-arm64", "271.12");
+        for linux in [
+            variant_xml("linux", "271.13.0-linux-x86_64", "271.12"),
+            variant_xml("linux", "271.12.0-linux-x86_64", "271.*"),
+            // The suffix of another platform is no suffix of this one.
+            variant_xml("linux", "271.12.0-mac-arm64", "271.12"),
+        ] {
+            assert_eq!(merge_variants(&mac, &linux), None, "{linux}");
+        }
     }
 
     #[test]

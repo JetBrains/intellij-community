@@ -11,6 +11,8 @@ workspace = true
 
 [dependencies]
 anyhow.workspace = true
+# `cross_platform` merges the plugin descriptors of the platforms.
+appinfo.workspace = true
 flate2.workspace = true
 rayon.workspace = true
 serde.workspace = true

@@ -19,7 +19,7 @@ and the manifest holds the `$(rlocationpath)` of each input:
 
 The flags of `installer_selection.bzl` select the platforms and the steps. An unselected input is absent from the graph.
 
-A build of the installer target also runs the validation actions of each platform (`junk-files` and, with native signing
+A build of the installer target also runs the validation actions of each platform (`junk-files`, `plugin-versions` and, with native signing
 on, `native-signatures` + signing probe) directly on `resolved-layout.json` without copying any `.dist` tree. On a macOS
 platform, `archive-signatures` runs too.
 
@@ -29,8 +29,8 @@ as `intellij_dist_declarations` does. `ide_installers.bzl` of each half holds th
 
 load("@bazel_skylib//lib:selects.bzl", "selects")
 load("//platform/build-scripts/bazel-rules:dist_app_starter_run.bzl", "dist_app_starter_run")
+load("//platform/build-scripts/bazel-rules:dist_installer_jars.bzl", "dist_installer_jars")
 load("//platform/build-scripts/bazel-rules:dist_product_files.bzl", "dist_launch_model")
-load("//platform/build-scripts/bazel-rules:dist_searchable_options.bzl", "dist_searchable_options")
 load(":host_platforms.bzl", "HOST_PLATFORMS", "host_select")
 load(":ide_generated_resources.bzl", "ide_doc_authoring_assets", "ide_generated_resources")
 load(
@@ -267,20 +267,16 @@ def _ide_installer_targets(
 
     for platform, platform_set in platform_sets.items():
         platform_extra = extra_platform_components.get(platform, struct(components = [], names = []))
-        if build_searchable_options:
-            dist_searchable_options(
-                name = "%s_installer_searchable_options_%s" % (prefix, platform),
-                application_info_module = plan.application_info_module,
-                # The options go into the scrambled jars, which replace their component jars.
-                bases = scrambled_jars,
-                dist = ":%s_dist_%s_launch" % (dist_name, platform),
-                layout = ":%s_runtime_module_repository_files.runtime-module-repository-layout.json" % platform_set,
-                options = searchable_options,
-                tags = ["manual"],
-            )
-            jar_replacements = [":%s_installer_searchable_options_%s" % (prefix, platform)]
-        else:
-            jar_replacements = scrambled_jars
+        dist_installer_jars(
+            name = "%s_installer_jars_%s" % (prefix, platform),
+            application_info_module = plan.application_info_module,
+            # The late content goes into the scrambled jars, which replace their component jars.
+            bases = scrambled_jars,
+            dist = ":%s_dist_%s_launch" % (dist_name, platform),
+            layout = ":%s_runtime_module_repository_files.runtime-module-repository-layout.json" % platform_set,
+            options = searchable_options if build_searchable_options else None,
+            tags = ["manual"],
+        )
         ide_signed_home_overlay(
             name = "%s_installer_signed_home_%s" % (prefix, platform),
             dist = ":%s_dist_%s_launch" % (dist_name, platform),
@@ -289,7 +285,7 @@ def _ide_installer_targets(
         )
         installer_component_names = platform_components[platform].component_names + extra_plugin_components[platform].names + platform_extra.names + generated[platform].names
         installer_components = platform_components[platform].components + extra_plugin_components[platform].components + platform_extra.components + generated[platform].components
-        installer_replacement_trees = jar_replacements + select({
+        installer_replacement_trees = [":%s_installer_jars_%s" % (prefix, platform)] + select({
             Label("//platform/build-scripts/bazel-rules:native_files_signing_disabled"): [],
             "//conditions:default": [":%s_installer_signed_home_%s" % (prefix, platform)],
         })
@@ -530,8 +526,9 @@ def ide_installer_declarations(tables):
           metadata states the modes and the links of the installer export too, as both compose the same components.
         - `<prefix>_searchable_options` and `<prefix>_builtin_modules`, the IDE runs of `traverseUI` and
           `listBundledPlugins` on the distribution of the host, as production runs them on the build agent.
-        - `<prefix>_installer_searchable_options_<platform>` and `<prefix>_installer_layout_<platform>`, the layout-only
-          installer distribution: the distribution with the searchable options in its jars and the built-in modules in its
+        - `<prefix>_installer_jars_<platform>` and `<prefix>_installer_layout_<platform>`, the layout-only installer
+          distribution: the distribution with the searchable options in its jars, the version and the range in the main jar
+          of each bundled plugin, and the built-in modules in its
           `product-info.json`, emitted as a zero-copy `resolved-layout.json` manifest. `scrambled_jars` replace their component
           jars.
         - `<prefix>_installer_platform_<platform>`, the unified `ide_installer_platform` target collecting the platform's

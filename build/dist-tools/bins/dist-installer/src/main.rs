@@ -7,12 +7,16 @@ mod check_archive;
 mod class_files;
 mod commands;
 mod cross_platform_zip;
+mod installer_jars;
 mod jar_checksums;
+mod jar_rewrite;
 mod junk_files;
 mod native_signatures;
 mod overlay_cache;
+mod plugin_versions;
 mod primitives;
 mod resolved_layout;
+mod runtime_layout;
 mod searchable_options;
 
 use std::ffi::OsString;

@@ -12,7 +12,7 @@ load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INS
 load(":dist_archive_tree.bzl", "DistArchiveTreeInfo")
 load(":dist_content.bzl", "DistPlatformPayloadInfo")
 load(":dist_extracted_tree.bzl", "DistExtractedTreeInfo")
-load(":dist_plugin_descriptor.bzl", "dist_stamp_class_consumer_transition")
+load(":dist_plugin_descriptor.bzl", "DistPluginStampsInfo", "dist_stamp_class_consumer_transition", "plugin_stamps_table")
 load(":ij_plugin_component.bzl", "IJ_PLUGIN_COMPONENTS_ATTR", "ij_plugin_component")
 
 IntellijDevComponentInfo = provider(
@@ -55,6 +55,8 @@ IntellijDistInfo = provider(
         "core_classpath": "The `core-classpath.txt` of a local launch as a file of its own, or None.",
         "plugin_classpath": "The `plugins/plugin-classpath.txt` of a local launch as a file of its own, or None.",
         "sibling_vm_options": "The sibling vmoptions file `<name>.dist.vmoptions` of an export, or None.",
+        "plugin_stamps": """The stamps table `<name>.plugin-stamps.txt`: one `<main module>\t<version suffix>\t<range>` line per
+plugin component with `DistPluginStampsInfo`, in module order. It holds no build number. A plugin that another build packs has no line.""",
         "resolved_layout": "The `<name>.resolved-layout.json` of a layout-only distribution, or None.",
         "resolved_files": "depset of all component, replacement, and metadata files referenced by `resolved_layout`, or empty depset.",
     },
@@ -698,7 +700,7 @@ def _sibling_vm_options(ctx, home):
     return file
 
 def _component_views(targets):
-    """One view of each component target: `struct(info, placement, output_groups)`.
+    """One view of each component target: `struct(info, placement, output_groups, plugin_stamps)`.
 
     `info` has the fields of `IntellijDevComponentInfo`. A component of an `ij_plugin` target is a view of the same
     shape, see `_ij_plugin_views`, so the composition reads both kinds the same way.
@@ -708,6 +710,7 @@ def _component_views(targets):
             info = target[IntellijDevComponentInfo],
             placement = target[DistPlacementInfo] if DistPlacementInfo in target else None,
             output_groups = target[OutputGroupInfo] if OutputGroupInfo in target else None,
+            plugin_stamps = target[DistPluginStampsInfo] if DistPluginStampsInfo in target else None,
         )
         for target in targets
     ]
@@ -721,7 +724,7 @@ def _ij_plugin_views(targets, stamp_class):
     views = []
     for target in targets:
         component = ij_plugin_component(target, stamp_class)
-        views.append(struct(info = component, placement = component.placement, output_groups = component.output_groups))
+        views.append(struct(info = component, placement = component.placement, output_groups = component.output_groups, plugin_stamps = component.plugin_stamps))
     return views
 
 def _replacements(ctx):
@@ -784,6 +787,13 @@ def _check_class_files(ctx, home, resolved_layout = None, resolved_files = None)
         execution_requirements = installer_stamps_execution_requirements(ctx),
     )
     return [checked]
+
+def _plugin_stamps(ctx, component_views):
+    """Writes the stamps table of the distribution, see `plugin_stamps` of `IntellijDistInfo`."""
+    stamps = {view.info.name: view.plugin_stamps for view in component_views if view.plugin_stamps}
+    table = ctx.actions.declare_file(ctx.label.name + ".plugin-stamps.txt")
+    ctx.actions.write(table, plugin_stamps_table(stamps))
+    return table
 
 def _compose(ctx, component_views):
     local_launch = ctx.attr.local_launch
@@ -903,6 +913,7 @@ def _compose(ctx, component_views):
             placement = placement,
             core_classpath = core_classpath,
             plugin_classpath = plugin_classpath,
+            plugin_stamps = _plugin_stamps(ctx, component_views),
             sibling_vm_options = sibling_vm_options,
             resolved_layout = resolved_layout,
             resolved_files = resolved_files,

@@ -1273,7 +1273,7 @@ fn zip_dir_follows_symlinks_and_refuses_broken_symlinks() {
 }
 
 #[test]
-fn searchable_options_spec_cli_injects_and_refuses_mixed_flags() {
+fn searchable_options_cli_injects_and_refuses_the_flags_of_installer_jars() {
     let temporary = TempDir::new();
     let jar = temporary.path().join("plugin.jar");
     write_jar(&jar, &[("META-INF/plugin.xml", b"<idea-plugin/>")]);
@@ -1304,7 +1304,7 @@ fn searchable_options_spec_cli_injects_and_refuses_mixed_flags() {
     assert_eq!(code, 1);
     assert_eq!(stderr, "");
     assert_eq!(report["ok"], Value::Bool(false));
-    assert!(report["error"].as_str().unwrap().contains("--spec cannot be combined"));
+    assert!(report["error"].as_str().unwrap().contains("--options"));
 }
 
 #[test]

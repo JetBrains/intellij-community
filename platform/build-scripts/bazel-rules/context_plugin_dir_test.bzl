@@ -3,7 +3,7 @@ executable list, the stamps file, and the refusals. The tests of the composer ch
 
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 load(":context_plugin_dir.bzl", "ContextPluginInfo", "context_plugin_dir")
-load(":dist_plugin_descriptor.bzl", "DistPublishStampsInfo")
+load(":dist_plugin_descriptor.bzl", "DistPluginStampsInfo")
 load(":intellij_dist.bzl", "DistPlacementInfo", "IntellijDevComponentInfo")
 load(":test_fixtures.bzl", "ZIPPER", "empty_tree")
 
@@ -50,7 +50,7 @@ def _fake_component_impl(ctx):
         IntellijDevComponentInfo(name = _MODULE, manifest = manifest, payload = None, plugin_classpath_part = None, plugin_classpath_prefix = None),
     ]
     if ctx.attr.publish_range:
-        providers.append(DistPublishStampsInfo(version_suffix = "-IJ", compatible_build_range = ctx.attr.publish_range))
+        providers.append(DistPluginStampsInfo(version_suffix = "-IJ", compatible_build_range = ctx.attr.publish_range))
     return providers
 
 _fake_component = rule(
@@ -58,7 +58,7 @@ _fake_component = rule(
     attrs = {
         "executables": attr.string_list(),
         "files": attr.string_list(),
-        # With a range, the component returns `DistPublishStampsInfo` with the suffix `-IJ` and this range.
+        # With a range, the component returns `DistPluginStampsInfo` with the suffix `-IJ` and this range.
         "publish_range": attr.string(),
         "trees": attr.string_list(),
         "_zipper": ZIPPER,
@@ -145,13 +145,13 @@ def _stamps_test(ctx, expected):
     return analysistest.end(env)
 
 def _stamps_pool_test_impl(ctx):
-    """A component with `DistPublishStampsInfo` gives its facts."""
+    """A component with `DistPluginStampsInfo` gives its facts."""
     return _stamps_test(ctx, _MODULE + "\t-IJ\tEXACT\n")
 
 _stamps_pool_test = analysistest.make(_stamps_pool_test_impl)
 
 def _no_stamps_pool_test_impl(ctx):
-    """A component without `DistPublishStampsInfo` gives empty facts: no suffix and the default range."""
+    """A component without `DistPluginStampsInfo` gives empty facts: no suffix and the default range."""
     return _stamps_test(ctx, _MODULE + "\t\t\n")
 
 _no_stamps_pool_test = analysistest.make(_no_stamps_pool_test_impl)

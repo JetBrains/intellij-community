@@ -22,7 +22,7 @@ load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@rules_jvm//:maven-jar.bzl", "maven_jars_aspect")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load(":content_module_jar.bzl", "declare_spans", "library_entry", "merge_order_jars", "module_output_jar", "pack_jar")
-load(":dist_plugin_descriptor.bzl", "DistPublishStampsInfo", "dist_neutral_product_transition")
+load(":dist_plugin_descriptor.bzl", "DistPluginStampsInfo", "dist_neutral_product_transition")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
 load(":ij_plugin_library_jars.bzl", _library_jars = "library_jars", _remove_version_from_jar = "remove_version")
 load(":ij_plugin_module.bzl", "PluginModuleInfo")
@@ -56,7 +56,7 @@ target, so a consumer reads both kinds of component the same way.""",
         "mode_refusals": "dict from a mode to the content modules it refuses, in `content_modules` order. A mode that refuses none is absent.",
         "components": "dict from a mode to the component of that mode. The key `\"\"` is the component of every other mode.",
         "content": "struct(module_jars, library_jars), the fields of `DistContentInfo`: every raw module jar and library of the plugin.",
-        "publish_stamps": "The `DistPublishStampsInfo` of the plugin, the same for every mode.",
+        "plugin_stamps": "The `DistPluginStampsInfo` of the plugin, the same for every mode.",
     },
 )
 
@@ -165,15 +165,14 @@ def main_jar_destination(descriptor_module):
     """`lib/foo-bar.jar` for `intellij.foo.bar`: `main_jar_destination` of the `pluginlayout` crate."""
     return "lib/" + descriptor_module.removeprefix("intellij.").replace(".", "-") + ".jar"
 
-def _publish_stamps(ctx):
-    """The facts of the published zip of the plugin: no version suffix, and `EXACT` for `until_build = "$since_build"`.
+def _plugin_stamps(ctx):
+    """The facts of the version and the range of the plugin: no version suffix, and `EXACT` for `until_build = "$since_build"`.
 
     A bundled descriptor states no version and no range, so the bridge reads neither `since_build` nor `until_build` for
-    it. `$since_build` is `exact_version` of a `dist_plugin`, and the publish step gives every other plugin its default
-    range.
+    it. `$since_build` is `exact_version` of a `dist_plugin`, and every other plugin gets the default range of the build.
     """
     exact = ctx.rule.attr.until_build == "$since_build"
-    return DistPublishStampsInfo(version_suffix = "", compatible_build_range = "EXACT" if exact else "")
+    return DistPluginStampsInfo(version_suffix = "", compatible_build_range = "EXACT" if exact else "")
 
 def _write_descriptor(ctx, stem, descriptor_module, content_modules):
     """Declares `DistPluginDescriptor`: the descriptor, the classpath descriptor and the layout of the plugin."""
@@ -446,7 +445,7 @@ def _plugin_component(ctx):
         main_module = main_module,
         mode_refusals = mode_refusals,
         components = components,
-        publish_stamps = _publish_stamps(ctx),
+        plugin_stamps = _plugin_stamps(ctx),
         content = struct(
             module_jars = depset([module.jar for module in modules]),
             library_jars = depset([library for module in modules for library in module.libraries]),
@@ -488,9 +487,9 @@ def ij_plugin_component(target, stamp_class):
 
     Returns:
         `struct(name, manifest, payload, plugin_classpath_part, plugin_classpath_prefix, placement, runtime_layout,
-        output_groups, content, publish_stamps)`. The first five are the fields of `IntellijDevComponentInfo`,
+        output_groups, content, plugin_stamps)`. The first five are the fields of `IntellijDevComponentInfo`,
         `placement` has the fields of `DistPlacementInfo`, `runtime_layout` has the fields of `DistRuntimeLayoutInfo`,
-        `content` has the fields of `DistContentInfo`, and `publish_stamps` is a `DistPublishStampsInfo`.
+        `content` has the fields of `DistContentInfo`, and `plugin_stamps` is a `DistPluginStampsInfo`.
     """
     if IjPluginComponentInfo not in target:
         fail("%s is no `ij_plugin` target" % target.label)
@@ -506,5 +505,5 @@ def ij_plugin_component(target, stamp_class):
         runtime_layout = component.runtime_layout,
         output_groups = component.output_groups,
         content = info.content,
-        publish_stamps = info.publish_stamps,
+        plugin_stamps = info.plugin_stamps,
     )

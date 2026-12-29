@@ -3,7 +3,7 @@
 //! The stamps of a published plugin. The assembly computes the scalars with `computePluginBuildNumber` and
 //! `getCompatiblePlatformVersionRange`, and every `want` of a descriptor is the text that `doPatchPluginXml` produced.
 
-use super::{CompatibleBuildRange, compatible_platform_version_range, plugin_build_number, stamp_version_and_range};
+use super::{CompatibleBuildRange, VersionStamp, compatible_platform_version_range, plugin_build_number};
 use crate::descriptorxml::{read, write};
 
 #[test]
@@ -105,7 +105,9 @@ fn a_range_name_is_read_strictly() {
 
 fn stamp(source: &str, build_number: &str, suffix: &str, range: CompatibleBuildRange) -> String {
     let mut element = read(source).unwrap_or_else(|error| panic!("read: {error:#}"));
-    stamp_version_and_range(&mut element, build_number, suffix, range).unwrap_or_else(|error| panic!("stamp: {error:#}"));
+    let stamp = VersionStamp::compute(build_number, suffix, range).unwrap_or_else(|error| panic!("stamp: {error:#}"));
+    stamp.write(&mut element);
+    assert_eq!(VersionStamp::read(&element), Some(stamp));
     write(&element)
 }
 
@@ -169,9 +171,18 @@ fn the_suffix_follows_the_version_and_an_exact_range_pins_both_ends() {
 }
 
 #[test]
-fn a_build_number_that_is_not_semantic_stamps_nothing() {
-    let mut element = read("<idea-plugin><id>a</id></idea-plugin>").unwrap();
-    let refused = stamp_version_and_range(&mut element, "263.x.1", "", CompatibleBuildRange::Exact);
+fn a_build_number_that_is_not_semantic_gives_no_stamp() {
+    let refused = VersionStamp::compute("263.x.1", "", CompatibleBuildRange::Exact);
     assert!(refused.is_err(), "{refused:?}");
-    assert_eq!(write(&element), "<idea-plugin>\n  <id>a</id>\n</idea-plugin>");
+}
+
+#[test]
+fn a_descriptor_without_a_version_or_a_range_has_no_stamp() {
+    for source in [
+        "<idea-plugin><version>1</version></idea-plugin>",
+        "<idea-plugin><version>1</version><idea-version since-build=\"1\"/></idea-plugin>",
+        "<idea-plugin><idea-version since-build=\"1\" until-build=\"1\"/></idea-plugin>",
+    ] {
+        assert_eq!(VersionStamp::read(&read(source).unwrap()), None, "{source}");
+    }
 }

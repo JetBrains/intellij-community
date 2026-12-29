@@ -11,7 +11,7 @@ load(
     ":dist_plugin_descriptor.bzl",
     "DistPluginClasspathDescriptorInfo",
     "DistPluginDescriptorInfo",
-    "DistPublishStampsInfo",
+    "DistPluginStampsInfo",
     "dist_plugin_descriptor",
     "dist_plugin_descriptor_group",
     "dist_plugin_descriptor_target_name",
@@ -515,38 +515,38 @@ _installer_stamp_free_test = analysistest.make(
     },
 )
 
-def _publish_stamps_test_impl(ctx):
+def _plugin_stamps_test_impl(ctx):
     """The leaf gives the facts of the published zip: the stated suffix, and the stated range, else `EXACT` for an exact version.
 
     The facts read no flag, so an installer build gives the same ones.
     """
     env = analysistest.begin(ctx)
-    stamps = analysistest.target_under_test(env)[DistPluginDescriptorInfo].publish_stamps
+    stamps = analysistest.target_under_test(env)[DistPluginDescriptorInfo].plugin_stamps
     asserts.equals(env, ctx.attr.expected_version_suffix, stamps.version_suffix)
     asserts.equals(env, ctx.attr.expected_range, stamps.compatible_build_range)
     return analysistest.end(env)
 
-_PUBLISH_STAMPS_ATTRS = {
+_PLUGIN_STAMPS_ATTRS = {
     "expected_range": attr.string(),
     "expected_version_suffix": attr.string(),
 }
 
-_publish_stamps_test = analysistest.make(_publish_stamps_test_impl, attrs = _PUBLISH_STAMPS_ATTRS)
+_plugin_stamps_test = analysistest.make(_plugin_stamps_test_impl, attrs = _PLUGIN_STAMPS_ATTRS)
 
-_installer_publish_stamps_test = analysistest.make(
-    _publish_stamps_test_impl,
-    attrs = _PUBLISH_STAMPS_ATTRS,
+_installer_plugin_stamps_test = analysistest.make(
+    _plugin_stamps_test_impl,
+    attrs = _PLUGIN_STAMPS_ATTRS,
     config_settings = {str(Label(_BUILD_SETTINGS + "ij_plugin_force_exact_build_compatibility")): True},
 )
 
-def _component_publish_stamps_test_impl(ctx):
-    """A plugin component returns the `DistPublishStampsInfo` of its leaf."""
+def _component_plugin_stamps_test_impl(ctx):
+    """A plugin component returns the `DistPluginStampsInfo` of its leaf."""
     env = analysistest.begin(ctx)
-    stamps = analysistest.target_under_test(env)[DistPublishStampsInfo]
+    stamps = analysistest.target_under_test(env)[DistPluginStampsInfo]
     asserts.equals(env, ("", ""), (stamps.version_suffix, stamps.compatible_build_range))
     return analysistest.end(env)
 
-_component_publish_stamps_test = analysistest.make(_component_publish_stamps_test_impl)
+_component_plugin_stamps_test = analysistest.make(_component_plugin_stamps_test_impl)
 
 def _classpath_descriptor_test_impl(ctx):
     env = analysistest.begin(ctx)
@@ -867,11 +867,11 @@ def dev_plugin_test_suite(name):
         ("exact", ":" + dist_plugin_descriptor_target_name(exact_main_module), "-IJ", "EXACT"),
         ("stated", ":" + dist_plugin_descriptor_target_name(stated_main_module), "", "NEWER_WITH_SAME_BASELINE"),
     ]:
-        for prefix, test_rule in [("", _publish_stamps_test), ("installer_", _installer_publish_stamps_test)]:
-            tests.append("%s_%s%s_publish_stamps_test" % (name, prefix, test_name))
+        for prefix, test_rule in [("", _plugin_stamps_test), ("installer_", _installer_plugin_stamps_test)]:
+            tests.append("%s_%s%s_plugin_stamps_test" % (name, prefix, test_name))
             test_rule(name = tests[-1], target_under_test = target, expected_version_suffix = suffix, expected_range = expected_range)
-    tests.append(name + "_component_publish_stamps_test")
-    _component_publish_stamps_test(name = tests[-1], target_under_test = ":" + component)
+    tests.append(name + "_component_plugin_stamps_test")
+    _component_plugin_stamps_test(name = tests[-1], target_under_test = ":" + component)
     for mode, test_rule in [
         ("frontend", _classpath_descriptor_frontend_test),
         ("monolith", _classpath_descriptor_monolith_test),

@@ -55,9 +55,18 @@ This tool runs installer validation checks and self-contained distribution primi
   to `--target`.
   - Accepts either `--sign-options=<file>` or `--content-type=<mime>` with repeatable `--extension=<k=v>`.
   - `--sign-credentials=<file>` is optional; when omitted, `--sign-client` inherits the environment of the process.
-- `searchable-options` injects searchable options JSON files into jars and rebuilds `__index__` via `jarpack`:
-  - Bazel export mode (`--options`, `--layout`, `--application-info-module`, `--home`|`--home-spec`, optional `--base`, `--out`).
-  - JPS spec mode (`--spec=<file>`): reads a JSON array of `{ "jar": "<path>", "entries": [{ "name": "...", "file": "..." }] }` and rewrites each listed jar in place.
+- `searchable-options --spec=<file>` injects searchable options into the jars of a JPS distribution in place. The spec is a
+  JSON array of `{ "jar": "...", "entries": [{ "name": "...", "file": "..." }] }`.
+- `installer-jars` writes the jars of a Bazel installer with their late content into `--out`:
+  - It reads the runtime module repository layout, and it takes each jar from a `--base` tree, else from the home.
+  - With `--options`, each jar gets the options that `JarPackager` gives it.
+  - The main jar of each bundled plugin gets the version and the range of its published zip. The facts come from the line
+    `<main module>\t<version suffix>\t<range>` of `--plugin-stamps`, from `--build-number-file` and from
+    `--compatible-build-range`.
+  - The core plugin and the built-in help plugin get no version. A plugin that the layout does not name keeps its version.
+  - Both commands write a fresh `__index__`, and every other entry keeps its bytes.
+- `plugin-versions` checks that each bundled plugin of an installer states the version and the range that `installer-jars`
+  stamps. It reads the records of `plugins/plugin-classpath.txt` and opens no jar.
 - `tar-gz` packs one or more `--dir=<dir>` directories under `--root=<name>` into a deterministic POSIX `.tar.gz` archive (`--out=<file>`) with `--mtime=<seconds>` and parallel gzip compression. Preserves Unix owner-execute bits and marks files matching `--exec-glob=<glob>` as `0755`.
 - `zip-dir` packs either one or more `--dir=<dir>` directories (optionally under `--root=<prefix>`) or a JSON manifest (`--spec=<file>`) into a deterministic `.zip` archive (`--out=<file>`) using a bounded-memory parallel sliding window, with optional `--store` (level 0) or `--compression-level=<0-9>` (default 6) and `--mtime=<seconds>`. Already-compressed extensions (such as `.gz`, `.xz`, `.zst`, `.png`, `.jpg`, `.webp`, `.woff2`, `.br`) are stored uncompressed; `.jar` files remain eligible for deflate.
   - In `--dir` mode, it follows symbolic links and writes linked files and directories as regular files, failing on broken or cyclic symbolic links.
@@ -79,7 +88,7 @@ This tool runs installer validation checks and self-contained distribution primi
 - `cross-platform-zip` reads a JSON specification (`--spec=<file>`) and writes a deterministic cross-platform portable `.zip` archive to `--out=<file>`.
   - The spec names `platforms` (`os`, `arch`, `dir`), `executableName`, optional `executableName64`, `productCode`, `fullProductName`, `distAllDir`, `crossPlatformPluginsDir`, `crossPlatformPluginDirNames`, `extraFiles`, `productInfoJson`, `canonicalizeSharedNativeFiles`, `distExecutableGlobs`, `pluginExecutableGlobs`, `compressionLevel`, and `mtime`.
   - It applies shared `bin/` and root filters, CLion non-conflicting `bin/` directories, Rider `tools/` filtering, shared native canonicalization, and byte or signed-jar deduplication.
-- `--out=<file>` is optional on the four check commands. When `--out` is given, the check writes an empty output file
+- `--out=<file>` is optional on the five check commands. When `--out` is given, the check writes an empty output file
   only after it passes.
 - `--format=text|json` is optional and defaults to `text`. With `--format=json`, the command writes one JSON object to
   stdout with `"ok": true|false` and `"command": "<name>"` (plus command-specific fields on success, or `"error"` and
@@ -124,7 +133,9 @@ legacy Kotlin generator:
 | Missing `<keymap>.xml` file or `--build-number` without a dot | `keymap-plugins` | The error names the missing file or invalid build number. |
 | `--overlay` resolving to the same file as `--library` or `--candidates`, signing client failure, or unsigned client output (without `--allow-unsigned`) | `sign-native-jar` | The error names the path or entry and leaves the input untouched. |
 | Invalid `--extension`, missing `--target`, or signing client failure | `sign-uninstaller` | The error names the offending option or client exit status; on signing failure `--target` is already moved away and `--copy-out` is not written. |
-| `--spec` combined with Bazel-mode flags, duplicate jar paths in `--spec`, or an entry already present in a target jar | `searchable-options` | The error names the conflicting option, jar, or entry. |
+| Duplicate jar paths in `--spec`, or an entry already present in a target jar | `searchable-options` | The error names the jar or the entry. |
+| A bundled plugin without a line in `--plugin-stamps`, without a main jar or without a descriptor, two base trees with one path, or an entry already present in a jar | `installer-jars` | The error names the plugin, the jar or the path. |
+| A bundled plugin with another version or range, without a line in `--plugin-stamps` or without a record | `plugin-versions` | The error lists each plugin with its version and the expected version. |
 | Invalid `--root`, missing or non-directory `--dir`, invalid `--exec-glob`, non-numeric `--mtime`, or invalid `--compression-level` | `tar-gz`, `zip-dir` | The error names the offending option or path. |
 | A broken or cyclic symbolic link inside `--dir`, or malformed/duplicate `--spec` entry | `zip-dir` | The error names the directory, link path, or offending spec entry. |
 | Missing/invalid NSIS inputs, invalid `--arch`, conflicting `--application-info`/`--build-number`/`--sign-options` flags, or `makensis` failure | `nsis` | The error names the offending option or `makensis` status. |
