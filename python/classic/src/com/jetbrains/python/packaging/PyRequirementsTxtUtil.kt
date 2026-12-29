@@ -17,7 +17,6 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.fileTypes.UnknownFileType
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.io.toNioPathOrNull
@@ -25,10 +24,13 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.toNioPathOrNull
 import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.psi.PsiManager
+import com.intellij.psi.search.DelegatingGlobalSearchScope
 import com.intellij.psi.search.FileTypeIndex
+import com.intellij.psi.search.ProjectScope
 import com.intellij.python.pyproject.model.evolution.getInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PySdkBundle
+import com.intellij.python.sdk.backend.evolution.showInterpreterPopup
 import com.intellij.ui.components.dialog
 import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.bindItem
@@ -47,9 +49,9 @@ import com.jetbrains.python.packaging.requirementsTxt.PyRequirementsSyncService
 import com.jetbrains.python.packaging.requirementsTxt.PythonRequirementTxtSdkUtils
 import com.jetbrains.python.packaging.utils.PyPackageCoroutine
 import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.project.containsFile
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.psi.PyFile
-import com.intellij.python.sdk.backend.evolution.showInterpreterPopup
 import com.jetbrains.python.statistics.SyncPythonRequirementsIdsHolder.Companion.ANALYZE_ENTRIES_IN_REQUIREMENTS_FILE_FAILED
 import com.jetbrains.python.statistics.SyncPythonRequirementsIdsHolder.Companion.CREATE_REQUIREMENTS_FILE_FAILED
 import com.jetbrains.python.statistics.SyncPythonRequirementsIdsHolder.Companion.NO_INTERPRETER_CONFIGURED
@@ -96,11 +98,12 @@ data class PyRequirementsAnalysisResult(
   }
 }
 
-private suspend fun collectImports(module: Module, psiManager: PsiManager): Set<String> {
-  val moduleScope = module.moduleContentScope
-
+private suspend fun collectImports(pyProject: PyProject, psiManager: PsiManager): Set<String> {
   val filesToProcess = readAction {
-    pythonFileTypes().flatMap { FileTypeIndex.getFiles(it, moduleScope) }
+    val contentScope = object : DelegatingGlobalSearchScope(ProjectScope.getContentScope(pyProject.project), pyProject) {
+      override fun contains(file: VirtualFile): Boolean = pyProject.containsFile(file)
+    }
+    pythonFileTypes().flatMap { FileTypeIndex.getFiles(it, contentScope) }
   }
 
   // Process each file in its own short read action
@@ -122,9 +125,6 @@ internal class PyRequirementsSyncServiceImpl : PyRequirementsSyncService {
 internal suspend fun syncWithImports(pyProject: PyProject) {
   val project = pyProject.project
   val notificationGroup = NotificationGroupManager.getInstance().getNotificationGroup("Sync Python requirements")
-  // The content scope belongs to the module.
-  @Suppress("DEPRECATION")
-  val module = pyProject.residesOnModule
   val interpreter = pyProject.getInterpreter()
   if (interpreter == null) {
     val configureSdkAction = NotificationAction.createSimpleExpiring(PySdkBundle.message("python.configure.interpreter.action")) {
@@ -164,7 +164,7 @@ internal suspend fun syncWithImports(pyProject: PyProject) {
   }
 
   val matchResult = withBackgroundProgress(project, PyBundle.message("python.requirements.analyzing.imports.title")) {
-    prepareRequirementsText(module, interpreter, settings)
+    prepareRequirementsText(pyProject, interpreter, settings)
   }
 
   val written = writeCommandAction(project, PyBundle.message("python.requirements.action.name")) {
@@ -226,13 +226,13 @@ private fun showNotification(
 
 
 private suspend fun prepareRequirementsText(
-  module: Module,
+  pyProject: PyProject,
   interpreter: PythonInterpreter,
   settings: PyPackageRequirementsSettings,
 ): PyRequirementsAnalysisResult {
   val packageManager = PythonPackageManager.forPythonInterpreter(interpreter)
-  val psiManager = PsiManager.getInstance(module.project)
-  val imports = collectImports(module, psiManager)
+  val psiManager = PsiManager.getInstance(pyProject.project)
+  val imports = collectImports(pyProject, psiManager)
   val installedPackages = packageManager.listInstalledPackages()
 
   val installedByName = installedPackages.associateBy { it.name }
