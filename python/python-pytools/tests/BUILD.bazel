@@ -43,6 +43,7 @@ jvm_library(
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
+        "//fleet/rpc",
         "//libraries/caffeine",
         "//libraries/jetbrains/annotations",
         "//libraries/junit6",
@@ -57,6 +58,7 @@ jvm_library(
         "//platform/lang-api:lang",
         "//platform/lang-core",
         "//platform/lang-impl",
+        "//platform/project/shared:project",
         "//platform/projectModel-api:projectModel",
         "//platform/testFramework",
         "//platform/testFramework/common",

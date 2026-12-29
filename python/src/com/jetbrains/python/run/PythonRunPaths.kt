@@ -6,16 +6,14 @@ package com.jetbrains.python.run
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.configurations.RuntimeConfigurationError
 import com.intellij.platform.eel.EelDescriptor
-import com.intellij.platform.eel.path.EelPathException
-import com.intellij.platform.eel.provider.equalsMayBeUsingMachine
 import com.intellij.platform.eel.provider.getEelDescriptor
-import com.intellij.platform.eel.provider.utils.Path
 import com.intellij.python.sdk.backend.NativePythonInterpreter
 import com.intellij.python.sdk.backend.PySdkBundle
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.TargetPythonInterpreter
 import com.jetbrains.python.PyBundle
 import com.jetbrains.python.errorProcessing.PyResult
+import com.jetbrains.python.parsePathOnEel
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
 import java.nio.file.InvalidPathException
@@ -77,30 +75,3 @@ private fun parseHostPath(raw: String): PyResult<Path> =
   catch (_: InvalidPathException) {
     PyResult.localizedError(PySdkBundle.message("path.validation.invalid", raw))
   }
-
-/**
- * Parses [raw], a path that the user typed, on [eel]. A path of [eel] in the IDE form (`\\wsl.localhost\Ubuntu\home`)
- * stays as it is. Any other string is a path on [eel], so `/home` of a WSL eel gives `\\wsl.localhost\Ubuntu\home` also
- * on a Windows host. Returns `null` when [raw] is no path in either form, such as a relative path on a remote eel.
- */
-@ApiStatus.Internal
-fun parsePathOnEel(raw: String, eel: EelDescriptor): Path? {
-  val idePath = try {
-    Path.of(raw)
-  }
-  catch (_: InvalidPathException) {
-    null
-  }
-  if (idePath != null && idePath.getEelDescriptor().equalsMayBeUsingMachine(eel)) {
-    return idePath
-  }
-  return try {
-    Path(raw, eel)
-  }
-  catch (_: InvalidPathException) {
-    null
-  }
-  catch (_: EelPathException) {
-    null
-  }
-}

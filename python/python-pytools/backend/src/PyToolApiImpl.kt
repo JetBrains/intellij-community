@@ -2,9 +2,8 @@
 package com.intellij.python.pytools.backend
 
 import com.intellij.openapi.project.Project
+import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.provider.getEelDescriptor
-import com.intellij.platform.eel.path.EelPath
-import com.intellij.platform.eel.provider.asNioPath
 import com.intellij.platform.eel.provider.toEelApi
 import com.intellij.platform.project.findProject
 import com.intellij.python.pytools.common.PyToolApi
@@ -29,6 +28,7 @@ import com.intellij.python.pytools.backend.statistics.PyToolUsagesCollector
 import com.jetbrains.python.Result
 import com.jetbrains.python.TraceContext
 import com.jetbrains.python.errorProcessing.PyResult
+import com.jetbrains.python.parsePathOnEel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -98,10 +98,10 @@ internal class PyToolApiImpl : PyToolApi {
 
   override suspend fun validatePath(request: PyToolPathRequest): PyToolValidationDto {
     val project = request.tool.projectId.findProject()
-    val eelPath = EelPath.parse(request.path, project.getEelDescriptor())
-    // The path as the machine of the project writes it: `C:\tools\uv.exe` on Windows, `/home/me/uv` in WSL.
-    val shownPath = eelPath.toString()
-    return when (val result = requireTool(request.tool).validateCustomPath(eelPath.asNioPath())) {
+    val path = parseCustomPath(request.path, project.getEelDescriptor())
+               ?: return PyToolValidationDto.Invalid(PyToolsBundle.message("python.tool.custom.path.invalid", request.path), request.path)
+    val shownPath = path.pathOnEel()
+    return when (val result = requireTool(request.tool).validateCustomPath(path)) {
       is Result.Success -> PyToolValidationDto.Valid(result.result.value, shownPath)
       is Result.Failure -> PyToolValidationDto.Invalid(result.error.toString(), shownPath)
     }
@@ -111,7 +111,7 @@ internal class PyToolApiImpl : PyToolApi {
     val project = request.tool.projectId.findProject()
     val tool = requireTool(request.tool)
     val descriptor = project.getEelDescriptor()
-    val path = request.path?.let { EelPath.parse(it, descriptor).asNioPath() }
+    val path = request.path?.let { requireNotNull(parseCustomPath(it, descriptor)) { "Not a path on ${descriptor.name}: $it" } }
     tool.setCustomExecutablePath(descriptor, path)
     tool.notifyExecutableChanged(descriptor)
     return buildToolState(project, tool)
@@ -182,4 +182,8 @@ internal class PyToolApiImpl : PyToolApi {
 
   private fun requireTool(request: PyToolRequest): PyTool =
     PyTool.findByPackageName(request.fusId.value) ?: error("Unknown Python tool: " + request.fusId.value)
+
+  /** Parses [raw], a path that the user typed or chose, and refuses a relative one: it names no file on the machine. */
+  private fun parseCustomPath(raw: String, descriptor: EelDescriptor): Path? =
+    parsePathOnEel(raw, descriptor)?.takeIf { it.isAbsolute }
 }
