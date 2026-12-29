@@ -884,7 +884,7 @@ class IslandsUICustomization : InternalUICustomization() {
 
     component.borderPainter = object : AbstractBorderPainter() {
       override fun paintAfterChildren(component: JComponent, g: Graphics) {
-        if (toolwindow.type.isInternal) {
+        if (toolwindow.type.isInternal && clipTouchesIslandArea(component, g)) {
           paintIslandBorder(component, g, false)
         }
       }
@@ -903,13 +903,16 @@ class IslandsUICustomization : InternalUICustomization() {
 
         // Paint the "empty frame" background behind the editor children so that an
         // interactive empty-state component (e.g. the inline Agent prompt) stays visible.
-        if (fileEditorManager?.openFiles?.isEmpty() == true) {
+        if (fileEditorManager != null && !fileEditorManager.hasOpenFiles()) {
           val frameBG = IdeBackgroundUtil.withFrameBackground(g, component)
           paintBeforeEditorEmptyText(component, frameBG, editorTabPainterAdapter)
         }
       }
 
       override fun paintAfterChildren(component: JComponent, g: Graphics) {
+        if (!clipTouchesIslandArea(component, g)) {
+          return
+        }
         val editorBG = IdeBackgroundUtil.withEditorBackground(g, component)
 
         paintIslandBorder(component, editorBG, true)
@@ -943,6 +946,39 @@ class IslandsUICustomization : InternalUICustomization() {
         forcedBackground = false
       }
     }
+  }
+
+  /**
+   * Returns `true` when the clip of [g] can touch the pixels that [paintIslandAreaRaw] paints.
+   *
+   * The island paints only 4 edge bands and 4 corner areas of [component].
+   * A repaint of a small inner region, for example a caret blink, skips the border work.
+   * The extents take the rounding of [paintIslandAreaRaw] into account, with 2 scaled pixels of slack.
+   * A null clip paints everything.
+   */
+  private fun clipTouchesIslandArea(component: JComponent, g: Graphics): Boolean {
+    val clip = g.clipBounds ?: return true
+    val slack = JBUI.scale(2)
+    val arcValue = JBUI.getInt("Island.arc", 20)
+    val edgeExtent: Int
+    val cornerExtent: Int
+    if (arcValue == 0) {
+      edgeExtent = slack
+      cornerExtent = slack
+    }
+    else {
+      val offset = JBUI.scale(JBUI.getInt("Island.borderWidth", 6) / 2)
+      edgeExtent = offset + slack
+      cornerExtent = offset + JBUI.scale(arcValue) + slack
+    }
+    val width = component.width
+    val height = component.height
+    if (clip.x < edgeExtent || clip.y < edgeExtent ||
+        clip.x + clip.width > width - edgeExtent || clip.y + clip.height > height - edgeExtent) {
+      return true
+    }
+    return (clip.x < cornerExtent || clip.x + clip.width > width - cornerExtent) &&
+           (clip.y < cornerExtent || clip.y + clip.height > height - cornerExtent)
   }
 
   private fun isIslandBorderLineNeeded(component: JComponent): Boolean {
