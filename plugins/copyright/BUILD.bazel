@@ -45,6 +45,7 @@ jvm_library(
         # do not sort,
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
         "//platform/external-system-impl:externalSystem-impl",
+        "//platform/backend/baseline",
     ],
     deps = [
         # do not sort,
