@@ -33,7 +33,7 @@ import kotlin.io.path.name
 
 /**
  * The system property with the `$(rlocationpath)` of the manifest of the inputs, see [readBazelDistInstallerInputs] and
- * `ide_installer_inputs` of `build/ide_installers.bzl`.
+ * `ide_installer_inputs` of `community/build/ide_installer_rules.bzl`.
  */
 private const val INPUTS_PROPERTY = "intellij.build.bazel.dist.inputs"
 
@@ -70,7 +70,7 @@ class BazelDistExport(
  * The inputs of [buildDistributionsFromBazelDist].
  *
  * [crossPlatformZip] is the Bazel-built cross-platform portable `.zip`, or `null` when the product builds none.
- * [publishedPlugins] is the output directory of `ide_published_plugins` of `build/ide_installers.bzl`, or `null` when
+ * [publishedPlugins] is the output directory of `ide_published_plugins` of `build/ide_published_plugins.bzl`, or `null` when
  * the build publishes no plugin. [artifacts] is the artifact directory of Bazel, or `null`: the files that the build
  * publishes beside the installers, with their artifact names. [skippedSteps] are the build steps that Bazel left out, see
  * [checkBazelInstallerSelection].
@@ -278,7 +278,7 @@ internal fun readBootClassPathJarNames(productInfoFile: Path): List<String> {
 /**
  * Checks that Bazel prepared [inputs] for the platforms of [isRequested] and for the steps that [stepsToSkip] does not name.
  *
- * Bazel takes the choice from the flags of `build/installer_selection.bzl`, and the build scripts take it from [BuildOptions].
+ * Bazel takes the choice from the flags of `community/build/installer_selection.bzl`, and the build scripts take it from [BuildOptions].
  * Without the check, a build silently makes installers that it does not publish, or publishes installers without a part.
  * A step that only the build scripts skip is no error.
  */
@@ -290,12 +290,12 @@ internal fun checkBazelInstallerSelection(
   val unrequested = inputs.exports.filterNot { isRequested(it.os, it.arch) }
   check(unrequested.isEmpty()) {
     "Bazel built the installers of ${unrequested.joinToString { bazelDistPlatform(it.os, it.arch) }}, and the build does not publish them. " +
-    "Give Bazel the same choice: --//build:installer_target_os for '${BuildOptions.TARGET_OS_PROPERTY}', " +
-    "and --//build:installer_target_arch for '${BuildOptions.TARGET_ARCH_PROPERTY}'"
+    "Give Bazel the same choice: --@community//build:installer_target_os for '${BuildOptions.TARGET_OS_PROPERTY}', " +
+    "and --@community//build:installer_target_arch for '${BuildOptions.TARGET_ARCH_PROPERTY}'"
   }
   val missingSteps = inputs.skippedSteps - stepsToSkip
   check(missingSteps.isEmpty()) {
-    "Bazel skipped the steps $missingSteps by --//build:installer_skip_steps, and the build scripts run them. " +
+    "Bazel skipped the steps $missingSteps by --@community//build:installer_skip_steps, and the build scripts run them. " +
     "Name them in '${BuildOptions.BUILD_STEPS_TO_SKIP_PROPERTY}' too"
   }
 }
@@ -324,7 +324,7 @@ private fun prepareExports(inputs: BazelDistInstallerInputs, context: BuildConte
 /**
  * Copies the artifact directory of Bazel [artifacts] into the artifact directory of the build: the built-in modules of the
  * Bazel run of `listBundledPlugins`, the third-party table, and the artifacts of the ZKM runs of Bazel. The files have their
- * artifact names already, see `ide_installer_targets` of `build/ide_installers.bzl`. Only the third-party table takes the base
+ * artifact names already, see `ide_installer_declarations` of `community/build/ide_installer_declarations.bzl`. Only the third-party table takes the base
  * artifact name here, because the name can depend on the build.
  */
 private fun publishBazelArtifacts(context: BuildContext, artifacts: Path?) {
@@ -349,7 +349,7 @@ private fun publishBazelArtifacts(context: BuildContext, artifacts: Path?) {
 
 /**
  * Copies the published plugins of Bazel into [BuildContext.nonBundledPlugins]. Bazel writes them with `dist plugin-repository`
- * from the pools of the installer plugin index, see `ide_published_plugins` of `build/ide_installers.bzl`. The layout is
+ * from the pools of the installer plugin index, see `ide_published_plugins` of `build/ide_published_plugins.bzl`. The layout is
  * the one of `buildNonBundledPlugins`: `<plugin directory>-<version>.zip` of each pool, the zips of
  * `build/plugins-autoupload.txt` in [BuildContext.nonBundledPluginsToBePublished], a block map and a hash beside each zip,
  * the keymap plugins, the optional offline help plugin, and `plugins.xml` of both directories.

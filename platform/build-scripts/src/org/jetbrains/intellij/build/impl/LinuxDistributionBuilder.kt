@@ -166,7 +166,7 @@ class LinuxDistributionBuilder(
    * the same name, with `product-info.json` of [export] beside it, the signed checksums and the snaps.
    * [export] is the Bazel export home directory (no separate staged home is needed).
    *
-   * Bazel writes the archive with the modes and the links of the export, see `ide_linux_archive` of `build/ide_installers.bzl`.
+   * Bazel writes the archive with the modes and the links of the export, see `ide_linux_archive` of `community/build/ide_installer_rules.bzl`.
    * The validation action `dist check-linux-archive` of the rule checks the root directory, compares the archive with the export
    * and checks the paths of its `product-info.json`. The rule takes the root directory name from the generated plan, which
    * [rootDirectoryName] of the customizer states. This method checks `product-info.json` against its schema and its build

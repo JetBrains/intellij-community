@@ -48,7 +48,7 @@ bool_flag(
     build_setting_default = False,
     visibility = [
         "//platform/build-scripts/bazel-rules:__pkg__",
-        "@@//build:__pkg__",
+        "//build:__pkg__",
     ],
 )
 

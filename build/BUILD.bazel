@@ -8,6 +8,7 @@ load("//build:bazel_targets_json.bzl", "BAZEL_TARGETS_JSON_COMMUNITY")
 load("//build:community_build_target.bzl", "community_build_target")
 load("//build:dist_local_launch_test.bzl", "dist_local_launch_test")
 load("//build:dist_products.bzl", "DIST_PRODUCTS")
+load("//build:installer_selection.bzl", "installer_selection_settings")
 load("//build:intellij_dev_community.bzl", "intellij_dev_launch_assembles_test", "intellij_platform_set_community")
 load("//build:jps_to_bazel_targets_json.bzl", "jps_to_bazel_targets_json")
 load(":dev_run_configuration_test.bzl", "dev_run_configuration_test_suite")
@@ -177,6 +178,9 @@ jps_to_bazel_targets_json(
         ],
     }.items()
 ]
+
+# The platforms and the steps of an installer build, see the flags of `installer_selection.bzl`.
+installer_selection_settings()
 
 community_build_target(
     name = "intellij_community_installers",

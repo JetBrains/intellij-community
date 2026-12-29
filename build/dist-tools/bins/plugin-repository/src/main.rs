@@ -57,7 +57,7 @@ fn execute(args: impl IntoIterator<Item = OsString>) -> Result<()> {
         .map_err(|error| anyhow!("{error:#}\n{USAGE}"))?;
     let compatible_build_range = CompatibleBuildRange::parse(&compatible_build_range)?;
     let product_code = options.require("--product-code").map_err(|error| anyhow!("{error:#}\n{USAGE}"))?;
-    let autoupload = required(&mut options, "--autoupload")?;
+    let autoupload = options.take("--autoupload")?.map(PathBuf::from);
     let keymaps = required(&mut options, "--keymaps")?;
     let out = required(&mut options, "--out")?;
     let manifest = required(&mut options, "--manifest")?;
@@ -75,8 +75,10 @@ fn execute(args: impl IntoIterator<Item = OsString>) -> Result<()> {
         Some(list) => native_overlay::read_overlay_list(Path::new(&list), &root)?,
         None => BTreeMap::new(),
     };
-    let autoupload =
-        fs::read_to_string(&autoupload).with_context(|| format!("cannot read the auto-upload list {}", autoupload.display()))?;
+    let autoupload = match &autoupload {
+        Some(list) => fs::read_to_string(list).with_context(|| format!("cannot read the auto-upload list {}", list.display()))?,
+        None => String::new(),
+    };
     let bundles = match (bundle_manifest, bundle_assets) {
         (Some(file), assets) => {
             if assets.is_none() && bundle_icons.is_empty() {

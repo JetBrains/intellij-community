@@ -237,11 +237,11 @@ class BazelDistInstallersTest {
 
     assertThatThrownBy { check(inputs(linux, OsFamily.WINDOWS to JvmArchitecture.x64, OsFamily.LINUX to JvmArchitecture.aarch64)) }
       .hasMessageContaining("windows_x64, linux_aarch64")
-      .hasMessageContaining("--//build:installer_target_os")
-      .hasMessageContaining("--//build:installer_target_arch")
+      .hasMessageContaining("--@community//build:installer_target_os")
+      .hasMessageContaining("--@community//build:installer_target_arch")
     assertThatThrownBy { check(inputs(linux, skippedSteps = listOf(BuildOptions.NON_BUNDLED_PLUGINS_STEP))) }
       .hasMessageContaining(BuildOptions.NON_BUNDLED_PLUGINS_STEP)
-      .hasMessageContaining("--//build:installer_skip_steps")
+      .hasMessageContaining("--@community//build:installer_skip_steps")
   }
 
   @Test
