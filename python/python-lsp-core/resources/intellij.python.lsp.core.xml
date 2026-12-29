@@ -3,6 +3,7 @@
   <dependencies>
     <module name="intellij.libraries.eclipse.lsp4j"/>
     <module name="intellij.libraries.eclipse.lsp4j.jsonrpc"/>
+    <module name="intellij.libraries.gson"/>
     <module name="intellij.platform.analysis"/>
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.core.impl"/>

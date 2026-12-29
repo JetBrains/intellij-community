@@ -1,25 +1,33 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.lsp.core
 
+import com.google.gson.JsonPrimitive
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsActions
+import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.LspClientManager
 import com.intellij.platform.lsp.api.LspIntegrationProvider
+import com.intellij.testFramework.LightVirtualFile
 import com.intellij.util.concurrency.annotations.RequiresReadLock
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.eclipse.lsp4j.ExecuteCommandParams
 import org.eclipse.lsp4j.VersionedTextDocumentIdentifier
 import org.eclipse.lsp4j.jsonrpc.ResponseErrorException
@@ -125,6 +133,10 @@ class PyLspCommandActions {
  * A command that [takesDocument] acts on the document of the editor. It goes to the client that serves the file of
  * that document, with the document as a [VersionedTextDocumentIdentifier]. The action is disabled when no such client
  * runs, see [PyLspToolDescriptor.documentCommands].
+ *
+ * A command that [takesFile] gets the file of the event when an editor tab shows it, see
+ * [PyLspToolDescriptor.fileCommands]. The text reply of a command that [showsTextReply] opens in an editor tab, see
+ * [PyLspToolDescriptor.textReplyCommands].
  */
 @ApiStatus.Internal
 class PyLspCommandAction(
@@ -132,6 +144,8 @@ class PyLspCommandAction(
   private val providerClass: Class<out LspIntegrationProvider>,
   private val command: String,
   private val takesDocument: Boolean = false,
+  private val takesFile: Boolean = false,
+  private val showsTextReply: Boolean = false,
   private val clientsOf: (Project) -> Collection<LspClient> = { LspClientManager.getInstance(it).getClients(providerClass) },
 ) : AnAction(text) {
   override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
@@ -147,18 +161,33 @@ class PyLspCommandAction(
     val project = e.project?.takeUnless { it.isDisposed } ?: return
     val file = e.getData(CommonDataKeys.VIRTUAL_FILE)
     val document = e.getData(CommonDataKeys.EDITOR)?.document
+    val title = e.presentation.text
     project.service<PyLspService>().cs.launch {
       val (client, arguments) = readAction<Pair<LspClient, List<Any>?>?> {
         if (takesDocument) documentTarget(project, document)?.let { (client, identifier) -> client to listOf(identifier) }
-        else clientFor(project, file)?.let { it to null }
+        else clientFor(project, file)?.let { it to fileArguments(project, it, file) }
       } ?: return@launch
-      try {
+      val reply = try {
         client.sendRequest { it.workspaceService.executeCommand(ExecuteCommandParams(command, arguments)) }
       }
       catch (error: ResponseErrorException) {
         logger<PyLspCommandAction>().warn("${providerClass.simpleName} failed to run '$command'", error)
+        return@launch
+      }
+      val text = if (showsTextReply) pyLspCommandTextReply(reply) else null
+      if (text != null) withContext(Dispatchers.EDT) {
+        val replyFile = LightVirtualFile("$title.txt", PlainTextFileType.INSTANCE, text).apply { isWritable = false }
+        FileEditorManager.getInstance(project).openFile(replyFile, true)
       }
     }
+  }
+
+  /** The server knows only a file that the client opened, so a file without an editor tab gives no arguments. */
+  @RequiresReadLock
+  private fun fileArguments(project: Project, client: LspClient, file: VirtualFile?): List<Any>? {
+    if (!takesFile || file == null || !client.descriptor.isSupportedFile(file)) return null
+    if (!FileEditorManager.getInstance(project).isFileOpen(file)) return null
+    return listOf(mapOf("textDocument" to mapOf("uri" to client.getDocumentIdentifier(file).uri)))
   }
 
   @RequiresReadLock
@@ -196,3 +225,11 @@ fun pyLspCommandClient(clients: Collection<LspClient>, command: String, file: Vi
 @RequiresReadLock
 private fun pyLspCommandClients(clients: Collection<LspClient>, command: String): List<LspClient> =
   clients.filter { it.isUsable && command in it.initializeResult?.capabilities?.executeCommandProvider?.commands.orEmpty() }
+
+/** The text of a reply to `workspace/executeCommand`, or `null` for another reply. lsp4j reads it as a Gson element. */
+@ApiStatus.Internal
+fun pyLspCommandTextReply(reply: Any?): @NlsSafe String? = when (reply) {
+  is String -> reply
+  is JsonPrimitive -> reply.takeIf { it.isString }?.asString
+  else -> null
+}

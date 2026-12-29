@@ -228,6 +228,10 @@ class RuffLspClientDescriptor(
 
   override val documentCommands: Set<String> = setOf("ruff.applyFormat", "ruff.applyAutofix")
 
+  override val fileCommands: Set<String> = setOf("ruff.printDebugInformation")
+
+  override val textReplyCommands: Set<String> = setOf("ruff.printDebugInformation")
+
   override val lspServerListener: PyLspToolDescriptorLspServerListener = object : PyLspToolDescriptorLspServerListener() {
     override fun serverInitialized(params: InitializeResult) {
       super.serverInitialized(params)

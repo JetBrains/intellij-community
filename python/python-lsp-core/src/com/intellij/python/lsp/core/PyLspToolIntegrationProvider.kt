@@ -853,8 +853,10 @@ abstract class PyLspToolDescriptor(
             continue
           }
           val text = "${params.serverInfo?.name ?: presentableName}: " + (commandDescriptions[command] ?: command)
-          val takesDocument = command in documentCommands
-          actionRegistry.acquire(registration, actionId, text) { PyLspCommandAction(it, providerClass, command, takesDocument) }
+          actionRegistry.acquire(registration, actionId, text) {
+            PyLspCommandAction(it, providerClass, command, takesDocument = command in documentCommands,
+                               takesFile = command in fileCommands, showsTextReply = command in textReplyCommands)
+          }
           registered.add(actionId)
         }
         // `tryRegister` fails for a project that closes meanwhile, and then the actions go at once.
@@ -877,6 +879,16 @@ abstract class PyLspToolDescriptor(
    * as a [VersionedTextDocumentIdentifier], and it is disabled when there is no editor.
    */
   open val documentCommands: Set<String> = emptySet()
+
+  /**
+   * The commands of [commandDescriptions] that can report on one file. Their action passes the file of the event as
+   * `{"textDocument": {"uri": ...}}`. The server must support the file, and an editor tab must show it, because the
+   * server knows only the open files. Without such a file, the command goes without arguments.
+   */
+  open val fileCommands: Set<String> = emptySet()
+
+  /** The commands of [commandDescriptions] whose reply is a text for the user. It opens in a read-only editor tab. */
+  open val textReplyCommands: Set<String> = emptySet()
 
   override val clientCapabilities: ClientCapabilities
     get() = super.clientCapabilities.apply {

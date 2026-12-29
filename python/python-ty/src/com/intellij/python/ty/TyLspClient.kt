@@ -205,6 +205,8 @@ class TyLspClientDescriptor(
     "ty.printDebugInformation" to "Print debug information",
   )
 
+  override val textReplyCommands: Set<String> = setOf("ty.printDebugInformation")
+
   override val lspCustomization: PyLspToolCustomization = object : PyLspToolCustomization(toolConfig, pyTool, project) {
     // workaround for IJPL-228417. Without the Python PSI there is no second answer to conflict with.
     override val goToDefinitionCustomizer: LspGoToDefinitionCustomizer

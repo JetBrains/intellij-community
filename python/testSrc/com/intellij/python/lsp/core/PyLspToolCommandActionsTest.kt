@@ -1,20 +1,28 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.lsp.core
 
+import com.google.gson.JsonArray
+import com.google.gson.JsonNull
+import com.google.gson.JsonPrimitive
 import com.intellij.idea.TestFor
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.readText
 import com.intellij.platform.lsp.api.Lsp4jServer
 import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.LspClientDescriptor
@@ -27,6 +35,7 @@ import com.intellij.python.ty.TyLspClientDescriptor
 import com.intellij.python.ty.TyLspIntegrationProvider
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -36,11 +45,15 @@ import com.jetbrains.python.project.PyProject.Companion.asPyProject
 import com.jetbrains.python.sdk.internal.PYTHON_MODULE_ID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withContext
 import org.eclipse.lsp4j.ExecuteCommandOptions
+import org.eclipse.lsp4j.ExecuteCommandParams
 import org.eclipse.lsp4j.InitializeResult
 import org.eclipse.lsp4j.ServerCapabilities
 import org.eclipse.lsp4j.ServerInfo
+import org.eclipse.lsp4j.TextDocumentIdentifier
+import org.eclipse.lsp4j.services.WorkspaceService
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -50,6 +63,7 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
+import java.lang.reflect.Proxy
 import java.nio.file.Files
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CyclicBarrier
@@ -251,6 +265,50 @@ internal class PyLspToolCommandActionsTest {
   }
 
   @Test
+  @TestFor(issues = ["PY-93453"])
+  fun `a file command gets the open file of the event, and its text reply opens in a tab`(): Unit = timeoutRunBlocking {
+    val project = projectFixture.get()
+    val alphaPy = Files.writeString(alphaPath.get().resolve("alpha.py"), "")
+    val alphaFile = requireNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(alphaPy))
+    val alphaDescriptor = descriptorOf(alphaProject.get())
+    val sent = mutableListOf<ExecuteCommandParams>()
+    val client = replyingClient(alphaDescriptor, JsonPrimitive("debug text"), sent)
+    val action = PyLspCommandAction("ty: $COMMAND", TyLspIntegrationProvider::class.java, COMMAND,
+                                    takesFile = true, showsTextReply = true) { listOf(client) }
+    val editorManager = FileEditorManager.getInstance(project)
+    try {
+      // The server does not know a file that is not open.
+      perform(action, project, alphaFile)
+      waitUntil { editorManager.openFiles.size == 1 }
+      val tab = editorManager.openFiles.single()
+      assertEquals("debug text", tab.readText())
+      assertFalse(tab.isWritable)
+
+      withContext(Dispatchers.EDT) { editorManager.openFile(alphaFile, true) }
+      perform(action, project, alphaFile)
+      waitUntil { editorManager.openFiles.size == 3 }
+
+      perform(action, project, null)
+      waitUntil { editorManager.openFiles.size == 4 }
+      val uri = client.getDocumentIdentifier(alphaFile).uri
+      assertEquals(listOf(null, listOf(mapOf("textDocument" to mapOf("uri" to uri))), null), sent.map { it.arguments })
+    }
+    finally {
+      withContext(Dispatchers.EDT) { FileEditorManagerEx.getInstanceEx(project).closeAllFiles() }
+    }
+  }
+
+  @Test
+  @TestFor(issues = ["PY-93453"])
+  fun `only a text is a text reply`() {
+    assertEquals("text", pyLspCommandTextReply("text"))
+    assertEquals("text", pyLspCommandTextReply(JsonPrimitive("text")))
+    for (reply in listOf(null, JsonNull.INSTANCE, JsonPrimitive(1), JsonArray())) {
+      assertNull(pyLspCommandTextReply(reply), "$reply")
+    }
+  }
+
+  @Test
   fun `a server without server info names the command action after the tool`() {
     val descriptor = descriptorOf(pyProjectFixture.get())
     descriptor.lspServerListener.serverInitialized(initializeResult(serverInfo = null))
@@ -357,6 +415,30 @@ internal class PyLspToolCommandActionsTest {
         return null
       }
     }
+
+  /** A client whose server records each command in [sent] and answers it with [reply]. */
+  private fun replyingClient(descriptor: LspClientDescriptor, reply: Any?, sent: MutableList<ExecuteCommandParams>): LspClient {
+    val workspaceService = proxy<WorkspaceService> { argument ->
+      sent.add(argument as ExecuteCommandParams)
+      CompletableFuture.completedFuture(reply)
+    }
+    val server = proxy<Lsp4jServer> { workspaceService }
+    return object : LspClient by commandClient(descriptor) {
+      override fun getDocumentIdentifier(file: VirtualFile) = TextDocumentIdentifier(descriptor.getFileUri(file))
+
+      override suspend fun <R> sendRequest(lsp4jSender: (Lsp4jServer) -> CompletableFuture<R>): R? = lsp4jSender(server).await()
+    }
+  }
+
+  /** A [T] that answers every call with [answer] of its first argument. */
+  private inline fun <reified T> proxy(crossinline answer: (Any?) -> Any?): T =
+    Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, _, args -> answer(args?.firstOrNull()) } as T
+
+  private suspend fun perform(action: AnAction, project: Project, file: VirtualFile?) {
+    val context = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project).add(CommonDataKeys.VIRTUAL_FILE, file).build()
+    val event = TestActionEvent.createTestEvent(action, context)
+    withContext(Dispatchers.EDT) { action.actionPerformed(event) }
+  }
 
   private fun descriptorOf(pyProject: PyProject): TyLspClientDescriptor =
     TyLspClientDescriptor(pyProject).also { it.supportProvider = TyLspIntegrationProvider() }

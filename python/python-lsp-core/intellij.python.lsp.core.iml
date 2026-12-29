@@ -33,5 +33,6 @@
     <orderEntry type="module" module-name="intellij.python.lsp.core.common" />
     <orderEntry type="module" module-name="intellij.python.community.execService" />
     <orderEntry type="module" module-name="intellij.platform.lsp.impl" />
+    <orderEntry type="module" module-name="intellij.libraries.gson" />
   </component>
 </module>
