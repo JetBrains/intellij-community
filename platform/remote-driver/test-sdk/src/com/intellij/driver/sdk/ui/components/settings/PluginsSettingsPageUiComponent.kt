@@ -552,7 +552,7 @@ class PluginsSettingsPageUiComponent(data: ComponentData) : LoadablePluginsUiCom
   //TODO Dirty kostyl because our plugin manager can show this btn in one of these places or in both
   // and we cant predict it until full refactoring
   fun checkAnyRestartBtnForPlugin(plugin: ListPluginComponent) {
-    plugin.click()
+    showPluginDetailsAfterInstallation(plugin)
     step("Wait for restart button to appear either in list or in details") {
       waitFor(errorMessage = { "Restart button isn't present neither in plugins list nor in plugin description" }, timeout = 2.minutes) {
         plugin.restartIdeButton.present() ||
@@ -564,9 +564,13 @@ class PluginsSettingsPageUiComponent(data: ComponentData) : LoadablePluginsUiCom
   //TODO Same kostyl as checkAnyRestartBtnForPlugin: the plugin manager can show this btn in one of these places or in both.
   // The details page can also show the state on the option button.
   fun checkAnyInstalledBtnForPlugin(pluginName: String, timeout: Duration = 2.minutes) {
+    checkAnyInstalledBtnForPlugin(getPluginFromList(pluginName), timeout)
+  }
+
+  /** Does the check of the other overload for the row [plugin], as [checkAnyRestartBtnForPlugin] does. */
+  fun checkAnyInstalledBtnForPlugin(plugin: ListPluginComponent, timeout: Duration = 2.minutes) {
     step("Wait for installed button to appear either in list or in details") {
-      val plugin = getPluginFromList(pluginName)
-      plugin.click()
+      showPluginDetailsAfterInstallation(plugin)
       waitFor(errorMessage = { "Installed button isn't present neither in plugins list nor in plugin description" }, timeout = timeout) {
         plugin.installedButton.present() ||
         pluginDetailsPage().installedButton.present() ||
@@ -574,6 +578,43 @@ class PluginsSettingsPageUiComponent(data: ComponentData) : LoadablePluginsUiCom
       }
     }
   }
+
+
+  /**
+   * Clicks the row of [plugin], waits until the details page shows this plugin, and runs [action] on the page.
+   *
+   * The step finds the page by its accessible name, which has the plugin name. So the page of another plugin does not pass.
+   */
+  fun openPluginDetails(plugin: ListPluginComponent, action: PluginDetailsPage.() -> Unit = {}): PluginDetailsPage {
+    val pluginName = checkNotNull(plugin.name) { "The plugin row has no name" }
+    step("Open the details page of plugin '$pluginName'") {
+      plugin.click()
+      val details = pluginDetailsPageOf(pluginName)
+
+      details.waitAnyTexts(pluginName)
+    }
+    return pluginDetailsPage(action)
+  }
+
+  /**
+   * Opens the details page of [plugin] only when the page does not show this plugin yet.
+   *
+   * After an installation, the list can add a section above the row, and a click at that moment can hit the section header.
+   */
+  private fun showPluginDetailsAfterInstallation(plugin: ListPluginComponent) {
+    val pluginName = checkNotNull(plugin.name) { "The plugin row has no name" }
+    if (!pluginDetailsPageOf(pluginName).present()) {
+      openPluginDetails(plugin)
+    }
+  }
+
+  /**
+   * Finds the details page that shows the plugin.
+   */
+  private fun pluginDetailsPageOf(pluginName: String): UiComponent =
+    x("Details page of plugin '$pluginName'") {
+      and(byType("com.intellij.ide.plugins.newui.PluginDetailsPageComponent"), byAccessibleName("$pluginName details"))
+    }
 
   class ListPluginComponent(data: ComponentData) : UiComponent(
     data.copy(readableName = data.readableName ?: "Element in a list of plugins")) {
@@ -757,8 +798,15 @@ class PluginDetailsPage(data: ComponentData) : LoadablePluginsUiComponent(data) 
   val restartButtonDesc: UiComponent = x("Restart btn in plugin description") { byType("com.intellij.ide.plugins.newui.RestartButton") }
   val uninstallButton: UiComponent =
     x("Uninstall btn in plugin description") { and(byType(JButton::class.java), byAccessibleName("Uninstall")) }
-  val installedButton: UiComponent =
-    x("Installed btn in plugin description") { and(byType(JButton::class.java), byAccessibleName("Installed")) }
+  /**
+   * The Installed button of the details page. An [optionButton] that shows "Installed" also holds an inner JButton with
+   * the same name, so the locator skips the buttons inside an option button.
+   */
+  val installedButton: UiComponent = x("Installed btn in plugin description") {
+    and(byType(JButton::class.java),
+        byAccessibleName("Installed"),
+        not("ancestor::div[${byType("com.intellij.ide.plugins.newui.buttons.OptionButton")}]"))
+  }
   val disableButton: UiComponent =
     x("Disable btn in plugin description") { and(or(byClass("JButton"), byClass("MainButton")), byAccessibleName("Disable")) }
   val enableButton: UiComponent =

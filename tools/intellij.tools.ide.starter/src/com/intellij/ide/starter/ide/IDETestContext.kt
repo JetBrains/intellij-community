@@ -894,6 +894,7 @@ open class IDETestContext(
         </component>
       </application>
     """)
+    onRemDevContext { frontendIDEContext.setThirdPartyPluginsAllowed(allowed) }
     return this
   }
 

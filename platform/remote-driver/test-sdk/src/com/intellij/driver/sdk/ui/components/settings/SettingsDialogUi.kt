@@ -19,6 +19,7 @@ import com.intellij.ide.IdeBundle
 import javax.swing.JDialog
 import javax.swing.JFrame
 import javax.swing.JTextField
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 fun IdeaFrameUI.settingsDialog(action: SettingsDialogUiComponent.() -> Unit = {}): SettingsDialogUiComponent = driver.ui.onSettingsDialog(action = action)
@@ -39,8 +40,16 @@ open class SettingsDialogUiComponent(data: ComponentData) : DialogUiComponent(da
     x(BreadcrumbsUiComponent::class.java, "Settings breadcrumbs") { byClass("Breadcrumbs") }
 
   fun openTreeSettingsSection(vararg path: String, fullMatch: Boolean = true) {
-    settingsTree.should(message = "Settings tree is empty", timeout = 5.seconds) { collectExpandedPaths().isNotEmpty() }
+    waitForSettingsTreeLoaded()
     settingsTree.clickPath(*path, fullMatch = fullMatch)
+  }
+
+  /**
+   * Waits until the settings tree shows its categories.
+   * The dialog shows an empty tree with the "loading..." text until the configurables load.
+   */
+  fun waitForSettingsTreeLoaded(timeout: Duration = 5.seconds) {
+    settingsTree.should(message = "Settings tree is empty", timeout = timeout) { collectExpandedPaths().isNotEmpty() }
   }
 
   fun content(action: UiComponent.() -> Unit = {}): UiComponent =
