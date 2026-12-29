@@ -2,18 +2,13 @@
 package com.intellij.python.pyrefly.lsp
 
 import com.intellij.icons.AllIcons
-import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.components.service
-import com.intellij.openapi.editor.Document
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.ui.popup.JBPopupFactory
-import com.intellij.openapi.ui.popup.ListPopup
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.StatusBarWidget
 import com.intellij.openapi.wm.StatusBarWidgetFactory
-import com.intellij.openapi.wm.impl.status.EditorBasedStatusBarPopup
 import com.intellij.platform.lsp.api.LspBundle
 import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.LspClientManager
@@ -21,9 +16,8 @@ import com.intellij.platform.lsp.api.LspClientManagerListener
 import com.intellij.platform.lsp.api.LspIntegrationProvider
 import com.intellij.platform.lsp.api.LspServerState
 import com.intellij.platform.lsp.api.lsWidget.LspWidgetInternalService
-import com.intellij.python.lsp.core.isPythonFile
+import com.intellij.python.lsp.core.PythonModeWidget
 import com.intellij.util.cancelOnDispose
-import com.jetbrains.python.project.findPyProjectForFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.Nls
@@ -38,7 +32,8 @@ abstract class PyreflyStatusBarWidgetFactory(private val provider: Class<out Lsp
 
   override fun createWidget(project: Project, scope: CoroutineScope): StatusBarWidget = Widget(project, scope)
 
-  private inner class Widget(project: Project, scope: CoroutineScope) : EditorBasedStatusBarPopup(project, false, scope) {
+  private inner class Widget(project: Project, scope: CoroutineScope) :
+    PythonModeWidget(project, scope, this@PyreflyStatusBarWidgetFactory) {
     private val manager = LspClientManager.getInstance(project)
     private val failures = project.service<PyreflyFailureNotifications>().failures
 
@@ -57,21 +52,10 @@ abstract class PyreflyStatusBarWidgetFactory(private val provider: Class<out Lsp
       }.cancelOnDispose(this)
     }
 
-    override fun ID(): String = id
+    override fun clientFor(file: VirtualFile): LspClient? = this@PyreflyStatusBarWidgetFactory.clientFor(project, file)
 
-    override fun createInstance(project: Project): StatusBarWidget = Widget(project, scope)
-
-    override fun updateForDocument(document: Document?) {}
-
-    override fun getWidgetState(file: VirtualFile?): WidgetState {
-      if (file == null || !isPythonFile(file, notebookSupported = true)) return WidgetState.HIDDEN
-      val client = clientFor(project, file)
-      if (client == null && project.findPyProjectForFile(file) == null) return WidgetState.HIDDEN
-      return stateFor(client)
-    }
-
-    private fun stateFor(client: LspClient?): WidgetState {
-      val name = client?.initializeResult?.serverInfo?.version?.takeIf { it.isNotBlank() }?.let { "$serverName $it" } ?: serverName
+    override fun stateFor(client: LspClient?, version: String?): WidgetState {
+      val name = if (version.isNullOrBlank()) serverName else "$serverName $version"
       val (tooltip, statusIcon) = when (client?.state) {
         LspServerState.Initializing -> pyreflyBundle.getMessage("pyrefly.widget.starting", name) to AllIcons.General.History
         LspServerState.Running -> pyreflyBundle.getMessage("pyrefly.widget.running", name) to AllIcons.Status.Success
@@ -85,10 +69,7 @@ abstract class PyreflyStatusBarWidgetFactory(private val provider: Class<out Lsp
       return WidgetState(tooltip, displayName, true).apply { icon = statusIcon }
     }
 
-    override fun createPopup(context: DataContext): ListPopup? {
-      val file = getSelectedFile() ?: return null
-      val client = clientFor(project, file)
-      val actions = DefaultActionGroup()
+    override fun addServerActions(actions: DefaultActionGroup, client: LspClient?) {
       if (client == null) {
         actions.add(DumbAwareAction.create(pyreflyBundle.getMessage("pyrefly.widget.start"), AllIcons.Actions.Execute) {
           manager.startClientsIfNeeded(provider)
@@ -105,9 +86,6 @@ abstract class PyreflyStatusBarWidgetFactory(private val provider: Class<out Lsp
           })
         }
       }
-      return JBPopupFactory.getInstance().createActionGroupPopup(
-        stateFor(client).toolTip, actions, context, JBPopupFactory.ActionSelectionAid.SPEEDSEARCH, false,
-      )
     }
   }
 }

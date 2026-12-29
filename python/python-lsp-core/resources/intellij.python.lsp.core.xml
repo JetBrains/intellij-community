@@ -33,6 +33,10 @@
                     dynamic="true"/>
   </extensionPoints>
   <extensions defaultExtensionNs="com.intellij">
+    <statusBarWidgetFactory id="PythonClassic"
+                            implementation="com.intellij.python.lsp.core.PythonClassicStatusBarWidgetFactory"
+                            order="after CodeStyleStatusBarWidget, after git, after hg, after JSONSchemaSelector, before EvoPySdkStatusBarWidget, before ReadOnlyAttribute"/>
+
     <completion.contributor language="Python"
                             id="PyLspCompletionContributor"
                             order="first, after pythonConsoleCompletionBlocking, after comboEditor, before pyClassNameCompletionContributor"

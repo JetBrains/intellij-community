@@ -65,10 +65,10 @@ class DisabledPluginsState internal constructor() : PluginEnabler.Headless {
       var updateFile = false
       try {
         val pluginIdsFromFile = PluginStringSetFile.readIdsSafe(path, logger)
-        val suppressedPluginIds = splitByComma("idea.suppressed.plugins.id")
-        val suppressedPluginsSet = getSuppressedPluginsSet()
+        val permanentlySuppressed = getPermanentlySuppressedPlugins()
+        val modeSuppressed = getModeSuppressedPlugins(permanentlySuppressed)
 
-        if (pluginIdsFromFile.isEmpty() && suppressedPluginIds.isEmpty() && suppressedPluginsSet.isEmpty()) {
+        if (pluginIdsFromFile.isEmpty() && permanentlySuppressed.isEmpty() && modeSuppressed.isEmpty()) {
           return emptySet()
         }
 
@@ -78,26 +78,28 @@ class DisabledPluginsState internal constructor() : PluginEnabler.Headless {
         // ApplicationInfoImpl maybe loaded in another thread - get it after readPluginIdsFromFile
         val applicationInfo = ApplicationInfoImpl.getShadowInstance()
         for (id in pluginIdsFromFile) {
-          if (!requiredPlugins.contains(id) && !applicationInfo.isEssentialPlugin(id) && id != requiredForCurrentMode) {
+          if (id !in modeSuppressed && id !in requiredPlugins && !applicationInfo.isEssentialPlugin(id) && id != requiredForCurrentMode) {
             disabledPlugins.add(id)
           }
           else {
             updateFile = true
           }
         }
-        for (suppressedPluginId in suppressedPluginIds) {
+        for (suppressedPluginId in permanentlySuppressed) {
           if (!applicationInfo.isEssentialPlugin(suppressedPluginId) && disabledPlugins.add(suppressedPluginId)) {
             updateFile = true
           }
         }
-        return disabledPlugins + suppressedPluginsSet.filter { !applicationInfo.isEssentialPlugin(it) }
+        return disabledPlugins + modeSuppressed.filter { !applicationInfo.isEssentialPlugin(it) }
       }
       finally {
         if (updateFile) {
-          trySaveDisabledPlugins(disabledPlugins, false)
+          trySaveDisabledPlugins(path, disabledPlugins, invalidate = false)
         }
       }
     }
+
+    private fun getPermanentlySuppressedPlugins(): Set<PluginId> = splitByComma("idea.suppressed.plugins.id")
 
     // Allows specifying named sets of disabled plugins.
     // For instance, in the case of CLion, we want to have two distinct sets of incompatible plugins:
@@ -109,9 +111,9 @@ class DisabledPluginsState internal constructor() : PluginEnabler.Headless {
     // But the actual content of a set may be changed by us during the update if necessary.
     // Also, we do not want ids from the sets to be saved inside "disabled_plugins.txt",
     // because it may break IDE during the update.
-    private fun getSuppressedPluginsSet(): Set<PluginId> {
+    private fun getModeSuppressedPlugins(permanent: Set<PluginId> = getPermanentlySuppressedPlugins()): Set<PluginId> {
       val selector = System.getProperty("idea.suppressed.plugins.set.selector") ?: return emptySet()
-      return splitByComma("idea.suppressed.plugins.set.${selector}")
+      return splitByComma("idea.suppressed.plugins.set.$selector") - permanent
     }
 
     fun getDisabledIds(): Set<PluginId> {
@@ -146,7 +148,7 @@ class DisabledPluginsState internal constructor() : PluginEnabler.Headless {
         if (changed) {
           disabledPlugins = Collections.unmodifiableSet(disabled)
         }
-        changed && writeDisabledPlugins(disabled, invalidate = true)
+        changed && writeDisabledPlugins(defaultFilePath, disabled, invalidate = true)
       }
       if (actuallyChanged) {
         notifyDisabledPluginListeners()
@@ -157,12 +159,12 @@ class DisabledPluginsState internal constructor() : PluginEnabler.Headless {
     }
 
     fun saveDisabledPluginsAndInvalidate(pluginIds: Set<PluginId>): Boolean {
-      return trySaveDisabledPlugins(pluginIds = pluginIds, invalidate = true)
+      return trySaveDisabledPlugins(defaultFilePath, pluginIds, invalidate = true)
     }
 
-    private fun trySaveDisabledPlugins(pluginIds: Set<PluginId>, invalidate: Boolean): Boolean {
+    private fun trySaveDisabledPlugins(path: Path, pluginIds: Set<PluginId>, invalidate: Boolean): Boolean {
       val saved = synchronized(DisabledPluginsState::class.java) {
-        writeDisabledPlugins(pluginIds, invalidate)
+        writeDisabledPlugins(path, pluginIds, invalidate)
       }
       if (saved) {
         notifyDisabledPluginListeners()
@@ -170,8 +172,10 @@ class DisabledPluginsState internal constructor() : PluginEnabler.Headless {
       return saved
     }
 
-    private fun writeDisabledPlugins(pluginIds: Set<PluginId>, invalidate: Boolean): Boolean {
-      if (!PluginStringSetFile.writeIdsSafe(defaultFilePath, pluginIds, logger)) {
+    private fun writeDisabledPlugins(path: Path, pluginIds: Set<PluginId>, invalidate: Boolean): Boolean {
+      val modeSuppressed = getModeSuppressedPlugins()
+      val persistentIds = if (modeSuppressed.isEmpty()) pluginIds else pluginIds - modeSuppressed
+      if (!PluginStringSetFile.writeIdsSafe(path, persistentIds, logger)) {
         return false
       }
 
