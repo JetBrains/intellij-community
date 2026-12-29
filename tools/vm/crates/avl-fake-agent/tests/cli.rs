@@ -6,7 +6,6 @@
 
 #![expect(clippy::tests_outside_test_module, reason = "a Cargo integration test has no #[cfg(test)] module")]
 
-use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
@@ -33,11 +32,7 @@ const STDIO_STUB_ENV: &str = "ACP_FAKE_AGENT_TEST_STDIO_STUB";
 const STDIO_STUB_VALUE: &str = "from-entry";
 
 fn agent_binary() -> PathBuf {
-    let path = std::env::var_os("CARGO_BIN_EXE_acp-fake-agent")
-        .or_else(|| option_env!("CARGO_BIN_EXE_acp-fake-agent").map(OsString::from))
-        .expect("cargo and the rust-tools core set CARGO_BIN_EXE_acp-fake-agent");
-    // Bazel names the binary relative to the start directory of the test.
-    std::path::absolute(path).unwrap()
+    avl_testkit::binary("CARGO_BIN_EXE_acp-fake-agent", option_env!("CARGO_BIN_EXE_acp-fake-agent"))
 }
 
 /// A started agent. Two threads read its standard output and its standard error from the start, so the agent never

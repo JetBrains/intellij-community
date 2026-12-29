@@ -5,17 +5,12 @@
 
 #![expect(clippy::tests_outside_test_module, reason = "a Cargo integration test has no #[cfg(test)] module")]
 
-use std::ffi::OsString;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 fn recorder() -> PathBuf {
-    let path = std::env::var_os("CARGO_BIN_EXE_air-trace-record")
-        .or_else(|| option_env!("CARGO_BIN_EXE_air-trace-record").map(OsString::from))
-        .expect("cargo and the rust-tools core set CARGO_BIN_EXE_air-trace-record");
-    // Bazel names the binary relative to the start directory of the test.
-    std::path::absolute(path).unwrap()
+    avl_testkit::binary("CARGO_BIN_EXE_air-trace-record", option_env!("CARGO_BIN_EXE_air-trace-record"))
 }
 
 /// Starts the recorder with `args`, writes `input` to its standard input, closes it, and answers the exit code, the

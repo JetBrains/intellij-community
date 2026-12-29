@@ -183,6 +183,26 @@ fn runfile(path: &str) -> PathBuf {
     runfile_in(srcdir.as_deref(), manifest.as_deref(), REPO, path)
 }
 
+/// The binary under test that the variable `name` names, as an absolute path. The rust-tools core sets the variable at
+/// run time to a `$(rootpath ...)`. Cargo sets it when it compiles the test, so the test gives that value as
+/// `compile_time`, from `option_env!`.
+pub fn binary(name: &str, compile_time: Option<&str>) -> PathBuf {
+    let path = match env::var(name) {
+        Ok(rootpath) if under_bazel() => rlocation(&rlocation_of_root(&rootpath)),
+        Ok(path) => PathBuf::from(path),
+        Err(_) => compile_time.map_or_else(|| panic!("cargo and the rust-tools core set {name}"), PathBuf::from),
+    };
+    absolute(&path)
+}
+
+/// The rlocation path of a `$(rootpath ...)`: `../<repo>/<path>` is a file of another module, and each other path is a file
+/// of the main one.
+fn rlocation_of_root(rootpath: &str) -> String {
+    rootpath
+        .strip_prefix("../")
+        .map_or_else(|| format!("_main/{rootpath}"), ToOwned::to_owned)
+}
+
 /// A runfile by its `$(rlocationpath ...)`, the form `test_env` of `avl_crate` passes, e.g. `_main/pkg/file.jar`.
 /// A miss answers the tree path, so the caller's error names the file it wanted.
 pub fn rlocation(rlocationpath: &str) -> PathBuf {
@@ -345,6 +365,12 @@ mod tests {
     #[test]
     fn crate_path_finds_this_crate() {
         assert!(crate_path!("Cargo.toml").is_file());
+    }
+
+    #[test]
+    fn a_root_path_names_its_module() {
+        assert_eq!(rlocation_of_root("../community+/tools/vm/vm.exe"), "community+/tools/vm/vm.exe");
+        assert_eq!(rlocation_of_root("tools/vm/vm.exe"), "_main/tools/vm/vm.exe");
     }
 
     // Windows has only the manifest, and the goldens are asked for by directory, which no manifest line names.

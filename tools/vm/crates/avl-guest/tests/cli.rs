@@ -6,16 +6,11 @@
 
 #![expect(clippy::tests_outside_test_module, reason = "a Cargo integration test has no #[cfg(test)] module")]
 
-use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 fn agent() -> PathBuf {
-    let path = std::env::var_os("CARGO_BIN_EXE_vm-guest-agent")
-        .or_else(|| option_env!("CARGO_BIN_EXE_vm-guest-agent").map(OsString::from))
-        .expect("cargo and the rust-tools core set CARGO_BIN_EXE_vm-guest-agent");
-    // Bazel names the binary relative to the start directory of the test.
-    std::path::absolute(path).unwrap()
+    avl_testkit::binary("CARGO_BIN_EXE_vm-guest-agent", option_env!("CARGO_BIN_EXE_vm-guest-agent"))
 }
 
 /// The agent as a command whose environment holds no shard variable and no timeout of the Bazel test that runs this file.

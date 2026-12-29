@@ -6,18 +6,13 @@
 
 #![expect(clippy::tests_outside_test_module, reason = "a Cargo integration test has no #[cfg(test)] module")]
 
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use serde_json::Value;
 
 fn vm() -> PathBuf {
-    let path = std::env::var_os("CARGO_BIN_EXE_vm")
-        .or_else(|| option_env!("CARGO_BIN_EXE_vm").map(OsString::from))
-        .expect("cargo and the rust-tools core set CARGO_BIN_EXE_vm");
-    // Bazel names the binary relative to the start directory of the test.
-    std::path::absolute(path).unwrap()
+    avl_testkit::binary("CARGO_BIN_EXE_vm", option_env!("CARGO_BIN_EXE_vm"))
 }
 
 /// A checkout with the fixture `bt.json`, its lane table and the suite catalog table, the files that `vm` reads before
