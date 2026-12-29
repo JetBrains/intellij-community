@@ -1542,3 +1542,22 @@ diff --git a/kotlin/syntaxes/language-configuration-kotlin.json b/kotlin/syntaxe
 +    ["`", "`"]
 +  ]
  }
+diff --git a/viml/package.json b/viml/package.json
+--- a/viml/package.json
++++ b/viml/package.json
+@@ -36,10 +36,12 @@
+ 				".vimrc",
+ 				".gvimrc",
+ 				".nvimrc",
+-				"_vimrc",
+ 				".vmb",
+-				".ideavimrc",
+-				"vimrc"
++				".ideavimrc"
++			],
++			"filenames": [
++				"vimrc",
++				"_vimrc"
+ 			],
+ 			"aliases": [ "vim", "viml", "vim script" ]
+ 		}],

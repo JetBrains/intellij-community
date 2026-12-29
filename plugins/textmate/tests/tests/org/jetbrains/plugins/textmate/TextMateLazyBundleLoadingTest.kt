@@ -49,6 +49,13 @@ class TextMateLazyBundleLoadingTest {
   }
 
   @Test
+  fun testVimConfigurationFilesHaveTheVimLanguage() {
+    val fileNames = listOf("plugin.vim", ".vimrc", "_vimrc", "vimrc", ".gvimrc", ".nvimrc", ".ideavimrc")
+    assertThat(fileNames).allMatch { service.hasLanguageForFileName(it) }
+    assertThat(fileNames.map { service.getLanguageDescriptorByFileName(it)?.rootScopeName.toString() }).containsOnly("source.viml")
+  }
+
+  @Test
   fun testBundleLoadsOnTheFirstDescriptorRequest() {
     val descriptor = service.getLanguageDescriptorByFileName("Main.kt")
     assertNotNull(descriptor)
