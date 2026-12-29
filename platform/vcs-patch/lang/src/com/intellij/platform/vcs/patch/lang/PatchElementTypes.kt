@@ -12,6 +12,7 @@ import com.intellij.platform.vcs.patch.lang.reparse.parsePatchBlocks
 import com.intellij.platform.vcs.patch.lang.reparse.reparseLine
 import com.intellij.platform.vcs.patch.lang.psi.PatchFileSection
 import com.intellij.platform.vcs.patch.lang.psi.PatchHunk
+import com.intellij.platform.vcs.patch.lang.psi.PatchHunkLineElement
 import com.intellij.platform.vcs.patch.lang.psi.PatchTextLine
 import com.intellij.psi.PsiElement
 import com.intellij.psi.impl.source.tree.LazyParseableElement
@@ -31,6 +32,11 @@ internal open class PatchTokenType(debugName: String) : IElementType(debugName, 
 /** The [PatchTokenTypes.TEXT] token. Its leaf is a [PatchTextLine]. */
 internal class PatchTextTokenType : PatchTokenType("TEXT"), ILeafElementType {
   override fun createLeafNode(leafText: CharSequence): ASTNode = PatchTextLine(this, leafText)
+}
+
+/** A hunk line token. Its leaf is a [PatchHunkLineElement]. */
+internal class PatchHunkLineTokenType(debugName: String) : PatchTokenType(debugName), ILeafElementType {
+  override fun createLeafNode(leafText: CharSequence): ASTNode = PatchHunkLineElement(this, leafText)
 }
 
 /**

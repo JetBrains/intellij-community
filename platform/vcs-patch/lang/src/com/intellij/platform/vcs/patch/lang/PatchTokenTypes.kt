@@ -56,17 +56,17 @@ object PatchTokenTypes {
   val FILE_PATH: IElementType = PatchTokenType("FILE_PATH")
 
   @JvmField
-  val ADDED_LINE: IElementType = PatchTokenType("ADDED_LINE")
+  val ADDED_LINE: IElementType = PatchHunkLineTokenType("ADDED_LINE")
 
   @JvmField
-  val REMOVED_LINE: IElementType = PatchTokenType("REMOVED_LINE")
+  val REMOVED_LINE: IElementType = PatchHunkLineTokenType("REMOVED_LINE")
 
   /** A `! ` line of a context hunk. */
   @JvmField
   val CHANGED_LINE: IElementType = PatchTokenType("CHANGED_LINE")
 
   @JvmField
-  val CONTEXT_LINE: IElementType = PatchTokenType("CONTEXT_LINE")
+  val CONTEXT_LINE: IElementType = PatchHunkLineTokenType("CONTEXT_LINE")
 
   /** A `\ No newline at end of file` line. */
   @JvmField
