@@ -24,7 +24,7 @@ import java.nio.file.Path
  * So the caller resolves the instance here, and the platform builds the field from it.
  *
  * Call this at the point that logs the event. Do not put the result in a telemetry payload type, and do not keep it
- * in a session: `plugins/air/spec/core/air-telemetry.spec.md` keeps a path and a raw id out of a lifecycle payload.
+ * in a session: `plugins/air/openspec/specs/air-core-telemetry-workspaces/spec.md` keeps a path and a raw id out of a lifecycle payload.
  */
 @ApiStatus.Internal
 object AgentProjectKey {
