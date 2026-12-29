@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.util
 
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkFixture
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkNonblockingFixture
 import com.intellij.openapi.externalSystem.service.execution.externalSystemJdkNonblockingFixture
@@ -14,6 +15,7 @@ import com.intellij.openapi.roots.ui.configuration.SdkTestUtil.assertNewlyRegist
 import com.intellij.openapi.roots.ui.configuration.SdkTestUtil.assertSdk
 import com.intellij.openapi.roots.ui.configuration.SdkTestUtil.assertUnexpectedSdksRegistration
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.testFramework.TrustedProjectsTestUtil
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
@@ -37,6 +39,22 @@ import java.io.File
 import java.nio.file.Path
 import java.util.Properties
 import java.util.UUID
+
+/**
+ * Runs [action] while [project] is not trusted. The project is trusted again after [action].
+ */
+@TestOnly
+fun withUntrustedProject(project: Project, action: () -> Unit) {
+  TrustedProjectsTestUtil.withTrustedProjectsCheckEnabled {
+    TrustedProjects.setProjectTrusted(project, false)
+    try {
+      action()
+    }
+    finally {
+      TrustedProjects.setProjectTrusted(project, true)
+    }
+  }
+}
 
 /**
  * A new directory for the Gradle project of a test. It is deleted after the test.
@@ -170,7 +188,7 @@ class GradleJdkResolutionFixture internal constructor(private val jdk: ExternalS
   }
 
   fun assertGradleLocalProperties(java: Sdk?) {
-    val javaHome = GradleLocalPropertiesFile.getJavaHome(externalProjectPath)
+    val javaHome = GradleLocalPropertiesFile.getJavaHome(project, externalProjectPath)
     assertEquals(java?.homePath, javaHome)
   }
 

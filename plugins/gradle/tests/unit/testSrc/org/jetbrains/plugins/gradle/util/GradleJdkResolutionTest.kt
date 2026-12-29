@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.util
 
-import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil.JAVA_HOME
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil.USE_JAVA_HOME
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil.USE_PROJECT_JDK
@@ -9,7 +8,6 @@ import com.intellij.openapi.externalSystem.service.execution.externalSystemJdkFi
 import com.intellij.openapi.roots.ui.configuration.SdkTestUtil.assertUnexpectedSdksRegistration
 import com.intellij.openapi.roots.ui.configuration.SdkTestUtil.withRegisteredSdks
 import com.intellij.platform.externalSystem.testFramework.service.execution.ExternalSystemTestUnknownSdkResolver
-import com.intellij.testFramework.TrustedProjectsTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.roots.ui.configuration.TestSdkGenerator
@@ -131,14 +129,8 @@ class GradleJdkResolutionTest {
     jdk.environment.withVariables(JAVA_HOME to gradle.latestSdk.homePath) {
       withGradleProperties(gradle.externalProjectPath, java = gradle.earliestSdk) {
         gradle.assertGradleJvmSuggestion(expected = USE_GRADLE_JAVA_HOME)
-        TrustedProjectsTestUtil.withTrustedProjectsCheckEnabled {
-          TrustedProjects.setProjectTrusted(project, false)
-          try {
-            gradle.assertGradleJvmSuggestion(expected = USE_JAVA_HOME)
-          }
-          finally {
-            TrustedProjects.setProjectTrusted(project, true)
-          }
+        withUntrustedProject(project) {
+          gradle.assertGradleJvmSuggestion(expected = USE_JAVA_HOME)
         }
       }
     }

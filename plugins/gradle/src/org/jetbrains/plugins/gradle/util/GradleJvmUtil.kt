@@ -4,6 +4,7 @@
 
 package org.jetbrains.plugins.gradle.util
 
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.externalSystem.service.execution.resolveJdkInfo
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.progress.runBlockingCancellable
@@ -75,14 +76,26 @@ suspend fun SdkLookupProvider.resolveGradleJvmInfo(project: Project, projectSdk:
   return sdkInfo
 }
 
+/**
+ * Returns the `org.gradle.java.home` of the Gradle properties, or `null` for an untrusted project.
+ * A caller runs `bin/java` of this path to read the JDK version.
+ * The path of an untrusted project can point to any program.
+ */
 fun GradlePropertiesFile.getJavaHome(project: Project, externalProjectPath: String?): String? {
   if (externalProjectPath == null) return null
+  if (!TrustedProjects.isProjectTrusted(project)) return null
   val properties = getProperties(project, Paths.get(externalProjectPath))
   return properties.javaHomeProperty?.value
 }
 
-fun GradleLocalPropertiesFile.getJavaHome(externalProjectPath: String?): String? {
+/**
+ * Returns the `java.home` of the Gradle local properties, or `null` for an untrusted project.
+ * A caller runs `bin/java` of this path to read the JDK version.
+ * The path of an untrusted project can point to any program.
+ */
+fun GradleLocalPropertiesFile.getJavaHome(project: Project, externalProjectPath: String?): String? {
   if (externalProjectPath == null) return null
+  if (!TrustedProjects.isProjectTrusted(project)) return null
   val properties = getProperties(Paths.get(externalProjectPath))
   return properties.javaHomeProperty?.value
 }

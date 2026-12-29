@@ -23,6 +23,6 @@ class GradleJvmGradleLocalJavaHomeResolver : GradleJvmResolver() {
     sdkLookupProvider: SdkLookupProvider
   ) = createSdkInfo(
     name = GRADLE_LOCAL_JAVA_HOME,
-    homePath = GradleLocalPropertiesFile.getJavaHome(externalProjectPath)
+    homePath = GradleLocalPropertiesFile.getJavaHome(project, externalProjectPath)
   )
 }

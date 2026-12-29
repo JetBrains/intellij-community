@@ -29,7 +29,7 @@ fun SdkComboBox.setSelectedGradleJvmReference(sdkLookupProvider: SdkLookupProvid
       selectedItem = addJdkReferenceItem(GRADLE_JAVA_HOME_PROPERTY, javaHome)
     }
     USE_GRADLE_LOCAL_JAVA_HOME -> {
-      val javaHome = GradleLocalPropertiesFile.getJavaHome(externalProjectPath)
+      val javaHome = GradleLocalPropertiesFile.getJavaHome(model.project, externalProjectPath)
       selectedItem = addJdkReferenceItem(GRADLE_LOCAL_JAVA_HOME, javaHome)
     }
     else -> setSelectedJdkReference(sdkLookupProvider, jdkReference)
@@ -61,7 +61,7 @@ private fun SdkComboBox.addGradleJavaHomeReferenceItem(externalProjectPath: Stri
 
 private fun SdkComboBox.addGradleLocalJavaHomeReferenceItem(externalProjectPath: String?) {
   if (externalProjectPath == null) return
-  val javaHome = GradleLocalPropertiesFile.getJavaHome(externalProjectPath) ?: return
+  val javaHome = GradleLocalPropertiesFile.getJavaHome(model.project, externalProjectPath) ?: return
   addJdkReferenceItem(GRADLE_LOCAL_JAVA_HOME, javaHome)
 }
 

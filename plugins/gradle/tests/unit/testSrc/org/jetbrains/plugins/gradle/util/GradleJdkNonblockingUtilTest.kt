@@ -28,11 +28,31 @@ class GradleJdkNonblockingUtilTest {
   }
 
   @Test
+  fun `test nonblocking jdk resolution (gradle properties, untrusted project)`() {
+    val sdk = TestSdkGenerator.createNextSdk()
+    GradleJdkResolutionFixture.withGradleProperties(externalProjectPath, sdk) {
+      withUntrustedProject(projectFixture.get()) {
+        nonblocking.assertSdkInfo(SdkInfo.Undefined, USE_GRADLE_JAVA_HOME)
+      }
+    }
+  }
+
+  @Test
   fun `test nonblocking jdk resolution (gradle local properties)`() {
     val sdk = TestSdkGenerator.createNextSdk()
     nonblocking.assertSdkInfo(SdkInfo.Undefined, USE_GRADLE_LOCAL_JAVA_HOME)
     GradleJdkResolutionFixture.withGradleLocalProperties(externalProjectPath, sdk) {
       nonblocking.assertSdkInfo(sdk.versionString!!, sdk.homePath!!, USE_GRADLE_LOCAL_JAVA_HOME)
+    }
+  }
+
+  @Test
+  fun `test nonblocking jdk resolution (gradle local properties, untrusted project)`() {
+    val sdk = TestSdkGenerator.createNextSdk()
+    GradleJdkResolutionFixture.withGradleLocalProperties(externalProjectPath, sdk) {
+      withUntrustedProject(projectFixture.get()) {
+        nonblocking.assertSdkInfo(SdkInfo.Undefined, USE_GRADLE_LOCAL_JAVA_HOME)
+      }
     }
   }
 }

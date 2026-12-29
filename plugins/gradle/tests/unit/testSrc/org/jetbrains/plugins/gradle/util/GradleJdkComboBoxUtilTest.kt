@@ -57,6 +57,28 @@ class GradleJdkComboBoxUtilTest {
   }
 
   @Test
+  fun `test gradle JVM combobox setup (untrusted project)`() {
+    val javaHomeJdk = TestSdkGenerator.createNextSdk()
+    val gradleJavaHomeJdk = TestSdkGenerator.createNextSdk()
+
+    combo.environment.withVariables(JAVA_HOME to javaHomeJdk.homePath) {
+      GradleJdkResolutionFixture.withGradleProperties(externalProjectPath, gradleJavaHomeJdk) {
+        GradleJdkResolutionFixture.withGradleLocalProperties(externalProjectPath, gradleJavaHomeJdk) {
+          withUntrustedProject(projectFixture.get()) {
+            timeoutRunBlocking(context = Dispatchers.EDT) {
+              val comboBox = combo.createJdkComboBox()
+              comboBox.addUsefulGradleJvmReferences(externalProjectPath)
+              combo.assertComboBoxContent(comboBox)
+                .reference<SdkReferenceItem>(USE_JAVA_HOME) { combo.assertReferenceItem(it, JAVA_HOME, true) }
+                .nothing()
+            }
+          }
+        }
+      }
+    }
+  }
+
+  @Test
   fun `test gradle JVM reference selection`(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       val comboBox = combo.createJdkComboBox()
