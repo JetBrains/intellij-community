@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.sdk.add.v2
 
-import com.jetbrains.python.run.parsePathOnEel
+import com.jetbrains.python.parsePathOnEel
 import com.jetbrains.python.sdk.ModuleOrProject
 import com.intellij.execution.target.BrowsableTargetEnvironmentType
 import com.intellij.execution.target.TargetBrowserHints
