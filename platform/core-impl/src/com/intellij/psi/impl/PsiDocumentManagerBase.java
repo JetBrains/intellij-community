@@ -640,11 +640,7 @@ public abstract class PsiDocumentManagerBase extends PsiDocumentManagerEx implem
             LOG.debug("lightweight finishCommitInWriteAction: " + document + " became committed");
           }
           else {
-            myUncommittedDocuments.remove(document);
-            if (LOG.isTraceEnabled()) {
-              LOG.trace("finishCommitInWriteAction: " + document + " became committed");
-            }
-            myUncommittedDocumentTraces.remove(document);
+            markCommitted(document, "finishCommitInWriteAction");
           }
         }
       }
@@ -760,11 +756,7 @@ public abstract class PsiDocumentManagerBase extends PsiDocumentManagerEx implem
     PsiFile psiFile = getPsiFile(document);
     if (psiFile == null) {
       document.putUserData(LAST_COMMIT_REASON, "no PSI file");
-      myUncommittedDocuments.remove(document);
-      if (LOG.isTraceEnabled()) {
-        LOG.trace("doCommit: " + document + " became committed since psiFile==null");
-      }
-      myUncommittedDocumentTraces.remove(document);
+      markCommitted(document, "doCommit (no PSI file)");
       runAfterCommitActions(document);
       return true; // the project must be closing or file deleted
     }
@@ -1289,12 +1281,9 @@ public abstract class PsiDocumentManagerBase extends PsiDocumentManagerEx implem
 
   private void scheduleOrPerformCommit(Document document, @NotNull DocumentEvent event) {
     assert document instanceof DocumentImpl : document;
-    myUncommittedDocuments.add(document);
+    markUncommitted(document);
     if (LOG.isTraceEnabled()) {
       LOG.trace("documentChanged: " + event + " -> " + document + " became uncommitted");
-    }
-    if (Registry.is("ide.activity.tracking.enable.debug")) {
-      myUncommittedDocumentTraces.put(document, new Throwable());
     }
     Application application = ApplicationManager.getApplication();
     boolean forceCommit = ExternalChangeActionUtil.isExternalChangeInProgress() &&
@@ -1394,11 +1383,7 @@ public abstract class PsiDocumentManagerBase extends PsiDocumentManagerEx implem
       return;
     }
     if (publishCommit(document, "no psi")) {
-      myUncommittedDocuments.remove(document);
-      myUncommittedDocumentTraces.remove(document);
-      if (LOG.isTraceEnabled()) {
-        LOG.trace("commitChangeWithoutPsi: " + document + " became committed");
-      }
+      markCommitted(document, "commitChangeWithoutPsi");
     }
   }
 
@@ -1409,12 +1394,7 @@ public abstract class PsiDocumentManagerBase extends PsiDocumentManagerEx implem
       return;
     }
 
-    myUncommittedDocuments.remove(document);
-    if (LOG.isTraceEnabled()) {
-      LOG.trace("handleCommitWithoutPsi: " + document + " became committed");
-    }
-
-    myUncommittedDocumentTraces.remove(document);
+    markCommitted(document, "handleCommitWithoutPsi");
 
     if (!myProject.isInitialized() || myProject.isDisposed() || myProject.isDefault()) {
       return;
@@ -1445,6 +1425,24 @@ public abstract class PsiDocumentManagerBase extends PsiDocumentManagerEx implem
     }
 
     runAfterCommitActions(document);
+  }
+
+  private void markUncommitted(@NotNull Document document) {
+    myUncommittedDocuments.add(document);
+    if (Registry.is("ide.activity.tracking.enable.debug")) {
+      myUncommittedDocumentTraces.put(document, new Throwable());
+    }
+  }
+
+  /**
+   * Removes {@code document} from the uncommitted set, with its trace. {@code where} names the caller in the trace log.
+   */
+  private void markCommitted(@NotNull Document document, @NotNull @NonNls String where) {
+    myUncommittedDocuments.remove(document);
+    myUncommittedDocumentTraces.remove(document);
+    if (LOG.isTraceEnabled()) {
+      LOG.trace(where + ": " + document + " became committed");
+    }
   }
 
   /**
