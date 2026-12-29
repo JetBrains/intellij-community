@@ -131,7 +131,7 @@ filegroup(
         "provision/README.md",
     ] + glob([
         "docs/**/*.md",
-        "spec/**/*.md",
+        "openspec/specs/**/*.md",
     ]),
     visibility = ["//visibility:public"],
 )
