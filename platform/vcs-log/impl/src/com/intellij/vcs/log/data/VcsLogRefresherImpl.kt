@@ -86,9 +86,17 @@ class VcsLogRefresherImpl(
   override var currentDataPack: VcsLogGraphData = VcsLogGraphData.Empty
     private set(value) {
       field = value
+      if (value.isFull) isReleased = false
       LOG.debug("New data pack received: $value")
       dataPackUpdateHandler.accept(value)
     }
+
+  /**
+   * Whether the current data pack was released by [release] and was not reloaded yet.
+   */
+  @Volatile
+  var isReleased: Boolean = false
+    private set
 
   private val _isBusy = MutableStateFlow(false)
   val isBusy = _isBusy.asStateFlow()
@@ -232,6 +240,22 @@ class VcsLogRefresherImpl(
     }.onFailure {
       LOG.error("Failed to send a VCS log refresh request", it)
     }
+  }
+
+  /**
+   * Drops the current data pack to free the memory of the permanent graph.
+   * The next refresh, or [PostponableLogRefresher][com.intellij.vcs.log.impl.PostponableLogRefresher] on a log UI activation,
+   * loads the full log again.
+   *
+   * Does nothing when a refresh is queued or runs, or when the current data pack is not full.
+   */
+  @Synchronized
+  fun release() {
+    if (_isBusy.value) return
+    if (!currentDataPack.isFull) return
+    LOG.debug("Releasing the data pack")
+    isReleased = true
+    currentDataPack = VcsLogGraphData.Empty
   }
 
   @Synchronized

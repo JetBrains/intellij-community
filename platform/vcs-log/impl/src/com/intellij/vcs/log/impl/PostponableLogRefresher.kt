@@ -46,6 +46,11 @@ class PostponableLogRefresher internal constructor(private val logData: VcsLogDa
   private fun refresherActivated(refresher: Refresher, firstTime: Boolean) {
     logData.initialize()
 
+    if (logData.isGraphDataReleased) {
+      // the data pack was released while the log was hidden, reload it for every root
+      rootsToRefresh.addAll(logData.logProviders.keys)
+    }
+
     if (!rootsToRefresh.isEmpty()) {
       refreshPostponedRoots()
     }

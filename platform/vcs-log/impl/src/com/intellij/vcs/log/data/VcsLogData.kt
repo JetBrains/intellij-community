@@ -248,6 +248,21 @@ class VcsLogData @ApiStatus.Internal constructor(
   }
 
   /**
+   * Drops the current data pack to free the memory of the permanent graph.
+   * @see VcsLogRefresherImpl.release
+   */
+  @ApiStatus.Internal
+  fun releaseGraphData() {
+    refresher.release()
+  }
+
+  /**
+   * Whether [releaseGraphData] dropped the data pack and no refresh reloaded it yet.
+   */
+  @get:ApiStatus.Internal
+  val isGraphDataReleased: Boolean get() = refresher.isReleased
+
+  /**
    * Makes the log perform refresh for the given root.
    * This refresh can be optimized, i.e., it can query VCS just for the part of the log.
    *

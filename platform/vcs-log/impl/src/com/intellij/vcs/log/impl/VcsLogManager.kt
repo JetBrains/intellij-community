@@ -12,6 +12,7 @@ import com.intellij.openapi.diagnostic.getOrLogException
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.LowMemoryWatcher
 import com.intellij.openapi.util.objectTree.ThrowableInterner
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vcs.VcsNotifier
@@ -52,7 +53,9 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
@@ -70,6 +73,7 @@ import java.awt.event.HierarchyEvent
 import java.awt.event.HierarchyListener
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration.Companion.minutes
 
 @NonExtendable
 open class VcsLogManager @Internal constructor(
@@ -95,6 +99,21 @@ open class VcsLogManager @Internal constructor(
   val isDisposed: Boolean get() = !cs.isActive
 
   init {
+    cs.launch(Dispatchers.UI + ModalityState.any().asContextElement()) {
+      rescheduleDataPackRelease()
+      val watcher = LowMemoryWatcher.register(Runnable {
+        if (!Registry.`is`("vcs.log.release.on.low.memory")) return@Runnable
+        cs.launch(Dispatchers.UI + ModalityState.any().asContextElement()) {
+          releaseDataPackIfHidden()
+        }
+      })
+      try {
+        awaitCancellation()
+      }
+      finally {
+        watcher.stop()
+      }
+    }
     cs.launch(start = CoroutineStart.UNDISPATCHED) {
       try {
         refreshLogOnVcsEvents(logProviders)
@@ -119,6 +138,8 @@ open class VcsLogManager @Internal constructor(
 
   private var frozen = false
 
+  private var releaseWhenHiddenJob: Job? = null
+
   /**
    * If this Log has a full data pack and there are no postponed refreshes. Does not check if there are refreshes in progress.
    */
@@ -137,6 +158,26 @@ open class VcsLogManager @Internal constructor(
   fun initializeIfNeeded() {
     if (isLogVisible) {
       dataManager.initialize()
+    }
+  }
+
+  @RequiresEdt
+  private fun rescheduleDataPackRelease() {
+    releaseWhenHiddenJob?.cancel()
+    releaseWhenHiddenJob = null
+    if (isLogVisible) return
+    val timeoutMinutes = Registry.intValue("vcs.log.release.when.hidden.minutes")
+    if (timeoutMinutes <= 0) return
+    releaseWhenHiddenJob = cs.launch(Dispatchers.UI + ModalityState.any().asContextElement()) {
+      delay(timeoutMinutes.minutes)
+      releaseDataPackIfHidden()
+    }
+  }
+
+  @RequiresEdt
+  private fun releaseDataPackIfHidden() {
+    if (!isLogVisible) {
+      dataManager.releaseGraphData()
     }
   }
 
@@ -232,6 +273,9 @@ open class VcsLogManager @Internal constructor(
       LOG.debug("Removing disposed log ui $ui")
       managedUis.remove(id)
       uiRegistrationTraces.remove(id)
+      cs.launch(Dispatchers.UI + ModalityState.any().asContextElement()) {
+        rescheduleDataPackRelease()
+      }
     }
     return ui
   }
@@ -260,6 +304,7 @@ open class VcsLogManager @Internal constructor(
             postponableRefresher.refresherActivated(ui.id)
           }
           wasVisible = nowVisible
+          rescheduleDataPackRelease()
         }
       }
     }
@@ -340,7 +385,9 @@ open class VcsLogManager @Internal constructor(
 
   @RequiresEdt
   private fun requestRefresh(root: VirtualFile) {
-    val shouldBePostponed = frozen || !(keepUpToDate() || isLogVisible)
+    val shouldBePostponed = frozen ||
+                            !(keepUpToDate() || isLogVisible) ||
+                            (dataManager.isGraphDataReleased && !isLogVisible)
     postponableRefresher.refresh(root, shouldBePostponed)
   }
 

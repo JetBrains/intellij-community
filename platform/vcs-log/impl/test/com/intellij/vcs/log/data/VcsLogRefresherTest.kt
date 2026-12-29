@@ -172,6 +172,54 @@ class VcsLogRefresherTest {
     refresherTestHelper.assertTimeout("Second refresh shouldn't cause the data pack update") // it may also fail in beforehand in set().
   }
 
+  @Test
+  fun test_release_drops_the_data_pack_and_refresh_reloads_it() {
+    refresherTestHelper.initAndWaitForFirstRefresh()
+    val loader = refresherTestHelper.loader
+
+    loader.release()
+    val released = dataWaiter.get()
+    assertThat(released.isFull).isFalse()
+    assertThat(loader.isReleased).isTrue()
+
+    loader.refresh(listOf(projectRoot), false)
+    val reloaded = dataWaiter.get()
+    assertThat(reloaded.isFull).isTrue()
+    assertThat(loader.isReleased).isFalse()
+    assertDataPack(TimedCommitParser.log(commits), reloaded.permanentGraph.allCommits)
+  }
+
+  @Test
+  fun test_release_does_nothing_while_a_refresh_runs() {
+    refresherTestHelper.initAndWaitForFirstRefresh()
+    val loader = refresherTestHelper.loader
+
+    logProvider.blockRefresh()
+    loader.refresh(listOf(projectRoot), false)
+    loader.release()
+    assertThat(loader.isReleased).isFalse()
+    logProvider.unblockRefresh()
+
+    val result = dataWaiter.get()
+    assertThat(result.isFull).isTrue()
+    refresherTestHelper.assertNoMoreResultsArrive()
+  }
+
+  @Test
+  fun test_release_does_nothing_before_the_full_log_is_loaded() {
+    logProvider.blockFullLog()
+    loader.initialize()
+    val firstBlock = dataWaiter.get()
+    assertThat(firstBlock.isFull).isFalse()
+
+    refresherTestHelper.loader.release()
+    assertThat(refresherTestHelper.loader.isReleased).isFalse()
+
+    logProvider.unblockFullLog()
+    val fullDataPack = dataWaiter.get()
+    assertThat(fullDataPack.isFull).isTrue()
+  }
+
   private class LogRefresherTestHelper(cs: CoroutineScope, logData: VcsLogData, recentCommitsCount: Int) {
     private val project = logData.project
 
