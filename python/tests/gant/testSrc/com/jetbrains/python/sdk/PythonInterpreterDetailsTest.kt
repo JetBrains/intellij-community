@@ -83,10 +83,10 @@ internal class PythonInterpreterDetailsTest {
       assertThat(details.writeSysPath(interpreter, sysPath)).isTrue()
       awaitRoots()
       val roots = PythonInterpreterRoots.getInstance(projectFixture.get())
-      val before = roots.changeCountForTests
+      val before = roots.changeCount
 
       assertThat(details.writeSysPath(interpreter, sysPath)).isFalse()
-      assertThat(roots.changeCountForTests).isEqualTo(before)
+      assertThat(roots.changeCount).isEqualTo(before)
     }
   }
 

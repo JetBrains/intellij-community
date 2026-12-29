@@ -110,11 +110,17 @@ class PyInterpreterLibrarySync(private val project: Project, private val scope: 
     // The legacy flow reads the SDK of a module and has no interpreter libraries. Leave the libraries alone, so a
     // return to the library flow finds them.
     if (!isInterpreterLibraryFlowEnabled()) return
-    syncLibraries(evoPyProjects)
-    syncSourceRoots(evoPyProjects)
+    while (!syncLibraries(evoPyProjects)) {
+      // The roots changed after the read. Read them again.
+    }
+    while (!syncSourceRoots(evoPyProjects)) {
+      // The same.
+    }
   }
 
-  private suspend fun syncLibraries(evoPyProjects: Sequence<EvoPyProject>) {
+  /** Returns `false` when the roots changed before the write, so nothing was written, see [updateWithCurrentRoots]. */
+  private suspend fun syncLibraries(evoPyProjects: Sequence<EvoPyProject>): Boolean {
+    val rootsVersion = rootsVersion()
     val workspaceModel = project.workspaceModel
     val urlManager = workspaceModel.getVirtualFileUrlManager()
     val storage = workspaceModel.currentSnapshot
@@ -141,13 +147,30 @@ class PyInterpreterLibrarySync(private val project: Project, private val scope: 
     applyUserEdits(takeUserEdits(current))
     // Before the write, so its event finds the new state among the states of this service.
     remember(wanted, interpreters)
-    if (current == wanted) return
+    if (current == wanted) return true
 
-    workspaceModel.update("Build the Python interpreter libraries") { storage ->
+    return updateWithCurrentRoots("Build the Python interpreter libraries", rootsVersion) { storage ->
       // Only the libraries: the source roots of the same source stay, see [syncSourceRoots].
       storage.entities<LibraryEntity>().filter { it.entitySource == PyInterpreterLibraryEntitySource }.toList().forEach(storage::removeEntity)
       addInterpreterLibraries(storage, wanted)
     }
+  }
+
+  /** The number of the changes of the interpreter roots. A closing project creates no service, so it can be `null`. */
+  private fun rootsVersion(): Long? = project.serviceIfCreated<PythonInterpreterRoots>()?.changeCount
+
+  /**
+   * Runs [updater] when the interpreter roots are still those of [rootsVersion], and returns whether it ran. Syncs run in
+   * parallel, so a slow one can hold roots that a faster one already replaced. The check runs inside the write, which
+   * admits one sync at a time. No sync waits for another one outside it, see [written].
+   */
+  private suspend fun updateWithCurrentRoots(description: String, rootsVersion: Long?, updater: (MutableEntityStorage) -> Unit): Boolean {
+    var isCurrent = false
+    project.workspaceModel.update(description) { storage ->
+      isCurrent = rootsVersion() == rootsVersion
+      if (isCurrent) updater(storage)
+    }
+    return isCurrent
   }
 
   /**
@@ -226,8 +249,11 @@ class PyInterpreterLibrarySync(private val project: Project, private val scope: 
    * Gives the module of each Python project of [evoPyProjects] the source roots of its interpreter, under the content
    * root that holds each of them. A root that the module already has, from its `.iml` or as a content root, is left
    * alone. The roots that a module had from an earlier interpreter go away.
+   *
+   * Returns `false` when the roots changed before the write, so nothing was written, see [updateWithCurrentRoots].
    */
-  private suspend fun syncSourceRoots(evoPyProjects: Sequence<EvoPyProject>) {
+  private suspend fun syncSourceRoots(evoPyProjects: Sequence<EvoPyProject>): Boolean {
+    val rootsVersion = rootsVersion()
     val workspaceModel = project.workspaceModel
     // A closing project creates no service.
     val roots = project.serviceIfCreated<PythonInterpreterRoots>()
@@ -239,9 +265,9 @@ class PyInterpreterLibrarySync(private val project: Project, private val scope: 
       val sourceRoots = roots?.sourceRoots(interpreter).orEmpty()
       if (sourceRoots.isNotEmpty()) wanted[module.symbolicId] = sourceRoots.mapTo(LinkedHashSet()) { it.url }
     }
-    if (currentSourceRoots(storage) == plannedSourceRoots(storage, wanted).mapValues { (_, planned) -> planned.keys }) return
+    if (currentSourceRoots(storage) == plannedSourceRoots(storage, wanted).mapValues { (_, planned) -> planned.keys }) return true
 
-    workspaceModel.update("Give the modules the source roots of their Python interpreters") { mutable ->
+    return updateWithCurrentRoots("Give the modules the source roots of their Python interpreters", rootsVersion) { mutable ->
       for (root in mutable.entities<SourceRootEntity>().filter { it.entitySource == PyInterpreterLibraryEntitySource }.toList()) {
         mutable.removeEntity(root)
       }
@@ -307,12 +333,12 @@ class PyInterpreterLibrarySync(private val project: Project, private val scope: 
   }
 
   /**
-   * For tests: builds the interpreter libraries from the current snapshot now. A test that changes the roots of an
-   * interpreter calls it, so the library holds the new roots before the test resolves.
+   * For tests: builds the interpreter libraries now, from the current snapshot by default. A test that changes the roots
+   * of an interpreter calls it, so the library holds the new roots before the test resolves.
    */
   @TestOnly
-  suspend fun syncForTests() {
-    sync(EvoPyProjectModel.getInstance(project).snapshot().evoPyProjects)
+  suspend fun syncForTests(evoPyProjects: Sequence<EvoPyProject>? = null) {
+    sync(evoPyProjects ?: EvoPyProjectModel.getInstance(project).snapshot().evoPyProjects)
   }
 
   companion object {

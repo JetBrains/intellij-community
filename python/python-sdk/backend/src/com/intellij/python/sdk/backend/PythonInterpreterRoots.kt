@@ -45,7 +45,7 @@ data class PythonInterpreterRootFiles(val classRoots: List<VirtualFile>, val sou
 class PythonInterpreterRoots(private val project: Project, scope: CoroutineScope) {
   /** The last roots of each interpreter, which [changes] reported. */
   private val roots = ConcurrentHashMap<PythonInterpreterKey, PythonInterpreterRootFiles>()
-  private val changeCount = MutableStateFlow(0L)
+  private val changeCounter = MutableStateFlow(0L)
   /**
    * The requests whose roots the writer did not commit yet, see [requestDerive]. A new request for an interpreter
    * replaces the older one, so a burst gives one derive.
@@ -76,7 +76,7 @@ class PythonInterpreterRoots(private val project: Project, scope: CoroutineScope
    * A value for each change of the roots of an interpreter. It is a state, not an event: a collector that starts after
    * a change still gets it. The first value comes at once.
    */
-  val changes: Flow<Unit> get() = changeCount.map { }
+  val changes: Flow<Unit> get() = changeCounter.map { }
 
   /**
    * Asks the writer to derive the roots of [interpreter] again and to commit them into its SDK, and does not wait. A
@@ -110,9 +110,11 @@ class PythonInterpreterRoots(private val project: Project, scope: CoroutineScope
     else store(interpreter, derived)
   }
 
-  /** For tests: how many changes this service has reported, see [changes]. */
-  @get:TestOnly
-  val changeCountForTests: Long get() = changeCount.value
+  /**
+   * How many changes this service has reported, see [changes]. Code that reads the roots and uses them later compares
+   * two values, to see whether its roots are still the current ones.
+   */
+  val changeCount: Long get() = changeCounter.value
 
   /**
    * The class roots of [interpreter]: `sys.path`, the skeletons, the added paths, the typeshed stdlib and the contributed
@@ -133,7 +135,7 @@ class PythonInterpreterRoots(private val project: Project, scope: CoroutineScope
    */
   internal fun retain(keys: Set<PythonInterpreterKey>) {
     // A reader derives dropped roots again, maybe other ones, so a drop is a change, see [changes].
-    if (roots.keys.retainAll(keys)) changeCount.update { it + 1 }
+    if (roots.keys.retainAll(keys)) changeCounter.update { it + 1 }
   }
 
   /**
@@ -159,7 +161,7 @@ class PythonInterpreterRoots(private val project: Project, scope: CoroutineScope
   /** Stores [derived] as the roots of [interpreter], and reports a change when they differ from the ones before. */
   private fun store(interpreter: PythonInterpreter, derived: PythonInterpreterRootFiles) {
     val before = roots.put(interpreter.key, derived)
-    if (before != derived) changeCount.update { it + 1 }
+    if (before != derived) changeCounter.update { it + 1 }
   }
 
   /** Whether the SDK of [interpreter] holds other class roots than [derived] gives, or other user paths, see [commit]. */
@@ -190,7 +192,7 @@ class PythonInterpreterRoots(private val project: Project, scope: CoroutineScope
     val derived = derive(interpreter)
     val stored = roots.putIfAbsent(interpreter.key, derived)
     if (stored != null) return stored
-    changeCount.update { it + 1 }
+    changeCounter.update { it + 1 }
     return derived
   }
 

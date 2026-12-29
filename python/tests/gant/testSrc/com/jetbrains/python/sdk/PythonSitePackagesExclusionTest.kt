@@ -17,6 +17,7 @@ import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.LibraryEntity
 import com.intellij.platform.workspace.storage.entities
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
+import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.python.pyproject.model.evolution.PyInterpreterLibrarySync
 import com.intellij.python.pyproject.model.evolution.setPythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreter
@@ -33,6 +34,7 @@ import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.sdk.internal.PYTHON_MODULE_ID
 import com.jetbrains.python.tools.sdkTools.PythonMockSdk
 import com.jetbrains.python.tools.sdkTools.PythonMockSdkKeys
+import com.jetbrains.python.tools.sdkTools.writeAddedPathsForTests
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
@@ -208,6 +210,33 @@ internal class PythonSitePackagesExclusionLibraryFlowTest : PythonSitePackagesEx
       IndexingTestUtil.suspendUntilIndexesAreReady(projectFixture.get())
 
       assertThat(isExcluded(packageFile)).isTrue()
+    }
+  }
+
+  @Test
+  @TestFor(issues = ["PY-95458"])
+  fun `a sync writes no roots that changed after it read them`(): Unit = timeoutRunBlocking {
+    val project = projectFixture.get()
+    val added = newDir("added")
+    val addedLater = newDir("added-later")
+    val packageFile = newFile(addedLater, "pkg.py")
+    withMockInterpreter(listOf(newDir("lib").path)) { interpreter ->
+      val evoPyProjects = EvoPyProjectModel.getInstance(project).snapshot().evoPyProjects.toList()
+      writeAddedPathsForTests(project, interpreter, listOf(added.toNioPath()))
+      var changed = false
+      // The sync reads the roots of each project before it asks for the next one, so this change comes after the read.
+      val changeAfterRead = sequence {
+        yieldAll(evoPyProjects)
+        if (!changed) {
+          changed = true
+          writeAddedPathsForTests(project, interpreter, listOf(added.toNioPath(), addedLater.toNioPath()))
+        }
+      }
+
+      PyInterpreterLibrarySync.getInstance(project).syncForTests(changeAfterRead)
+
+      assertThat(changed).isTrue()
+      assertThat(isInLibrary(packageFile)).isTrue()
     }
   }
 
