@@ -47,6 +47,14 @@ _LINUX_ARCHIVE_TOOL = "//build/dist-tools/bins/linux-archive:linux-archive_opt"
 
 _DIST_INSTALLER_TOOL = "//build/dist-tools/bins/dist-installer:dist-installer"
 
+# The policy of an action that writes an installer archive. Almost each change of the sources changes the archive, so a cache
+# entry only holds a copy of a file of the output tree. `no-remote-cache` alone keeps the entry in the disk cache.
+_ARCHIVE_EXECUTION_REQUIREMENTS = {
+    "block-network": "1",
+    "no-cache": "1",
+    "no-remote-exec": "1",
+}
+
 def _ide_installer_platform_impl(ctx):
     info = ctx.attr.dist[IntellijDistInfo]
     if info.resolved_layout == None:
@@ -301,7 +309,7 @@ def _linux_archive_impl(ctx):
             "--out=" + archive.path,
         ],
         # The archive is as large as the distribution, and only the installer build on this host reads it.
-        execution_requirements = {"block-network": "1", "no-remote-cache": "1", "no-remote-exec": "1"},
+        execution_requirements = _ARCHIVE_EXECUTION_REQUIREMENTS,
         resource_set = _linux_archive_resources,
         mnemonic = "DistLinuxArchive",
         progress_message = "Writing the Linux archive %{label}",
@@ -386,7 +394,7 @@ def _zip_archive_impl(ctx):
             "--compression-level=" + str(ctx.attr.compression_level),
             "--out=" + archive.path,
         ],
-        execution_requirements = {"block-network": "1", "no-remote-cache": "1", "no-remote-exec": "1"},
+        execution_requirements = _ARCHIVE_EXECUTION_REQUIREMENTS,
         resource_set = _zip_archive_resources,
         mnemonic = "DistZipArchive",
         progress_message = "Writing the zip archive %{label}",
@@ -467,7 +475,7 @@ def _cross_platform_zip_impl(ctx):
         arguments = [args],
         inputs = depset(direct_inputs, transitive = transitive_inputs),
         outputs = [archive],
-        execution_requirements = {"block-network": "1", "no-remote-cache": "1", "no-remote-exec": "1"},
+        execution_requirements = _ARCHIVE_EXECUTION_REQUIREMENTS,
         resource_set = _zip_archive_resources,
         mnemonic = "DistCrossPlatformZip",
         progress_message = "Writing the cross-platform zip archive %{label}",
@@ -584,7 +592,7 @@ def _windows_installer_impl(ctx):
     transitive_inputs = [dist.resolved_files] + ([signing.inputs] if signing else [])
     inputs = depset(direct_inputs, transitive = transitive_inputs)
     exec_reqs = (
-        SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS | {"no-remote-cache": "1"} if signing else {"block-network": "1", "no-remote-cache": "1", "no-remote-exec": "1"}
+        SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS | {"no-cache": "1"} if signing else _ARCHIVE_EXECUTION_REQUIREMENTS
     )
     ctx.actions.run(
         executable = ctx.executable._archive_tool,

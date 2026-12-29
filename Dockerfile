@@ -41,10 +41,14 @@ FROM build_env AS tests_env
 LABEL Description="Tests Environment"
 ENTRYPOINT ["/bin/sh", "./bazel.cmd", "test"]
 
-FROM build_env AS intellij_idea
+FROM build_env AS installers_env
+# The container has its own output directory of Bazel, so the disk cache only holds a copy of each output, about 15 GB.
+RUN echo "common --disk_cache=" > /home/ide_builder/.bazelrc
+
+FROM installers_env AS intellij_idea
 LABEL Description="IntelliJ IDEA Build Environment"
 ENTRYPOINT ["/bin/sh", "./installers.cmd"]
 
-FROM build_env AS pycharm
+FROM installers_env AS pycharm
 LABEL Description="PyCharm Build Environment"
 ENTRYPOINT ["/bin/sh", "./python/installers.cmd"]

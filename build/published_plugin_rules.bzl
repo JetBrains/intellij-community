@@ -129,9 +129,9 @@ def _ide_published_plugins_impl(ctx):
             transitive = [ctx.attr.pools[DefaultInfo].default_runfiles.files, signing.files],
         ),
         outputs = [out],
-        # The layout is as large as the pools, and only the installer build on this host reads it. A sandbox stages each file
+        # The layout is as large as the pools, and only the installer build on this host reads it. So no cache keeps a copy. A sandbox stages each file
         # of a directory tree, so it replaces the link of a macOS framework with a copy of the framework.
-        execution_requirements = {"no-remote-cache": "1", "no-remote-exec": "1", "no-sandbox": "1"},
+        execution_requirements = {"no-cache": "1", "no-remote-exec": "1", "no-sandbox": "1"},
         resource_set = _published_plugins_resources,
         mnemonic = "DistPublishedPlugins",
         progress_message = "Writing the published plugins %{label}",
