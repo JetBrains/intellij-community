@@ -9,6 +9,9 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
+import com.intellij.psi.search.DelegatingGlobalSearchScope
+import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.search.ProjectScope
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.jetbrains.python.project.impl.PyProjectService
 import org.jetbrains.annotations.ApiStatus
@@ -51,6 +54,18 @@ val PyProject.sourceAndContentRoots: Set<VirtualFile> get() = LinkedHashSet(sour
 @ApiStatus.Internal
 @RequiresReadLock(generateAssertion = false)
 fun PyProject.containsFile(file: VirtualFile): Boolean = rootFiles().containsFile(file)
+
+/**
+ * The files for which [containsFile] is true, as a scope for an index search. It has no file of a dependency.
+ * It asks [containsFile] at each check, so it follows a later change of the roots.
+ */
+@get:ApiStatus.Internal
+val PyProject.contentScope: GlobalSearchScope get() = PyProjectContentScope(this)
+
+private class PyProjectContentScope(private val pyProject: PyProject) :
+  DelegatingGlobalSearchScope(ProjectScope.getContentScope(pyProject.project), pyProject) {
+  override fun contains(file: VirtualFile): Boolean = pyProject.containsFile(file)
+}
 
 /**
  * The Python projects that this project depends on directly, as they are now. For a project with a `pyproject.toml`,

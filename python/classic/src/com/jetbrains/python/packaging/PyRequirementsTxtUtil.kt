@@ -24,9 +24,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.toNioPathOrNull
 import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.psi.PsiManager
-import com.intellij.psi.search.DelegatingGlobalSearchScope
 import com.intellij.psi.search.FileTypeIndex
-import com.intellij.psi.search.ProjectScope
 import com.intellij.python.pyproject.model.evolution.getInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PySdkBundle
@@ -49,8 +47,8 @@ import com.jetbrains.python.packaging.requirementsTxt.PyRequirementsSyncService
 import com.jetbrains.python.packaging.requirementsTxt.PythonRequirementTxtSdkUtils
 import com.jetbrains.python.packaging.utils.PyPackageCoroutine
 import com.jetbrains.python.project.PyProject
-import com.jetbrains.python.project.containsFile
 import com.jetbrains.python.project.contentRoots
+import com.jetbrains.python.project.contentScope
 import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.statistics.SyncPythonRequirementsIdsHolder.Companion.ANALYZE_ENTRIES_IN_REQUIREMENTS_FILE_FAILED
 import com.jetbrains.python.statistics.SyncPythonRequirementsIdsHolder.Companion.CREATE_REQUIREMENTS_FILE_FAILED
@@ -100,9 +98,7 @@ data class PyRequirementsAnalysisResult(
 
 private suspend fun collectImports(pyProject: PyProject, psiManager: PsiManager): Set<String> {
   val filesToProcess = readAction {
-    val contentScope = object : DelegatingGlobalSearchScope(ProjectScope.getContentScope(pyProject.project), pyProject) {
-      override fun contains(file: VirtualFile): Boolean = pyProject.containsFile(file)
-    }
+    val contentScope = pyProject.contentScope
     pythonFileTypes().flatMap { FileTypeIndex.getFiles(it, contentScope) }
   }
 

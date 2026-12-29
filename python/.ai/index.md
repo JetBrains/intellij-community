@@ -58,7 +58,7 @@ roots and their changes only through the facade, so that only the facade changes
 | --- | --- |
 | `ModuleManager.getInstance(project).modules`, `project.modules` | `project.evoPyProjects()` or `EvoPyProjectModel.getInstance(project).snapshot()`. Without suspension: `snapshotOrNull()`, or `project.pyProjects` |
 | `ModuleManager.findModuleByName` | `project.findPyProjectByName(name)` |
-| `ModuleRootManager` content, source, test and excluded roots | `PyProject.contentRoots`, `sourceRoots()`, `testSourceRoots`, `excludeRoots`, `sourceAndContentRoots`, `containsFile()`, in a read action |
+| `ModuleRootManager` content, source, test and excluded roots | `PyProject.contentRoots`, `sourceRoots()`, `testSourceRoots`, `excludeRoots`, `sourceAndContentRoots`, `containsFile()`, in a read action. For an index search, `contentScope` |
 | `ModuleListener`, `ModuleRootListener` | `EvoPyProjectModel.snapshotFlow()` |
 
 * A `PyProject` already is a Python module. Do not filter the modules yourself.

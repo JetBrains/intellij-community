@@ -31,6 +31,7 @@ import com.jetbrains.python.allure.Subsystems
 import com.jetbrains.python.project.pyProject
 import com.jetbrains.python.project.containsFile
 import com.jetbrains.python.project.contentRoots
+import com.jetbrains.python.project.contentScope
 import com.jetbrains.python.project.excludeRoots
 import com.jetbrains.python.project.findPyProjectByName
 import com.jetbrains.python.project.findPyProjectForFile
@@ -142,6 +143,24 @@ internal class PyProjectRootsTest {
       assertThat(pyProject.containsFile(roots.build)).isFalse()
       assertThat(pyProject.containsFile(inBuild)).isFalse()
       assertThat(pyProject.containsFile(outside)).isFalse()
+    }
+  }
+
+  @Test
+  fun `the content scope has a file of the content and no file that is excluded, outside or in a nested project`(): Unit = timeoutRunBlocking {
+    val roots = addTestAndExcludedRoots()
+    val inBase = newFile(rootFixture.get().resolve("main.py"))
+    val inTests = newFile(rootFixture.get().resolve("tests/test_main.py"))
+    val inBuild = newFile(rootFixture.get().resolve("build/generated.py"))
+    val outside = newFile(otherRootFixture.get().resolve("other.py"))
+    val inNested = newFile(rootFixture.get().resolve("nested/nested.py"))
+    ModuleRootModificationUtil.updateModel(otherModuleFixture.get()) { it.addContentEntry(inNested.parent) }
+
+    readAction {
+      val scope = pyProject.contentScope
+      assertThat(listOf(inBase, inTests, inBuild, outside, inNested, roots.build).filter { it in scope }).containsExactly(inBase, inTests)
+      assertThat(scope).isEqualTo(pyProject.contentScope).isNotEqualTo(mainPyProjectFixture.get().contentScope)
+      assertThat(scope.isSearchInLibraries).isFalse()
     }
   }
 
