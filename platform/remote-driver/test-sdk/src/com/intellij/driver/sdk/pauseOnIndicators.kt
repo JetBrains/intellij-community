@@ -83,7 +83,7 @@ fun Driver.waitForIndicatorsBeforeCall(timeout: Duration) {
   countAsPauseOnIndicators {
     // A project that is not opened yet, such as one behind a modal dialog, can stay so until the timeout.
     getOpenProjects().filter { isProjectOpened(it) }.forEach {
-      waitForIndicators({ it }, timeout, waitSmartLongEnough = false, stopWaitingInModalContext = true)
+      pollIndicators({ it }, timeout, waitSmartLongEnough = false, stopWaitingInModalContext = true)
     }
   }
 }

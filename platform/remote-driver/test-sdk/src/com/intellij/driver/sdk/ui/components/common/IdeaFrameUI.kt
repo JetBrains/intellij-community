@@ -193,7 +193,7 @@ open class IdeaFrameUI(data: ComponentData) : WindowUiComponent(data) {
       return
     }
     val currentProject = waitForOpenProject(readinessTimeout)
-    if (isWelcomeScreenProject(currentProject)) {
+    if (driver.isWelcomeProject(currentProject)) {
       logger<Driver>().info("The IDE frame shows the welcome-screen project, skipping the project frame checks")
       return
     }
@@ -260,24 +260,11 @@ open class IdeaFrameUI(data: ComponentData) : WindowUiComponent(data) {
     }
   }
 
-  /**
-   * Returns true when [project] is the welcome-screen project.
-   */
-  internal fun isWelcomeScreenProject(project: Project): Boolean =
-    readOrDefault("The welcome-screen project check", false) {
-      driver.utility(WelcomeUtils::class).isWelcomeProject(project)
-    }
-
-  private fun readOrDefault(what: String, default: Boolean, read: () -> Boolean): Boolean =
-    runCatching(read)
-      .onFailure { logger<Driver>().info("$what is not available: ${it.message}") }
-      .getOrDefault(default)
-
   @ManualWaitForIndicators
   @Deprecated("Call Driver.waitForIndicators(timeout), preferably waitSmartLongEnough = false.",
               ReplaceWith("driver.waitForIndicators(timeout)", "com.intellij.driver.sdk.waitForIndicators"))
   fun waitForIndicators(timeout: Duration = 5.minutes) {
-    driver.waitForIndicators(::project, timeout)
+    driver.waitForIndicators({ project?.takeUnless { driver.isWelcomeProject(it) } }, timeout)
   }
 
   fun closeProject() {
@@ -347,6 +334,17 @@ open class IdeaFrameUI(data: ComponentData) : WindowUiComponent(data) {
     driver.withContext(OnDispatcher.EDT) { ideaFrameComponent.setState(Frame.NORMAL) }
   }
 }
+
+/** Returns true when [project] is the welcome-screen project. */
+internal fun Driver.isWelcomeProject(project: Project): Boolean =
+  readOrDefault("The welcome-screen project check", false) {
+    utility(WelcomeUtils::class).isWelcomeProject(project)
+  }
+
+private fun readOrDefault(what: String, default: Boolean, read: () -> Boolean): Boolean =
+  runCatching(read)
+    .onFailure { logger<Driver>().info("$what is not available: ${it.message}") }
+    .getOrDefault(default)
 
 @Remote("com.intellij.ide.welcomeScreen.WelcomeUtils")
 interface WelcomeUtils {

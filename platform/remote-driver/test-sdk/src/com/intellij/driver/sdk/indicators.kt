@@ -3,6 +3,7 @@ package com.intellij.driver.sdk
 import com.intellij.driver.client.Driver
 import com.intellij.driver.client.service
 import com.intellij.driver.sdk.remoteDev.isLightSession
+import com.intellij.driver.sdk.ui.components.common.isWelcomeProject
 import com.intellij.openapi.diagnostic.logger
 import java.time.Instant
 import kotlin.collections.emptyList
@@ -51,12 +52,27 @@ fun Driver.indicatorsRunningOrDumbMode(project: Project): Boolean {
  * The UI, Project View, services and everything else might not be yet initialized.
  * Use [waitForIndicators] instead if you're not 100% sure otherwise you might get flaky test.
  * Also, you can avoid calling this method before [waitForIndicators] since it also waits for an open project.
+ *
+ * The project of the non-modal Welcome screen does not count as open.
+ * To wait for it, pass [welcomeProject] to [waitForIndicators].
  */
 fun Driver.waitForProjectOpen(timeout: Duration = 1.minutes) {
   withoutPauseOnIndicators {
-    waitFor("Project is opened", timeout) {
-      isProjectOpened()
-    }
+    waitFor(
+      message = "Project is opened",
+      timeout = timeout,
+      errorMessage = { project ->
+        if (project != null && isWelcomeProject(project)) {
+          "Project is opened: only the project of the Welcome screen is open. " +
+          "To wait on the Welcome screen, call waitForIndicators(::welcomeProject, timeout)"
+        }
+        else {
+          "Project is opened: the project of the test is $project"
+        }
+      },
+      getter = { singleProjectOrNull() },
+      checker = { project -> project != null && !isWelcomeProject(project) && isProjectOpened(project) },
+    )
   }
 }
 
@@ -68,7 +84,7 @@ fun Driver.waitForProjectOpen(timeout: Duration = 1.minutes) {
  */
 @ManualWaitForIndicators
 fun Driver.waitForIndicators(project: Project, timeout: Duration, waitSmartLongEnough: Boolean = true, ignoreDumbMode: Boolean = false) {
-  waitForIndicators({ project }, timeout, waitSmartLongEnough = waitSmartLongEnough, ignoreDumbMode = ignoreDumbMode)
+  pollIndicators({ project }, timeout, waitSmartLongEnough = waitSmartLongEnough, ignoreDumbMode = ignoreDumbMode)
 }
 
 /**
@@ -76,11 +92,29 @@ fun Driver.waitForIndicators(project: Project, timeout: Duration, waitSmartLongE
  *
  * [ignoreDumbMode] treats a project in dumb mode as idle. A product that holds a project in dumb mode on purpose,
  * such as JetBrains Focus, never leaves it, so a wait for smart mode there never ends.
+ *
+ * This wait ignores the project of the non-modal Welcome screen. To wait there, call `waitForIndicators(::welcomeProject, timeout)`.
  */
 @ManualWaitForIndicators
 fun Driver.waitForIndicators(timeout: Duration, waitSmartLongEnough: Boolean = true, ignoreDumbMode: Boolean = false) {
   waitForProjectOpen(timeout)
-  waitForIndicators(::singleProject, timeout, waitSmartLongEnough = waitSmartLongEnough, ignoreDumbMode = ignoreDumbMode)
+  pollIndicators(::singleProject, timeout, waitSmartLongEnough = waitSmartLongEnough, ignoreDumbMode = ignoreDumbMode)
+}
+
+/**
+ * Method waits till the project of [projectGet] is opened and there are no indicators for 10 seconds.
+ *
+ * Each poll calls [projectGet], so the project can open during the wait. An exception of [projectGet] means that it is not open yet.
+ * For example, `waitForIndicators(::welcomeProject, 5.minutes)` waits on the non-modal Welcome screen.
+ */
+@ManualWaitForIndicators
+fun Driver.waitForIndicators(
+  projectGet: () -> Project?,
+  timeout: Duration,
+  waitSmartLongEnough: Boolean = true,
+  ignoreDumbMode: Boolean = false,
+) {
+  pollIndicators(projectGet, timeout, waitSmartLongEnough = waitSmartLongEnough, ignoreDumbMode = ignoreDumbMode)
 }
 
 /**
@@ -91,7 +125,7 @@ fun Driver.waitForIndicators(timeout: Duration, waitSmartLongEnough: Boolean = t
  * [stopWaitingInModalContext] stops the wait without a failure when the indicators or dumb mode are visible in a modal context.
  * The wait also ends without a failure when the project is disposed, because a disposed project never opens again.
  */
-internal fun Driver.waitForIndicators(
+internal fun Driver.pollIndicators(
   projectGet: () -> Project?,
   timeout: Duration,
   waitSmartLongEnough: Boolean = true,

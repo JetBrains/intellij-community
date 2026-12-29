@@ -7,6 +7,7 @@ import com.intellij.driver.client.utility
 import com.intellij.driver.model.RdTarget
 import com.intellij.driver.sdk.jdk.RemotePath
 import com.intellij.driver.sdk.jdk.remotePath
+import com.intellij.driver.sdk.ui.components.common.isWelcomeProject
 
 @Remote("com.intellij.openapi.project.ProjectManager")
 interface ProjectManager {
@@ -42,6 +43,20 @@ fun Driver.getDefaultProject(): Project {
  */
 fun Driver.singleProject(rdTarget: RdTarget = RdTarget.DEFAULT): Project {
   return singleProjectOrNull(rdTarget) ?: throw IllegalStateException(noSingleProjectMessage(rdTarget))
+}
+
+/**
+ * The project of the non-modal Welcome screen.
+ *
+ * To wait until it is open and idle, call `waitForIndicators(::welcomeProject, timeout)`.
+ * DataGrip has no such project: it starts with a usual project.
+ *
+ * @throws IllegalStateException when the Welcome screen project is not open. The message names the open projects.
+ */
+fun Driver.welcomeProject(): Project {
+  val openProjects = getOpenProjects()
+  return openProjects.firstOrNull { isWelcomeProject(it) }
+         ?: throw IllegalStateException("The Welcome screen project is not opened. The open projects: ${openProjects.map { it.getName() }}")
 }
 
 /**
