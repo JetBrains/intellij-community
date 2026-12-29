@@ -1070,6 +1070,49 @@ internal class LightweightDocumentCommitInvariantsTest {
   }
 
   /**
+   * A forked timeline must reject a switch to spine refs before it takes the PSI lock of the file.
+   * A commit of the main timeline can hold this lock and wait for EDT.
+   *
+   * A wait for the lock ends with the same exception after the release.
+   * So the test also asserts that the other thread still holds the lock when EDT gets the exception.
+   */
+  @Test
+  fun `a forked timeline rejects spine refs while another thread holds the PSI lock`() = runVersionedTest {
+    val document = editor.document
+    resetToBaseText(document)
+    val documentManager = PsiDocumentManager.getInstance(project)
+    val psiFile = readAction { currentPsiFile(document) as PsiFileImpl }
+    // The strong reference keeps the AST, so the isolated commit does not load it under the PSI lock.
+    val fileElement = readAction { psiFile.calcTreeElement() }
+    val psiLock = (psiFile.viewProvider as AbstractFileViewProvider).filePsiLock
+
+    val psiLockHeld = CompletableDeferred<Unit>()
+    val spineReadFinished = CountDownLatch(1)
+    coroutineScope {
+      val releasedAfterSpineRead = async(Dispatchers.IO) {
+        psiLock.lock().use {
+          psiLockHeld.complete(Unit)
+          spineReadFinished.await(DEFAULT_TEST_TIMEOUT.inWholeMilliseconds / 2, TimeUnit.MILLISECONDS)
+        }
+      }
+      psiLockHeld.await()
+      try {
+        withContext(Dispatchers.UiWithModelAccess) {
+          documentManager.allowIsolatedCommits(document) {
+            val failure = assertThrows<IllegalStateException> { psiFile.stubbedSpine }
+            Assertions.assertEquals("It is not allowed to switch to spine refs inside isolated commit", failure.message)
+          }
+        }
+      }
+      finally {
+        spineReadFinished.countDown()
+      }
+      Assertions.assertTrue(releasedAfterSpineRead.await(), "The forked timeline must not wait for the PSI lock")
+    }
+    Reference.reachabilityFence(fileElement)
+  }
+
+  /**
    * An async commit that a forked timeline requests must start on the main timeline.
    * The commit task reads the last committed text when it is created, and later it reparses the PSI of the main timeline.
    * In a forked timeline, the last committed text is the forked baseline, so it did not match the main PSI.
