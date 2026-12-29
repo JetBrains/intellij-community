@@ -1364,8 +1364,6 @@ jdk.internal.net.http.common.ImmutableExtendedSSLSession#getLocalPrincipal()
 jdk.internal.net.http.common.ImmutableExtendedSSLSession#getPeerPort()
 jdk.internal.net.http.common.ImmutableExtendedSSLSession#getPacketBufferSize()
 jdk.internal.net.http.common.ImmutableExtendedSSLSession#getApplicationBufferSize()
-sun.security.ec.ECDSASignature.RawECDSA#engineUpdate(java.nio.ByteBuffer;)
-sun.security.ec.ECDSASignature#engineUpdate(java.nio.ByteBuffer;)
 com.sun.management.GcInfo
 com.sun.management.OperatingSystemMXBean
 com.sun.management.GarbageCollectorMXBean

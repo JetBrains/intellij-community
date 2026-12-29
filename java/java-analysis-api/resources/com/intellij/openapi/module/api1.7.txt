@@ -727,9 +727,6 @@ javax.lang.model.element.Parameterizable
 javax.lang.model.element.QualifiedNameable
 javax.lang.model.SourceVersion#RELEASE_7
 javax.lang.model.UnknownEntityException
-sun.security.ec.ECDSASignature
-sun.security.ec.ECDHKeyAgreement
-sun.security.ec.ECKeyPairGenerator
 com.sun.management.internal.OperatingSystemImpl#getProcessCpuLoad()
 com.sun.management.OperatingSystemMXBean#getSystemCpuLoad()
 com.sun.management.OperatingSystemMXBean#getProcessCpuLoad()

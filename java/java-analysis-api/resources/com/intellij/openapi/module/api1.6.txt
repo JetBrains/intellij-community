@@ -1531,9 +1531,6 @@ javax.annotation.processing.AbstractProcessor
 javax.annotation.processing.ProcessingEnvironment
 javax.annotation.processing.SupportedSourceVersion
 javax.annotation.processing.SupportedAnnotationTypes
-sun.security.ec.ECKeyFactory
-sun.security.ec.ECPublicKeyImpl
-sun.security.ec.ECPrivateKeyImpl
 javax.script.Bindings
 javax.script.Invocable
 javax.script.Compilable

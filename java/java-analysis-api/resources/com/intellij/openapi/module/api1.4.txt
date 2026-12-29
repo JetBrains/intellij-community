@@ -414,8 +414,6 @@ sun.nio.ch.DatagramSocketAdaptor#getNetworkInterface()
 sun.nio.ch.DatagramSocketAdaptor#setLoopbackMode(boolean;)
 sun.nio.ch.DatagramSocketAdaptor#getLoopbackMode()
 sun.util.calendar.ZoneInfo
-sun.security.ec.ed.EdDSASignature#engineGetParameters()
-sun.security.ec.ECDSASignature#engineGetParameters()
 sun.security.rsa.RSASignature#engineGetParameters()
 sun.security.rsa.RSAPSSSignature#engineGetParameters()
 sun.security.ssl.RSASignature#engineVerify(byte[];int;int;)
