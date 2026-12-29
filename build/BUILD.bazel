@@ -189,6 +189,7 @@ community_bazel_dist_installer_target(
     name = "intellij_community_installers",
     inputs = "//build/dist-products/idea:idea_community_installer_inputs",
     main_class = "OpenSourceCommunityInstallersBuildTarget",
+    tags = ["manual"],
     runtime_deps = [":build"],
 )
 
@@ -203,6 +204,7 @@ community_bazel_dist_installer_target(
         "-Dintellij.build.skip.build.steps=search_index,sources_archive,scramble,maven_artifacts,mac_dmg,windows_exe_installer,linux_tar_gz_without_jre",
     ],
     main_class = "OpenSourceCommunityInstallersBuildTarget",
+    tags = ["manual"],
     runtime_deps = [":build"],
 )
 
