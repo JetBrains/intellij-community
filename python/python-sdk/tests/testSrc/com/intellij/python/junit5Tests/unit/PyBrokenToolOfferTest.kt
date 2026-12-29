@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.junit5Tests.unit
 
+import com.intellij.openapi.extensions.LoadingOrder
 import com.intellij.openapi.project.Project
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.python.junit5Tests.framework.pyModuleFixture
@@ -63,7 +64,7 @@ internal class PyBrokenToolOfferTest {
   }
 
   /** Stands for the plain venv, which any project can get. Its extension comes after [configurator]. */
-  private val fallback by extensionPointFixture(PyProjectSdkConfigurationExtension.EP_NAME) {
+  private val fallback by extensionPointFixture(PyProjectSdkConfigurationExtension.EP_NAME, LoadingOrder.LAST) {
     object : PyProjectSdkConfigurationExtension {
       override val tool: PyTool = object : PyTool {
         override val packageName: PyPackageName = PyPackageName.from("fallback-test-tool")
