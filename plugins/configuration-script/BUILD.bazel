@@ -48,7 +48,11 @@ jvm_library(
         ["resources/**/*"],
     ),
     visibility = ["//visibility:public"],
-    runtime_deps = ["//platform/util-ex"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/util-ex",
+        "//platform/backend/baseline",
+    ],
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
