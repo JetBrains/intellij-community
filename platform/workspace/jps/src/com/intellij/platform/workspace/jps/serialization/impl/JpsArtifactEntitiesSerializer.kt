@@ -77,16 +77,20 @@ internal class JpsArtifactsDirectorySerializerFactory(override val directoryUrl:
     // However, technically, it's possible to create a packaging element without artifact or connection to another packaging element.
     // Here we could check that the amount of "processed" packaging elements equals to the amount of packaging elements in store,
     //   but unfortunately [WorkspaceModel.entities] function doesn't work with abstract entities at the moment.
+    val convertedArtifacts = HashSet<ArtifactId>()
     builder.entities(ArtifactEntity::class.java).forEach {
+      val artifactSource = it.entitySource.toDirectoryBasedFormat {
+        JpsEntitySourceFactory.createJpsEntitySourceForArtifact(configLocation)
+      } ?: return@forEach
       // Convert artifact to the new source
-      val artifactSource = JpsEntitySourceFactory.createJpsEntitySourceForArtifact(configLocation)
       builder.modifyArtifactEntity(it) {
         this.entitySource = artifactSource
       }
+      convertedArtifacts.add(it.symbolicId)
 
-      // Convert it's packaging elements
-      it.rootElement!!.forThisAndFullTree {
-        builder.modifyEntity(PackagingElementEntityBuilder::class.java, it) {
+      // Convert its packaging elements
+      it.rootElement?.forThisAndFullTree { element ->
+        builder.modifyEntity(PackagingElementEntityBuilder::class.java, element) {
           this.entitySource = artifactSource
         }
       }
@@ -94,8 +98,10 @@ internal class JpsArtifactsDirectorySerializerFactory(override val directoryUrl:
 
     // Convert properties
     builder.entities(ArtifactPropertiesEntity::class.java).forEach {
-      builder.modifyArtifactPropertiesEntity(it) {
-        this.entitySource = it.artifact.entitySource
+      if (it.artifact.symbolicId in convertedArtifacts) {
+        builder.modifyArtifactPropertiesEntity(it) {
+          this.entitySource = it.artifact.entitySource
+        }
       }
     }
   }

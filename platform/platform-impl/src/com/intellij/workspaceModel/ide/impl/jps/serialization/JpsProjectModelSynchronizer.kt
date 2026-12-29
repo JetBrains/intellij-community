@@ -577,6 +577,27 @@ class JpsProjectModelSynchronizer(private val project: Project) : Disposable {
     data.saveEntities(storage, unloadedEntitiesStorage, affectedSources, writer)
   }
 
+  /**
+   * Initializes JPS serializers and schedules current project entities for the next save without changing their entity sources.
+   *
+   * Used for a project that never ran [loadProjectToEmptyStorage], such as one created by a wizard before opening.
+   */
+  suspend fun prepareForSave() {
+    prepareSerializers()
+    val workspaceModel = project.serviceAsync<WorkspaceModel>() as WorkspaceModelInternal
+    val sources = buildSet {
+      for (entity in workspaceModel.currentSnapshot.entitiesBySource { it !is JpsGlobalFileEntitySource }) {
+        add(entity.entitySource)
+      }
+      for (entity in workspaceModel.currentSnapshotOfUnloadedEntities.entitiesBySource { it !is JpsGlobalFileEntitySource }) {
+        add(entity.entitySource)
+      }
+    }
+    synchronized(sourcesToSave) {
+      sourcesToSave.addAll(sources)
+    }
+  }
+
   suspend fun convertToDirectoryBasedFormat() {
     val newSerializers = createSerializers()
     val workspaceModel = project.serviceAsync<WorkspaceModel>() as WorkspaceModelImpl

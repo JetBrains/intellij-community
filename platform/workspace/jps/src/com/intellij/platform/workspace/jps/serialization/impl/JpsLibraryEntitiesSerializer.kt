@@ -67,21 +67,36 @@ internal class JpsLibrariesDirectorySerializerFactory(override val directoryUrl:
   }
 
   override fun changeEntitySourcesToDirectoryBasedFormat(builder: MutableEntityStorage, configLocation: JpsProjectConfigLocation) {
+    val convertedLibraries = HashSet<LibraryId>()
     builder.entities(LibraryEntity::class.java).forEach {
       if (it.tableId == LibraryTableId.ProjectLibraryTableId) {
-        builder.modifyLibraryEntity(it) {
-          this.entitySource = JpsEntitySourceFactory.createJpsEntitySourceForProjectLibrary(configLocation)
+        val newSource = it.entitySource.toDirectoryBasedFormat {
+          JpsEntitySourceFactory.createJpsEntitySourceForProjectLibrary(configLocation)
+        }
+        if (newSource != null) {
+          builder.modifyLibraryEntity(it) {
+            this.entitySource = newSource
+          }
+          convertedLibraries.add(it.symbolicId)
         }
       }
     }
     builder.entities(LibraryPropertiesEntity::class.java).forEach {
-      if (it.library.tableId == LibraryTableId.ProjectLibraryTableId) {
+      if (it.library.symbolicId in convertedLibraries) {
         builder.modifyLibraryPropertiesEntity(it) {
           this.entitySource = it.library.entitySource
         }
       }
     }
   }
+}
+
+internal fun EntitySource.toDirectoryBasedFormat(createDirectorySource: () -> JpsFileEntitySource): EntitySource? = when (this) {
+  is JpsProjectFileEntitySource.ExactFile -> createDirectorySource()
+  is JpsImportedEntitySource -> {
+    if (internalFile is JpsProjectFileEntitySource.ExactFile) copy(internalFile = createDirectorySource()) else null
+  }
+  else -> null
 }
 
 private const val LIBRARY_TABLE_COMPONENT_NAME = "libraryTable"
