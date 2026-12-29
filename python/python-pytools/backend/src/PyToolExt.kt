@@ -78,9 +78,10 @@ suspend fun findExecutableInPath(eelApi: EelApi, executableName: String): Path? 
  */
 private fun PyTool.invalidateCachesAfter(result: PyResult<Path>, eel: EelApi) {
   if (result !is Result.Success) return
+  // Before the executables: their invalidation makes readers ask again, and those must not get the old version.
+  PyToolProbeCache.getInstance().invalidate(eel.descriptor)
   val cache = PyExecutableCache.getInstance()
   executables.forEach { cache.invalidate(eel.descriptor, it) }
-  PyToolProbeCache.getInstance().invalidate(eel.descriptor)
 }
 
 /**

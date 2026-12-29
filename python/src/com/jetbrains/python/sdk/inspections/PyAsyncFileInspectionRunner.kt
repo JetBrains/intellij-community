@@ -21,6 +21,7 @@ import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.platform.util.coroutines.sync.OverflowSemaphore
 import com.intellij.psi.PsiFile
 import com.intellij.python.pyproject.model.api.ModelRebuiltListener
+import com.intellij.python.pytools.backend.PyExecutableCache
 import com.intellij.ui.EditorNotifications
 import com.intellij.ui.components.ActionLink
 import com.jetbrains.python.PythonPluginDisposable
@@ -36,6 +37,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.future.asCompletableFuture
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
@@ -176,8 +178,8 @@ private class CacheEvictingFix(
  * Without `DROP_LATEST`, submissions would accumulate and execute sequentially after the first one completes,
  * which is undesirable because the user may have already moved on or the fix may no longer be relevant.
  *
- * State transitions of [isBusy] trigger [EditorNotifications.updateAllNotifications],
- * so all "no interpreter configured" panels rebuild and reflect the current busy/idle state.
+ * State transitions of [isBusy] and changes of [PyExecutableCache] trigger [EditorNotifications.updateAllNotifications],
+ * so all "no interpreter configured" panels rebuild and reflect the current busy/idle state and the current tools.
  */
 @ApiStatus.Internal
 @Service(Service.Level.PROJECT)
@@ -187,11 +189,11 @@ class InterpreterFixExecutor(private val project: Project, internal val scope: C
   private val inputsChanges = AtomicLong()
 
   /**
-   * The count of the changes of the files that the interpreter fixes come from. [PyAsyncFileInspectionRunner] computes
-   * the fixes again when this count changes after their computation.
+   * The count of the changes of the files and the tools that the interpreter fixes come from.
+   * [PyAsyncFileInspectionRunner] computes the fixes again when this count changes after their computation.
    */
   internal val inputsGeneration: Long
-    get() = inputsChanges.get()
+    get() = inputsChanges.get() + PyExecutableCache.getInstance().changes.value
 
   /** Makes the computed fixes stale, and updates the notifications, so that they show the fixes of the changed files. */
   internal fun inputsChanged() {
@@ -201,7 +203,9 @@ class InterpreterFixExecutor(private val project: Project, internal val scope: C
 
   init {
     scope.launch {
-      isBusy.collect { EditorNotifications.getInstance(project).updateAllNotifications() }
+      combine(isBusy, PyExecutableCache.getInstance().changes) { _, _ -> }.collect {
+        EditorNotifications.getInstance(project).updateAllNotifications()
+      }
     }
   }
 

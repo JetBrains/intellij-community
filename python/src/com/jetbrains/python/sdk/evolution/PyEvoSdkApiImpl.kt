@@ -51,6 +51,7 @@ import com.intellij.python.pyproject.model.evolution.readStoredInterpreter
 import com.intellij.python.pyproject.model.evolution.setOnWorkspace
 import com.intellij.python.pyproject.model.evolution.setPythonInterpreter
 import com.intellij.python.pytools.backend.PipPyTool
+import com.intellij.python.pytools.backend.PyExecutableCache
 import com.intellij.python.pytools.backend.PyTool
 import com.intellij.python.pytools.backend.performToolInstallation
 import com.intellij.python.sdk.backend.PySdkBundle
@@ -523,8 +524,10 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     // interpreter are not a part of the structure. So a change of the roots also gives a new number, and the frontend asks
     // the current interpreter again. A change of any interpreter of the project counts, because the reads that follow are
     // cheap. A change of the facts that keeps the roots, such as a new patch version, gives no new number (PY-92971).
+    // A changed tool path gives a new number too, so the frontend asks again whether the tool of the interpreter works.
     val snapshots = EvoPyProjectModel.getInstance(project).snapshotFlow()
-    return combine(snapshots, PythonInterpreterRoots.getInstance(project).changes) { snapshot, _ -> snapshot }.map { snapshot ->
+    val rootsChanges = PythonInterpreterRoots.getInstance(project).changes
+    return combine(snapshots, rootsChanges, PyExecutableCache.getInstance().changes) { snapshot, _, _ -> snapshot }.map { snapshot ->
       readAction { EvoPyStructureDto(snapshot.toDtos(), structureGenerations.incrementAndGet()) }
     }
   }

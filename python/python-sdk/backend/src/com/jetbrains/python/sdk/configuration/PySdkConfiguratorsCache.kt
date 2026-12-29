@@ -8,6 +8,7 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
+import com.intellij.python.pytools.backend.PyExecutableCache
 import com.intellij.python.pytools.backend.getOrLoad
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.serviceContainer.AlreadyDisposedException
@@ -57,9 +58,14 @@ private val TTL = 20.seconds
  */
 @Service(Service.Level.PROJECT)
 internal class PySdkConfiguratorsCache(private val project: Project, private val scope: CoroutineScope) {
-  // Keyed by the identity of a project: a `PyProject` gets another base dir with one more content root, so it is no
-  // stable key. Declared above `init`, because the listeners of `init` read it.
-  private val cache: AsyncCache<PyProjectIdentity, PyProjectConfigurators> = Caffeine.newBuilder()
+  /**
+   * The identity of a project, because a `PyProject` gets another base dir with one more content root, so it is no stable
+   * key. [toolChanges] is [PyExecutableCache.changes] at the start of the probe, so a changed tool path gives a new probe.
+   */
+  private data class Key(val identity: PyProjectIdentity, val toolChanges: Long)
+
+  // Declared above `init`, because the listeners of `init` read it.
+  private val cache: AsyncCache<Key, PyProjectConfigurators> = Caffeine.newBuilder()
     .expireAfterWrite(TTL.inWholeSeconds, TimeUnit.SECONDS)
     .buildAsync()
 
@@ -78,32 +84,32 @@ internal class PySdkConfiguratorsCache(private val project: Project, private val
     // ends, and that write action disposes the module, so the read action waits for it.
     scope.launch {
       project.pyProjectChanges().collect {
-        readAction { cache.asMap().keys.filter(::isGone) }.forEach(::cancel)
+        readAction { cache.asMap().keys.map { it.identity }.filter(::isGone) }.forEach(::cancel)
       }
     }
   }
 
   private suspend fun load(pyProject: PyProject): PyProjectConfigurators =
-    cache.getOrLoad(pyProject.identity, scope) { key ->
+    cache.getOrLoad(Key(pyProject.identity, PyExecutableCache.getInstance().changes.value), scope) { (identity) ->
       // The automatic configuration walks every project on a scope of its own, and a project can close under it. A
       // project that is gone is not probed: that would run the tool of each configurator for something that is gone. A
       // probe that this check let through stops at the change of the Python projects that follows the removal.
-      if (readAction { isGone(key) }) {
-        throw AlreadyDisposedException("$key is gone, its configurators are not probed")
+      if (readAction { isGone(identity) }) {
+        throw AlreadyDisposedException("$identity is gone, its configurators are not probed")
       }
       probe(pyProject)
     }
 
   /**
-   * Removes the entry of [key] and cancels its future. The cancel of a `scope.future {}` future also cancels its
-   * coroutine, so the tool processes of the probe stop.
+   * Removes the entries of [identity] and cancels their futures. The cancel of a `scope.future {}` future also cancels
+   * its coroutine, so the tool processes of the probe stop.
    */
-  private fun cancel(key: PyProjectIdentity) {
-    cache.asMap().remove(key)?.cancel(true)
+  private fun cancel(identity: PyProjectIdentity) {
+    cache.asMap().keys.filter { it.identity == identity }.forEach { cache.asMap().remove(it)?.cancel(true) }
   }
 
-  /** Whether the project of [key] is gone. */
-  private fun isGone(key: PyProjectIdentity): Boolean = !key.isValid
+  /** Whether the project of [identity] is gone. */
+  private fun isGone(identity: PyProjectIdentity): Boolean = !identity.isValid
 
   private suspend fun probe(pyProject: PyProject): PyProjectConfigurators {
     val venvs = pyProject.findPythonVirtualEnvironments()

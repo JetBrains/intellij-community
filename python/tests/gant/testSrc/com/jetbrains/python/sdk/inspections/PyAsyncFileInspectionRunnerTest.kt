@@ -10,7 +10,10 @@ import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
+import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.psi.PsiFile
+import com.intellij.python.pytools.backend.PipPyTool
+import com.intellij.python.pytools.backend.PyExecutableCache
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntilAssertSucceeds
 import com.intellij.testFramework.junit5.TestApplication
@@ -161,6 +164,28 @@ class PyAsyncFileInspectionRunnerTest {
     waitUntilAssertSucceeds(timeout = 5.seconds) {
       assertThat(runner.runInspection(module))
         .describedAs("the fixes computed after the rebuild of the pyproject.toml model")
+        .hasSize(2)
+    }
+  }
+
+  /** The cache lives longer than the test, so only the change of a tool can make the runner compute the fixes again. */
+  @Test
+  @TestFor(issues = ["PY-95370"])
+  fun testChangedToolComputesFixesAgain(): Unit = timeoutRunBlocking {
+    val fixCount = AtomicInteger(1)
+    val runner = PyAsyncFileInspectionRunner(PROGRESS_TITLE, cacheTtl = 10.minutes) {
+      InspectionRunnerResult(List(fixCount.get()) { TestInterpreterFix("Fix $it") }, true)
+    }
+    waitUntilAssertSucceeds(timeout = 5.seconds) {
+      assertThat(runner.runInspection(module)).hasSize(1)
+    }
+
+    fixCount.set(2)
+    PyExecutableCache.getInstance().invalidate(LocalEelDescriptor, PipPyTool.getInstance())
+
+    waitUntilAssertSucceeds(timeout = 5.seconds) {
+      assertThat(runner.runInspection(module))
+        .describedAs("the fixes computed after the change of the tool")
         .hasSize(2)
     }
   }

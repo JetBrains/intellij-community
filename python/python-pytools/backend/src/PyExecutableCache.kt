@@ -3,6 +3,7 @@ package com.intellij.python.pytools.backend
 
 import com.intellij.openapi.components.service
 import com.intellij.platform.eel.EelDescriptor
+import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.annotations.ApiStatus
 import java.nio.file.Path
 
@@ -21,6 +22,12 @@ import java.nio.file.Path
 @ApiStatus.Internal
 interface PyExecutableCache {
   /**
+   * A number that grows after each [invalidate], for all executables and machines together. A reader that keeps an answer
+   * about a tool reads the number before it computes the answer. A different number later makes the answer stale.
+   */
+  val changes: StateFlow<Long>
+
+  /**
    * The resolved executable path for [executable] on [eelDescriptor]'s machine, or `null` if not found.
    *
    * The path is always one that exists right now. A tool removed from the machine leaves a stale answer behind, in
@@ -28,7 +35,10 @@ interface PyExecutableCache {
    */
   suspend fun get(eelDescriptor: EelDescriptor, executable: PyExecutable): Path?
 
-  /** Drop the cached detection for [executable] on [eelDescriptor]'s machine (no-op if unresolved). */
+  /**
+   * Drop the cached detection for [executable] on [eelDescriptor]'s machine (no-op if unresolved), and then count the
+   * change in [changes].
+   */
   fun invalidate(eelDescriptor: EelDescriptor, executable: PyExecutable)
 
   companion object {

@@ -13,6 +13,10 @@ import com.intellij.python.pytools.backend.getOrLoad
 import com.intellij.python.pytools.backend.impl.detectExecutableOnEel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.nio.file.Path
 import java.util.Optional
@@ -36,6 +40,9 @@ internal class PyExecutableCacheImpl(private val coroutineScope: CoroutineScope)
   private val detectionCache: AsyncCache<Key, Optional<Path>> = Caffeine.newBuilder()
     .expireAfterWrite(10, TimeUnit.MINUTES)
     .buildAsync()
+
+  private val _changes = MutableStateFlow(0L)
+  override val changes: StateFlow<Long> = _changes.asStateFlow()
 
   override suspend fun get(eelDescriptor: EelDescriptor, executable: PyExecutable): Path? {
     // Custom path is authoritative and always read live, so a browsed path stays pinned. It names one exact file,
@@ -71,6 +78,7 @@ internal class PyExecutableCacheImpl(private val coroutineScope: CoroutineScope)
   override fun invalidate(eelDescriptor: EelDescriptor, executable: PyExecutable) {
     eelDescriptor.getResolvedEelMachine()?.let {
       detectionCache.synchronous().invalidate(Key(it.internalName, executable.fusId))
+      _changes.update { count -> count + 1 }
     }
   }
 }

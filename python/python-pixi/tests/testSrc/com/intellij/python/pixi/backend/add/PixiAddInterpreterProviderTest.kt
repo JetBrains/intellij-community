@@ -49,6 +49,8 @@ import com.jetbrains.python.sdk.add.v2.PythonAddInterpreterProvider
 import com.jetbrains.python.sdk.add.v2.PythonAddInterpreterProviderContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.assertj.core.api.Assertions.assertThat
@@ -74,6 +76,7 @@ internal class PixiAddInterpreterProviderTest {
   private val scope = applicationScope()
   private val executableCache = ApplicationManager.getApplication().replacedServiceFixture(PyExecutableCache::class.java) {
     object : PyExecutableCache {
+      override val changes: StateFlow<Long> = MutableStateFlow(0L)
       override suspend fun get(eelDescriptor: EelDescriptor, executable: PyExecutable): Path? = null
       override fun invalidate(eelDescriptor: EelDescriptor, executable: PyExecutable) = Unit
     }

@@ -2,6 +2,8 @@
 package com.intellij.python.junit5Tests.unit
 
 import com.jetbrains.python.packaging.PyPackageName
+import com.intellij.platform.eel.provider.LocalEelDescriptor
+import com.intellij.python.pytools.backend.PyExecutableCache
 import com.intellij.python.pytools.backend.PyTool
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.application.WriteAction
@@ -141,6 +143,17 @@ internal class PySdkConfiguratorsCacheTest {
     PyProjectSdkConfigurationExtension.findAllSortedCached(pyProject)
 
     assertEquals(2, calls.get(), "invalidation should force a fresh probe")
+  }
+
+  /** PY-95370: the previous answer can say that a tool is broken, and the user has just set a tool that works. */
+  @Test
+  fun testChangedToolForcesAnotherProbe(): Unit = runBlocking {
+    val pyProject = pyProject()
+    PyProjectSdkConfigurationExtension.findAllSortedCached(pyProject)
+    PyExecutableCache.getInstance().invalidate(LocalEelDescriptor, countingConfigurator.tool)
+    repeat(2) { PyProjectSdkConfigurationExtension.findAllSortedCached(pyProject) }
+
+    assertEquals(2, calls.get(), "a changed tool should force one fresh probe")
   }
 
   @Test
