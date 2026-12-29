@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.sdk.conda.execution
 
+import com.intellij.execution.target.FullPathOnTarget
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.platform.eel.isWindows
 import com.intellij.platform.eel.provider.osFamily
@@ -12,6 +13,7 @@ import com.intellij.python.community.execService.ExecService
 import com.intellij.python.community.execService.ProcessOutputTransformer
 import com.intellij.python.community.execService.ZeroCodeJsonParserTransformer
 import com.intellij.python.community.execService.ZeroCodeStdoutTransformer
+import com.intellij.python.community.execService.ZeroCodeStdoutTransformerTyped
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.packaging.common.PythonOutdatedPackage
 import com.jetbrains.python.packaging.common.PythonPackage
@@ -43,17 +45,17 @@ internal object CondaExecutor {
     ) { PyResult.success(Unit) }
   }
 
-  suspend fun runPythonInCondaEnv(
-    binaryToExec: BinaryToExec,
-    envIdentity: PyCondaEnvIdentity,
-    vararg pythonArgs: String,
-  ): PyResult<String> {
+  /**
+   * The path of the Python binary of the env [envIdentity], on the machine of [binaryToExec]. conda activates the env
+   * first, and the text that an activation script prints is not a part of the path.
+   */
+  suspend fun findPythonInCondaEnv(binaryToExec: BinaryToExec, envIdentity: PyCondaEnvIdentity): PyResult<FullPathOnTarget> {
     return runConda(
       binaryToExec = binaryToExec,
       args = listOf("run", "--no-capture-output"),
       condaEnvIdentity = envIdentity,
-      argsAfterEnv = listOf("python") + pythonArgs,
-      transformer = ZeroCodeStdoutTransformer,
+      argsAfterEnv = listOf("python", "-c", CondaExecutionParser.PRINT_PYTHON_PATH_SCRIPT),
+      transformer = ZeroCodeStdoutTransformerTyped { CondaExecutionParser.parsePythonPath(it) },
     )
   }
 
