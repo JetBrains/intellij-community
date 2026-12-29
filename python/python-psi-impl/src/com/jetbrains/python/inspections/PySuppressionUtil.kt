@@ -4,6 +4,7 @@ package com.jetbrains.python.inspections
 import com.intellij.codeInspection.SuppressionUtil
 import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiWhiteSpace
 import com.intellij.psi.util.PsiTreeUtil
 import com.jetbrains.python.psi.PyClass
@@ -86,11 +87,13 @@ object PySuppressionUtil {
     }
   }
 
+  /**
+   * Finds the comment in the run of comments directly before [scope]. For the first statement of a block, this run can
+   * start before the parent, because a comment after the colon of the block header is not in the [PyStatementList].
+   * The search stays in the file.
+   */
   private fun findSuppressionComment(scope: PyElement, suppressId: String): PsiComment? {
-    var prevSibling: PsiElement? = scope.prevSibling
-    if (prevSibling == null) {
-      prevSibling = scope.parent?.prevSibling
-    }
+    var prevSibling: PsiElement? = scope.prevSibling ?: scope.parent?.takeIf { it !is PsiFile }?.prevSibling
     while (prevSibling is PsiComment || prevSibling is PsiWhiteSpace) {
       if (prevSibling is PsiComment && isSuppressedInComment(prevSibling.text.substring(1).trim(), suppressId)) {
         return prevSibling
