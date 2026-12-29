@@ -16,6 +16,13 @@ internal data class CaretTick(
     return elapsedQuietTime < settings.quietPeriod()
   }
 
+  /**
+   * Whether the caret has blinked long enough without user activity to stop and stay visible.
+   */
+  fun isBlinkTimedOut(): Boolean {
+    return elapsedQuietTime >= settings.quietPeriod() + settings.blinkTimeout()
+  }
+
   fun now(): AnimationTimeMark {
     return now
   }

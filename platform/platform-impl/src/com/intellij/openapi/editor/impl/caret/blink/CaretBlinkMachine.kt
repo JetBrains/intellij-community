@@ -17,6 +17,10 @@ internal class CaretBlinkMachine private constructor(private val phase: CaretBli
     return CaretBlinkMachine(restartedPhase)
   }
 
+  fun isResting(): Boolean {
+    return phase == CaretBlinkPhase.Resting
+  }
+
   fun advance(tick: CaretTick, prefetching: Boolean): Pair<CaretBlinkMachine, CaretBlinkStep> {
     val advancedPhase = phase.advance(tick)
     val next = CaretBlinkMachine(advancedPhase)

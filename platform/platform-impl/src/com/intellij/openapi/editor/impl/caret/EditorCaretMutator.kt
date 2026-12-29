@@ -140,6 +140,10 @@ internal class EditorCaretMutator internal constructor(
     if (repaintNeeded) {
       repaint(newState.caretCursor())
     }
+    if (newState.isBlinkResting()) {
+      // Activity that does not move the caret, such as a forward delete, has to wake the blink as well.
+      ensureLoop()
+    }
     return newState.caretCursor()
   }
 
@@ -344,7 +348,8 @@ internal class EditorCaretMutator internal constructor(
     val configuredBlinkPeriod = settings.caretBlinkPeriod.milliseconds
     val blinkPeriod = configuredBlinkPeriod.coerceAtLeast(MIN_BLINK_PERIOD)
     val blinksSmoothly = !shouldDisableAnimations() && settings.isSmoothCaretBlinking
-    val configuredMoveDuration = EditorRegistry.current().smoothCaretDurationMs()
+    val registry = EditorRegistry.current()
+    val configuredMoveDuration = registry.smoothCaretDurationMs()
     val moveDurationMs = configuredMoveDuration.coerceAtLeast(1)
     return CaretSettings(
       blinkPeriod = blinkPeriod,
@@ -352,7 +357,12 @@ internal class EditorCaretMutator internal constructor(
       blinksSmoothly = blinksSmoothly,
       easing = caretEasing(),
       moveDuration = moveDurationMs.milliseconds,
+      blinkTimeout = blinkTimeoutOf(registry.caretBlinkTimeoutMs()),
     )
+  }
+
+  private fun blinkTimeoutOf(timeoutMs: Int): Duration {
+    return if (timeoutMs > 0) timeoutMs.milliseconds else Duration.INFINITE
   }
 
   private fun EditorImpl.caretEasing(): CaretEasing {

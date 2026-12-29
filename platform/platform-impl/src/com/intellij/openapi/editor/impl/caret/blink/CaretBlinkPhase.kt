@@ -22,6 +22,7 @@ internal sealed interface CaretBlinkPhase {
       val staysAwake = !tick.settings().isBlinking() || tick.isWithinQuietPeriod()
       return when {
         staysAwake -> this
+        tick.isBlinkTimedOut() -> Resting
         tick.settings().blinksSmoothly() -> Fading(fromOpacity = 1.0, toOpacity = 0.0, startedAt = tick.now())
         else -> Toggling(visible = false, since = tick.now())
       }
@@ -34,6 +35,20 @@ internal sealed interface CaretBlinkPhase {
         Duration.INFINITE
       }
       return CaretBlinkStep(opacity = 1.0f, wantsPrefetch = false, nextDelay = nextDelay)
+    }
+  }
+
+  /**
+   * Stays fully opaque after the user has been inactive for the blink timeout. It asks for no further frame, so the
+   * animation loop stops and an idle editor costs nothing until the next activity.
+   */
+  data object Resting : CaretBlinkPhase {
+    override fun advance(tick: CaretTick): CaretBlinkPhase {
+      return if (tick.isBlinkTimedOut()) this else Awake
+    }
+
+    override fun step(tick: CaretTick, prefetching: Boolean): CaretBlinkStep {
+      return CaretBlinkStep(opacity = 1.0f, wantsPrefetch = false, nextDelay = Duration.INFINITE)
     }
   }
 
@@ -80,6 +95,7 @@ internal sealed interface CaretBlinkPhase {
       val isHolding = tick.elapsedSince(startedAt) < tick.settings().holdDuration()
       return when {
         tick.isInterrupted() -> Awake
+        opacity == 1.0 && tick.isBlinkTimedOut() -> Resting
         isHolding -> this
         else -> Fading(fromOpacity = opacity, toOpacity = 1.0 - opacity, startedAt = tick.now())
       }
@@ -108,6 +124,7 @@ internal sealed interface CaretBlinkPhase {
       val keepsCurrentHalf = tick.elapsedSince(since) < tick.settings().blinkPeriod()
       return when {
         wakesUp -> Awake
+        visible && tick.isBlinkTimedOut() -> Resting
         keepsCurrentHalf -> this
         else -> Toggling(visible = !visible, since = tick.now())
       }

@@ -46,6 +46,7 @@ class EditorRegistry private constructor(
   private val maxCaretCount: Int,
   private val primarySelectionUpdate: Boolean,
   private val smoothCaretDurationMs: Int,
+  private val caretBlinkTimeoutMs: Int,
   private val caretWidth: Int,
 
   private val scrollingAnimationIntervalMs: Int,
@@ -103,6 +104,7 @@ class EditorRegistry private constructor(
   fun maxCaretCount(): Int = maxCaretCount
   fun isPrimarySelectionUpdateEnabled(): Boolean = primarySelectionUpdate
   fun smoothCaretDurationMs(): Int = smoothCaretDurationMs
+  fun caretBlinkTimeoutMs(): Int = caretBlinkTimeoutMs
   fun caretWidth(): Int = caretWidth
 
   fun scrollingAnimationIntervalMs(): Int = scrollingAnimationIntervalMs
@@ -171,6 +173,7 @@ class EditorRegistry private constructor(
       maxCaretCount = 1000,
       primarySelectionUpdate = true,
       smoothCaretDurationMs = 120,
+      caretBlinkTimeoutMs = 10_000,
       caretWidth = 2,
 
       scrollingAnimationIntervalMs = 100,
@@ -234,6 +237,7 @@ class EditorRegistry private constructor(
       val maxCaretCount = r.intValue("editor.max.caret.count", DEFAULT.maxCaretCount)
       val primarySelectionUpdate = r.`is`("editor.caret.update.primary.selection", DEFAULT.primarySelectionUpdate)
       val smoothCaretDurationMs = r.intValue("editor.smooth.caret.duration", DEFAULT.smoothCaretDurationMs)
+      val caretBlinkTimeoutMs = r.intValue("editor.caret.blink.timeout.ms", DEFAULT.caretBlinkTimeoutMs)
       val caretWidth = r.intValue("editor.caret.width", DEFAULT.caretWidth)
 
       val scrollingAnimationIntervalMs = r.intValue("editor.scrolling.animation.interval.ms", DEFAULT.scrollingAnimationIntervalMs)
@@ -292,6 +296,7 @@ class EditorRegistry private constructor(
         maxCaretCount = maxCaretCount,
         primarySelectionUpdate = primarySelectionUpdate,
         smoothCaretDurationMs = smoothCaretDurationMs,
+        caretBlinkTimeoutMs = caretBlinkTimeoutMs,
         caretWidth = caretWidth,
 
         scrollingAnimationIntervalMs = scrollingAnimationIntervalMs,

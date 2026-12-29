@@ -10,6 +10,7 @@ internal data class CaretSettings(
   private val blinksSmoothly: Boolean,
   private val easing: CaretEasing,
   private val moveDuration: Duration,
+  private val blinkTimeout: Duration = Duration.INFINITE,
 ) {
   private val fadeDuration: Duration = blinkPeriod * VISUAL_BLINK_PERIOD_FACTOR / 2
   private val moveTimeConstant: Duration = easing.timeConstant(moveDuration)
@@ -52,6 +53,13 @@ internal data class CaretSettings(
 
   fun quietPeriod(): Duration {
     return blinkPeriod
+  }
+
+  /**
+   * How long the caret blinks without user activity before it rests, or [Duration.INFINITE] to blink forever.
+   */
+  fun blinkTimeout(): Duration {
+    return blinkTimeout
   }
 
   fun holdDuration(): Duration {

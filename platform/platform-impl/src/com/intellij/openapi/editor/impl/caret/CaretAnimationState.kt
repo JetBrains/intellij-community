@@ -32,6 +32,10 @@ internal class CaretAnimationState private constructor(
     return motion.isSettled()
   }
 
+  fun isBlinkResting(): Boolean {
+    return blink.isResting()
+  }
+
   fun caretCursor(): CaretCursor {
     return caretCursor
   }
