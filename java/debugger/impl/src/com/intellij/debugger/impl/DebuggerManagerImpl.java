@@ -348,11 +348,13 @@ public final class DebuggerManagerImpl extends DebuggerManagerEx implements Pers
   }
 
   private static class MyDebuggerStateManager extends DebuggerStateManager {
-    private DebuggerSession myDebuggerSession;
+    // The EDT writes the field, and any thread can read it.
+    private volatile DebuggerSession myDebuggerSession;
 
     @Override
     public @NotNull DebuggerContextImpl getContext() {
-      return myDebuggerSession == null ? DebuggerContextImpl.EMPTY_CONTEXT : myDebuggerSession.getContextManager().getContext();
+      DebuggerSession session = myDebuggerSession;
+      return session == null ? DebuggerContextImpl.EMPTY_CONTEXT : session.getContextManager().getContext();
     }
 
     @Override
