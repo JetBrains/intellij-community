@@ -47,8 +47,8 @@ bool_flag(
     name = "ij_plugin_force_exact_build_compatibility",
     build_setting_default = False,
     visibility = [
-        "//platform/build-scripts/bazel-rules:__pkg__",
         "//build:__pkg__",
+        "//platform/build-scripts/bazel-rules:__pkg__",
     ],
 )
 

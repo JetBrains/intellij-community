@@ -51,7 +51,7 @@ Installer build examples:
 ```
 
 > The `installers.cmd` script is used to run [PyCharmCommunityInstallersBuildTarget.kt](https://github.com/JetBrains/intellij-community/blob/master/python/build/src/PyCharmCommunityInstallersBuildTarget.kt) from the command line.
-> You may call it directly from IntelliJ IDEA by using the *Build PyCharm Community Installers (current OS)* run configuration.
+> You may call it directly from IntelliJ IDEA by using the *Run //build:pycharm_community_installers* run configuration. Bazel builds the content of the installers before the class runs.
 
 
 #### Dockerized build environment

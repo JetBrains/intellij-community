@@ -34,6 +34,10 @@ class IdeaCommunityBuildTest {
       it.buildStepsToSkip = OpenSourceCommunityInstallersBuildTarget.OPTIONS.buildStepsToSkip +
                             // no need to publish TeamCity artifacts from a test
                             BuildOptions.TEAMCITY_ARTIFACTS_PUBLICATION_STEP
+      if (OsFamily.currentOs == OsFamily.MACOS) {
+        // `buildDistributions` runs NSIS on the host, and that does not work well on macOS
+        it.buildStepsToSkip += BuildOptions.WINDOWS_EXE_INSTALLER_STEP
+      }
       // The compression of an installer uses all CPU cores for minutes. One installer checks the NSIS step.
       it.windowsExeInstallerArch = JvmArchitecture.x64
     }

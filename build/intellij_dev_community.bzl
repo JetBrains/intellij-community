@@ -16,6 +16,17 @@ load(":packed_labels.bzl", "packed_labels")
 def _platform_lib_payload(product):
     return packed_labels(DIST_COMPONENT_INPUTS, DIST_MODULE_SETS, product, product_mode(product))
 
+# The class file check of the distributions of each product that has rules.
+_CLASS_FILE_CHECK = struct(
+    checker = "//build/dist-tools/bins/dist-installer:dist-installer",
+    rules = {
+        "Idea": [
+            "//build/class-file-rules:platform.json",
+            "//build/class-file-rules:idea-community.json",
+        ],
+    },
+)
+
 # The generated tables of the community half, which the shared declarations read. The community half has no hook:
 # no community launcher changes its flags, and none has a before-run step.
 _DECLARATIONS = intellij_dist_declarations(struct(
@@ -37,6 +48,7 @@ _DECLARATIONS = intellij_dist_declarations(struct(
     launcher_jvm_flags = None,
     check_before_run = None,
     community = None,
+    class_file_check = _CLASS_FILE_CHECK,
 ))
 
 # The platform set of one split product. See `platform_set` in `intellij_dist_declarations.bzl`.
@@ -44,6 +56,9 @@ intellij_platform_set_community = _DECLARATIONS.platform_set
 
 # The platform component labels of one split product, for a distribution declared outside `build/BUILD.bazel`.
 dist_platform_components = _DECLARATIONS.platform_components
+
+# Assembles the distribution of a product as a Bazel output, for the installers. Bazel names the symbolic macro after this global.
+intellij_components_dist_community = _DECLARATIONS.components_dist
 
 # Fails at load time when the generated plan cannot serve a launcher.
 dev_run_configuration_check_plan = _DECLARATIONS.check_plan

@@ -1,2 +1,22 @@
 # The distribution facts of the products of this build module. Each `<product>.bzl` file holds the facts of one product.
 # The plan generator writes these files, and `//build:dist_plan.bzl` is their index.
+
+load("//build:ide_installers.bzl", "ide_installer_targets")
+load("//build:installer_selection_testing.bzl", "installer_input_graph")
+
+# The inputs of the installers of the six platforms, cross-built on any host, see `ide_installers.bzl`. The open-source build
+# publishes no cross-platform zip, so the inputs have none.
+ide_installer_targets(
+    product = "PyCharmCore",
+    publish_plugins = True,
+    visibility = ["//visibility:public"],
+    windows_installer = {
+        "images": "//python/build:win_installer_images",
+    },
+)
+
+# The graph of the inputs, for `//build:installer_selection_test`.
+installer_input_graph(
+    name = "pycharm_community_installer_input_graph",
+    root = "pycharm_community_installer_inputs",
+)

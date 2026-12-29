@@ -5,7 +5,7 @@ load("@jps_modules_community//:defs.bzl", "JPS_TO_BAZEL_TREAT_KOTLIN_DEV_VERSION
 load("@rules_java//java:defs.bzl", "java_binary")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:bazel_targets_json.bzl", "BAZEL_TARGETS_JSON_COMMUNITY")
-load("//build:community_build_target.bzl", "community_build_target")
+load("//build:community_build_target.bzl", "community_bazel_dist_installer_target")
 load("//build:dist_local_launch_test.bzl", "dist_local_launch_test")
 load("//build:dist_products.bzl", "DIST_PRODUCTS")
 load("//build:installer_selection.bzl", "installer_selection_settings")
@@ -15,6 +15,7 @@ load(":dev_run_configuration_test.bzl", "dev_run_configuration_test_suite")
 load(":dist_plugins_test.bzl", "dist_plugins_test_suite")
 load(":dist_product_test.bzl", "dist_product_test_suite")
 load(":downloads_test.bzl", "downloads_test_suite")
+load(":installer_selection_test.bzl", "installer_selection_test_suite")
 load(":intellij_add_opens_test.bzl", "intellij_add_opens_test_suite")
 load(":jps_modules_test.bzl", "jps_modules_test_suite")
 load(":tests-options.bzl", "jps_test")
@@ -30,6 +31,8 @@ exports_files(
 )
 
 downloads_test_suite(name = "downloads_test")
+
+installer_selection_test_suite(name = "installer_selection_test")
 
 intellij_add_opens_test_suite(name = "intellij_add_opens_test")
 
@@ -182,16 +185,18 @@ jps_to_bazel_targets_json(
 # The platforms and the steps of an installer build, see the flags of `installer_selection.bzl`.
 installer_selection_settings()
 
-community_build_target(
+community_bazel_dist_installer_target(
     name = "intellij_community_installers",
+    inputs = "//build/dist-products/idea:idea_community_installer_inputs",
     main_class = "OpenSourceCommunityInstallersBuildTarget",
     runtime_deps = [":build"],
 )
 
 # Use this target for local development only. Do not use it for CI builds.
 # It builds installers for the current OS and architecture.
-community_build_target(
+community_bazel_dist_installer_target(
     name = "intellij_community_installers_local",
+    inputs = "//build/dist-products/idea:idea_community_installer_local_inputs",
     jvm_flags = [
         "-Dintellij.build.target.os=current",
         "-Dintellij.build.target.arch=current",

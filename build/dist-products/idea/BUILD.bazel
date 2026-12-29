@@ -1,2 +1,21 @@
 # The distribution facts of the products of this build module. Each `<product>.bzl` file holds the facts of one product.
 # The plan generator writes these files, and `//build:dist_plan.bzl` is their index.
+
+load("//build:ide_installers.bzl", "ide_installer_targets")
+load("//build:installer_selection_testing.bzl", "installer_input_graph")
+
+# The inputs of the installers of the six platforms, cross-built on any host, see `ide_installers.bzl`. The open-source build
+# publishes no cross-platform zip and no plugin, so the inputs have none.
+ide_installer_targets(
+    product = "Idea",
+    visibility = ["//visibility:public"],
+    windows_installer = {
+        "images": "//build:idea_community_win_installer_images",
+    },
+)
+
+# The graph of the inputs, for `//build:installer_selection_test`.
+installer_input_graph(
+    name = "idea_community_installer_input_graph",
+    root = "idea_community_installer_inputs",
+)

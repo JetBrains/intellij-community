@@ -36,8 +36,7 @@
   </macrodef>
 
   <target name="build">
-    <echo message="***** Using ant is OBSOLETE, please call 'installers.cmd' directly. See README.md *****" level="warning" />
-    <jps-bootstrap class="OpenSourceCommunityInstallersBuildTarget" module="intellij.idea.community.build" />
+    <fail message="Ant does not build the installers. Call 'installers.cmd'. See README.md" />
   </target>
 
   <target name="test">

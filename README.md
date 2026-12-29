@@ -107,12 +107,14 @@ Installer build examples:
 ```shell
 # Build installers only for current operating system:
 ./installers.cmd -Dintellij.build.target.os=current
+# Build installers only for current operating system and architecture, without searchable options:
+./installers.cmd -Dintellij.build.target.os=current -Dintellij.build.target.arch=current -Dintellij.build.skip.build.steps=search_index
 ```
 
 > [!TIP]
 > 
 > The `installers.cmd` is used to run [OpenSourceCommunityInstallersBuildTarget](build/src/OpenSourceCommunityInstallersBuildTarget.kt) from the command line.
-> You can also call it directly from IDEA, using run configuration `Build IntelliJ IDEA Installers (current OS)`.
+> You can also call it directly from IDEA, using run configuration `Run //build:intellij_community_installers`. Bazel builds the content of the installers before the class runs.
 
 ### Dockerized Build Environment
 

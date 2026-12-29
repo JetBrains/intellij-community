@@ -3,7 +3,7 @@
 import org.jetbrains.intellij.build.BuildLifetime
 import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.BuildPaths.Companion.COMMUNITY_ROOT
-import org.jetbrains.intellij.build.impl.buildDistributions
+import org.jetbrains.intellij.build.impl.buildDistributionsFromBazelDist
 import org.jetbrains.intellij.build.impl.createBuildContext
 import org.jetbrains.intellij.build.pycharm.PyCharmCommunityProperties
 
@@ -29,7 +29,7 @@ object PyCharmCommunityInstallersBuildTarget {
         productProperties = PyCharmCommunityProperties(COMMUNITY_ROOT.communityRoot),
         options = options, lifetime = lifetime,
       )
-      buildDistributions(context)
+      buildDistributionsFromBazelDist(context)
 
     }
   }

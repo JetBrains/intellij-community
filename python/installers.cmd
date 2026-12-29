@@ -15,13 +15,13 @@ GOTO :CMDSCRIPT
 set -eu
 root="$(cd "$(dirname "$0")" && cd .. && pwd)"
 
-exec "$root/build/run_build_target.sh" "$root" @community//python/build:pycharm_community_installers "$@"
+exec "$root/build/run_build_target.sh" --installers "$root" @community//python/build:pycharm_community_installers "$@"
 
 :CMDSCRIPT
 
 "%SystemRoot%\system32\WindowsPowerShell\v1.0\powershell.exe" ^
   -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass ^
-  -File "%~dp0..\build\run_build_target.ps1" ^
+  -File "%~dp0..\build\run_build_target.ps1" -installers ^
   "%~dp0.." ^
   "@community//python/build:pycharm_community_installers" ^
   %*

@@ -15,7 +15,7 @@ GOTO :CMDSCRIPT
 set -eu
 root="$(cd "$(dirname "$0")"; pwd)"
 
-exec "$root/build/run_build_target.sh" "$root" //build:intellij_community_installers "$@"
+exec "$root/build/run_build_target.sh" --installers "$root" //build:intellij_community_installers "$@"
 
 :CMDSCRIPT
 
@@ -24,7 +24,7 @@ set "ROOT=%ROOT:~0,-1%"
 
 "%SystemRoot%\system32\WindowsPowerShell\v1.0\powershell.exe" ^
   -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass ^
-  -File "%~dp0build\run_build_target.ps1" ^
+  -File "%~dp0build\run_build_target.ps1" -installers ^
   "%ROOT%" ^
   "@community//build:intellij_community_installers" ^
   %*
