@@ -6,6 +6,7 @@ import com.intellij.python.sdk.backend.classRoots
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.vfs.LocalFileSystem
@@ -51,7 +52,7 @@ internal abstract class PythonInterpreterModuleRootsTest {
     withMockInterpreter(listOf(sitePackages.path, projectRoot.path)) { interpreter, sdk ->
       val project = projectFixture.get()
 
-      assertThat(updateInterpreterFacts(interpreter, project).successOrNull).isNotNull()
+      updateFactsAndAwaitRoots(interpreter, project)
 
       assertThat(interpreter.classRoots).contains(sitePackages).doesNotContain(projectRoot)
       assertThat(sdkClassRoots(interpreter)).contains(sitePackages).doesNotContain(projectRoot)
@@ -65,7 +66,7 @@ internal abstract class PythonInterpreterModuleRootsTest {
     withMockInterpreter(listOf(src.path)) { interpreter, _ ->
       val project = projectFixture.get()
 
-      assertThat(updateInterpreterFacts(interpreter, project).successOrNull).isNotNull()
+      updateFactsAndAwaitRoots(interpreter, project)
 
       assertThat(PythonInterpreterRoots.getInstance(project).sourceRoots(interpreter)).containsExactly(src)
       assertThat(interpreter.classRoots).doesNotContain(src)
@@ -84,10 +85,10 @@ internal abstract class PythonInterpreterModuleRootsTest {
     val sitePackages = newDir("site-packages")
     withMockInterpreter(listOf(sitePackages.path, src.path)) { interpreter, _ ->
       val project = projectFixture.get()
-      assertThat(updateInterpreterFacts(interpreter, project).successOrNull).isNotNull()
+      updateFactsAndAwaitRoots(interpreter, project)
       val classRoots = sdkClassRoots(interpreter).toList()
 
-      assertThat(updateInterpreterFacts(interpreter, project).successOrNull).isNotNull()
+      updateFactsAndAwaitRoots(interpreter, project)
 
       assertThat(sdkClassRoots(interpreter).toList()).isEqualTo(classRoots).contains(sitePackages).doesNotContain(src)
       assertThat(PythonInterpreterRoots.getInstance(project).sourceRoots(interpreter)).containsExactly(src)
@@ -109,6 +110,12 @@ internal abstract class PythonInterpreterModuleRootsTest {
       pyProject.setPythonInterpreter(null)
       registry.remove(interpreter)
     }
+  }
+
+  /** Updates the facts of [interpreter] and waits for its roots, because the update only requests them. */
+  private suspend fun updateFactsAndAwaitRoots(interpreter: PythonInterpreter, project: Project) {
+    assertThat(updateInterpreterFacts(interpreter, project).successOrNull).isNotNull()
+    PythonInterpreterRoots.getInstance(project).awaitCommittedForTests()
   }
 
   private suspend fun sdkClassRoots(interpreter: PythonInterpreter): Array<VirtualFile> =
