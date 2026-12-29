@@ -4,11 +4,7 @@ import com.intellij.icons.AllIcons
 import com.intellij.ide.ui.icons.icon
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.application.EDT
-import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.module.Module
-import com.intellij.openapi.module.ModuleManager
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.ListPopup
 import com.intellij.openapi.util.Disposer
@@ -19,12 +15,10 @@ import com.intellij.openapi.wm.impl.status.EditorBasedStatusBarPopup
 import com.intellij.openapi.workspace.workspace
 import com.intellij.platform.project.projectId
 import com.intellij.python.sdk.common.evolution.requestEvoAssociatedInterpreters
-import com.intellij.python.sdk.common.evolution.EvoPyStructureDto
 import com.intellij.python.sdk.common.evolution.EvoNodeDto
 import com.intellij.python.sdk.common.evolution.EvoLeafDto
 import com.intellij.platform.project.ProjectId
 import com.intellij.python.sdk.common.evolution.EvoPyProjectDto
-import com.intellij.python.sdk.common.evolution.PyEvoWidgetCollector
 import com.intellij.python.sdk.common.evolution.PyInterpreterDto
 import com.intellij.python.sdk.common.evolution.evoRpcOrNull
 import com.intellij.python.sdk.common.evolution.requestEvoCurrentInterpreter
@@ -35,21 +29,14 @@ import com.intellij.python.sdk.common.evolution.requestEvoSdkConfigurationInProg
 import com.intellij.python.sdk.common.evolution.requestEvoShortcuts
 import com.intellij.python.sdk.common.evolution.requestEvoToolWarning
 import com.intellij.python.sdk.frontend.PySdkFrontendBundle
-import com.intellij.python.sdk.frontend.evolution.components.EvoTreeMessageLeafElement
-import com.intellij.python.sdk.frontend.evolution.components.EvoTreeSection
-import com.intellij.python.sdk.frontend.evolution.components.EvoTreeStaticNodeElement
-import com.intellij.python.sdk.frontend.evolution.components.State
 import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.awt.RelativePoint
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -66,19 +53,13 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.NonNls
 import java.awt.Point
 import javax.swing.Icon
-import kotlin.time.Duration.Companion.milliseconds
 
 private const val ID: String = "EvoPySdkStatusBarWidget"
-
-/** How long a click waits for the popup data before it shows a "Loading…" popup. */
-private val POPUP_LOADING_DELAY = 200.milliseconds
 
 /** Fading Python logo for the "loading" and the "configuring" states. */
 private val PYTHON_FADING_ICON: Icon = AnimatedIcon.Fading(AllIcons.Language.Python)
@@ -290,7 +271,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    * Starts a popup open and returns no popup: the open shows its popup itself.
    *
    * The widget asks the popup data in the background, so the popup usually shows at once. When the data has not come
-   * yet, the popup shows when it comes, and a "Loading…" popup shows in its place after [POPUP_LOADING_DELAY].
+   * yet, the popup shows when it comes, and a "Loading…" popup shows in its place after a short delay, see [openInterpreterPopup].
    */
   override fun createPopup(context: DataContext): ListPopup? {
     if (session?.isActive == true) return null
@@ -299,49 +280,15 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     if (forFile(shown.project, shown.structure, getSelectedFile())?.key != shown.target.key) return null
     session = scope.launch(Dispatchers.EDT) {
       try {
-        openPopup(shown, context)
+        openInterpreterPopup(context, PopupPlace(isShowing = { component.isShowing }, show = ::show)) { expandTools ->
+          LoadedPopup.Tree(popupFactory(shown, expandTools))
+        }
       }
       finally {
         opens.value++
       }
     }
     return null
-  }
-
-  /**
-   * One open of the popup. The submenus load in this open, so a "Show more…" reopen keeps them, and a user close
-   * cancels them.
-   */
-  private suspend fun openPopup(shown: Shown, context: DataContext): Unit = coroutineScope {
-    val opening = coroutineContext.job
-    var loading: ListPopup? = null
-    val timer = launch {
-      delay(POPUP_LOADING_DELAY)
-      if (!component.isShowing) return@launch
-      loading = messagePopup(context, PySdkFrontendBundle.message("evo.sdk.status.bar.popup.node.loading"), State.LOADING, this) {
-        if (loading != null) opening.cancel()
-      }.also { show(it) }
-    }
-    var expand = false
-    val loaded = try {
-      popupFactory(shown) { expand = true }
-    }
-    finally {
-      timer.cancel()
-      loading?.let {
-        loading = null
-        it.cancel()
-      }
-    }
-    val factory = loaded
-    val tree = factory.buildTree()
-    PyEvoWidgetCollector.popupOpened(shown.project, hasInterpreter = factory.currentInterpreter != null, toolCount = factory.nodes.orEmpty().size)
-    while (true) {
-      val reopen = CompletableDeferred<Unit>()
-      showUntilClosed(factory.createPopup(tree, context, this) { if (expand) reopen.complete(Unit) else opening.cancel() }, reopen)
-      expand = false
-      tree.isFolded = false
-    }
   }
 
   /**
@@ -363,24 +310,6 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
                                       toolWarning = ready.data.toolWarning)
   }
 
-  /** Shows [popup] until [closed] completes. A cancel of the open closes the popup. */
-  private suspend fun showUntilClosed(popup: ListPopup, closed: CompletableDeferred<Unit> = CompletableDeferred()) {
-    try {
-      if (!component.isShowing) throw CancellationException()
-      show(popup)
-      closed.await()
-    }
-    finally {
-      popup.cancel()
-    }
-  }
-
-  private fun messagePopup(context: DataContext, message: @Nls String, state: State, loadScope: CoroutineScope, onClose: () -> Unit): ListPopup {
-    val row = EvoTreeMessageLeafElement(message, state)
-    val node = EvoTreeStaticNodeElement("", AllIcons.Language.Python, listOf(EvoTreeSection(elements = listOf(row))))
-    return EvoSdkManagerTreePopup(null, node, context, onClose, loadScope)
-  }
-
   /** Shows [popup] over the widget, as `EditorBasedStatusBarPopup.showPopup` does for a click. */
   private fun show(popup: ListPopup) {
     popup.show(RelativePoint(component, Point(0, -popup.content.preferredSize.height)))
@@ -388,37 +317,6 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   }
 
   override fun ID(): String = ID
-
-  /**
-   * The `PyProject` the widget speaks for: the one owning [file], falling back to the project's own.
-   *
-   * A file that belongs to a module speaks for that module's `PyProject` and for nothing else — so in a mixed project a
-   * Java file leaves the widget hidden rather than borrowing an unrelated interpreter.
-   *
-   * The fallback covers a file that belongs to no module — one dragged in from outside the project, a scratch — and the
-   * case of no file being focused at all. Without it the widget vanished until a module's file was focused again, and
-   * the interpreter could be neither seen nor switched (PY-90708). It applies whenever the project *is* a Python
-   * project, i.e. whenever a `PyProject` is rooted at the project's base dir: in PyCharm that is always (a plain Python
-   * module is kept at the project root even with no `pyproject.toml` declaring one), and in IDEA exactly when the
-   * project root really is Python — which is what the widget used to approximate with a PyCharm-only check.
-   *
-   * The backend states the same rule in `EvoPyProjectModel.Snapshot.forFile`, which every backend surface reads.
-   * This copy exists because the frontend holds [EvoPyProjectDto] and not `EvoPyProject`. Change the two together: a
-   * surface that answers on its own rule names an interpreter another surface does not (PY-90174).
-   *
-   * Where there is a module model, it is the authority: a file in no module, also a file in an excluded root, takes
-   * the fallback, as in `Snapshot.forFile`. A JetBrains Client and JetBrains Focus have no module model,
-   * their silence is no answer, and the question goes to the content roots the backend sent — [pyProjectForPath], which
-   * states that rule and is where a unit test reaches it (PY-94235).
-   */
-  @RequiresReadLock
-  private fun forFile(project: Project, structure: Structure, file: VirtualFile?): EvoPyProjectDto? {
-    file ?: return structure.main
-    val modules = ModuleManager.getInstance(project).modules
-    if (modules.isEmpty()) return structure.ofPath(file.path) ?: structure.main
-    val module = modules.firstOrNull { it.moduleContentScope.contains(file) } ?: return structure.main
-    return structure.of(module)
-  }
 
   override fun createInstance(project: Project): StatusBarWidget = EvoPySdkStatusBarWidget(project, scope)
 }
@@ -448,49 +346,6 @@ fun pyProjectForPath(dtos: List<EvoPyProjectDto>, path: @NonNls String): EvoPyPr
     .filter { (root, _) -> path == root || path.startsWith("$root/") }
     .maxByOrNull { (root, _) -> root.length }
     ?.second
-
-/**
- * The project's Python structure, as the backend pushes it: every `PyProject` that exists, which one is the project's
- * own, and how they group into tool workspaces.
- */
-private class Structure(private val dto: EvoPyStructureDto) {
-  private val byKey: Map<String, EvoPyProjectDto> = dto.projects.associateBy { it.key }
-
-  /** The generation of the backend structure, see [EvoPyStructureDto.generation]. */
-  val generation: Long get() = dto.generation
-
-  /** The `PyProject` rooted at the project's own base dir; `null` when the project root is not a Python one. */
-  val main: EvoPyProjectDto? = dto.projects.firstOrNull { it.isMain }
-
-  /** The `PyProject` whose roots hold [path], by the content roots the backend sent, see [pyProjectForPath]. */
-  fun ofPath(path: @NonNls String): EvoPyProjectDto? = pyProjectForPath(dto.projects, path)
-
-  /**
-   * The `PyProject` that resides on [module], by its content roots: the key of a `PyProject` is a content root of its
-   * module. `null` for a module without a `PyProject`, such as a Java module.
-   */
-  fun of(module: Module): EvoPyProjectDto? = ModuleRootManager.getInstance(module).contentRoots.firstNotNullOfOrNull { byKey[it.path] }
-
-  /** Display name of the workspace [target] takes part in, or `null` when it is standalone. */
-  fun workspaceRootName(target: EvoPyProjectDto): String? = target.workspaceRootKey?.let { byKey[it] }?.name
-
-  /**
-   * The project the widget asks about on [target]'s behalf: the root of the workspace it takes part in, or itself
-   * when it is standalone. A workspace has one interpreter, so one member can answer for all.
-   */
-  fun askedProjectOf(target: EvoPyProjectDto): String = target.workspaceRootKey?.takeIf { it in byKey } ?: target.key
-
-  /**
-   * The key the interpreter of [target] is asked under: its interpreter, or the asked project when it has none.
-   *
-   * A ref such as `native:uv:.venv` is relative to the asked project, so the key holds both. The members of a workspace
-   * share the key, so a switch between them asks nothing again (PY-90174).
-   */
-  fun dataKeyOf(target: EvoPyProjectDto): String {
-    val askedProject = askedProjectOf(target)
-    return target.interpreterRef?.let { "interpreter:$askedProject:$it" } ?: askedProject
-  }
-}
 
 /**
  * The data of the popup for a target.

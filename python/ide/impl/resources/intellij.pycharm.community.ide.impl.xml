@@ -164,7 +164,6 @@
   </applicationListeners>
 
   <actions resource-bundle="messages.ActionsBundle">
-    <action id="PySwitchSdkAction" class="com.intellij.pycharm.community.ide.impl.configuration.PySwitchSdkAction"/>
     <action id="NewDirectoryProject" class="com.intellij.pycharm.community.ide.impl.newProjectWizard.PyCharmNewProjectAction">
       <add-to-group group-id="NewProjectOrModuleGroup"/>
     </action>

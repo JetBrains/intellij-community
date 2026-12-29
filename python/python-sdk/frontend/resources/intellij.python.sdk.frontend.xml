@@ -16,6 +16,7 @@
     <module name="intellij.platform.project"/>
     <module name="intellij.platform.projectModel"/>
     <module name="intellij.platform.rpc.lite"/>
+    <module name="intellij.platform.rpc.topics"/>
     <module name="intellij.platform.statistics"/>
     <module name="intellij.platform.util.ui"/>
     <module name="intellij.python.pytools.common"/>
@@ -43,6 +44,12 @@
     <statusBarWidgetFactory id="EvoPySdkStatusBarWidget"
                             implementation="com.intellij.python.sdk.frontend.evolution.PySdkStatusBarWidgetFactory"
                             order="after CodeStyleStatusBarWidget, after git, after hg, after JSONSchemaSelector, before pythonDependencyFileWidget, before ReadOnlyAttribute"/>
+    <platform.rpc.projectRemoteTopicListener implementation="com.intellij.python.sdk.frontend.evolution.InterpreterPopupTopicListener"
+                                             topicId="PyInterpreterPopupTopic"/>
     <!-- Evo widget registry keys live in intellij.python.sdk.common.xml (registered in both frontend and backend). -->
   </extensions>
+
+  <actions resource-bundle="messages.PySdkFrontendBundle">
+    <action id="PySwitchSdkAction" class="com.intellij.python.sdk.frontend.evolution.PySwitchInterpreterAction"/>
+  </actions>
 </idea-plugin>

@@ -50,6 +50,7 @@ jvm_library(
         "//python/python-sdk/common",
         "//python/python-pytools/common",
         "//platform/kernel/rpc.lite",
+        "//platform/remote-topics/shared:rpc-topics",
         "//platform/statistics",
     ],
 )

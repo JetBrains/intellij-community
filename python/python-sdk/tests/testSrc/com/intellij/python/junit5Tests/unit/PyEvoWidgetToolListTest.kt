@@ -64,6 +64,8 @@ class PyEvoWidgetToolListTest {
     packageManagerActions: List<EvoLeafDto> = emptyList(),
     associated: List<PyInterpreterDto>? = null,
     toolWarning: EvoLeafDto? = null,
+    shortcuts: List<EvoLeafDto> = emptyList(),
+    switchOnly: Boolean = false,
   ): EvoTreeStaticNodeElement =
     EvoPySdkSwitchPopupFactory(
       project = projectFixture.get(),
@@ -72,7 +74,7 @@ class PyEvoWidgetToolListTest {
       workspaceRootName = null,
       currentInterpreter = interpreter,
       nodes = nodes,
-      shortcuts = emptyList(),
+      shortcuts = shortcuts,
       // Never used by this: only a lazy tool node needs it, and nothing here opens one.
       scope = @OptIn(DelicateCoroutinesApi::class) GlobalScope,
       expandTools = {},
@@ -81,6 +83,7 @@ class PyEvoWidgetToolListTest {
       toolsEnabled = true,
       associated = associated,
       toolWarning = toolWarning,
+      switchOnly = switchOnly,
     ).buildTree()
 
   /** A package-manager row as the backend sends one — an ACTION leaf run back by its own action id. */
@@ -110,6 +113,21 @@ class PyEvoWidgetToolListTest {
     val shown = rows(build(interpreter = interpreter(activeNodeId = "uv"), nodes = null))
     assertTrue("The tools could not be listed" in shown, "expected the failure row, got $shown")
     assertTrue("Associated" in shown, "expected the rows that need no tool, got $shown")
+  }
+
+  /** PY-94944: the popup of "Switch Python Interpreter" only switches. */
+  @Test
+  fun `a popup that only switches lists all tools and no action on the current environment`() {
+    val shown = rows(build(interpreter(activeNodeId = "uv"), tools(4), packageManagerActions = listOf(packageManagerAction("Lock")), switchOnly = true))
+    assertEquals(listOf("uv", "poetry", "conda", "pip", "Associated"), shown)
+  }
+
+  @Test
+  fun `a popup that only switches keeps the shortcuts when there is no interpreter`() {
+    val shortcut = EvoLeafDto(title = "Set up uv environment", icon = AllIcons.Language.Python.rpcId(), kind = EvoLeafKind.SELECT_ENV,
+                              action = EvoRowAction.Autoconfigure("uv"))
+    val shown = rows(build(null, tools(1), shortcuts = listOf(shortcut), switchOnly = true))
+    assertEquals(listOf("uv", "Associated", "Set up uv environment"), shown)
   }
 
   @Test

@@ -180,6 +180,11 @@ class EvoPySdkSwitchPopupFactory(
   val associated: List<PyInterpreterDto>? = null,
   /** The row that repairs the tool of the current interpreter, see `PyEvoSdkApi.getToolWarning`, or `null`. */
   val toolWarning: EvoLeafDto? = null,
+  /**
+   * Whether the popup only switches the interpreter, for an open outside the status bar. It then lists all tools, and it
+   * leaves out the "Current Environment" section and the "Settings" row.
+   */
+  val switchOnly: Boolean = false,
 ) {
   /** The tool's own name for [nodeId], as the popup writes it, falling back to the id when no node claims it. */
   private fun nodeLabel(nodeId: String): @NlsSafe String = nodes?.firstOrNull { it.id == nodeId }?.label ?: nodeId
@@ -725,14 +730,15 @@ class EvoPySdkSwitchPopupFactory(
     }
     // Last, under "Custom": it leaves the popup for a settings dialog rather than offering an environment, which is
     // what every row above it does.
-    nonToolNodes += EvoTreeLeafElement(settingsAction())
+    if (!switchOnly) nonToolNodes += EvoTreeLeafElement(settingsAction())
 
     val toolsCaption = ListSeparator(PySdkFrontendBundle.message(
       // "Change" once there is something to change: the section switches the interpreter rather than setting a first one.
       if (currentInterpreter == null) "evo.sdk.status.bar.popup.select.environment"
       else "evo.sdk.status.bar.popup.change.environment"))
 
-    val currentEnvSection = currentEnvSection(traceId)
+    // Without a current interpreter, the section holds the shortcuts, which set a first one.
+    val currentEnvSection = if (switchOnly && currentInterpreter != null) null else currentEnvSection(traceId)
 
     /** [toolSections] plus the group that acts on whatever interpreter is current, which is always last. */
     fun sectionsWith(toolSections: List<EvoTreeSection>): List<EvoTreeSection> =
@@ -785,6 +791,8 @@ class EvoPySdkSwitchPopupFactory(
       // This is the one moment the user picks a tool rather than changes an environment, which is why the heading above
       // reads "Select Environment" here. No row either: nothing is folded away for it to reveal.
       currentInterpreter == null -> allTools
+      // The user opened this popup to switch, so no tool is folded away.
+      switchOnly -> allTools
       // Nothing to fold, so nothing to fold it with.
       allTools.size <= 1 -> allTools
       // The tool in use leads, and the rest fold behind the row under it.

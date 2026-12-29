@@ -5,14 +5,9 @@ import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.jetbrains.python.project.PyProject
 import com.intellij.python.sdk.backend.asItem
-import com.intellij.python.sdk.backend.flavor
-import com.intellij.python.sdk.backend.isTargetBased
-import com.intellij.python.venv.sdk.flavors.VirtualEnvSdkFlavor
-import com.jetbrains.python.sdk.flavors.conda.CondaEnvSdkFlavor
 import com.intellij.python.sdk.backend.PythonInterpreterRegistry
 import com.intellij.ide.ui.icons.icon
 import com.intellij.openapi.diagnostic.thisLogger
-import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.platform.ide.progress.ModalTaskOwner
@@ -27,16 +22,6 @@ import org.jetbrains.annotations.Nls
 
 @Nls
 val noInterpreterMarker: String = "<${PyBundle.message("python.sdk.there.is.no.interpreter")}>"
-
-/**
- * Order is important, sdks are rendered in the same order as the types are defined.
- *
- * @see groupInterpreterItemsByTypes
- */
-@ApiStatus.Internal
-enum class PyRenderedSdkType {
-  VIRTUALENV, SYSTEM, REMOTE
-}
 
 /**
  * The interpreters that [pyProject] owns, or the interpreters of every [PyProject] of [project] when [pyProject] is
@@ -80,26 +65,6 @@ private fun EvoPyProjectModel.Snapshot.pyProjects(): List<PyProject> = evoPyProj
 fun pyProjectInterpretersUnderProgress(project: Project, pyProject: PyProject?): List<PythonInterpreter> =
   runWithModalProgressBlocking(ModalTaskOwner.project(project), PyBundle.message("python.interpreters.reading.interpreters.progress")) {
     pyProjectInterpreters(project, pyProject)
-  }
-
-/**
- * The interpreters of the [PyProject] of [module] as the interpreter popup lists them, grouped by type. Each row pairs
- * the item with its interpreter. A row whose interpreter has a problem is dropped. See [pyProjectInterpreters].
- */
-@ApiStatus.Internal
-suspend fun interpreterRowsByTypes(module: Module): Map<PyRenderedSdkType, List<Pair<PyInterpreterItem, PythonInterpreter>>> {
-  val pyProject = EvoPyProjectModel.getInstance(module.project).snapshot().forModule(module)?.pyProject ?: return emptyMap()
-  return pyProjectInterpreters(module.project, pyProject)
-    .map { it.asItem() to it }
-    .filter { (item, _) -> item.problem == null }
-    .groupBy { (_, interpreter) -> interpreter.renderedSdkType }
-}
-
-private val PythonInterpreter.renderedSdkType: PyRenderedSdkType
-  get() = when {
-    flavor.let { it is VirtualEnvSdkFlavor || it is CondaEnvSdkFlavor } -> PyRenderedSdkType.VIRTUALENV
-    isTargetBased -> PyRenderedSdkType.REMOTE
-    else -> PyRenderedSdkType.SYSTEM
   }
 
 /**

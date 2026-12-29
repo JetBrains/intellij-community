@@ -49,7 +49,7 @@ import com.jetbrains.python.packaging.utils.PyPackageCoroutine
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.contentRoots
 import com.jetbrains.python.psi.PyFile
-import com.jetbrains.python.sdk.PySdkPopupFactory
+import com.intellij.python.sdk.backend.evolution.showInterpreterPopup
 import com.jetbrains.python.statistics.SyncPythonRequirementsIdsHolder.Companion.ANALYZE_ENTRIES_IN_REQUIREMENTS_FILE_FAILED
 import com.jetbrains.python.statistics.SyncPythonRequirementsIdsHolder.Companion.CREATE_REQUIREMENTS_FILE_FAILED
 import com.jetbrains.python.statistics.SyncPythonRequirementsIdsHolder.Companion.NO_INTERPRETER_CONFIGURED
@@ -122,13 +122,13 @@ internal class PyRequirementsSyncServiceImpl : PyRequirementsSyncService {
 internal suspend fun syncWithImports(pyProject: PyProject) {
   val project = pyProject.project
   val notificationGroup = NotificationGroupManager.getInstance().getNotificationGroup("Sync Python requirements")
-  // The interpreter popup and the content scope belong to the module.
+  // The content scope belongs to the module.
   @Suppress("DEPRECATION")
   val module = pyProject.residesOnModule
   val interpreter = pyProject.getInterpreter()
   if (interpreter == null) {
     val configureSdkAction = NotificationAction.createSimpleExpiring(PySdkBundle.message("python.configure.interpreter.action")) {
-      PySdkPopupFactory.createAndShow(module)
+      pyProject.showInterpreterPopup()
     }
     showNotification(
       notificationGroup = notificationGroup,

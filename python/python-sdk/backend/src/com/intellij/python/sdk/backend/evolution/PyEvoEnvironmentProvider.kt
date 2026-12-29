@@ -5,6 +5,7 @@ package com.intellij.python.sdk.backend.evolution
 import com.jetbrains.python.sdk.asModuleOrProject
 import com.jetbrains.python.getOrNull
 import com.intellij.python.sdk.backend.resolveHomeEnvRef
+import com.intellij.python.sdk.common.evolution.sendShowInterpreterPopup
 import com.intellij.python.sdk.common.PyEnvRef
 import com.intellij.python.sdk.backend.resolvePythonHome
 import com.intellij.python.sdk.backend.PythonInterpreterRegistry
@@ -161,6 +162,12 @@ class EvoPyProject(
  * equality on both sides, with no path parsing and no VFS lookup.
  */
 private fun keyOf(pyProject: PyProject): String = FileUtil.toSystemIndependentName(pyProject.baseDir.toString())
+
+/** Opens the popup that switches the interpreter of this project, at the client that asked for it. */
+@ApiStatus.Internal
+fun PyProject.showInterpreterPopup() {
+  sendShowInterpreterPopup(project, keyOf(this))
+}
 
 /** [EvoToolContext.cached] key under which the core-supplied system-Python list is memoized. */
 private const val SYSTEM_PYTHONS_KEY: String = "core.systemPythons"
