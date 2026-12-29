@@ -306,10 +306,10 @@ internal class DirtyFilesRefreshSchedulerTest {
         if (rootsAreDirty.get()) {
           refreshes.incrementAndGet()
           duringRefresh()
-          true
+          RefreshResult.CHANGED
         }
         else {
-          false
+          RefreshResult.NOT_NEEDED
         }
       },
     )

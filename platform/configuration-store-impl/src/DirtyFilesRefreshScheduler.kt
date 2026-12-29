@@ -5,6 +5,7 @@ import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diagnostic.trace
+import com.intellij.openapi.vfs.newvfs.monitoring.VfsUsageCollector.logAutoRefresh
 import com.intellij.openapi.vfs.newvfs.monitoring.VfsUsageCollector.logBackgroundRefresh
 import com.intellij.util.SystemProperties.getLongProperty
 import kotlinx.coroutines.CoroutineName
@@ -17,6 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -32,6 +34,9 @@ internal val DEFAULT_REFRESH_DELAYS = listOf(
 )
 
 private val DEFAULT_POLL_PERIOD = getLongProperty("vfs.refresh.on.dirty.files.polling.period.ms", 250).milliseconds
+
+/** How often the auto-refresh statistics are reported to FUS */
+private val AUTO_REFRESH_STATS_REPORT_PERIOD = 10.minutes
 
 /**
  * Initiates an async refresh soon after files become dirty. To detect new dirty files the scheduler polls [dirtyFilesModCount].
@@ -49,7 +54,7 @@ private val DEFAULT_POLL_PERIOD = getLongProperty("vfs.refresh.on.dirty.files.po
  * that the ladder leaves: large batches, the dirty files was skipped by a closed gate, etc.
  *
  * @param dirtyFilesModCount see [com.intellij.openapi.vfs.newvfs.ManagingFS.getDirtyFilesModCount]
- * @param refreshDelaysLadder in ascending order of [RefreshDelay.maxPending]. Empty: only the on-idle refresh works
+ * @param refreshDelaysLadder in ascending order of [RefreshDelay.maxPending]. Empty: only the on-idle refresh works, auto-refresh is effectively disabled
  * @param idlePeriodToFullRefresh `null`: disable on-idle refresh
  */
 internal class DirtyFilesRefreshScheduler(
@@ -77,6 +82,9 @@ internal class DirtyFilesRefreshScheduler(
   /** `true` if the gate was open for an on-idle refresh during the idle period: FUS gets only such idle periods */
   private val idleRefreshAllowed = AtomicBoolean()
 
+  /** Auto-refresh statistics since the last FUS report. Only the polling coroutine uses it */
+  private var dirtyFilesRefreshStats = DirtyFilesRefreshStats()
+
   /**
    * To be called before each other refresh of all local roots: that refresh takes all the pending files.
    * The scheduler calls it after its own refresh, see the comment there
@@ -90,13 +98,13 @@ internal class DirtyFilesRefreshScheduler(
    * @param canRefresh the gate: `false` skips the refresh, and the pending files wait for the next poll.
    *   It can suspend for long, e.g. until the projects are configured
    * @param refresh refreshes all local roots if any of them is dirty, and returns after the refresh ends.
-   *   Its result is `true` if there was actually a refresh
+   *   Its result tells if there was actually a refresh, and if the refresh changed the VFS
    */
   fun launchProcessing(
     coroutineScope: CoroutineScope,
     userActivity: Flow<*>,
     canRefresh: suspend () -> Boolean,
-    refresh: suspend () -> Boolean,
+    refresh: suspend () -> RefreshResult,
   ) {
     resetBase()
     LOG.info("VFS refresh scheduler started: delaysLadder=$refreshDelaysLadder, idlePeriodToFullRefresh=$idlePeriodToFullRefresh, pollPeriod=$pollPeriod")
@@ -122,6 +130,7 @@ internal class DirtyFilesRefreshScheduler(
         delay(pollDelay())
         try {
           processPendingFiles(canRefresh, refresh)
+          reportAutoRefreshStatsIfDue()
         }
         catch (e: Throwable) {
           rethrowControlFlowException(e)
@@ -130,6 +139,17 @@ internal class DirtyFilesRefreshScheduler(
         }
       }
     }
+  }
+
+  private fun reportAutoRefreshStatsIfDue() {
+    val stats = dirtyFilesRefreshStats
+    val period = stats.periodStarted.elapsedNow()
+    if (refreshDelaysLadder.isEmpty() || period < AUTO_REFRESH_STATS_REPORT_PERIOD) {
+      return
+    }
+    // Report also if there were no refreshes: it shows that files rarely change outside the IDE
+    logAutoRefresh(period.inWholeMilliseconds, stats.refreshes, stats.refreshesChanged, stats.totalMs, stats.maxMs)
+    dirtyFilesRefreshStats = DirtyFilesRefreshStats()
   }
 
   private fun pollDelay(): Duration {
@@ -146,7 +166,7 @@ internal class DirtyFilesRefreshScheduler(
 
   private suspend fun processPendingFiles(
     canRefresh: suspend () -> Boolean,
-    refresh: suspend () -> Boolean,
+    refresh: suspend () -> RefreshResult,
   ) {
     val pollStarted = TimeSource.Monotonic.markNow()
     val trigger = when {
@@ -173,7 +193,7 @@ internal class DirtyFilesRefreshScheduler(
     trigger: RefreshTrigger,
     pollStarted: TimeMark,
     canRefresh: suspend () -> Boolean,
-    refresh: suspend () -> Boolean,
+    refresh: suspend () -> RefreshResult,
   ) {
     if (!canRefresh()) {
       LOG.trace { "VFS refresh skipped: the gate is closed, trigger=$trigger, pending=${pendingFiles()}" }
@@ -188,7 +208,7 @@ internal class DirtyFilesRefreshScheduler(
     val waited = pollStarted.elapsedNow() // the delay of the ladder + the wait in the gate
     val idleDuration = lastUserActivity.elapsedNow()
     val refreshStarted = TimeSource.Monotonic.markNow()
-    val refreshed = try {
+    val result = try {
       refresh()
     }
     finally {
@@ -200,12 +220,18 @@ internal class DirtyFilesRefreshScheduler(
       // The reset is in 'finally' for the same reason: a refresh that always fails must not start again on each poll
       resetBase()
     }
-    if (refreshed && trigger == RefreshTrigger.IDLE) {
-      refreshesDuringIdlePeriod.incrementAndGet()
+    val refreshDuration = refreshStarted.elapsedNow()
+    if (result != RefreshResult.NOT_NEEDED) {
+      when (trigger) {
+        RefreshTrigger.IDLE -> refreshesDuringIdlePeriod.incrementAndGet()
+        RefreshTrigger.DIRTY_FILES -> dirtyFilesRefreshStats = dirtyFilesRefreshStats.withRefresh(
+          changed = (result == RefreshResult.CHANGED), durationMs = refreshDuration.inWholeMilliseconds
+        )
+      }
     }
 
     LOG.debug {
-      "VFS refresh finished: trigger=$trigger, pending=$pending, waited=$waited, idle=$idleDuration, refreshed=$refreshed, took=${refreshStarted.elapsedNow()}"
+      "VFS refresh finished: trigger=$trigger, pending=$pending, waited=$waited, idle=$idleDuration, result=$result, took=$refreshDuration"
     }
   }
 
@@ -274,6 +300,35 @@ internal class DirtyFilesRefreshScheduler(
   companion object {
     private val LOG = logger<DirtyFilesRefreshScheduler>()
   }
+}
+
+/** The result of a refresh that [DirtyFilesRefreshScheduler] starts */
+internal enum class RefreshResult {
+  /** There was no refresh, e.g. there were no dirty roots */
+  NOT_NEEDED,
+
+  /** The refresh found no changes on the disk */
+  NOT_CHANGED,
+
+  /** The VFS changed during the refresh. It is an upper estimate: each concurrent write to the VFS counts, not only the refresh */
+  CHANGED,
+}
+
+/** Refreshes on dirty files, accumulated for FUS */
+private data class DirtyFilesRefreshStats(
+  /** The stats are for the period from this moment until the report */
+  val periodStarted: TimeMark = TimeSource.Monotonic.markNow(),
+  val refreshes: Int = 0,
+  val refreshesChanged: Int = 0,
+  val totalMs: Long = 0,
+  val maxMs: Long = 0,
+) {
+  fun withRefresh(changed: Boolean, durationMs: Long): DirtyFilesRefreshStats = copy(
+    refreshes = refreshes + 1,
+    refreshesChanged = if (changed) refreshesChanged + 1 else refreshesChanged,
+    totalMs = totalMs + durationMs,
+    maxMs = maxOf(maxMs, durationMs),
+  )
 }
 
 /** An early refresh waits [delay] while at most [maxPending] files are pending */

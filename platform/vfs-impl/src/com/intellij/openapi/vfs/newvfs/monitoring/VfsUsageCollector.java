@@ -29,7 +29,7 @@ import java.util.stream.Stream;
 public final class VfsUsageCollector extends CounterUsagesCollector {
   private static final int DURATION_THRESHOLD_MS = 100;
 
-  private static final EventLogGroup GROUP_VFS = new EventLogGroup("vfs", 20);
+  private static final EventLogGroup GROUP_VFS = new EventLogGroup("vfs", 21);
 
   private static final LongEventField FIELD_WAIT_MS = EventFields.Long("wait_ms");  // -1 for synchronous refresh/events
 
@@ -45,6 +45,29 @@ public final class VfsUsageCollector extends CounterUsagesCollector {
   private static final EventId3<Long, Integer, Integer> EVENT_BACKGROUND_REFRESH = GROUP_VFS.registerEvent(
     "background_refresh",
     EventFields.DurationMs, FIELD_BG_REFRESH_SESSIONS, FIELD_BG_REFRESH_EVENTS
+  );
+
+  /* ================== EVENT_AUTO_REFRESH: ====================================================== */
+
+  // Statistics of the automatic refresh on dirty files: the refresh that starts soon after files become dirty, and does not
+  // wait until the user is idle. The event is sent periodically, and all the values are accumulated since the previous event.
+
+  /// Time since the previous event, or since the start of the refresh scheduler: all the values below are for this period
+  private static final LongEventField FIELD_AUTO_REFRESH_PERIOD_MS = EventFields.Long("period_ms");
+  /// Number of automatic refreshes happened
+  private static final IntEventField FIELD_AUTO_REFRESHES = EventFields.Int("refreshes");
+  /// Number of automatic refreshes that _changed_ the VFS, i.e. were useful.
+  /// It is an upper estimate: each concurrent write to the VFS counts too
+  private static final IntEventField FIELD_AUTO_REFRESHES_USEFUL = EventFields.Int("useful_refreshes");
+  /// Total duration of the automatic refreshes (including time waited in the refresh queue)
+  private static final LongEventField FIELD_AUTO_REFRESH_TOTAL_DURATION_MS = EventFields.Long("total_duration_ms");
+  /// Duration of the longest automatic refresh (including time waited in the refresh queue)
+  private static final LongEventField FIELD_AUTO_REFRESH_MAX_DURATION_MS = EventFields.Long("max_duration_ms");
+
+  private static final VarargEventId EVENT_AUTO_REFRESH = GROUP_VFS.registerVarargEvent(
+    "auto_refresh",
+    FIELD_AUTO_REFRESH_PERIOD_MS, FIELD_AUTO_REFRESHES, FIELD_AUTO_REFRESHES_USEFUL,
+    FIELD_AUTO_REFRESH_TOTAL_DURATION_MS, FIELD_AUTO_REFRESH_MAX_DURATION_MS
   );
 
   /* ================== EVENT_REFRESH_SESSION: ====================================================== */
@@ -197,6 +220,16 @@ public final class VfsUsageCollector extends CounterUsagesCollector {
     if (duration > DURATION_THRESHOLD_MS) {
       EVENT_BACKGROUND_REFRESH.log(duration, sessions, events);
     }
+  }
+
+  public static void logAutoRefresh(long periodMs, int refreshes, int usefulRefreshes, long totalRefreshDurationMs, long maxRefreshDurationMs) {
+    EVENT_AUTO_REFRESH.log(
+      FIELD_AUTO_REFRESH_PERIOD_MS.with(periodMs),
+      FIELD_AUTO_REFRESHES.with(refreshes),
+      FIELD_AUTO_REFRESHES_USEFUL.with(usefulRefreshes),
+      FIELD_AUTO_REFRESH_TOTAL_DURATION_MS.with(totalRefreshDurationMs),
+      FIELD_AUTO_REFRESH_MAX_DURATION_MS.with(maxRefreshDurationMs)
+    );
   }
 
   public static void logRefreshSession(

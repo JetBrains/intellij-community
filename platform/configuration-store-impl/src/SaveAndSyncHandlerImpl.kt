@@ -498,23 +498,26 @@ internal class SaveAndSyncHandlerImpl @JvmOverloads constructor(
 
   private fun canSyncOrSave(): Boolean = !LaterInvocator.isInModalContext() && !ProgressManager.getInstance().hasModalProgressIndicator()
 
-  private suspend fun refreshAllLocalRootsInBackground(queue: RefreshQueue): Boolean {
-    val roots = ManagingFS.getInstance().localRoots
+  private suspend fun refreshAllLocalRootsInBackground(queue: RefreshQueue): RefreshResult {
+    val managingFS = ManagingFS.getInstance()
+    val roots = managingFS.localRoots
     if (roots.isEmpty()) {
-      return false
+      return RefreshResult.NOT_NEEDED
     }
     if (suppressPeriodicRefreshReasons.isNotEmpty()) {
       LOG.trace { "Periodic background VFS refresh skipped, suppressed by: ${suppressPeriodicRefreshReasons.joinToString()}" }
-      return false
+      return RefreshResult.NOT_NEEDED
     }
     if (isSyncBlockedTemporarily() || roots.none { it is NewVirtualFile && it.isDirty }) {
-      return false
+      return RefreshResult.NOT_NEEDED
     }
 
     LOG.debug("VFS refresh started (background sync)")
     dirtyFilesRefreshScheduler?.resetBase()
-    queue.refresh(true, roots.toList())
-    return true
+    // RefreshQueue does not tell if the refresh found changes, so compare the modification count of the VFS
+    val modCountBefore = managingFS.filesystemModificationCount
+    queue.refresh(recursive = true, roots.toList())
+    return if (managingFS.filesystemModificationCount != modCountBefore) RefreshResult.CHANGED else RefreshResult.NOT_CHANGED
   }
 
   override fun scheduleRefresh() {
@@ -684,7 +687,7 @@ internal class SaveAndSyncHandlerImpl @JvmOverloads constructor(
       while (keepRefreshing()) {
         val canTryRefresh = settings.isBackgroundSync && areProjectsConfigured(keepRefreshing)
 
-        if (canTryRefresh && keepRefreshing() && refreshAllLocalRootsInBackground(queue)) {
+        if (canTryRefresh && keepRefreshing() && refreshAllLocalRootsInBackground(queue) != RefreshResult.NOT_NEEDED) {
           sessions.incrementAndGet()
         }
         delay(interval)
