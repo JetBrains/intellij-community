@@ -19,12 +19,16 @@ import com.intellij.gradle.testFramework.projectInfo.simpleJavaRootModuleInfo
 import com.intellij.gradle.testFramework.projectInfo.simpleKotlinDslRootModuleInfo
 import com.intellij.gradle.testFramework.projectInfo.simpleSettingsFile
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.registry.Registry
+import com.intellij.openapi.vfs.writeText
 import com.intellij.platform.testFramework.assertion.moduleAssertion.DependencyAssertions.assertModuleDependencies
 import com.intellij.platform.testFramework.assertion.moduleAssertion.ModuleAssertions.assertModuleEntity
 import com.intellij.platform.testFramework.assertion.moduleAssertion.ModuleAssertions.assertModules
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.useProjectAsync
+import com.intellij.testFramework.utils.vfs.refreshAndGetVirtualFile
 import kotlinx.coroutines.runBlocking
 import org.gradle.util.GradleVersion
 import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.GradleBuildScriptBuilder
@@ -34,6 +38,7 @@ import org.junit.jupiter.params.ParameterizedClass
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ArgumentsProvider
 import org.junit.jupiter.params.provider.ArgumentsSource
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.support.ParameterDeclarations
 
 @TestApplication
@@ -197,6 +202,46 @@ class GradleResilientSyncTest(private val gradleVersion: GradleVersion) {
           }
         }
       }
+    }
+  }
+
+  @ParameterizedTest(name = "[{index}] re-sync preserves previous project when {0} fails (bridgeDisabled={1})")
+  @CsvSource(
+    "SETTINGS_SCRIPT, false",
+    "BUILD_SCRIPT, false",
+    "SETTINGS_SCRIPT, true",
+    "BUILD_SCRIPT, true",
+  )
+  fun `test resilient re-sync preserves previous project on empty failure`(
+    brokenFile: BrokenFile,
+    bridgeDisabled: Boolean,
+    @TestDisposable disposable: Disposable,
+  ) = runBlocking {
+    Registry.get("gradle.phased.sync.bridge.disabled").setValue(bridgeDisabled, disposable)
+
+    val projectInfo = gradleProjectInfo(gradleVersion, "project") {
+      configureJavaProjectInfoWithUtils()
+    }
+
+    val projectRoot = projectInfo.initProject(testPath)
+
+    gradle.openProject(projectRoot).useProjectAsync { project ->
+      assertProjectStructure(project, projectInfo)
+      assertUtilsDependencies(project, projectInfo)
+
+      val fileName = when (brokenFile) {
+        BrokenFile.SETTINGS_SCRIPT -> "settings.gradle.kts"
+        BrokenFile.BUILD_SCRIPT -> "build.gradle.kts"
+        BrokenFile.SOURCE_FILE -> error("Unsupported brokenFile: $brokenFile")
+      }
+      edtWriteAction {
+        projectRoot.resolve(fileName).refreshAndGetVirtualFile().writeText("*bad*")
+      }
+
+      gradle.syncProject(project, projectRoot)
+
+      assertProjectStructure(project, projectInfo)
+      assertUtilsDependencies(project, projectInfo)
     }
   }
 

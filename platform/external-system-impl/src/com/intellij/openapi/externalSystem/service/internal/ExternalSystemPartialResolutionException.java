@@ -5,23 +5,24 @@ import com.intellij.openapi.externalSystem.model.ExternalSystemException;
 import com.intellij.openapi.externalSystem.model.DataNode;
 import com.intellij.openapi.externalSystem.model.project.ProjectData;
 import org.jetbrains.annotations.ApiStatus.Internal;
-import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * Marker exception to signal that the resolve failed but still produced result.
+ * Marker exception that signals a failed resolve.
+ * It carries partial project data to import when the resolve produced any.
  *
  * @see ExternalSystemResolveProjectTask#doExecute
  */
 @Internal
 public class ExternalSystemPartialResolutionException extends ExternalSystemException {
 
-  private final @NotNull DataNode<ProjectData> myPartialProjectData;
+  private final @Nullable DataNode<ProjectData> myPartialProjectData;
 
-  public ExternalSystemPartialResolutionException(@NotNull DataNode<ProjectData> partialProjectData) {
+  public ExternalSystemPartialResolutionException(@Nullable DataNode<ProjectData> partialProjectData) {
     myPartialProjectData = partialProjectData;
   }
 
-  public @NotNull DataNode<ProjectData> getPartialProjectData() {
+  public @Nullable DataNode<ProjectData> getPartialProjectData() {
     return myPartialProjectData;
   }
 }
