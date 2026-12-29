@@ -239,7 +239,7 @@ public class PsiToDocumentSynchronizer {
       boolean isReadOnly = !document.isWritable();
       ex.setReadOnly(false);
 
-      for (Map.Entry<TextRange, CharSequence> entry : documentChangeTransaction.myAffectedFragments.descendingMap().entrySet()) {
+      for (Map.Entry<TextRange, CharSequence> entry : documentChangeTransaction.myAffectedFragments.toMap().descendingMap().entrySet()) {
         ex.replaceString(entry.getKey().getStartOffset(), entry.getKey().getEndOffset(), entry.getValue());
       }
 
@@ -289,7 +289,7 @@ public class PsiToDocumentSynchronizer {
   }
 
   public static class DocumentChangeTransaction{
-    private final TreeMap<TextRange, CharSequence> myAffectedFragments = new TreeMap<>(Comparator.comparingInt(range -> range.getStartOffset()));
+    private final AffectedFragments myAffectedFragments = new AffectedFragments();
     private final @NotNull PsiFile myChangeScope;
     private @NotNull ImmutableCharSequence myPsiText;
 
@@ -300,7 +300,7 @@ public class PsiToDocumentSynchronizer {
 
     @TestOnly
     public @NotNull Map<TextRange, CharSequence> getAffectedFragments() {
-      return myAffectedFragments;
+      return myAffectedFragments.toMap();
     }
 
     void replace(int psiStart, int length, @NotNull String replace, @Nullable PsiElement replacement) {
@@ -362,29 +362,32 @@ public class PsiToDocumentSynchronizer {
     }
 
     private void updateFragments(int start, int end, @NotNull String replace) {
-      int docStart = psiToDocumentOffset(start);
-      int docEnd = psiToDocumentOffset(end);
+      int docStart = myAffectedFragments.psiToDocumentOffset(start);
+      int docEnd = myAffectedFragments.psiToDocumentOffset(end);
 
-      TextRange startRange = findFragment(docStart);
-      TextRange endRange = findFragment(docEnd);
+      TextRange startRange = myAffectedFragments.findFragment(docStart);
+      TextRange endRange = myAffectedFragments.findFragment(docEnd);
 
       myPsiText = myPsiText.replace(start, end, replace);
 
       TextRange newFragment = new TextRange(startRange != null ? startRange.getStartOffset() : docStart,
                                             endRange != null ? endRange.getEndOffset() : docEnd);
-      CharSequence newReplacement = myPsiText.subSequence(documentToPsiOffset(newFragment.getStartOffset(), false),
-                                                          documentToPsiOffset(newFragment.getEndOffset(), true) + replace.length() - (end - start));
+      CharSequence newReplacement = myPsiText.subSequence(myAffectedFragments.documentToPsiOffset(newFragment.getStartOffset(), false),
+                                                          myAffectedFragments.documentToPsiOffset(newFragment.getEndOffset(), true) + replace.length() - (end - start));
 
-      myAffectedFragments.keySet().removeIf(range -> range.intersects(newFragment));
-      myAffectedFragments.put(newFragment, newReplacement);
+      myAffectedFragments.replace(newFragment, newReplacement);
     }
+  }
 
-    private TextRange findFragment(int docOffset) {
-      return ContainerUtil.find(myAffectedFragments.keySet(), range -> range.containsOffset(docOffset));
-    }
+  /**
+   * The affected fragments of a {@link DocumentChangeTransaction}: document ranges with their new text.
+   * Two fragments never touch: a new fragment grows over each fragment that contains its start or its end offset.
+   */
+  private static final class AffectedFragments {
+    private final TreeMap<TextRange, CharSequence> myFragments = new TreeMap<>(Comparator.comparingInt(TextRange::getStartOffset));
 
-    private int psiToDocumentOffset(int offset) {
-      for (Map.Entry<TextRange, CharSequence> entry : myAffectedFragments.entrySet()) {
+    int psiToDocumentOffset(int offset) {
+      for (Map.Entry<TextRange, CharSequence> entry : myFragments.entrySet()) {
         int lengthAfter = entry.getValue().length();
         TextRange range = entry.getKey();
         if (range.getStartOffset() + lengthAfter < offset) {
@@ -398,9 +401,9 @@ public class PsiToDocumentSynchronizer {
       return offset;
     }
 
-    private int documentToPsiOffset(int offset, boolean greedyRight) {
+    int documentToPsiOffset(int offset, boolean greedyRight) {
       int delta = 0;
-      for (Map.Entry<TextRange, CharSequence> entry : myAffectedFragments.entrySet()) {
+      for (Map.Entry<TextRange, CharSequence> entry : myFragments.entrySet()) {
         int lengthAfter = entry.getValue().length();
         TextRange range = entry.getKey();
         // for offsets inside affected fragments, return either start or end of the updated range
@@ -413,6 +416,22 @@ public class PsiToDocumentSynchronizer {
         delta += lengthAfter - range.getLength();
       }
       return offset + delta;
+    }
+
+    @Nullable TextRange findFragment(int docOffset) {
+      return ContainerUtil.find(myFragments.keySet(), range -> range.containsOffset(docOffset));
+    }
+
+    /**
+     * Removes each fragment that intersects {@code range}, and adds {@code range} with {@code replacement}.
+     */
+    void replace(@NotNull TextRange range, @NotNull CharSequence replacement) {
+      myFragments.keySet().removeIf(fragment -> fragment.intersects(range));
+      myFragments.put(range, replacement);
+    }
+
+    @NotNull TreeMap<TextRange, CharSequence> toMap() {
+      return myFragments;
     }
   }
 }

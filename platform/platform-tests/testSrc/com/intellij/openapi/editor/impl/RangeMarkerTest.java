@@ -719,6 +719,42 @@ public class RangeMarkerTest {
   }
 
   @Test
+  public void testPsi2DocManyRandomReplacementsInOneTransaction() {
+    for (int seed = 0; seed < 20; seed++) {
+      Random random = new Random(seed);
+      StringBuilder buffer = new StringBuilder(randomText(random, 200));
+      createMarker(buffer.toString(), 0, 0);
+      WriteCommandAction.runWriteCommandAction(getProject(), () -> {
+        synchronizer.startTransaction(getProject(), document, psiFile);
+        PsiToDocumentSynchronizer.DocumentChangeTransaction transaction = Objects.requireNonNull(synchronizer.getTransaction(document));
+        for (int i = 0; i < 500; i++) {
+          int start = random.nextInt(buffer.length() + 1);
+          int maxLength = random.nextInt(10) == 0 ? 50 : 5;
+          int end = Math.min(buffer.length(), start + random.nextInt(maxLength + 1));
+          String replacement = randomText(random, random.nextInt(6));
+          synchronizer.replaceString(document, start, end, replacement);
+          buffer.replace(start, end, replacement);
+
+          List<TextRange> fragments = new ArrayList<>(transaction.getAffectedFragments().keySet());
+          for (int j = 1; j < fragments.size(); j++) {
+            assertThat(fragments.get(j - 1).getEndOffset()).isLessThan(fragments.get(j).getStartOffset());
+          }
+        }
+        synchronizer.commitTransaction(document);
+        assertEquals(buffer.toString(), document.getText());
+      });
+    }
+  }
+
+  private static @NotNull String randomText(@NotNull Random random, int length) {
+    StringBuilder text = new StringBuilder(length);
+    for (int i = 0; i < length; i++) {
+      text.append("ab \n".charAt(random.nextInt(4)));
+    }
+    return text.toString();
+  }
+
+  @Test
   public void testMarkersShiftAfterBulkMultiReplaceAtDescendingOffsets() {
     RangeMarker markerA = createMarker("xxxx mmmm yyyy nnnn zzzz tail", 5, 9);
     Document document = markerA.getDocument();
