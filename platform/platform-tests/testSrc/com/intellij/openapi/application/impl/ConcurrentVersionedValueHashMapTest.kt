@@ -21,6 +21,7 @@ import com.intellij.util.ref.GCWatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.future.asCompletableFuture
+import kotlinx.coroutines.launch
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
@@ -263,6 +264,32 @@ internal class ConcurrentVersionedValueHashMapTest {
     assertSingleKeyMapping(map, payload)
   }
 
+  @Test
+  fun `cleanup tolerates concurrent publication of psi versions`(
+    @TestDisposable disposable: Disposable,
+  ): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
+    installVersioningListeners(disposable)
+
+    val map = ConcurrentVersionedValueHashMap<String, Payload>(ValueStrength.STRONG)
+    val payload = Payload("initial")
+    backgroundWriteAction {
+      map[KEY] = payload
+    }
+
+    // each write action replaces the published version in the registry of the frozen versions
+    val publisher = launch {
+      repeat(PUBLICATION_COUNT) {
+        backgroundWriteAction { }
+      }
+    }
+    // the race window is small, so the cleanup runs during all publications
+    while (publisher.isActive) {
+      map.liveVersionChanged(InternalPsiVersioning.PsiVersionRegistry.instance.minVersionForCleaning())
+    }
+
+    assertSingleKeyMapping(map, payload)
+  }
+
   @ParameterizedTest
   @EnumSource
   fun `concurrent map mutators use currently visible values`(valueStrength: ValueStrength) {
@@ -415,5 +442,6 @@ internal class ConcurrentVersionedValueHashMapTest {
     private const val KEY = "key"
     private const val FIRST_KEY = "first"
     private const val SECOND_KEY = "second"
+    private const val PUBLICATION_COUNT = 50_000
   }
 }

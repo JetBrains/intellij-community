@@ -367,8 +367,12 @@ class ConcurrentVersionedValueHashMap<K : Any, V : Any> private constructor(
     if (payloadMap.size() == 0) {
       return null
     }
-    val activeVersions = InternalPsiVersioning.PsiVersionRegistry.instance.getFrozenKeys().toList()
-    return if (payloadMap.getValue() != null || payloadMap.isVisibleInAnyVersion(activeVersions)) {
+    val registry = InternalPsiVersioning.PsiVersionRegistry.instance
+    return if (payloadMap.getValue() != null ||
+               // a live view: a copy such as `toList` can throw if another thread changes the keys
+               payloadMap.isVisibleInAnyVersion(registry.getFrozenKeys()) ||
+               // a publication during the scan can hide both the old and the new version from it
+               payloadMap.getVersionedValue(registry.latestPublishedVersion) != null) {
       payloadMap
     }
     else {
