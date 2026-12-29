@@ -14,15 +14,20 @@ import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.impl.WorkspaceModelInternal
+import com.intellij.python.sdk.backend.isInterpreterLibraryFlowEnabled
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.intellij.util.concurrency.annotations.RequiresWriteLock
 import org.jetbrains.annotations.ApiStatus
 import java.nio.file.Path
 
+/**
+ * Migrates the data of the Python SDKs that an older build left in the SDK table. It runs only in the legacy flow. The
+ * interpreter library flow, see [isInterpreterLibraryFlowEnabled], only imports these SDKs and does not change them.
+ */
 @ApiStatus.Internal
 class PythonSdkAdditionalDataMigrationActivity : ProjectActivity, DumbAware {
   override suspend fun execute(project: Project) {
-    if (project.isDisposed) return
+    if (isInterpreterLibraryFlowEnabled() || project.isDisposed) return
 
     @Suppress("UnsafeOpenServiceCast")
     (WorkspaceModel.getInstance(project) as WorkspaceModelInternal).awaitSynchronizationWithJpsModel()
