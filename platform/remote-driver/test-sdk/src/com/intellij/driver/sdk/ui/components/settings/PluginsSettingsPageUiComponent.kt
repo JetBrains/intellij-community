@@ -902,13 +902,20 @@ class PluginDetailsPage(data: ComponentData) : LoadablePluginsUiComponent(data) 
    * Selects Uninstall in the dropdown and confirms the "Uninstall Plugin?" dialog with Yes.
    * When [expectedDialogSubText] is not null, the dialog text must contain it.
    */
-  fun uninstallPlugin(expectedDialogSubText: String? = null): PluginDetailsPage {
-    step("Click on dropdown and uninstall plugin") {
+  fun uninstallPlugin(expectedDialogSubText: String? = null): PluginDetailsPage =
+    uninstallFromDropdown(itemText = "Uninstall", dialogTitle = "Uninstall Plugin?", expectedDialogSubText)
+
+  /** Selects Uninstall update in the dropdown of an updated bundled plugin and confirms the "Uninstall Plugin Update?" dialog with Yes. */
+  fun uninstallBundledPluginUpdate(): PluginDetailsPage =
+    uninstallFromDropdown(itemText = "Uninstall update", dialogTitle = "Uninstall Plugin Update?", expectedDialogSubText = null)
+
+  private fun uninstallFromDropdown(itemText: String, dialogTitle: String, expectedDialogSubText: String?): PluginDetailsPage {
+    step("Click on dropdown and select '$itemText'") {
       arrowButton.click()
-      driver.ui.popup().accessibleList().clickItem("Uninstall")
+      driver.ui.popup().accessibleList().clickItem(itemText)
     }
-    step("Confirm the Uninstall Plugin dialog") {
-      driver.ui.dialog(title = "Uninstall Plugin?") {
+    step("Confirm the '$dialogTitle' dialog") {
+      driver.ui.dialog(title = dialogTitle) {
         if (expectedDialogSubText != null) waitContainsText(expectedDialogSubText)
         button("Yes").click()
       }
