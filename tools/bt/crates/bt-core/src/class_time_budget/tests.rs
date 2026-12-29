@@ -1,7 +1,8 @@
 use pretty_assertions::assert_eq;
 
 use super::*;
-use crate::fake::timing;
+use crate::fake::{FakeRuntime, timing};
+use crate::lanes::Lanes;
 
 fn timings() -> Vec<TargetTiming> {
     vec![timing(
@@ -89,4 +90,59 @@ fn a_budget_needs_a_positive_limit_and_a_repo_relative_path() {
         };
         assert!(budget.validate().is_err(), "accepted {path:?}");
     }
+}
+
+/// A checkout with one area whose lane has a budget and excludes `slow`, and with one test target of each kind.
+fn checkout_with_budget() -> (FakeRuntime, Areas) {
+    let lanes = r#"{"lanes": [
+        {"name": "fast", "target": "//plugins/sample/...", "extra": ["--test_tag_filters=-slow"],
+         "classTimeBudget": {"seconds": 30, "baseline": "plugins/sample/budget.tsv"}},
+        {"name": "all", "target": "//plugins/sample/...", "extra": []}
+    ]}"#;
+    let fake = FakeRuntime::new([
+        ("plugins/sample/budget.tsv", "com.sample.ReviewedTest\tIt drives the full UI.\n"),
+        (
+            "plugins/sample/a/BUILD.bazel",
+            "jps_test(\n    name = \"fast-tests\",\n)\n\njps_test(\n    name = \"slow-tests\",\n    tags = [\"slow\"],\n)\n",
+        ),
+    ]);
+    let areas = Areas::new(vec![Area::new(
+        "plugins/sample",
+        "plugins/sample/lanes.json",
+        Lanes::parse(lanes).expect("the lanes are valid"),
+    )]);
+    (fake, areas)
+}
+
+#[test]
+fn a_run_without_a_lane_judges_the_targets_that_the_lane_of_the_area_runs() {
+    let (fake, areas) = checkout_with_budget();
+    let timings = [
+        timing(
+            "//plugins/sample/a:fast-tests_test",
+            &[
+                ("com.sample.OverTest", 31.0),
+                ("com.sample.ReviewedTest", 90.0),
+                ("com.sample.QuickTest", 1.0),
+            ],
+        ),
+        timing("//plugins/sample/a:slow-tests_test", &[("com.sample.SweepTest", 90.0)]),
+        timing("//plugins/other/a:tests_test", &[("com.other.OtherTest", 90.0)]),
+    ];
+
+    let violations = area_violations(&fake, &areas, &timings).expect("the baseline is valid");
+    let summaries: Vec<String> = violations.iter().map(ClassTimeBudgetViolation::summary).collect();
+    assert_eq!(
+        summaries,
+        ["com.sample.OverTest in //plugins/sample/a:fast-tests_test: 31.0s > 30s"]
+    );
+}
+
+#[test]
+fn a_run_without_a_target_of_the_area_reads_no_baseline() {
+    let (fake, areas) = checkout_with_budget();
+    let timings = [timing("//plugins/other/a:tests_test", &[("com.other.OtherTest", 90.0)])];
+
+    assert_eq!(area_violations(&fake, &areas, &timings).expect("nothing to read"), []);
+    assert_eq!(fake.state().reads, Vec::<String>::new());
 }

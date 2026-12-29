@@ -1,7 +1,8 @@
 //! `test-metadata`: the build step after `bazel test` that adds metadata to the tests on TeamCity.
 //!
 //! TeamCity imports each `test.xml` itself. This step reads the same reports and prints `testMetadata` service messages: a
-//! link to the `test.log` of each failed test, and the code owner of the class of a test.
+//! link to the `test.log` of each failed test, and the code owner of the class of a test. It also names each class over the
+//! class-time budget of an area of `bt.json`.
 //!
 //! `bazel run` starts the program in its runfiles tree, `bazel-out/<configuration>/bin/...`. The tests of the build leave
 //! their reports in `bazel-out/<configuration>/testlogs`, so the working directory names them.

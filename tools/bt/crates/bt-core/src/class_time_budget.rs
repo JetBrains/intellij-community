@@ -6,8 +6,11 @@ use std::path::Path;
 use refusal::Refusal;
 use serde::Deserialize;
 
+use crate::affected_targets::TagFilters;
+use crate::areas::{Area, Areas};
 use crate::exit::fail_infra;
 use crate::result::TargetTiming;
+use crate::rule_calls::rule_calls;
 use crate::runtime::{Runtime, repo_file};
 
 /// A class-time limit configured on a lane.
@@ -104,6 +107,59 @@ impl ClassTimeBudget {
         });
         violations
     }
+}
+
+/// The violations of a run that names no lane, such as a CI build: `timings` holds the targets that ran, and each lane
+/// with a budget judges the targets in the directory of its area that its tag filters admit.
+///
+/// The tags come from the literal `tags` of the rule call in the `BUILD.bazel` of the target. A target whose tags a macro
+/// gives has no tag here, so the budget judges it.
+pub fn area_violations(runtime: &dyn Runtime, areas: &Areas, timings: &[TargetTiming]) -> Result<Vec<ClassTimeBudgetViolation>, Refusal> {
+    let mut violations = Vec::new();
+    for area in areas.iter() {
+        let owned: Vec<TargetTiming> = timings.iter().filter(|timing| owns_target(area, &timing.label)).cloned().collect();
+        if owned.is_empty() {
+            continue;
+        }
+        for lane in area.lanes().iter() {
+            let Some(budget) = &lane.class_time_budget else { continue };
+            let filters = TagFilters::from_flags(&lane.extra);
+            let baseline = budget.load_baseline(runtime)?;
+            violations.extend(
+                budget
+                    .violations(&owned, &baseline)
+                    .into_iter()
+                    .filter(|violation| filters.admits(&declared_target_tags(runtime, &violation.target_label))),
+            );
+        }
+    }
+    Ok(violations)
+}
+
+/// The package and the name of a target of the main repository, or `None` for another label.
+fn package_and_name(label: &str) -> Option<(&str, &str)> {
+    label.strip_prefix("//")?.split_once(':')
+}
+
+fn owns_target(area: &Area, label: &str) -> bool {
+    package_and_name(label).is_some_and(|(package, _)| area.owns(package))
+}
+
+/// The literal tags of a target, or none when its `BUILD.bazel` is unreadable or holds no call of that name.
+fn declared_target_tags(runtime: &dyn Runtime, label: &str) -> Vec<String> {
+    let Some((package, name)) = package_and_name(label) else {
+        return Vec::new();
+    };
+    let Ok(text) = runtime.read_text_file(&repo_file(runtime, &format!("{package}/BUILD.bazel"))) else {
+        return Vec::new();
+    };
+    rule_calls(&text)
+        // `jps_test` adds `_test` to its name
+        .find(|call| {
+            call.name()
+                .is_some_and(|declared| name == declared || name.strip_suffix("_test") == Some(declared))
+        })
+        .map_or_else(Vec::new, |call| call.strings("tags"))
 }
 
 impl ClassTimeBudgetBaseline {

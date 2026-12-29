@@ -277,3 +277,75 @@ fn a_directory_outside_bazel_out_names_no_testlogs() {
         Some(PathBuf::from("/b/execroot/_main/bazel-out/k8-fastbuild/testlogs"))
     );
 }
+
+/// A build of a checkout whose area `plugins/sample` has a budget of 30 s, with the seconds of the class of each report.
+fn budget_build(reports: &[(&str, &str)], baseline: Option<&str>) -> Build {
+    let build = Build::new(reports).with_owners("");
+    let area = build.root.path().join("plugins/sample");
+    fs::create_dir_all(&area).unwrap();
+    fs::write(
+        build.root.path().join("bt.json"),
+        r#"{"areas": [{"dir": "plugins/sample", "lanes": "plugins/sample/lanes.json"}]}"#,
+    )
+    .unwrap();
+    fs::write(
+        area.join("lanes.json"),
+        r#"{"lanes": [{"name": "fast", "target": "//plugins/sample/...", "extra": [],
+            "classTimeBudget": {"seconds": 30, "baseline": "plugins/sample/budget.tsv"}}]}"#,
+    )
+    .unwrap();
+    if let Some(baseline) = baseline {
+        fs::write(area.join("budget.tsv"), baseline).unwrap();
+    }
+    build
+}
+
+fn timed_suite(class: &str, seconds: u32, result: &str) -> String {
+    format!(
+        r#"<testsuites><testsuite name="{class}" tests="1" time="{seconds}"><testcase classname="{class}" name="test">{result}</testcase></testsuite></testsuites>"#
+    )
+}
+
+#[test]
+fn the_classes_over_the_budget_of_their_area_are_one_warning() {
+    let build = budget_build(
+        &[
+            ("plugins/sample/a/a-tests_test/shard_1_of_2", &timed_suite("a.SlowTest", 20, "")),
+            ("plugins/sample/a/a-tests_test/shard_2_of_2", &timed_suite("a.SlowTest", 15, "")),
+            ("plugins/sample/b/b-tests_test", &timed_suite("b.ReviewedTest", 90, "")),
+            ("plugins/sample/c/c-tests_test", &timed_suite("c.SlowTest", 60, "")),
+            ("plugins/sample/d/d-tests_test", &timed_suite("d.FastTest", 30, "")),
+            ("plugins/other/other-tests_test", &timed_suite("other.SlowTest", 90, "")),
+            ("external/community+/tools/tools-test", &timed_suite("tools.SlowTest", 90, "")),
+        ],
+        Some("b.ReviewedTest\tIt drives the full UI.\n"),
+    );
+
+    assert_eq!(
+        build.messages(&[]),
+        ["##teamcity[message text='Test classes over the class-time budget:\
+            |nc.SlowTest in //plugins/sample/c:c-tests_test: 60.0s > 30s\
+            |na.SlowTest in //plugins/sample/a:a-tests_test: 35.0s > 30s' status='WARNING']"]
+    );
+}
+
+#[test]
+fn a_failed_target_has_no_class_time_to_judge() {
+    let build = budget_build(
+        &[("plugins/sample/a/a-tests_test", &timed_suite("a.SlowTest", 90, "<failure/>"))],
+        Some(""),
+    );
+    let messages = build.messages(&[]);
+    assert!(messages.iter().all(|message| !message.contains("budget")), "{messages:?}");
+}
+
+#[test]
+fn an_unreadable_baseline_is_a_warning() {
+    let build = budget_build(&[("plugins/sample/a/a-tests_test", &timed_suite("a.SlowTest", 90, ""))], None);
+    let messages = build.messages(&[]);
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert!(
+        messages[0].starts_with("##teamcity[message text='No check of the class-time budget: "),
+        "{messages:?}"
+    );
+}

@@ -1,13 +1,17 @@
 //! The metadata of the tests of one testlogs directory.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use bt_core::class_time_budget::{ClassTimeBudgetViolation, area_violations};
+use bt_core::result::TargetTiming;
+use bt_core::team_city::{ValueKind, test_metadata, warning};
+use bt_core::{Areas, OsRuntime};
 use bt_junit::{IntegrityStatus, TestCase};
 
 use crate::owners::Owners;
-use bt_core::team_city::{ValueKind, test_metadata, warning};
 
 /// The tests that get their code owner.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
@@ -37,6 +41,10 @@ pub(crate) struct Args {
 struct Report {
     /// The path of the `test.log` beside the report, as the artifact of the Bazel logs holds it.
     log: String,
+    /// The label of the target of the report, or `None` for a target outside the main repository.
+    label: Option<String>,
+    /// Each suite, which is one test class, with its seconds.
+    class_seconds: Vec<(String, f64)>,
     cases: Vec<TestCase>,
 }
 
@@ -53,12 +61,16 @@ pub(crate) fn run(args: &Args, directory: &Path, workspace: Option<&Path>, out: 
         Ok(xmls) => xmls,
         Err(error) => return warning(out, &format!("No test metadata: cannot list {}: {error}", testlogs.display())),
     };
-    let reports = read_reports(&xmls, out)?;
+    let reports = read_reports(&testlogs, &xmls, out)?;
     for report in &reports {
         let log = format!("{}/{}", args.logs_base, report.log);
         for case in report.cases.iter().filter(|case| case.failure.is_some()) {
             test_metadata(out, &team_city_name(case), ValueKind::Artifact, "Logs", &log)?;
         }
+    }
+
+    if let Some(root) = workspace {
+        warn_of_slow_classes(&reports, root, out)?;
     }
 
     let owners_file = workspace.map_or_else(|| args.test_class_owners.clone(), |root| root.join(&args.test_class_owners));
@@ -83,6 +95,48 @@ pub(crate) fn run(args: &Args, directory: &Path, workspace: Option<&Path>, out: 
         }
     }
     Ok(())
+}
+
+/// Names the classes over the class-time budget of the areas of the checkout at `root` in one warning. The times of a
+/// cached target are the times of the build that ran it.
+fn warn_of_slow_classes(reports: &[Report], root: &Path, out: &mut dyn Write) -> io::Result<()> {
+    let runtime = OsRuntime::builder(root).build();
+    let violations = Areas::load(&runtime).and_then(|areas| area_violations(&runtime, &areas, &timings(reports)));
+    match violations {
+        Ok(violations) if violations.is_empty() => Ok(()),
+        Ok(violations) => {
+            let classes: Vec<String> = violations.iter().map(ClassTimeBudgetViolation::summary).collect();
+            warning(out, &format!("Test classes over the class-time budget:\n{}", classes.join("\n")))
+        }
+        Err(refusal) => warning(out, &format!("No check of the class-time budget: {refusal}")),
+    }
+}
+
+/// The class times of each target without a failed test. The shards of a target are one timing.
+fn timings(reports: &[Report]) -> Vec<TargetTiming> {
+    let failed: BTreeSet<&str> = reports
+        .iter()
+        .filter(|report| report.cases.iter().any(|case| case.failure.is_some()))
+        .filter_map(|report| report.label.as_deref())
+        .collect();
+    let mut targets: BTreeMap<&str, BTreeMap<String, f64>> = BTreeMap::new();
+    for report in reports {
+        let Some(label) = report.label.as_deref().filter(|label| !failed.contains(label)) else {
+            continue;
+        };
+        let classes = targets.entry(label).or_default();
+        for (class, seconds) in &report.class_seconds {
+            *classes.entry(class.clone()).or_default() += seconds;
+        }
+    }
+    targets
+        .into_iter()
+        .map(|(label, class_seconds)| TargetTiming {
+            label: label.to_owned(),
+            class_seconds,
+            shard_seconds: Vec::new(),
+        })
+        .collect()
 }
 
 /// `<bazel-out>/<configuration>/testlogs` for a directory in `<bazel-out>/<configuration>`.
@@ -116,7 +170,7 @@ fn test_xmls(testlogs: &Path) -> io::Result<Vec<PathBuf>> {
 
 /// Reads each report. A report that is cut off gets a warning and gives no case, so it does not drop the other reports.
 /// TeamCity imports no test from such a report either.
-fn read_reports(xmls: &[PathBuf], out: &mut dyn Write) -> io::Result<Vec<Report>> {
+fn read_reports(testlogs: &Path, xmls: &[PathBuf], out: &mut dyn Write) -> io::Result<Vec<Report>> {
     let mut reports = Vec::with_capacity(xmls.len());
     for xml in xmls {
         let problem = match fs::read_to_string(xml) {
@@ -127,6 +181,13 @@ fn read_reports(xmls: &[PathBuf], out: &mut dyn Write) -> io::Result<Vec<Report>
                     IntegrityStatus::Complete | IntegrityStatus::Malformed => {
                         reports.push(Report {
                             log: archived_path(&xml.with_file_name("test.log")),
+                            label: label_of(testlogs, xml),
+                            class_seconds: report
+                                .suites
+                                .iter()
+                                .filter(|suite| !suite.empty_stub && suite.wrapper_exit_code.is_none())
+                                .map(|suite| (suite.name.clone(), suite.time_seconds))
+                                .collect(),
                             cases: report
                                 .suites
                                 .into_iter()
@@ -144,6 +205,27 @@ fn read_reports(xmls: &[PathBuf], out: &mut dyn Write) -> io::Result<Vec<Report>
         warning(out, &format!("No test metadata from {}: {problem}", xml.display()))?;
     }
     Ok(reports)
+}
+
+/// The label of the target that wrote `xml`: `<testlogs>/<package>/<name>/test.xml`, with a directory of the shard or of
+/// the run before the file.
+fn label_of(testlogs: &Path, xml: &Path) -> Option<String> {
+    let directory = xml.parent()?.strip_prefix(testlogs).ok()?;
+    let mut names: Vec<_> = directory
+        .components()
+        .map(|component| component.as_os_str().to_string_lossy())
+        .collect();
+    if names.first()? == "external" {
+        return None;
+    }
+    if names
+        .last()
+        .is_some_and(|name| name.starts_with("shard_") || name.starts_with("run_"))
+    {
+        names.pop();
+    }
+    let name = names.pop()?;
+    Some(format!("//{}:{name}", names.join("/")))
 }
 
 /// The path of `file` in the artifact of the Bazel logs: from the directory above `execroot`, with `/`.

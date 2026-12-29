@@ -271,13 +271,13 @@ fn skips_a_known_label(error: &str, known: &BTreeSet<&str>) -> bool {
 
 /// Positive and excluded tags from the last `--test_tag_filters` flag, which Bazel takes.
 #[derive(Debug, Default, PartialEq, Eq)]
-struct TagFilters<'a> {
+pub(crate) struct TagFilters<'a> {
     required: Vec<&'a str>,
     excluded: Vec<&'a str>,
 }
 
 impl<'a> TagFilters<'a> {
-    fn from_flags(flags: &'a [String]) -> Self {
+    pub(crate) fn from_flags(flags: &'a [String]) -> Self {
         let mut last: Option<&'a str> = None;
         let mut index = 0;
         while index < flags.len() {
@@ -307,6 +307,12 @@ impl<'a> TagFilters<'a> {
             }
         }
         Self { required, excluded }
+    }
+
+    /// Whether Bazel runs a target with `tags`: it has one of the required tags, if any, and no excluded tag.
+    pub(crate) fn admits(&self, tags: &[String]) -> bool {
+        let names = |filters: &[&str]| tags.iter().any(|tag| filters.contains(&tag.as_str()));
+        (self.required.is_empty() || names(&self.required)) && !names(&self.excluded)
     }
 }
 
