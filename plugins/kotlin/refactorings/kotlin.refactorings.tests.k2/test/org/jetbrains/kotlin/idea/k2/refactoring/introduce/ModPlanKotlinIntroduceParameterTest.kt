@@ -272,6 +272,34 @@ class ModPlanKotlinIntroduceParameterTest {
         assertEquals(listOf("Duplicating parameter 'i'"), conflictMessages)
     }
 
+    /** As the legacy `conflictParameterUsedInBaseFunction` and `conflictParameterUsedInOtherOverrider`: only the function of the selection stops using `a`. */
+    @Test
+    fun testRemovedParameterUsedInTheHierarchyIsAConflict() {
+        val conflictMessages = findConflictMessages(
+            """
+            open class Base {
+                open fun calculate(a: Int): Int = a + 1
+            }
+
+            class Derived : Base() {
+                override fun calculate(a: Int): Int = <selection>a + 1</selection>
+            }
+
+            class Other : Base() {
+                override fun calculate(a: Int): Int = a * 2
+            }
+
+            class Unused : Base() {
+                override fun calculate(a: Int): Int = 0
+            }
+            """.trimIndent(),
+            "i", "kotlin.Int", KtNamedFunction::class.java,
+            ModPlanOptionValues.EMPTY.with(ModPlanIntroduceParameterOptions.PARAMETERS_TO_REMOVE, "0"),
+        )
+
+        assertEquals(listOf("'a' is used in declaration body", "'a' is used in declaration body"), conflictMessages)
+    }
+
     /** As the legacy `conflictSameSignatureOverload`: the new signature is the one of another function. */
     @Test
     fun testSameSignatureAsAnotherOverloadIsAConflict() {
@@ -1074,9 +1102,15 @@ class ModPlanKotlinIntroduceParameterTest {
         values.with(chooser.option(), chooser.answers().single { it.text() == answerText }.value())
 
     /** The messages of the conflicts of the plan, which is accepted with them, for the selection in [text] and the declaration of [subjectClass] around it. */
-    private fun findConflictMessages(text: String, name: String, type: String, subjectClass: Class<out KtNamedDeclaration>): List<String> {
+    private fun findConflictMessages(
+        text: String,
+        name: String,
+        type: String,
+        subjectClass: Class<out KtNamedDeclaration>,
+        answers: ModPlanOptionValues = ModPlanOptionValues.EMPTY,
+    ): List<String> {
         myFixture.configureByText("Test.kt", text)
-        val plan = inBackground { ModPlanKotlinIntroduceParameterRefactoring().plan(request(ModPlanOptionValues.EMPTY, name, type, subjectClass)) }
+        val plan = inBackground { ModPlanKotlinIntroduceParameterRefactoring().plan(request(answers, name, type, subjectClass)) }
         val acceptedPlan = plan as? ModPlan.AcceptedPlan ?: error("refused: ${(plan as ModPlan.RefusedPlan).reason}")
         return acceptedPlan.conflicts.conflicts.flatMap { it.messages }
     }

@@ -73,6 +73,7 @@ import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.KotlinParameterI
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.KotlinTypeInfo
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.createType
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.usages.KotlinFunctionCallUsage
+import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.usages.KotlinOverrideUsageInfo
 import org.jetbrains.kotlin.idea.k2.refactoring.checkSuperMethods
 import org.jetbrains.kotlin.idea.k2.refactoring.extractFunction.ExtractableCodeDescriptor
 import org.jetbrains.kotlin.idea.k2.refactoring.extractFunction.ExtractableCodeDescriptorWithConflicts
@@ -125,6 +126,7 @@ import org.jetbrains.kotlin.psi.KtFunction
 import org.jetbrains.kotlin.psi.KtLambdaArgument
 import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
+import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
@@ -623,6 +625,21 @@ fun IntroduceParameterDescriptor<KtNamedDeclaration>.performRefactoring(editor: 
     }
 
     object : KotlinChangeSignatureProcessor(targetCallable.project, changeInfo) {
+        //intentionally, change signature is not changed, waiting for ModPlan change signature
+        private var removedParameterConflicts: MultiMap<PsiElement, String> = MultiMap.empty()
+
+        override fun findUsages(): Array<UsageInfo> {
+            val usages = super.findUsages()
+            val overriders = usages.filterIsInstance<KotlinOverrideUsageInfo>().mapNotNull { it.element as? KtNamedFunction }
+            removedParameterConflicts = findRemovedParameterConflicts(targetCallable, overriders)
+            return usages
+        }
+
+        override fun showConflicts(conflicts: MultiMap<PsiElement, String>, usages: Array<out UsageInfo>?): Boolean {
+            conflicts.putAllValues(removedParameterConflicts)
+            return super.showConflicts(conflicts, usages)
+        }
+
         override fun performRefactoring(usages: Array<out UsageInfo?>) {
             usages.filterIsInstance<KotlinFunctionCallUsage>().forEach { it.addLostTypeArguments(changeInfo) }
             super.performRefactoring(usages)
@@ -678,7 +695,7 @@ internal fun IntroduceParameterDescriptor<KtNamedDeclaration>.createChangeInfo(t
             .sortedDescending()
             .forEach { changeInfo.removeParameter(it) }
 
-        //parametersToRemove already checked if it's possible
+        // `parametersToRemove` is checked for `callable`, and `findRemovedParameterConflicts` checks the other declarations.
         changeInfo.checkUsedParameters = false
     }
 

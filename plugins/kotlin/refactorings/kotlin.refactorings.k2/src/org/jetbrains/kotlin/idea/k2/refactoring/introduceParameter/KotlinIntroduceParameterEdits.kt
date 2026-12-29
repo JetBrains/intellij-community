@@ -21,6 +21,7 @@ import com.intellij.refactoring.modplan.ModPlanAnalysisResult
 import com.intellij.refactoring.modplan.ModPlanConflicts
 import com.intellij.refactoring.modplan.ModPlanEdit
 import com.intellij.usageView.UsageInfo
+import com.intellij.util.containers.MultiMap
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.components.asPsiType
 import org.jetbrains.kotlin.analysis.api.resolution.function
@@ -36,6 +37,7 @@ import org.jetbrains.kotlin.idea.base.psi.convertImplicitDelegationCallToExplici
 import org.jetbrains.kotlin.idea.base.psi.kotlinFqName
 import org.jetbrains.kotlin.idea.base.psi.removeModifierKeyword
 import org.jetbrains.kotlin.idea.base.psi.setCallableReceiverTypeReference
+import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.KotlinChangeInfo
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.KotlinChangeSignatureConflictSearcher
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.createType
@@ -211,7 +213,9 @@ private fun createSignatureEdits(
              ?: return null
     edits += createEnumEntryEdits(primaryDeclarations, callSites) ?: return null
     edits += callSites?.importEdits.orEmpty()
-    return ModPlanAnalysisResult.Found(edits, findConflicts(changeInfo, conflictUsages))
+    val kotlinOverriders = overridersByDeclaration[target].orEmpty().filterIsInstance<KtNamedFunction>()
+    val removedParameterConflicts = descriptor.findRemovedParameterConflicts(target, kotlinOverriders)
+    return ModPlanAnalysisResult.Found(edits, findConflicts(changeInfo, conflictUsages, removedParameterConflicts))
 }
 
 /**
@@ -538,13 +542,58 @@ private fun isBrokenOperator(function: KtNamedFunction, parameterCount: Int): Bo
 /**
  * The conflicts of the Kotlin change signature that the legacy runs for [changeInfo], such as a clash of the parameter name or of the
  * signature, and those of [usages]: a call in another language that gets the value, a callable reference whose type changes. The usages
- * are those that the legacy finds and the engine supports; an overrider that uses a removed parameter is not checked, as the legacy does
- * not check it either (`checkUsedParameters = false`).
+ * are those that the legacy finds and the engine supports. [removedParameterConflicts] are those of [findRemovedParameterConflicts].
  */
-private fun findConflicts(changeInfo: KotlinChangeInfo, usages: List<UsageInfo>): ModPlanConflicts =
+private fun findConflicts(
+    changeInfo: KotlinChangeInfo,
+    usages: List<UsageInfo>,
+    removedParameterConflicts: MultiMap<PsiElement, String>,
+): ModPlanConflicts =
     ModPlanConflicts.builder()
         .addBrokenConflicts(KotlinChangeSignatureConflictSearcher(changeInfo, Ref(usages.toTypedArray())).findConflicts())
+        .addBrokenConflicts(removedParameterConflicts)
         .build()
+
+/**
+ * The conflicts of the parameters that the change removes from the whole hierarchy of [target], although another function than the one
+ * with the replaced occurrences uses them. `parametersToRemove` is found by the usages in that one function only.
+ *
+ * For example, `a` is a conflict in `Base.foo` if `a + 1` of `Derived.foo` becomes the parameter:
+ * ```
+ * open class Base { open fun foo(a: Int): Int = a + 1 }
+ * class Derived : Base() { override fun foo(a: Int): Int = a + 1 }
+ * ```
+ *
+ * @param overriders the Kotlin functions that override [target]
+ */
+internal fun IntroduceParameterDescriptor<KtNamedDeclaration>.findRemovedParameterConflicts(
+    target: KtNamedDeclaration,
+    overriders: List<KtNamedFunction>,
+): MultiMap<PsiElement, String> {
+    val conflicts = MultiMap<PsiElement, String>()
+    val function = callable as? KtNamedFunction ?: return conflicts
+    if (withDefaultValue || parametersToRemove.isEmpty()) return conflicts
+    val declarations = (listOf(target) + overriders).filterIsInstance<KtNamedFunction>().distinct().filter { it != function }
+    for (declaration in declarations) {
+        val usages = analyze(declaration) {
+            with(KotlinFirIntroduceParameterHandler()) { findInternalUsagesOfParametersAndReceiver(declaration) }
+        }
+        for (removedElement in parametersToRemove) {
+            val element = findCorrespondingElement(removedElement, function, declaration) ?: continue
+            if (usages[element].isEmpty()) continue
+            val name = (element as? KtParameter)?.name ?: KotlinBundle.message("text.receiver")
+            conflicts.putValue(element, KotlinBundle.message("parameter.used.in.declaration.body.warning", name))
+        }
+    }
+    return conflicts
+}
+
+/** The parameter or the receiver type of [declaration] at the place that [element] has in [function], a function of the same hierarchy. */
+private fun findCorrespondingElement(element: KtElement, function: KtNamedFunction, declaration: KtNamedFunction): KtElement? = when {
+    element !is KtParameter -> declaration.receiverTypeReference
+    element.isContextParameter -> declaration.contextParameters.getOrNull(function.contextParameters.indexOf(element))
+    else -> declaration.valueParameters.getOrNull(function.valueParameters.indexOf(element))
+}
 
 /** The edits that add the imports and the star imports that [shortenedType] needs to [file]. */
 internal fun createImportEdits(file: KtFile, shortenedType: ShortenedType): List<ModPlanEdit> =

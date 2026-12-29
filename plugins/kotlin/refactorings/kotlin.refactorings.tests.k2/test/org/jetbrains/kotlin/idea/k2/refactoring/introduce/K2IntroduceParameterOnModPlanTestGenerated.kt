@@ -452,6 +452,24 @@ abstract class K2IntroduceParameterOnModPlanTestGenerated {
             }
 
             @Test
+            @TestMetadata("conflictParameterUsedInBaseFunction.kt")
+            fun testConflictParameterUsedInBaseFunction() {
+                runTest("testData/introduceParameter/conflictParameterUsedInBaseFunction.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("conflictParameterUsedInOtherOverrider.kt")
+            fun testConflictParameterUsedInOtherOverrider() {
+                runTest("testData/introduceParameter/conflictParameterUsedInOtherOverrider.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
+            @TestMetadata("conflictReceiverUsedInBaseFunction.kt")
+            fun testConflictReceiverUsedInBaseFunction() {
+                runTest("testData/introduceParameter/conflictReceiverUsedInBaseFunction.kt", ::doIntroduceParameterTest)
+            }
+
+            @Test
             @TestMetadata("conflictSameSignatureOverload.kt")
             fun testConflictSameSignatureOverload() {
                 runTest("testData/introduceParameter/conflictSameSignatureOverload.kt", ::doIntroduceParameterTest)
