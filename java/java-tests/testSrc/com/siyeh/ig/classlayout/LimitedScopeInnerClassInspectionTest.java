@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.siyeh.ig.classlayout;
 
 import com.intellij.codeInsight.intention.IntentionAction;
@@ -31,6 +31,29 @@ public class LimitedScopeInnerClassInspectionTest {
                  class /*Local class 'Y'*/Y/**/ {}
                }
              }""");
+  }
+
+  @Test
+  public void testInnerClassOfAnonymous() {
+    inspectionFixture.get().doTest(
+      """
+        interface Consumer<T> {
+          void accept(T t);
+        }
+        class OuterClass {
+            public final Consumer<String> method() {
+                return new Consumer<>() {
+                    @Override
+                    public void accept(String s) {
+                        new MyInnerClass();
+                    }
+        
+                    private static class MyInnerClass {
+                    }
+                };
+            }
+        }
+        """);
   }
 
   @Test
