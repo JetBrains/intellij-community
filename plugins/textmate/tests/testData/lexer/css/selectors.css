@@ -1,0 +1,5 @@
+.class, #id > a:hover {
+  color: red;
+  &.nested { margin: 0 }
+}
+.a{top:1px}.b{top:2px}

@@ -37,9 +37,9 @@ bundle cpp
 scope source.c
 ext c;i
 scope source.cpp.embedded.macro
-ext cpp;cppm;cc;ccm;cxx;cxxm;c++;c++m;hpp;hh;hxx;h++;h;ii;ino;inl;ipp;ixx;tpp;txx;hpp.in;h.in
+ext cpp;cppm;cc;ccm;cxx;cxxm;c++;c++m;hpp;hh;hxx;h++;h;ii;ino;inl;ipp;ixx;mpp;mxx;tpp;txx;hpp.in;h.in
 scope source.cpp
-ext cpp;cppm;cc;ccm;cxx;cxxm;c++;c++m;hpp;hh;hxx;h++;h;ii;ino;inl;ipp;ixx;tpp;txx;hpp.in;h.in
+ext cpp;cppm;cc;ccm;cxx;cxxm;c++;c++m;hpp;hh;hxx;h++;h;ii;ino;inl;ipp;ixx;mpp;mxx;tpp;txx;hpp.in;h.in
 scope source.c.platform
 scope source.cuda-cpp
 ext cu;cuh
@@ -270,9 +270,14 @@ scope source.hcl
 ext tfmock.hcl
 scope source.hcl
 ext tfquery.hcl
+scope source.hcl
+ext policy.hcl
+scope source.hcl
+ext policytest.hcl
 bundle twig
 scope text.html.twig
 ext twig;html.twig
+scope markdown.twig.codeblock
 bundle typescript-basics
 scope source.ts
 ext ts;cts;mts
@@ -289,7 +294,7 @@ ext vim;vimrc;gvimrc;nvimrc;vmb;ideavimrc
 name vimrc;_vimrc
 bundle xml
 scope text.xml
-ext xml;xsd;ascx;atom;axml;axaml;bpmn;cpt;csl;csproj;csproj.user;dita;ditamap;dtd;ent;mod;dtml;fsproj;fxml;iml;isml;jmx;launch;menu;mxml;nuspec;opml;owl;proj;props;pt;publishsettings;pubxml;pubxml.user;rbxlx;rbxmx;rdf;rng;rss;shproj;slnx;storyboard;svg;targets;tld;tmx;vbproj;vbproj.user;vcxproj;vcxproj.filters;wsdl;wxi;wxl;wxs;xaml;xbl;xib;xlf;xliff;xpdl;xul;xoml
+ext xml;xsd;ascx;atom;axml;axaml;bpmn;cpt;csl;csproj;csproj.user;dita;ditamap;dtd;ent;mod;dtml;fsproj;fxml;iml;isml;jmx;launch;menu;mxml;nuspec;opml;owl;proj;props;pt;publishsettings;pubxml;pubxml.user;rbxlx;rbxmx;rdf;rng;rss;shproj;slnx;storyboard;svg;targets;tld;tmx;vbproj;vbproj.user;vcxproj;vcxproj.filters;wixproj;wsdl;wxi;wxl;wxs;xaml;xbl;xib;xlf;xliff;xpdl;xul;xoml
 scope text.xml.xsl
 ext xsl;xslt
 bundle yaml
