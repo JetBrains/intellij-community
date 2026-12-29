@@ -191,7 +191,6 @@ run {
                         gitSource("https://github.com/mblode/vscode-twig-language-2") {
                           copy("LICENSE.md")
                           copy("package.json")
-                          copy("src/snippets")
                           copy("src/syntaxes")
                           copy("src/languages")
                         })
@@ -221,7 +220,7 @@ run {
                           copy("package.json")
                           copy("package.nls.json")
                           copy("asciidoc-language-configuration.json")
-                          copy("syntaxes")
+                          copy("syntaxes/asciidoc.tmLanguage.json")
                           copy("snippets")
                         })
 
@@ -341,6 +340,7 @@ fun loadVscodeExtensions(): Int {
       target.resolve("build").deleteRecursively()
       target.resolve("src").deleteRecursively()
       target.resolve("resources").deleteRecursively()
+      target.resolve("preview-styles").deleteRecursively()
       target.resolve("yarn.lock").deleteRecursively()
       target.resolve("cgmanifest.json").deleteRecursively()
       importedBundleCount++
@@ -487,7 +487,7 @@ fun cleanupBundlesDir() {
   val extensionsToClean = setOf("js", "ts", "mts", "png")
   bundlesDir.visitFileTree(fileVisitor {
     onPreVisitDirectory { directory, _ ->
-      if (directory.startsWith(".")) {
+      if (directory.name.startsWith(".")) {
         directory.deleteRecursively()
         FileVisitResult.SKIP_SUBTREE
       }
@@ -503,6 +503,13 @@ fun cleanupBundlesDir() {
           file.name.equals("README.md", ignoreCase = true) ||
           file.extension in extensionsToClean) {
         file.deleteExisting()
+      }
+      FileVisitResult.CONTINUE
+    }
+
+    onPostVisitDirectory { directory, _ ->
+      if (directory.useDirectoryEntries { it.none() }) {
+        directory.deleteExisting()
       }
       FileVisitResult.CONTINUE
     }
