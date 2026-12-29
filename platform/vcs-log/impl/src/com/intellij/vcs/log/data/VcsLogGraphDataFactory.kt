@@ -1,6 +1,9 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.vcs.log.data
 
+import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.progress.ProcessCanceledException
+import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vcs.telemetry.VcsBackendTelemetrySpan
 import com.intellij.openapi.vcs.telemetry.VcsBackendTelemetrySpan.LogData.BuildingGraphData
 import com.intellij.openapi.vcs.telemetry.VcsBackendTelemetrySpan.LogData.CreatingRefsModel
@@ -20,9 +23,15 @@ import com.intellij.vcs.log.graph.GraphCommit
 import com.intellij.vcs.log.graph.HeadCommitsComparator
 import com.intellij.vcs.log.graph.PermanentGraph
 import com.intellij.vcs.log.graph.impl.facade.PermanentGraphImpl
+import com.intellij.vcs.log.graph.impl.permanent.MappedPermanentGraphBufferStorage
 import com.intellij.vcs.log.graph.impl.print.GraphColorGetterByHeadFactory
+import com.intellij.vcs.log.util.PersistentUtil
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.NonNls
+import java.io.IOException
+import java.nio.channels.ClosedByInterruptException
+
+private val LOG = logger<VcsLogGraphDataFactory>()
 
 @ApiStatus.Internal
 object VcsLogGraphDataFactory {
@@ -73,10 +82,33 @@ object VcsLogGraphDataFactory {
 
     val tracer = getInstance().getTracer(VcsScope)
     return tracer.spanBuilder(VcsBackendTelemetrySpan.LogData.BuildingGraph.getName()).use { span ->
-      PermanentGraphImpl.newInstance(commits,
-                                     GraphColorGetterByHeadFactory(GraphColorManagerImpl(refsModel)),
-                                     headCommitsComparator,
-                                     branches)
+      val colorGetterFactory = GraphColorGetterByHeadFactory(GraphColorManagerImpl(refsModel))
+      val mappedStorage = createMappedBufferStorage()
+      if (mappedStorage != null) {
+        try {
+          return@use PermanentGraphImpl.newInstance(commits, colorGetterFactory, headCommitsComparator, branches, mappedStorage)
+        }
+        catch (e: IOException) {
+          // an interrupt of a canceled refresh closes the interruptible FileChannel; do not rebuild on the heap for it
+          if (e is ClosedByInterruptException) throw ProcessCanceledException(e)
+          LOG.warn("Cannot build the commit graph in a memory-mapped file, falling back to the heap", e)
+        }
+        finally {
+          mappedStorage.finish()
+        }
+      }
+      PermanentGraphImpl.newInstance(commits, colorGetterFactory, headCommitsComparator, branches)
+    }
+  }
+
+  private fun createMappedBufferStorage(): MappedPermanentGraphBufferStorage? {
+    if (!Registry.`is`("vcs.log.graph.mmap")) return null
+    return try {
+      MappedPermanentGraphBufferStorage.create(PersistentUtil.LOG_CACHE.resolve("graph"))
+    }
+    catch (e: IOException) {
+      LOG.warn("Cannot create the memory-mapped storage for the commit graph", e)
+      null
     }
   }
 }

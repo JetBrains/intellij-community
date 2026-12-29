@@ -91,8 +91,10 @@ class PermanentCommitsInfoImpl<CommitId : Any> private constructor(private val r
 
   companion object {
     @JvmStatic
+    @JvmOverloads
     fun <CommitId : Any> newInstance(graphCommits: List<GraphCommit<CommitId>>,
-                                     notLoadedCommits: Int2ObjectMap<CommitId>): PermanentCommitsInfoImpl<CommitId> {
+                                     notLoadedCommits: Int2ObjectMap<CommitId>,
+                                     bufferStorage: PermanentGraphBufferStorage = PermanentGraphBufferStorage.Heap): PermanentCommitsInfoImpl<CommitId> {
       val isIntegerCase = !graphCommits.isEmpty() && graphCommits[0].id is Int
 
       val rowsMapping = RowsMapping<CommitId>(graphCommits.size, isIntegerCase)
@@ -100,7 +102,7 @@ class PermanentCommitsInfoImpl<CommitId : Any> private constructor(private val r
         rowsMapping.add(it.id, it.timestamp)
       }
 
-      return PermanentCommitsInfoImpl(rowsMapping, notLoadedCommits)
+      return PermanentCommitsInfoImpl(rowsMapping.freeze(bufferStorage), notLoadedCommits)
     }
   }
 }

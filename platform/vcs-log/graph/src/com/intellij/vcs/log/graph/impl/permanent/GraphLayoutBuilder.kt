@@ -25,7 +25,13 @@ object GraphLayoutBuilder {
   }
 
   @JvmStatic
-  fun build(graph: LinearGraph, branches: Set<Int>, comparator: IntComparator): GraphLayoutImpl {
+  @JvmOverloads
+  fun build(
+    graph: LinearGraph,
+    branches: Set<Int>,
+    comparator: IntComparator,
+    bufferStorage: PermanentGraphBufferStorage = PermanentGraphBufferStorage.Heap,
+  ): GraphLayoutImpl {
     val (graphHeads, headsTime) = measureTimedValue { graph.getHeads() }
     LOG.trace { "Graph heads found in ${headsTime.inWholeMilliseconds} ms: ${graphHeads.size} graph heads" }
     val (sortedHeads, sortTime) = measureTimedValue { IntArrayList(branches + graphHeads).sortCatching(comparator) }
@@ -34,7 +40,7 @@ object GraphLayoutBuilder {
       "${sortedHeads.size} heads from ${branches.size} branches and ${graphHeads.size} graph heads"
     }
 
-    val (layout, walkTime) = measureTimedValue { build(graph, sortedHeads) }
+    val (layout, walkTime) = measureTimedValue { build(graph, sortedHeads, bufferStorage) }
     LOG.trace { "Layout walked in ${walkTime.inWholeMilliseconds} ms" }
     return layout
   }
@@ -65,7 +71,7 @@ object GraphLayoutBuilder {
     return heads
   }
 
-  private fun build(graph: LinearGraph, sortedHeads: IntList): GraphLayoutImpl {
+  private fun build(graph: LinearGraph, sortedHeads: IntList, bufferStorage: PermanentGraphBufferStorage): GraphLayoutImpl {
     val layoutIndex = IntArray(graph.nodesCount())
     val importantHeads = IntArrayList()
     // reused between walk iterations to reduce the number of created predicates
@@ -100,6 +106,6 @@ object GraphLayoutBuilder {
       }
     }
 
-    return GraphLayoutImpl(layoutIndex, importantHeads)
+    return GraphLayoutImpl(bufferStorage.storeInts(layoutIndex), importantHeads)
   }
 }

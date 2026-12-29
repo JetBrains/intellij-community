@@ -154,13 +154,18 @@ public final class PermanentLinearGraphBuilder<CommitId> {
 
   // id's must be less that -2
   public @NotNull PermanentLinearGraphImpl build(@NotNull Function<? super CommitId, @NotNull Integer> notLoadedCommitToId) {
+    return build(notLoadedCommitToId, PermanentGraphBufferStorage.Heap.INSTANCE);
+  }
+
+  public @NotNull PermanentLinearGraphImpl build(@NotNull Function<? super CommitId, @NotNull Integer> notLoadedCommitToId,
+                                                 @NotNull PermanentGraphBufferStorage bufferStorage) {
     for (int nodeIndex = 0; nodeIndex < myNodesCount; nodeIndex++) {
       doStep(nodeIndex);
     }
 
     fixUnderdoneEdges(notLoadedCommitToId);
 
-    return new PermanentLinearGraphImpl(mySimpleNodes, myNodeToEdgeIndex, myLongEdges);
+    return new PermanentLinearGraphImpl(mySimpleNodes, bufferStorage.storeInts(myNodeToEdgeIndex), bufferStorage.storeInts(myLongEdges));
   }
 
   public @NotNull PermanentLinearGraphImpl build() {

@@ -8,10 +8,10 @@ import java.util.Arrays
 import kotlin.math.max
 
 @ApiStatus.Internal
-class GraphLayoutImpl(private val layoutIndex: IntArray, private val headNodes: IntList) : GraphLayout {
+class GraphLayoutImpl(private val layoutIndex: IntList, private val headNodes: IntList) : GraphLayout {
   private val layoutIndexForHeadNodes = getLayoutIndexesForHeads(layoutIndex, headNodes)
 
-  override fun getLayoutIndex(nodeIndex: Int) = layoutIndex[nodeIndex]
+  override fun getLayoutIndex(nodeIndex: Int) = layoutIndex.getInt(nodeIndex)
 
   override fun getOneOfHeadNodeIndex(nodeIndex: Int) = getHeadNodeIndex(getLayoutIndex(nodeIndex))
 
@@ -25,10 +25,10 @@ class GraphLayoutImpl(private val layoutIndex: IntArray, private val headNodes: 
   }
 }
 
-private fun getLayoutIndexesForHeads(layoutIndexes: IntArray, headNodeIndexes: IntList): IntArray {
+private fun getLayoutIndexesForHeads(layoutIndexes: IntList, headNodeIndexes: IntList): IntArray {
   val result = IntArray(headNodeIndexes.size)
   for (i in result.indices) {
-    result[i] = layoutIndexes[headNodeIndexes.getInt(i)]
+    result[i] = layoutIndexes.getInt(headNodeIndexes.getInt(i))
   }
   return result
 }

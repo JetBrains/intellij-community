@@ -19,6 +19,7 @@ import com.intellij.vcs.log.graph.impl.facade.sort.bek.BekSorter
 import com.intellij.vcs.log.graph.impl.permanent.GraphLayoutBuilder
 import com.intellij.vcs.log.graph.impl.permanent.GraphLayoutImpl
 import com.intellij.vcs.log.graph.impl.permanent.PermanentCommitsInfoImpl
+import com.intellij.vcs.log.graph.impl.permanent.PermanentGraphBufferStorage
 import com.intellij.vcs.log.graph.impl.permanent.PermanentLinearGraphBuilder
 import com.intellij.vcs.log.graph.impl.permanent.PermanentLinearGraphImpl
 import com.intellij.vcs.log.graph.linearBek.LinearBekController
@@ -209,16 +210,31 @@ class PermanentGraphImpl<CommitId : Any> private constructor(
       headCommitsComparator: Comparator<CommitId>,
       branchesCommitId: Set<CommitId>,
     ): PermanentGraphImpl<CommitId> {
+      return newInstance(graphCommits, colorGetterFactory, headCommitsComparator, branchesCommitId, PermanentGraphBufferStorage.Heap)
+    }
+
+    /**
+     * Create a new instance of PermanentGraph with [bufferStorage] as the home of the flat arrays of the graph.
+     */
+    @ApiStatus.Internal
+    @JvmStatic
+    fun <CommitId : Any> newInstance(
+      graphCommits: List<GraphCommit<CommitId>>,
+      colorGetterFactory: GraphColorGetterFactory<CommitId>,
+      headCommitsComparator: Comparator<CommitId>,
+      branchesCommitId: Set<CommitId>,
+      bufferStorage: PermanentGraphBufferStorage,
+    ): PermanentGraphImpl<CommitId> {
       val idsGenerator = NotLoadedCommitsIdsGenerator<CommitId>()
       val (linearGraph, linearGraphTime) = measureTimedValue {
-        PermanentLinearGraphBuilder.newInstance(graphCommits).build(idsGenerator)
+        PermanentLinearGraphBuilder.newInstance(graphCommits).build(idsGenerator, bufferStorage)
       }
       LOG.trace {
         "Linear graph built in ${linearGraphTime.inWholeMilliseconds} ms: " +
         "${graphCommits.size} commits, ${idsGenerator.notLoadedCommits.size} not loaded commits"
       }
       val (permanentCommitsInfo, commitsInfoTime) = measureTimedValue {
-        PermanentCommitsInfoImpl.newInstance(graphCommits, idsGenerator.notLoadedCommits)
+        PermanentCommitsInfoImpl.newInstance(graphCommits, idsGenerator.notLoadedCommits, bufferStorage)
       }
       LOG.trace { "Commits info built in ${commitsInfoTime.inWholeMilliseconds} ms" }
       val (branchIndexes, branchIndexesTime) = measureTimedValue { permanentCommitsInfo.convertToNodeIds(branchesCommitId, true) }
@@ -227,11 +243,11 @@ class PermanentGraphImpl<CommitId : Any> private constructor(
         "${branchIndexes.size} of ${branchesCommitId.size} branch heads"
       }
       val (permanentGraphLayout, layoutTime) = measureTimedValue {
-        GraphLayoutBuilder.build(linearGraph, branchIndexes) { nodeIndex1: VcsLogGraphNodeId, nodeIndex2: VcsLogGraphNodeId ->
+        GraphLayoutBuilder.build(linearGraph, branchIndexes, { nodeIndex1: VcsLogGraphNodeId, nodeIndex2: VcsLogGraphNodeId ->
           val commitId1 = permanentCommitsInfo.getCommitId(nodeIndex1)
           val commitId2 = permanentCommitsInfo.getCommitId(nodeIndex2)
           headCommitsComparator.compare(commitId1, commitId2)
-        }
+        }, bufferStorage)
       }
       LOG.trace { "Graph layout built in ${layoutTime.inWholeMilliseconds} ms" }
 

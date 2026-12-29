@@ -9,7 +9,6 @@ import com.intellij.vcs.log.graph.api.elements.GraphEdge;
 import com.intellij.vcs.log.graph.api.elements.GraphEdgeType;
 import com.intellij.vcs.log.graph.api.elements.GraphNode;
 import com.intellij.vcs.log.graph.utils.Flags;
-import it.unimi.dsi.fastutil.ints.IntImmutableList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -27,10 +26,10 @@ public class PermanentLinearGraphImpl implements LinearGraph {
   private final @NotNull IntList myNodeToEdgeIndex;
   private final @NotNull IntList myLongEdges;
 
-  /*package*/ PermanentLinearGraphImpl(@NotNull Flags simpleNodes, int[] nodeToEdgeIndex, int[] longEdges) {
+  /*package*/ PermanentLinearGraphImpl(@NotNull Flags simpleNodes, @NotNull IntList nodeToEdgeIndex, @NotNull IntList longEdges) {
     mySimpleNodes = simpleNodes;
-    myNodeToEdgeIndex = new IntImmutableList(nodeToEdgeIndex);
-    myLongEdges = new IntImmutableList(longEdges);
+    myNodeToEdgeIndex = nodeToEdgeIndex;
+    myLongEdges = longEdges;
   }
 
   @Override

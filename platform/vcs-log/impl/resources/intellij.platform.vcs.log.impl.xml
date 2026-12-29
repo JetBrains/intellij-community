@@ -121,6 +121,8 @@
                  description="Find the place of each new commit in the log with a binary search, instead of reading the log from the start"/>
     <registryKey key="vcs.log.commit.hash.cross.project" defaultValue="false"
                  description="Search the commit of a hash link also in the other open projects, and bring the window of such a project to the front"/>
+    <registryKey key="vcs.log.graph.mmap" defaultValue="false"
+                 description="Keep the arrays of the permanent commit graph in a memory-mapped file instead of the heap"/>
 
     <cachesInvalidator implementation="com.intellij.vcs.log.impl.VcsLogCachesInvalidator"/>
 
