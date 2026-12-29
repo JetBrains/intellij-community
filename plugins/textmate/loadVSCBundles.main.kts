@@ -276,7 +276,8 @@ run {
     logStage("Applying local patch")
     runCommand(
       bundlesDir,
-      listOf("git", "apply", "--allow-empty", patchFile.toString()),
+      // Some upstream files have CRLF line endings, and the patch has LF.
+      listOf("git", "apply", "--allow-empty", "--ignore-whitespace", patchFile.toString()),
     )
     logDetail("Processed ${patchFile.fileName}")
 
