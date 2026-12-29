@@ -857,4 +857,6 @@ public abstract class WorkspaceEntityData<E : WorkspaceEntity> : Cloneable {
   }
 
   public open fun getRequiredParents(): List<Class<out WorkspaceEntity>> = emptyList()
+
+  public open fun updateParentSymbolicId(connectionId: ConnectionId, parentId: SymbolicEntityId<*>): Boolean = false
 }
