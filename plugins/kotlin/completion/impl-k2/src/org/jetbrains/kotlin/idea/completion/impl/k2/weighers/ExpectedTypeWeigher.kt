@@ -29,7 +29,10 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.isEnum
 import org.jetbrains.kotlin.idea.codeinsight.utils.isNullableAnyType
 import org.jetbrains.kotlin.idea.completion.KeywordLookupObject
 import org.jetbrains.kotlin.idea.completion.impl.k2.K2CompletionSectionContext
+import org.jetbrains.kotlin.idea.completion.impl.k2.availableTypeParameters
+import org.jetbrains.kotlin.idea.completion.impl.k2.collectTypeParameters
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.helpers.KtSymbolWithOrigin
+import org.jetbrains.kotlin.idea.completion.impl.k2.isUnifiableSubtypeOf
 import org.jetbrains.kotlin.idea.completion.impl.k2.lookups.factories.NamedArgumentLookupObject
 import org.jetbrains.kotlin.idea.completion.impl.k2.smartCastTypeForSymbol
 import org.jetbrains.kotlin.lexer.KtTokens
@@ -82,10 +85,40 @@ internal object ExpectedTypeWeigher : KotlinLookupElementWeigher("kotlin.expecte
             else -> {
                 val originalType = expandedSymbol.returnType
                 val smartCastType = smartCastTypeForSymbol(this, originalType, scopeKind)
-                val bestMatch = MatchesExpectedType.matches(smartCastType ?: originalType, expectedType)
-                bestMatch
+                val actualType = smartCastType ?: originalType
+                val bestMatch = MatchesExpectedType.matches(actualType, expectedType)
+
+                if (bestMatch == MatchesExpectedType.MATCHES_IGNORING_TYPE_ARGUMENTS
+                    && expandedSymbol.matchesWithInferredTypeArguments(actualType, expectedType)
+                ) {
+                    MatchesExpectedType.MATCHES
+                } else {
+                    bestMatch
+                }
             }
         }
+    }
+
+    /**
+     * Checks whether type arguments can be inferred for this callable that make its [actualType] a subtype of the [expectedType].
+     * For example, `listOf(): List<T>` matches `List<String>`.
+     *
+     * This function returns `false` if the [actualType] depends on the receiver, for example for `Iterable<T>.filter(): List<T>`.
+     */
+    context(_: KaSession, sectionContext: K2CompletionSectionContext<*>)
+    private fun KaCallableSymbol.matchesWithInferredTypeArguments(actualType: KaType, expectedType: KaType): Boolean {
+        val typeParametersInReceiver = receiverParameter?.returnType?.collectTypeParameters().orEmpty()
+        val dependsOnReceiver = actualType.collectTypeParameters().any { typeParameter ->
+            if (typeParameter in typeParameters) {
+                typeParameter in typeParametersInReceiver
+            } else {
+                // The type parameter belongs to the containing class, so the dispatch receiver has its type argument.
+                typeParameter !in sectionContext.availableTypeParameters
+            }
+        }
+        if (dependsOnReceiver) return false
+
+        return actualType.isUnifiableSubtypeOf(expectedType, declaration = this)
     }
 
     context(_: KaSession)

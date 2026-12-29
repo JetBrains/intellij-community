@@ -18,8 +18,8 @@ fun test() {
 }
 
 // ORDER: exactFoo
+// ORDER: genericFoo
 // ORDER: a =
 // ORDER: Foo
 // ORDER: Foo
-// ORDER: genericFoo
 // ORDER: unrelatedFoo

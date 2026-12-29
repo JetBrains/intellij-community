@@ -548,6 +548,12 @@ abstract class K2SmartCompletionTestGenerated {
     @TestMetadata("../../completion/testData/smart/generics")
     class Generics : AbstractK2SmartCompletionTest() {
         @Test
+        @TestMetadata("GenericExpectedTypeVariable.kt")
+        fun testGenericExpectedTypeVariable() {
+            runTest("../../completion/testData/smart/generics/GenericExpectedTypeVariable.kt")
+        }
+
+        @Test
         @TestMetadata("GenericFunction1.kt")
         fun testGenericFunction1() {
             runTest("../../completion/testData/smart/generics/GenericFunction1.kt")
@@ -581,6 +587,42 @@ abstract class K2SmartCompletionTestGenerated {
         @TestMetadata("GenericMethodArgument.kt")
         fun testGenericMethodArgument() {
             runTest("../../completion/testData/smart/generics/GenericMethodArgument.kt")
+        }
+
+        @Test
+        @TestMetadata("GenericReturnTypeEnclosingTypeParameter.kt")
+        fun testGenericReturnTypeEnclosingTypeParameter() {
+            runTest("../../completion/testData/smart/generics/GenericReturnTypeEnclosingTypeParameter.kt")
+        }
+
+        @Test
+        @TestMetadata("GenericReturnTypeFromDispatchReceiver.kt")
+        fun testGenericReturnTypeFromDispatchReceiver() {
+            runTest("../../completion/testData/smart/generics/GenericReturnTypeFromDispatchReceiver.kt")
+        }
+
+        @Test
+        @TestMetadata("GenericReturnTypeFromExtensionReceiver.kt")
+        fun testGenericReturnTypeFromExtensionReceiver() {
+            runTest("../../completion/testData/smart/generics/GenericReturnTypeFromExtensionReceiver.kt")
+        }
+
+        @Test
+        @TestMetadata("GenericReturnTypeMismatch.kt")
+        fun testGenericReturnTypeMismatch() {
+            runTest("../../completion/testData/smart/generics/GenericReturnTypeMismatch.kt")
+        }
+
+        @Test
+        @TestMetadata("GenericReturnTypePreferredOverAnonymousObject.kt")
+        fun testGenericReturnTypePreferredOverAnonymousObject() {
+            runTest("../../completion/testData/smart/generics/GenericReturnTypePreferredOverAnonymousObject.kt")
+        }
+
+        @Test
+        @TestMetadata("GenericReturnTypeStdlib.kt")
+        fun testGenericReturnTypeStdlib() {
+            runTest("../../completion/testData/smart/generics/GenericReturnTypeStdlib.kt")
         }
     }
 
