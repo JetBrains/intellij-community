@@ -15555,62 +15555,6 @@ http_file(
 )
 
 http_file(
-    name = "org_spdx-tools-java-1_1_8_http",
-    downloaded_file_path = "tools-java-1.1.8.jar",
-    sha256 = "deaca39f9ae12879f061c946d72641240e731dc9df0059d9b69472f43accb4a5",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/spdx/tools-java/1.1.8/tools-java-1.1.8.jar",
-)
-
-http_file(
-    name = "org_spdx-java-spdx-library-1_1_10_http",
-    downloaded_file_path = "java-spdx-library-1.1.10.jar",
-    sha256 = "ef116816a4d221933d34d9f113fd47f6780bca2b0c826545081d742f4e7178fb",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/spdx/java-spdx-library/1.1.10/java-spdx-library-1.1.10.jar",
-)
-
-http_file(
-    name = "org_spdx-spdx-jackson-store-1_1_9_http",
-    downloaded_file_path = "spdx-jackson-store-1.1.9.jar",
-    sha256 = "f2fee72e08fd510479ac93e7e33694bdbc465b32a56896bf1ab8a8dfba366f18",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/spdx/spdx-jackson-store/1.1.9/spdx-jackson-store-1.1.9.jar",
-)
-
-http_file(
-    name = "com_fasterxml_jackson_dataformat-jackson-dataformat-xml-2_15_0_http",
-    downloaded_file_path = "jackson-dataformat-xml-2.15.0.jar",
-    sha256 = "e3137c89b08d0c3d9f7dfeae11d5b941b310f5f7bfdea90063f29c0b3b1f6807",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/dataformat/jackson-dataformat-xml/2.15.0/jackson-dataformat-xml-2.15.0.jar",
-)
-
-http_file(
-    name = "org_spdx-tools-java-1_1_8-sources_http",
-    downloaded_file_path = "tools-java-1.1.8-sources.jar",
-    sha256 = "e8bbaaed885a22e800d128e93bb92fa0bc7d815c06ba40d82ca7eade37b97612",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/spdx/tools-java/1.1.8/tools-java-1.1.8-sources.jar",
-)
-
-http_file(
-    name = "org_spdx-java-spdx-library-1_1_10-sources_http",
-    downloaded_file_path = "java-spdx-library-1.1.10-sources.jar",
-    sha256 = "b213d2d646df5b0ad732a76a1293f2ff0006a26b88899afe10ea05be5c8b8373",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/spdx/java-spdx-library/1.1.10/java-spdx-library-1.1.10-sources.jar",
-)
-
-http_file(
-    name = "org_spdx-spdx-jackson-store-1_1_9-sources_http",
-    downloaded_file_path = "spdx-jackson-store-1.1.9-sources.jar",
-    sha256 = "4a0edc8b71ca5355752be8a62b6ef13fdcc873b67b701fa9b4e5211b62ab10d8",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/spdx/spdx-jackson-store/1.1.9/spdx-jackson-store-1.1.9-sources.jar",
-)
-
-http_file(
-    name = "com_fasterxml_jackson_dataformat-jackson-dataformat-xml-2_15_0-sources_http",
-    downloaded_file_path = "jackson-dataformat-xml-2.15.0-sources.jar",
-    sha256 = "4a2e5341f8379e7057b26b6acc29c3592b2b8b21497815931b71b08e35cce56f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/fasterxml/jackson/dataformat/jackson-dataformat-xml/2.15.0/jackson-dataformat-xml-2.15.0-sources.jar",
-)
-
-http_file(
     name = "com_pngencoder-pngencoder-0_14_0_http",
     downloaded_file_path = "pngencoder-0.14.0.jar",
     sha256 = "79bf02e8f49833dc3433ae1554999dd375075e5ab13447fc1e558857b51baecc",

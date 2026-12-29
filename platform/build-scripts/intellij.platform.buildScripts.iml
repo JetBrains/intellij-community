@@ -133,64 +133,12 @@
       </library>
     </orderEntry>
     <orderEntry type="library" name="intellij-plugin-structure" level="project" />
+    <orderEntry type="module" module-name="intellij.libraries.jsoup" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.libraries.jaxb" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.libraries.javax.activation" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.libraries.teamcity.service.messages" />
     <orderEntry type="module" module-name="intellij.libraries.kotlin.reflect" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.libraries.jsoup" />
     <orderEntry type="module" module-name="intellij.libraries.asm" />
-    <orderEntry type="module-library">
-      <library name="spdx.tools.java" type="repository">
-        <properties maven-id="org.spdx:tools-java:1.1.8">
-          <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/spdx/tools-java/1.1.8/tools-java-1.1.8.jar">
-              <sha256sum>deaca39f9ae12879f061c946d72641240e731dc9df0059d9b69472f43accb4a5</sha256sum>
-            </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/spdx/java-spdx-library/1.1.10/java-spdx-library-1.1.10.jar">
-              <sha256sum>ef116816a4d221933d34d9f113fd47f6780bca2b0c826545081d742f4e7178fb</sha256sum>
-            </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/spdx/spdx-jackson-store/1.1.9/spdx-jackson-store-1.1.9.jar">
-              <sha256sum>f2fee72e08fd510479ac93e7e33694bdbc465b32a56896bf1ab8a8dfba366f18</sha256sum>
-            </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/fasterxml/jackson/dataformat/jackson-dataformat-xml/2.15.0/jackson-dataformat-xml-2.15.0.jar">
-              <sha256sum>e3137c89b08d0c3d9f7dfeae11d5b941b310f5f7bfdea90063f29c0b3b1f6807</sha256sum>
-            </artifact>
-          </verification>
-          <exclude>
-            <dependency maven-id="org.slf4j:slf4j-api" />
-            <dependency maven-id="org.apache.commons:commons-lang3" />
-            <dependency maven-id="org.jsoup:jsoup" />
-            <dependency maven-id="com.google.code.gson:gson" />
-            <dependency maven-id="com.google.code.findbugs:jsr305" />
-            <dependency maven-id="org.spdx:spdx-rdf-store" />
-            <dependency maven-id="com.fasterxml.jackson.core:jackson-databind" />
-            <dependency maven-id="com.fasterxml.jackson.core:jackson-core" />
-            <dependency maven-id="com.fasterxml.jackson.core:jackson-annotations" />
-            <dependency maven-id="org.codehaus.woodstox:stax2-api" />
-            <dependency maven-id="com.fasterxml.woodstox:woodstox-core" />
-            <dependency maven-id="com.fasterxml.jackson.dataformat:jackson-dataformat-yaml" />
-            <dependency maven-id="org.json:json" />
-            <dependency maven-id="org.apache.ws.xmlschema:xmlschema-core" />
-            <dependency maven-id="org.spdx:spdx-spreadsheet-store" />
-            <dependency maven-id="org.spdx:spdx-tagvalue-store" />
-            <dependency maven-id="com.github.java-json-tools:json-schema-validator" />
-          </exclude>
-        </properties>
-        <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/spdx/tools-java/1.1.8/tools-java-1.1.8.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/spdx/java-spdx-library/1.1.10/java-spdx-library-1.1.10.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/spdx/spdx-jackson-store/1.1.9/spdx-jackson-store-1.1.9.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/com/fasterxml/jackson/dataformat/jackson-dataformat-xml/2.15.0/jackson-dataformat-xml-2.15.0.jar!/" />
-        </CLASSES>
-        <JAVADOC />
-        <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/spdx/tools-java/1.1.8/tools-java-1.1.8-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/spdx/java-spdx-library/1.1.10/java-spdx-library-1.1.10-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/org/spdx/spdx-jackson-store/1.1.9/spdx-jackson-store-1.1.9-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/com/fasterxml/jackson/dataformat/jackson-dataformat-xml/2.15.0/jackson-dataformat-xml-2.15.0-sources.jar!/" />
-        </SOURCES>
-      </library>
-    </orderEntry>
     <orderEntry type="module" module-name="intellij.libraries.hash4j" />
     <orderEntry type="module" module-name="intellij.libraries.jbr" />
     <orderEntry type="module" module-name="intellij.libraries.jackson3.module.kotlin" scope="RUNTIME" />
