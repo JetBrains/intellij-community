@@ -193,6 +193,14 @@ private fun KaFunctionCall<*>.getExpectedType(valueArgument: KtValueArgument): K
 }
 
 /**
+ * Returns the declared type of the parameter for the passed [valueArgument] if it is a type parameter, such as `T` in `fun <T> foo(item: T)`.
+ * If the type parameter is not inferred yet, [getExpectedType] can return an error type, which has no information about the upper bounds.
+ */
+context(_: KaSession)
+private fun KaFunctionCall<*>.getDeclaredTypeParameterType(valueArgument: KtValueArgument): KaType? =
+    valueArgumentMapping[valueArgument.getArgumentExpression()]?.symbol?.returnType?.takeIf { it.upperBoundIfFlexible() is KaTypeParameterType }
+
+/**
  * Returns the types that the overloads of the call expect at the position of the [valueArgument].
  * Overloads that do not accept the arguments before the [valueArgument] are only used if no other overload exists.
  *
@@ -242,6 +250,7 @@ private fun getValueArgumentExpectedTypes(
         // We replace uninferred types with star projections because anything can be passed to them
         uninferredCalls.mapNotNull {
             it.getExpectedType(valueArgument)?.replaceTypeArgumentsWithStarProjections()
+                ?: it.getDeclaredTypeParameterType(valueArgument)
         }
     }
 

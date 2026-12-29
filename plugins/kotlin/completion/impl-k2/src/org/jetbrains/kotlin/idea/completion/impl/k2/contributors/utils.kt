@@ -46,6 +46,7 @@ import org.jetbrains.kotlin.idea.completion.impl.k2.K2CompletionSectionContext
 import org.jetbrains.kotlin.idea.completion.impl.k2.KotlinFirCompletionParameters
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.helpers.CallableMetadataProvider
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.helpers.KtSymbolWithOrigin
+import org.jetbrains.kotlin.idea.completion.impl.k2.expectedTypesForTypeArguments
 import org.jetbrains.kotlin.idea.completion.impl.k2.handlers.AdaptToExplicitReceiverInsertionHandler
 import org.jetbrains.kotlin.idea.completion.impl.k2.handlers.addRequiredTypeArgumentsIfNecessary
 import org.jetbrains.kotlin.idea.completion.impl.k2.handlers.qualifyContextSensitiveResolutionIfNecessary
@@ -97,7 +98,7 @@ internal fun createCallableLookupElements(
             name = shortName,
             signature = signature,
             options = options,
-            expectedTypes = expectedTypes,
+            expectedTypes = context.expectedTypesForTypeArguments,
             aliasName = aliasName,
             smartCastType = smartCastType,
         ).let { yield(it) }
@@ -116,7 +117,7 @@ internal fun createCallableLookupElements(
             // Only offer bracket operators after dot, not for safe access or implicit receivers
             context.parameters.position.parent?.parent is KtDotQualifiedExpression
         ) {
-            createOperatorLookupElement(expectedTypes, signature, options, namedSymbol)?.let { yield(it) }
+            createOperatorLookupElement(context.expectedTypesForTypeArguments, signature, options, namedSymbol)?.let { yield(it) }
         }
     }.map { builder ->
         if (presentableText == null) builder

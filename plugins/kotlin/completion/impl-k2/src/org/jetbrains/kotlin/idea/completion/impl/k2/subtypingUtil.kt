@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.analysis.api.types.defaultType
 import org.jetbrains.kotlin.analysis.api.types.isMarkedNullable
 import org.jetbrains.kotlin.analysis.api.types.isSubtypeOf
 import org.jetbrains.kotlin.analysis.api.types.typeCreation.typeCreator
+import org.jetbrains.kotlin.analysis.api.types.upperBoundIfFlexible
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.isPossiblySubTypeOf
 import org.jetbrains.kotlin.idea.codeinsight.utils.containsErrorType
 
@@ -31,6 +32,7 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.containsErrorType
  *
  * Type parameters are considered free if the user can choose a type for them at the position of the [context], and fixed otherwise.
  * The type parameters of the [declaration] are always free, even if the position is inside the [declaration].
+ * The [declaration] is `null` if [this] is the type of an expression without a declaration, such as `this` or `true`.
  *
  * Type arguments of the [expectedType] that contain an error type are ignored.
  * In an incomplete call, the type parameters of the called function that are not inferred yet appear as error types.
@@ -39,7 +41,7 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.containsErrorType
  * [this] can differ from the declared type of the [declaration], for example because of a smart cast.
  */
 context(_: KaSession, context: K2CompletionSectionContext<*>)
-internal fun KaType.isUnifiableSubtypeOf(expectedType: KaType, declaration: KaDeclarationSymbol): Boolean {
+internal fun KaType.isUnifiableSubtypeOf(expectedType: KaType, declaration: KaDeclarationSymbol?): Boolean {
     // Unification always fails for error types.
     val typeWithoutErrors = expectedType.replaceErrorTypeArgumentsWithStarProjections()
 
@@ -51,7 +53,7 @@ internal fun KaType.isUnifiableSubtypeOf(expectedType: KaType, declaration: KaDe
     val substitutor = createSubtypingUnificationSubstitutor(
         listOf(this to typeWithoutErrors)
     ) { typeParameter ->
-        typeParameter in declaration.typeParameters || typeParameter !in context.availableTypeParameters
+        typeParameter in declaration?.typeParameters.orEmpty() || typeParameter !in context.availableTypeParameters
     }
     return substitutor != null
 }
@@ -121,4 +123,22 @@ internal val K2CompletionSectionContext<*>.availableTypeParameters: Set<KaTypePa
         .classifiers
         .filterIsInstance<KaTypeParameterSymbol>()
         .toSet()
+}
+
+/**
+ * Returns [this] type if it is a type parameter that the user can choose a type for at the current position.
+ */
+context(_: KaSession, context: K2CompletionSectionContext<*>)
+internal fun KaType.asFreeTypeParameterType(): KaTypeParameterType? =
+    (this as? KaTypeParameterType)?.takeIf { it.symbol !in context.availableTypeParameters }
+
+/**
+ * The expected types that can determine the type arguments of a suggested function.
+ *
+ * A free type parameter cannot determine them, because its own type is inferred from the suggested function.
+ * For example, `emptyList()` needs explicit type arguments in the call of `fun <T> consume(item: T)`.
+ */
+internal val K2CompletionSectionContext<*>.expectedTypesForTypeArguments: List<KaType> by LazyCompletionSessionProperty {
+    contextOf<K2CompletionSectionContext<*>>().expectedTypes
+        .filter { it.upperBoundIfFlexible().asFreeTypeParameterType() == null }
 }

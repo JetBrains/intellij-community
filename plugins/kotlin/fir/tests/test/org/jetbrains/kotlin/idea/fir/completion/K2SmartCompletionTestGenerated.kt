@@ -624,6 +624,84 @@ abstract class K2SmartCompletionTestGenerated {
         fun testGenericReturnTypeStdlib() {
             runTest("../../completion/testData/smart/generics/GenericReturnTypeStdlib.kt")
         }
+
+        @Test
+        @TestMetadata("TypeParameterArgument.kt")
+        fun testTypeParameterArgument() {
+            runTest("../../completion/testData/smart/generics/TypeParameterArgument.kt")
+        }
+
+        @Test
+        @TestMetadata("TypeParameterArgumentEnclosingTypeParameter.kt")
+        fun testTypeParameterArgumentEnclosingTypeParameter() {
+            runTest("../../completion/testData/smart/generics/TypeParameterArgumentEnclosingTypeParameter.kt")
+        }
+
+        @Test
+        @TestMetadata("TypeParameterArgumentGenericBound.kt")
+        fun testTypeParameterArgumentGenericBound() {
+            runTest("../../completion/testData/smart/generics/TypeParameterArgumentGenericBound.kt")
+        }
+
+        @Test
+        @TestMetadata("TypeParameterArgumentKeywords.kt")
+        fun testTypeParameterArgumentKeywords() {
+            runTest("../../completion/testData/smart/generics/TypeParameterArgumentKeywords.kt")
+        }
+
+        @Test
+        @TestMetadata("TypeParameterArgumentKeywordsGenericBound.kt")
+        fun testTypeParameterArgumentKeywordsGenericBound() {
+            runTest("../../completion/testData/smart/generics/TypeParameterArgumentKeywordsGenericBound.kt")
+        }
+
+        @Test
+        @TestMetadata("TypeParameterArgumentKeywordsNullableBound.kt")
+        fun testTypeParameterArgumentKeywordsNullableBound() {
+            runTest("../../completion/testData/smart/generics/TypeParameterArgumentKeywordsNullableBound.kt")
+        }
+
+        @Test
+        @TestMetadata("TypeParameterArgumentMultipleBounds.kt")
+        fun testTypeParameterArgumentMultipleBounds() {
+            runTest("../../completion/testData/smart/generics/TypeParameterArgumentMultipleBounds.kt")
+        }
+
+        @Test
+        @TestMetadata("TypeParameterArgumentOverload.kt")
+        fun testTypeParameterArgumentOverload() {
+            runTest("../../completion/testData/smart/generics/TypeParameterArgumentOverload.kt")
+        }
+
+        @Test
+        @TestMetadata("TypeParameterArgumentThis.kt")
+        fun testTypeParameterArgumentThis() {
+            runTest("../../completion/testData/smart/generics/TypeParameterArgumentThis.kt")
+        }
+
+        @Test
+        @TestMetadata("TypeParameterArgumentThisUnbounded.kt")
+        fun testTypeParameterArgumentThisUnbounded() {
+            runTest("../../completion/testData/smart/generics/TypeParameterArgumentThisUnbounded.kt")
+        }
+
+        @Test
+        @TestMetadata("TypeParameterArgumentUnbounded.kt")
+        fun testTypeParameterArgumentUnbounded() {
+            runTest("../../completion/testData/smart/generics/TypeParameterArgumentUnbounded.kt")
+        }
+
+        @Test
+        @TestMetadata("TypeParameterArgumentUnboundedNonNullable.kt")
+        fun testTypeParameterArgumentUnboundedNonNullable() {
+            runTest("../../completion/testData/smart/generics/TypeParameterArgumentUnboundedNonNullable.kt")
+        }
+
+        @Test
+        @TestMetadata("TypeParameterArgumentUnboundedOverload.kt")
+        fun testTypeParameterArgumentUnboundedOverload() {
+            runTest("../../completion/testData/smart/generics/TypeParameterArgumentUnboundedOverload.kt")
+        }
     }
 
     @TestApplication

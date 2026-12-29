@@ -228,7 +228,8 @@ private object KotlinFirCompletionProvider : CompletionProvider<CompletionParame
         override fun prefixMatches(element: LookupElement): Boolean =
             when (element.matchesExpectedType) {
                 MatchesExpectedType.MATCHES_PREFERRED,
-                MatchesExpectedType.MATCHES -> true
+                MatchesExpectedType.MATCHES,
+                MatchesExpectedType.MATCHES_UNBOUNDED_TYPE_PARAMETER -> true
 
                 else -> false
             } && super.prefixMatches(element)

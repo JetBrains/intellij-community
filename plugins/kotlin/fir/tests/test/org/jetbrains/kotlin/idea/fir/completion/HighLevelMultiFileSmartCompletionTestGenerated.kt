@@ -138,6 +138,18 @@ class HighLevelMultiFileSmartCompletionTestGenerated : AbstractHighLevelMultiFil
     }
 
     @Test
+    @TestMetadata("JavaTypeParameterArgument")
+    fun testJavaTypeParameterArgument() {
+        runTest("../../completion/testData/smartMultiFile/JavaTypeParameterArgument/")
+    }
+
+    @Test
+    @TestMetadata("JavaTypeParameterArgumentBound")
+    fun testJavaTypeParameterArgumentBound() {
+        runTest("../../completion/testData/smartMultiFile/JavaTypeParameterArgumentBound/")
+    }
+
+    @Test
     @TestMetadata("KT_8751")
     fun testKT_8751() {
         runTest("../../completion/testData/smartMultiFile/KT_8751/")

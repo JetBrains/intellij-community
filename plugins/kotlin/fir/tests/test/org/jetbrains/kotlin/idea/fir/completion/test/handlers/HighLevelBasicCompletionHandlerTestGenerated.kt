@@ -1461,6 +1461,18 @@ abstract class HighLevelBasicCompletionHandlerTestGenerated {
             }
 
             @Test
+            @TestMetadata("ExpectedTypeParameter.kt")
+            fun testExpectedTypeParameter() {
+                runTest("../../completion/testData/handlers/basic/typeArgsForCall/ExpectedTypeParameter.kt")
+            }
+
+            @Test
+            @TestMetadata("ExpectedTypeParameterOverload.kt")
+            fun testExpectedTypeParameterOverload() {
+                runTest("../../completion/testData/handlers/basic/typeArgsForCall/ExpectedTypeParameterOverload.kt")
+            }
+
+            @Test
             @TestMetadata("ExplicitLambdaSignature.kt")
             fun testExplicitLambdaSignature() {
                 runTest("../../completion/testData/handlers/basic/typeArgsForCall/ExplicitLambdaSignature.kt")

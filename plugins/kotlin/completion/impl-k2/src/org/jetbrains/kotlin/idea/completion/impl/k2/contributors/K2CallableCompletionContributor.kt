@@ -105,6 +105,7 @@ import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.helpers.collect
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.helpers.collectNonExtensionsFromScope
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.helpers.getAliasNameIfExists
 import org.jetbrains.kotlin.idea.completion.impl.k2.contributors.helpers.staticScope
+import org.jetbrains.kotlin.idea.completion.impl.k2.expectedTypesForTypeArguments
 import org.jetbrains.kotlin.idea.completion.impl.k2.handlers.WithImportInsertionHandler
 import org.jetbrains.kotlin.idea.completion.impl.k2.isAfterRangeOperator
 import org.jetbrains.kotlin.idea.completion.impl.k2.lookups.CallableInsertionOptions
@@ -882,7 +883,7 @@ internal abstract class K2AbstractCallableCompletionContributor<P : KotlinNameRe
                 scopeKind = callableWithMetadata.scopeKind,
                 importStrategyDetector = context.importStrategyDetector,
             ) {
-                !FunctionInsertionHelper.functionCanBeCalledWithoutExplicitTypeArguments(it, context.expectedTypes)
+                !FunctionInsertionHelper.functionCanBeCalledWithoutExplicitTypeArguments(it, context.expectedTypesForTypeArguments)
             }
 
             return if (excludeFromCompletion) null

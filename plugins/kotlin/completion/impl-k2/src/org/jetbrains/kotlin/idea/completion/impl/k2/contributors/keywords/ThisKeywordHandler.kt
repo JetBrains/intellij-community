@@ -14,11 +14,12 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaClassKind
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.markers.KaNamedSymbol
-import org.jetbrains.kotlin.analysis.api.types.KaType
+import org.jetbrains.kotlin.analysis.api.types.upperBoundIfFlexible
 import org.jetbrains.kotlin.idea.completion.KeywordLookupObject
 import org.jetbrains.kotlin.idea.completion.createKeywordElement
+import org.jetbrains.kotlin.idea.completion.impl.k2.K2CompletionSectionContext
 import org.jetbrains.kotlin.idea.completion.impl.k2.lookups.renderVerbose
-import org.jetbrains.kotlin.idea.completion.impl.k2.weighers.ExpectedTypeWeigher.MatchesExpectedType
+import org.jetbrains.kotlin.idea.completion.impl.k2.weighers.ExpectedTypeWeigher
 import org.jetbrains.kotlin.idea.completion.impl.k2.weighers.ExpectedTypeWeigher.matchesExpectedType
 import org.jetbrains.kotlin.idea.completion.implCommon.keywords.CompletionKeywordHandler
 import org.jetbrains.kotlin.idea.completion.labelNameToTail
@@ -32,7 +33,7 @@ import org.jetbrains.kotlin.psi.psiUtil.findLabelAndCall
 
 internal class ThisKeywordHandler(
     private val prefixMatcher: PrefixMatcher,
-    private val expectedTypes: List<KaType>,
+    private val sectionContext: K2CompletionSectionContext<*>,
 ) : CompletionKeywordHandler<KaSession>(KtTokens.THIS_KEYWORD) {
 
     context(_: KaSession)
@@ -66,7 +67,11 @@ internal class ThisKeywordHandler(
             val lookupElement = createThisLookupElement(receiver, labelName)
             // We do this here rather than in the [ExpectedTypeWeigher] to avoid duplicate work and having
             // to reconstruct the receiver targets there.
-            lookupElement.matchesExpectedType = expectedTypes.minOfOrNull { MatchesExpectedType.matches(receiver.type, it) }
+            lookupElement.matchesExpectedType = context(sectionContext) {
+                sectionContext.expectedTypes.minOfOrNull {
+                    ExpectedTypeWeigher.matchExpressionType(receiver.type, it.upperBoundIfFlexible())
+                }
+            }
             result += lookupElement
         }
 
