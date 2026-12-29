@@ -56,6 +56,7 @@
     ["{{TOOLS_DIR}}/rg.cmd"],
     ["{{TOOLS_DIR}}/fd.cmd"],
     ["{{TOOLS_DIR}}/accio.cmd"],
+    ["./tools/patronus-watch.cmd"],
     ["./tools/space.cmd", "info"],
     ["./tools/space.cmd", "--help"],
     ["./tools/space.cmd", "mr", "--help"],

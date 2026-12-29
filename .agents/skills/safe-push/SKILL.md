@@ -13,6 +13,8 @@ Safe Push is a system that ensures code changes pass all required tests before b
 
 The `safePush.cmd` script in the repository root provides command-line access to Safe Push without needing the IDE.
 
+When `brd` is on `PATH` and `brd status` lists your commits as a branch, start it with `brd safe-push <branch>` instead: it takes the commits of that branch alone, and Branch Deck shows the robot to the user. Otherwise use `safePush.cmd`.
+
 ### Basic Usage
 
 ```bash
@@ -58,7 +60,9 @@ https://patronus.labs.jb.gg/robot/<uuid>
 
 Always print this URL back to the user. Its page has the cancel button.
 
-Use the [[patronus]] skill to check the status, list the failing checks, inspect an attempt, babysit the Safe Push until it finishes, or cancel it. After the Safe Push starts, you can offer to track or babysit it. The user can say no.
+Then wait for the robot as "Waiting for a robot" of the [[patronus]] skill says, unless the user does not want it. The wait wakes you at the first failure of your change, while the robot still runs, so you can fix it hours earlier.
+
+Use the [[patronus]] skill also to check the status, list the failing checks, inspect an attempt, or cancel the Safe Push.
 
 The restore-branch action stays in the browser.
 
