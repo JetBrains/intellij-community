@@ -1,0 +1,1 @@
+{"comments":{"lineComment":"//"},"brackets":[["(",")"],["[","]"],["{","}"]],"autoClosingPairs":[{"open":"(","close":")"},{"open":"[","close":"]"},{"open":"{","close":"}"},{"open":"\"","close":"\"","notIn":["string"]}],"surroundingPairs":[["(",")"],["[","]"],["{","}"],["\"","\""]],"indentationRules":{"increaseIndentPattern":"\\{\\s*$","decreaseIndentPattern":"^\\s*\\}"}}

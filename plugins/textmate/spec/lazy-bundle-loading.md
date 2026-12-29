@@ -8,7 +8,7 @@ another client asks for its language descriptor.
 
 ## Facts that shape the design
 
-- The plugin ships 64 built-in bundles, all in the VS Code format. The `package.json` of a bundle lists its languages
+- The plugin ships 65 built-in bundles, all in the VS Code format. The `package.json` of a bundle lists its languages
   (`extensions`, `filenames`, `filenamePatterns`) and its grammars (`scopeName`, `language`, `path`). The grammar files hold
   the rules and the `include` references. The grammar files are the expensive part: 4.2 CPU seconds for all 64 bundles,
   70 % of it in JSON parsing.

@@ -597,6 +597,16 @@ library_license(
 )
 
 library_license(
+    name = "blood-for-vs-code",
+    attached_to = "//plugins/textmate",
+    display_name = "Blood for VS Code",
+    license_url = "https://github.com/anomalyco/blood-textmate/blob/main/LICENSE",
+    spdx_identifier = "MIT",
+    url = "https://github.com/anomalyco/blood-textmate",
+    version = "0.1.0",
+)
+
+library_license(
     name = "bodymovin",
     attached_to = "//platform/new-ui-onboarding",
     display_name = "Bodymovin",

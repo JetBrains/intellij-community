@@ -1,0 +1,64 @@
+source.blood;keyword.other.blood: [0, 3], {let}
+source.blood: [3, 6], { a }
+source.blood;keyword.operator.blood: [6, 7], {=}
+source.blood: [7, 8], { }
+source.blood;string.quoted.double.blood: [8, 9], {"}
+source.blood;string.quoted.double.blood: [9, 11], {x }
+source.blood;string.quoted.double.blood;meta.embedded.line.blood;punctuation.section.embedded.begin.blood: [11, 13], {${}
+source.blood;string.quoted.double.blood;meta.embedded.line.blood;entity.name.function.blood: [13, 14], {f}
+source.blood;string.quoted.double.blood;meta.embedded.line.blood: [14, 15], {(}
+source.blood;string.quoted.double.blood;meta.embedded.line.blood: [15, 16], {{}
+source.blood;string.quoted.double.blood;meta.embedded.line.blood: [16, 17], { }
+source.blood;string.quoted.double.blood;meta.embedded.line.blood;constant.numeric.blood: [17, 18], {1}
+source.blood;string.quoted.double.blood;meta.embedded.line.blood: [18, 21], { })}
+source.blood;string.quoted.double.blood;meta.embedded.line.blood;punctuation.section.embedded.end.blood: [21, 22], {}}
+source.blood;string.quoted.double.blood: [22, 23], { }
+source.blood;string.quoted.double.blood;variable.interpolation.blood: [23, 28], {$name}
+source.blood;string.quoted.double.blood: [28, 29], { }
+source.blood;string.quoted.double.blood;constant.character.escape.blood: [29, 31], {$$}
+source.blood;string.quoted.double.blood: [31, 32], { }
+source.blood;string.quoted.double.blood;constant.character.escape.blood: [32, 34], {\n}
+source.blood;string.quoted.double.blood: [34, 35], {"}
+source.blood: [35, 36], {
+}
+source.blood;keyword.other.blood: [36, 39], {let}
+source.blood: [39, 42], { b }
+source.blood;keyword.operator.blood: [42, 43], {=}
+source.blood: [43, 44], { }
+source.blood;string.quoted.double.raw.blood;storage.type.string.blood: [44, 45], {r}
+source.blood;string.quoted.double.raw.blood: [45, 47], {#"}
+source.blood;string.quoted.double.raw.blood: [47, 60], {raw "$x" \n"#}
+source.blood: [60, 61], {
+}
+source.blood;keyword.other.blood: [61, 64], {let}
+source.blood: [64, 67], { c }
+source.blood;keyword.operator.blood: [67, 68], {=}
+source.blood: [68, 69], { }
+source.blood;string.quoted.double.blood;storage.type.string.blood: [69, 70], {b}
+source.blood;string.quoted.double.blood: [70, 71], {"}
+source.blood;string.quoted.double.blood: [71, 76], {bytes}
+source.blood;string.quoted.double.blood;constant.character.escape.blood: [76, 80], {\x00}
+source.blood;string.quoted.double.blood: [80, 81], {"}
+source.blood: [81, 82], {
+}
+source.blood;keyword.other.blood: [82, 85], {let}
+source.blood: [85, 88], { d }
+source.blood;keyword.operator.blood: [88, 89], {=}
+source.blood: [89, 90], { }
+source.blood;string.quoted.triple.blood: [90, 93], {"""}
+source.blood;string.quoted.triple.blood: [93, 94], {
+}
+source.blood;string.quoted.triple.blood: [94, 101], {  text }
+source.blood;string.quoted.triple.blood;meta.embedded.line.blood;punctuation.section.embedded.begin.blood: [101, 103], {${}
+source.blood;string.quoted.triple.blood;meta.embedded.line.blood: [103, 104], {a}
+source.blood;string.quoted.triple.blood;meta.embedded.line.blood;punctuation.section.embedded.end.blood: [104, 105], {}}
+source.blood;string.quoted.triple.blood: [105, 106], {
+}
+source.blood;string.quoted.triple.blood: [106, 111], {  """}
+source.blood: [111, 112], {
+}
+source.blood;keyword.other.blood: [112, 115], {let}
+source.blood: [115, 118], { e }
+source.blood;keyword.operator.blood: [118, 119], {=}
+source.blood: [119, 120], { }
+source.blood;constant.character.blood: [120, 123], {'c'}

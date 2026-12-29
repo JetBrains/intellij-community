@@ -1,0 +1,62 @@
+source.blood;comment.line.documentation.blood: [0, 21], {/// Adds the numbers.}
+source.blood: [21, 22], {
+}
+source.blood;punctuation.definition.annotation.blood: [22, 23], {@}
+source.blood;entity.name.attribute.blood: [23, 29], {derive}
+source.blood;meta.annotation.arguments.blood: [29, 30], {(}
+source.blood;meta.annotation.arguments.blood: [30, 34], {std.}
+source.blood;meta.annotation.arguments.blood;entity.name.type.blood: [34, 38], {Show}
+source.blood;meta.annotation.arguments.blood: [38, 39], {)}
+source.blood: [39, 40], {
+}
+source.blood;storage.modifier.blood: [40, 43], {pub}
+source.blood: [43, 44], { }
+source.blood;storage.type.blood: [44, 46], {fn}
+source.blood: [46, 47], { }
+source.blood;entity.name.function.blood: [47, 50], {add}
+source.blood: [50, 54], {(a: }
+source.blood;support.type.primitive.blood: [54, 57], {i32}
+source.blood: [57, 62], {, b: }
+source.blood;support.type.primitive.blood: [62, 64], {u8}
+source.blood: [64, 66], {) }
+source.blood;keyword.operator.blood: [66, 68], {->}
+source.blood: [68, 69], { }
+source.blood;support.type.primitive.blood: [69, 72], {i32}
+source.blood: [72, 75], { {
+}
+source.blood: [75, 77], {  }
+source.blood;comment.line.double-slash.blood: [77, 89], {// a comment}
+source.blood: [89, 90], {
+}
+source.blood: [90, 92], {  }
+source.blood;keyword.other.blood: [92, 95], {let}
+source.blood: [95, 101], { mask }
+source.blood;keyword.operator.blood: [101, 102], {=}
+source.blood: [102, 103], { }
+source.blood;constant.numeric.blood: [103, 109], {0xFFu8}
+source.blood: [109, 110], {
+}
+source.blood: [110, 112], {  }
+source.blood;keyword.control.blood: [112, 114], {if}
+source.blood: [114, 117], { a }
+source.blood;keyword.operator.blood: [117, 119], {==}
+source.blood: [119, 120], { }
+source.blood;constant.numeric.blood: [120, 121], {1}
+source.blood: [121, 124], { { }
+source.blood;keyword.control.blood: [124, 130], {return}
+source.blood: [130, 131], { }
+source.blood;entity.name.type.blood: [131, 137], {Option}
+source.blood;variable.other.enummember.blood: [137, 142], {.Some}
+source.blood: [142, 148], {(a) }
+}
+source.blood: [148, 150], {  }
+source.blood;keyword.control.blood: [150, 155], {scope}
+source.blood: [155, 158], { { }
+source.blood;keyword.control.blood: [158, 162], {fork}
+source.blood: [162, 165], { { }
+source.blood;entity.name.function.blood: [165, 169], {work}
+source.blood: [169, 170], {(}
+source.blood;constant.numeric.blood: [170, 175], {1.5e3}
+source.blood: [175, 181], {) } }
+}
+source.blood: [181, 182], {}}

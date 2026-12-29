@@ -18,6 +18,9 @@ scope source.bicep
 ext bicep
 scope source.bicep
 ext bicepparam
+bundle blood
+scope source.blood
+ext blood
 bundle clojure
 scope source.clojure
 ext clj;cljs;cljc;cljx;clojure;edn

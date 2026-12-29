@@ -1,0 +1,8 @@
+/// Adds the numbers.
+@derive(std.Show)
+pub fn add(a: i32, b: u8) -> i32 {
+  // a comment
+  let mask = 0xFFu8
+  if a == 1 { return Option.Some(a) }
+  scope { fork { work(1.5e3) } }
+}

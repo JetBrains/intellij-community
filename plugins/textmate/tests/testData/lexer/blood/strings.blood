@@ -1,0 +1,7 @@
+let a = "x ${f({ 1 })} $name $$ \n"
+let b = r#"raw "$x" \n"#
+let c = b"bytes\x00"
+let d = """
+  text ${a}
+  """
+let e = 'c'

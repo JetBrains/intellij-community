@@ -213,6 +213,9 @@ val COMMUNITY_LICENSES_LIST: List<LibraryLicense> = listOf(
   LibraryLicense(libraryName = "blockmap", url = "https://github.com/JetBrains/plugin-blockmap-patches")
     .apache("https://github.com/JetBrains/plugin-blockmap-patches/blob/master/LICENSE"),
 
+  LibraryLicense("Blood for VS Code", version = "0.1.0", attachedTo = "intellij.textmate", url = "https://github.com/anomalyco/blood-textmate")
+    .mit("https://github.com/anomalyco/blood-textmate/blob/main/LICENSE"),
+
   LibraryLicense("Bodymovin", version = "5.5.10", attachedTo = "intellij.platform.ide.newUiOnboarding", url = "https://github.com/airbnb/lottie-web")
     .mit("https://github.com/airbnb/lottie-web/blob/master/LICENSE.md"),
 

@@ -15,6 +15,7 @@ import org.jetbrains.plugins.textmate.plist.XmlPlistReaderForTests
 
 object TestUtil {
   const val BAT: @NonNls String = "bat"
+  const val BLOOD: @NonNls String = "blood"
   const val GO: @NonNls String = "go"
   const val TERRAFORM: @NonNls String = "terraform"
   const val MAKE: @NonNls String = "make"

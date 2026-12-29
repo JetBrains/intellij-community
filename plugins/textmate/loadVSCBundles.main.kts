@@ -164,6 +164,14 @@ run {
                           copy("textmate/bicep.tmlanguage", "syntaxes/bicep.tmlanguage")
                         })
 
+    importCuratedBundle("blood",
+                        gitSource("https://github.com/anomalyco/blood-textmate") {
+                          copy("LICENSE")
+                          copy("package.json")
+                          copy("language-configuration.json")
+                          copy("syntaxes")
+                        })
+
     importCuratedBundle("viml",
                         gitSource("https://github.com/AlexPl292/language-viml") {
                           copy("LICENSE.txt")
