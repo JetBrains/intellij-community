@@ -158,10 +158,10 @@ run {
                         gitSource("https://github.com/Azure/bicep", "src") {
                           copy("vscode-bicep/LICENSE", "LICENSE")
                           copy("vscode-bicep/package.json", "package.json")
-                          copy("vscode-bicep/syntaxes", "syntaxes")
-                          copy("vscode-bicep/vscode-snippets", "vscode-snippets")
-                          copy("textmate/language-configuration.json", "syntaxes/language-configuration.json")
-                          copy("textmate/bicep.tmlanguage", "syntaxes/bicep.tmlanguage")
+                          copy("vscode-bicep/resources/language", "resources/language")
+                          copy("vscode-bicep/resources/configuration/jsonc-snippets.jsonc", "resources/configuration/jsonc-snippets.jsonc")
+                          copy("textmate/language-configuration.json", "resources/language/language-configuration.json")
+                          copy("textmate/bicep.tmlanguage", "resources/language/bicep.tmlanguage")
                         })
 
     importCuratedBundle("blood",
