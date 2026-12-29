@@ -32,6 +32,7 @@ jvm_library(
         "//libraries/groovy",
         "//libraries/groovy/jsr223",
         "//libraries/ivy",
+        "//platform/backend/baseline",
     ],
 )
 ### auto-generated section `build intellij.groovy.scripting` end

@@ -10,6 +10,11 @@
     Provides the Groovy JSR223 scripting engine for the IDE Scripting Console.
   ]]></description>
 
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+  <dependencies>
+    <module name="intellij.platform.backend.baseline"/>
+  </dependencies>
+  <!-- endregion -->
   <depends>com.intellij.modules.platform</depends>
 
   <content namespace="jetbrains">
