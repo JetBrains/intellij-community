@@ -94,7 +94,7 @@ internal class PatchReparseChecker(private val fixture: CodeInsightTestFixture) 
           }
         }
       }
-      ChildrenReparseTestSupport.BruteForce(kinds.toString(), wrongTrees)
+      ChildrenReparseTestSupport.BruteForce(kinds.toString(), wrongTrees, emptyList(), emptyList())
     }
 
   private fun stepWithoutDocument(sample: String, newText: String, name: String, kinds: StringBuilder, wrongTrees: MutableList<String>) {
