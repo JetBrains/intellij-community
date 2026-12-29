@@ -55,6 +55,7 @@ public abstract class TreeElement extends ElementBase implements ASTNode, Repars
    * If {@link creationVersion} is equal to `-1`, then this element is non-versioned.
    */
   // not final because of `clone` and possibility of transitioning to versioned state during insertion
+  @ApiStatus.Internal
   protected volatile long creationVersion = InternalPsiVersioning.getCreationPsiVersionForElement();
 
   /*
