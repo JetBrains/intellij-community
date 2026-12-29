@@ -96,8 +96,6 @@ private fun PyCondaCommand.pathOnMachineOfConda(pathOnConda: FullPathOnTarget): 
 internal fun condaSdkDataOf(condaEnv: PyCondaEnv, workingDirectory: Path): PythonSdkAdditionalData =
   PythonSdkAdditionalData(PyFlavorAndData(PyCondaFlavorData(condaEnv), CondaEnvSdkFlavor), workingDirectory)
 
-private const val PRINT_SYS_EXECUTABLE_SCRIPT = "import sys; print(sys.executable)"
-
 /**
  * @return path to Conda interpreter binary on target
  */
@@ -109,9 +107,7 @@ private suspend fun getCondaPythonBinaryPath(
     null -> BinOnEel(Path(condaEnv.fullCondaPathOnTarget))
     else -> BinOnTarget(condaEnv.fullCondaPathOnTarget, targetConfig)
   }
-  return CondaExecutor.runPythonInCondaEnv(
-    binaryToExec, condaEnv.envIdentity, "-c", PRINT_SYS_EXECUTABLE_SCRIPT
-  ).mapSuccess { it.trim() }
+  return CondaExecutor.findPythonInCondaEnv(binaryToExec, condaEnv.envIdentity)
 }
 
 /**

@@ -12,6 +12,20 @@ import kotlinx.serialization.json.jsonPrimitive
 
 internal object CondaExecutionParser {
   private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+  private const val PYTHON_PATH_MARKER = "PYCHARM_PYTHON_PATH:"
+
+  /** A Python script that prints the path of its interpreter for [parsePythonPath]. */
+  const val PRINT_PYTHON_PATH_SCRIPT: String = "import sys; print('$PYTHON_PATH_MARKER' + sys.executable)"
+
+  /**
+   * The path that [PRINT_PYTHON_PATH_SCRIPT] printed to [stdout], or `null` when there is none. Activation scripts of
+   * the env print to the same [stdout]. They can leave a line without an end, and on Windows they can echo the command
+   * itself, so the path follows the last marker.
+   */
+  fun parsePythonPath(stdout: String): String? =
+    stdout.substringAfterLast(PYTHON_PATH_MARKER, "").lineSequence().first().trim().ifEmpty { null }
+
   fun parseCondaPackageList(text: String): List<CondaPackage> {
     val parsed = json.parseToJsonElement(text).jsonArray
     return parsed.map {

@@ -52,8 +52,8 @@ private suspend fun <P : PathHolder> isCondaRoot(fileSystem: FileSystem<P>, home
 suspend fun <P : PathHolder> condaPythonBinaryOf(fileSystem: FileSystem<P>, envRef: PyEnvRef): PyResult<P> {
   val conda = CondaPyTool.getInstance()
   val condaExecutable = fileSystem.resolveExecutable(conda) ?: return toolMissing(conda)
-  val interpreterPath = CondaExecutor.runPythonInCondaEnv(
-    fileSystem.getBinaryToExec(condaExecutable), condaIdentityOf(envRef), "-c", "import sys; print(sys.executable)",
+  val interpreterPath = CondaExecutor.findPythonInCondaEnv(
+    fileSystem.getBinaryToExec(condaExecutable), condaIdentityOf(envRef),
   ).getOr { return it }
-  return fileSystem.parsePath(interpreterPath.trim())
+  return fileSystem.parsePath(interpreterPath)
 }
