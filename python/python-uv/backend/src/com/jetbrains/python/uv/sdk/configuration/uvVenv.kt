@@ -91,8 +91,8 @@ internal suspend fun createUvSdk(
 }
 
 /**
- * The project a uv environment belongs to, and the uv environment that is already there. [defaultEnv] is the Python at
- * the default place of uv, whichever tool made it.
+ * The project a uv environment belongs to, and the environment that is already there for uv, see [uvEnvTarget].
+ * [defaultEnv] is the Python at the default place of uv, whichever tool made it.
  */
 private class UvEnvTarget(val pyProject: PyProject, val existing: PythonBinary?, val defaultEnv: PythonBinary?)
 
@@ -117,6 +117,9 @@ private suspend fun UvEnvTarget.usableDefaultEnv(): PythonBinary? = withContext(
  * member reads the workspace root's directory instead, and an environment that is already there is adopted rather
  * than rebuilt over.
  *
+ * In a workspace, a virtual environment at the default place of uv is an existing one also when another tool made it.
+ * No other tool can offer it there, see [uvOwnsSetupOf]. Outside a workspace, the plain venv setup offers it.
+ *
  * `null` when the workspace root is no Python project, and its directory is therefore unknown. See
  * [getSdkAssociatedPyProject].
  */
@@ -124,10 +127,12 @@ private suspend fun uvEnvTarget(pyProject: PyProject, venvs: List<PythonBinary>)
   val workspaceProject = pyProject.getSdkAssociatedPyProject(UvPyTool.getInstance()) ?: return null
   val found = if (workspaceProject == pyProject) venvs else workspaceProject.findPythonVirtualEnvironments()
   val defaultHome = workspaceProject.baseDir.resolve(VirtualEnvReader.DEFAULT_VIRTUALENV_DIRNAME)
+  val defaultEnv = found.firstOrNull { it.resolvePythonHome() == defaultHome }
   return UvEnvTarget(
     pyProject = workspaceProject,
-    existing = found.firstOrNull { it.isUvEnv() },
-    defaultEnv = found.firstOrNull { it.resolvePythonHome() == defaultHome },
+    existing = found.firstOrNull { it.isUvEnv() }
+               ?: defaultEnv?.takeIf { uvOwnsSetupOf(workspaceProject) && it.detectPythonEnvironment().successOrNull is VenvEnvironment },
+    defaultEnv = defaultEnv,
   )
 }
 
