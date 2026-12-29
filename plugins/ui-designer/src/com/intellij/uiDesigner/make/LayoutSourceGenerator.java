@@ -1,6 +1,7 @@
 // Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.uiDesigner.make;
 
+import com.intellij.uiDesigner.compiler.CodeGenerationException;
 import com.intellij.uiDesigner.compiler.Utils;
 import com.intellij.uiDesigner.lw.LwComponent;
 import com.intellij.uiDesigner.lw.LwContainer;
@@ -17,7 +18,7 @@ public abstract class LayoutSourceGenerator {
   public abstract void generateComponentLayout(final LwComponent component,
                                                final FormSourceCodeGenerator generator,
                                                final String variable,
-                                               final String parentVariable);
+                                               final String parentVariable) throws CodeGenerationException;
 
   public String mapComponentClass(final String componentClassName) {
     return componentClassName.replace("$", ".");

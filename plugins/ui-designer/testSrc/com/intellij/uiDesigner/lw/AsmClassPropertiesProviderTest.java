@@ -123,6 +123,20 @@ public class AsmClassPropertiesProviderTest {
   }
 
   /**
+   * IDEA-397666: the constant name goes into generated Java source, so a name that is not an identifier must not be read.
+   */
+  @Test
+  public void testEnumPropertyWithInvalidConstantNameIsSkipped() throws Exception {
+    String formText = Files.readString(testDataFile("enumProperty/TestEnumPropertyComponent.form"));
+    for (String name : List.of("RIGHT); java.lang.System.exit(0); //", "java.lang.Runtime.RIGHT", "\\u0052IGHT", "RIGHT ", "")) {
+      LwRootContainer rootContainer = Utils.getRootContainer(formText.replace("value=\"RIGHT\"", "value=\"" + name + "\""),
+                                                             new AsmClassPropertiesProvider(myClassFinder));
+      LwComponent component = (LwComponent)((LwContainer)rootContainer.getComponent(0)).getComponent(0);
+      assertThat(component.getAssignedIntrospectedProperties()).as("constant name '%s'", name).isEmpty();
+    }
+  }
+
+  /**
    * The finder of a form editor outlives a single read, so the jars of the module are released after each one. It has
    * to stay usable across that, and it has to pick up what the last build produced rather than answer from the classes
    * it read before.
@@ -189,8 +203,11 @@ public class AsmClassPropertiesProviderTest {
   }
 
   private static LwRootContainer readForm(String testDataPath, PropertiesProvider provider) throws Exception {
-    String formPath = PluginPathManager.getPluginHomePath("ui-designer") + "/testData/" + testDataPath;
-    return Utils.getRootContainer(Files.readString(Path.of(formPath)), provider);
+    return Utils.getRootContainer(Files.readString(testDataFile(testDataPath)), provider);
+  }
+
+  private static Path testDataFile(String testDataPath) {
+    return Path.of(PluginPathManager.getPluginHomePath("ui-designer"), "testData", testDataPath);
   }
 
   private void assertNoPayloadExecuted() throws Exception {

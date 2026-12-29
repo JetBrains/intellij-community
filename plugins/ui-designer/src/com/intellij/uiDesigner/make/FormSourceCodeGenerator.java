@@ -38,6 +38,7 @@ import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiMethodCallExpression;
 import com.intellij.psi.PsiModifier;
+import com.intellij.psi.PsiNameHelper;
 import com.intellij.psi.PsiParameter;
 import com.intellij.psi.PsiReferenceExpression;
 import com.intellij.psi.PsiStatement;
@@ -1006,7 +1007,6 @@ public final class FormSourceCodeGenerator {
 
     final LwContainer parent = component.getParent();
 
-    final String variable = getVariable(component, component2TempVariable, class2variableIndex, aClass);
     final String componentClass = component instanceof LwNestedForm
                                   ? getNestedFormClass(module, (LwNestedForm) component)
                                   : getComponentLayoutGenerator(component.getParent()).mapComponentClass(component.getComponentClassName());
@@ -1014,6 +1014,12 @@ public final class FormSourceCodeGenerator {
     if (component.isCustomCreate() && component.getBinding() == null) {
       throw new CodeGenerationException(component.getId(), UIDesignerBundle.message("error.custom.create.no.binding"));
     }
+    if (!component.isCustomCreate() && !PsiNameHelper.getInstance(myProject).isQualifiedName(componentClass)) {
+      throw new CodeGenerationException(component.getId(),
+                                        UIDesignerBundle.message("error.X.is.not.a.valid.class.name", componentClass));
+    }
+
+    final String variable = getVariable(component, component2TempVariable, class2variableIndex, aClass);
 
     if (!component.isCustomCreate()) {
       final String binding = component.getBinding();
@@ -1461,10 +1467,14 @@ public final class FormSourceCodeGenerator {
                                     final HashMap<LwComponent, String> component2variable,
                                     final Object2IntMap<String> class2variableIndex,
                                     final HashMap<String, LwComponent> id2component,
-                                    final PsiClass aClass) {
+                                    final PsiClass aClass) throws CodeGenerationException {
     IButtonGroup[] groups = rootContainer.getButtonGroups();
     boolean haveGroupDeclaration = false;
     for(IButtonGroup group: groups) {
+      if (group.isBound() && (group.getName() == null || aClass.findFieldByName(group.getName(), true) == null)) {
+        throw new CodeGenerationException(null, UIDesignerBundle.message("error.no.field.in.class", group.getName(),
+                                                                         aClass.getQualifiedName()));
+      }
       boolean haveGroupConstructor = false;
       String[] ids = group.getComponentIds();
       for(String id: ids) {

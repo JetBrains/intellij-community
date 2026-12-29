@@ -20,6 +20,7 @@ import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.uiDesigner.compiler.FormErrorInfo;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,8 @@ import java.util.stream.Collectors;
 import static com.intellij.codeInsight.HeavyJavaCodeInsightFixture.heavyJavaCodeInsightFixture;
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -98,13 +101,51 @@ public class FormSourceCodeGeneratorTest {
   public void testButtonGroup() { doTest(); }
   @Test
   public void testButtonGroupNoMembers() { doTest(); }
+  @Test
+  public void testEnumProperty() { doTest(); }
+  @Test
+  public void testEnumPropertyInvalidConstant() { doTest(); }
+  @Test
+  public void testBorderLayout() { doTest(); }
+
+  @Test
+  public void testButtonGroupInvalidName() {
+    doErrorTest("Field \"myButtonGroup = null; java.lang.System.exit(0); myButtonGroup\" does not exist in class \"BindingTest\"");
+  }
+
+  @Test
+  public void testComponentInvalidClassName() {
+    doErrorTest("\"java.lang.Object o = java.lang.System.getProperties(); //\" is not a valid class name");
+  }
+
+  @Test
+  public void testBorderLayoutInvalidConstraint() {
+    doErrorTest("\"North); EVIL.RUN(); //\" is not a valid BorderLayout constraint");
+  }
 
   @Test
   public void testTitledBorderInternal() {
     PlatformTestUtil.withSystemProperty(ApplicationManagerEx.IS_INTERNAL_PROPERTY, "true", () -> doTest());
   }
 
-  private void doTest() {
+  /**
+   * Checks that the generator reports the error and does not change the bound class.
+   */
+  private void doErrorTest(String expectedError) {
+    String textBefore = getBindingTestText();
+    generate();
+    assertEquals(textBefore, getBindingTestText());
+    assertThat(myGenerator.getErrors()).extracting(FormErrorInfo::getErrorMessage).containsExactly(expectedError);
+  }
+
+  private String getBindingTestText() {
+    return ReadAction.computeBlocking(() -> {
+      HeavyJavaCodeInsightFixture fixture = heavyFixture.get();
+      return fixture.getJavaFacade().findClass("BindingTest", ProjectScope.getAllScope(fixture.getProject())).getContainingFile().getText();
+    });
+  }
+
+  private void generate() {
     Project myProject = heavyFixture.get().getProject();
     VirtualFile form = myTestProjectRoot.findChild("Test.form");
     assertNotNull(form);
@@ -118,6 +159,11 @@ public class FormSourceCodeGeneratorTest {
         }
       }, "", null);
     });
+  }
+
+  private void doTest() {
+    Project myProject = heavyFixture.get().getProject();
+    generate();
 
     if (!myGenerator.getErrors().isEmpty()) {
       fail(myGenerator.getErrors().stream().map(x -> x.getErrorMessage()).collect(Collectors.joining("\n")));

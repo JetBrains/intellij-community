@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<form xmlns="http://www.intellij.com/uidesigner/form/" version="1" bind-to-class="BindingTest">
+  <grid id="91062" binding="myPanel" layout-manager="BorderLayout" hgap="0" vgap="0">
+    <constraints>
+      <xy x="131" y="90" width="33" height="24"/>
+    </constraints>
+    <properties/>
+    <border type="none"/>
+    <children>
+      <component id="1a2b3" class="javax.swing.JLabel">
+        <constraints border-constraint="North); EVIL.RUN(); //"/>
+        <properties/>
+      </component>
+    </children>
+  </grid>
+</form>
