@@ -97,6 +97,12 @@ const BOOTSTRAP_ENV_VAR: &str = "RUSTC_BOOTSTRAP";
 /// `--test_arg` to each target of the pattern, a Rust one too, and libtest fails on an option it does not know.
 const JVM_FLAG_PREFIX: &str = "--jvm_flag=";
 
+/// The temporary directory of the test, which Bazel sets.
+const TEST_TMPDIR_ENV_VAR: &str = "TEST_TMPDIR";
+
+/// The variable that names the home directory on Windows. `std::env::home_dir` reads it there, and not `HOME`.
+const WINDOWS_HOME_ENV_VAR: &str = "USERPROFILE";
+
 /// The name of the case which reports a test binary that died before it reported the fault.
 const CRASH_CASE_NAME: &str = "the_test_binary_exited_early";
 
@@ -235,6 +241,28 @@ fn record_crash(report: &mut Report, name: String, code: i32, failed_before: usi
     }
 }
 
+/// The command that starts the test binary `test`, with the variables that no test binary gets as Bazel gives them.
+///
+/// Bazel gives each test a home directory of its own with `HOME`. A test on Windows would keep the home of the user, and
+/// write the files of the user there, so `USERPROFILE` names the temporary directory of the test too. Windows finds the
+/// folder of the local application data in that home, and only when it exists.
+fn test_command(test: &Path) -> io::Result<Command> {
+    let mut command = Command::new(test);
+    // This tool owns the report, and it gives the filters to libtest as positional arguments.
+    command.env_remove(REPORT_ENV_VAR).env_remove(FILTER_ENV_VAR);
+    if let Some(home) = windows_home(cfg!(windows), env::var_os(TEST_TMPDIR_ENV_VAR)) {
+        std::fs::create_dir_all(Path::new(&home).join("AppData").join("Local"))?;
+        command.env(WINDOWS_HOME_ENV_VAR, home);
+    }
+    Ok(command)
+}
+
+/// The home directory of a test on Windows, its temporary directory `temporary`. It is `None` on another OS and in a run
+/// without Bazel.
+fn windows_home(windows: bool, temporary: Option<OsString>) -> Option<OsString> {
+    temporary.filter(|temporary| windows && !temporary.is_empty())
+}
+
 /// Runs the test binary once with the arguments of the target and the tests of `selection`, records its events in
 /// `report` with their time since `started`, and returns its exit code.
 fn run_batch(
@@ -244,14 +272,11 @@ fn run_batch(
     started: Instant,
     report: &mut Report,
 ) -> Result<i32, Box<dyn Error>> {
-    let mut child = Command::new(test)
+    let mut child = test_command(test)?
         .args(target_args)
         .args(JSON_FORMAT_ARGS)
         .args(selection)
         .env(BOOTSTRAP_ENV_VAR, "1")
-        // This tool owns the report, and it gives the filters to libtest as positional arguments.
-        .env_remove(REPORT_ENV_VAR)
-        .env_remove(FILTER_ENV_VAR)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
@@ -470,11 +495,9 @@ fn batches(names: Vec<String>, limit: usize) -> Vec<Vec<String>> {
 
 /// The names of the tests the filters select, from libtest's own listing.
 fn list_tests(test: &Path, filters: &[String]) -> io::Result<Vec<String>> {
-    let output = Command::new(test)
+    let output = test_command(test)?
         .args(["--list", "--format", "terse"])
         .args(filters)
-        .env_remove(REPORT_ENV_VAR)
-        .env_remove(FILTER_ENV_VAR)
         .stdin(Stdio::null())
         .stderr(Stdio::inherit())
         .output()?;

@@ -2,7 +2,7 @@
 
 use super::{
     Filter, LibtestFilters, ModuleSplit, Shard, batches, crash_message, failed, filters, is_jvm_flag, libtest_positional, parse_shard,
-    record_crash, select, split_event, test_names,
+    record_crash, select, split_event, test_names, windows_home,
 };
 use crate::classes::Classes;
 use crate::event::{Event, Outcome, TestResult};
@@ -16,6 +16,17 @@ fn drops_the_options_of_the_java_launcher() {
     assert!(is_jvm_flag(OsStr::new("--jvm_flag=-Didea.test.runner.index=0")));
     assert!(!is_jvm_flag(OsStr::new("--nocapture")));
     assert!(!is_jvm_flag(OsStr::new("jvm_flag")));
+}
+
+/// A test on Windows gets the temporary directory of Bazel as its home, so it never writes the files of the user. Another
+/// OS reads `HOME`, which Bazel sets.
+#[test]
+fn the_home_of_a_test_on_windows_is_its_temporary_directory() {
+    let temporary = Some(OsString::from("C:/tmp"));
+    assert_eq!(windows_home(true, temporary.clone()), temporary);
+    assert_eq!(windows_home(false, temporary), None);
+    assert_eq!(windows_home(true, Some(OsString::new())), None);
+    assert_eq!(windows_home(true, None), None);
 }
 
 /// The positional filters of libtest for the test names Bazel asks for, as a target without a split, a shard or a class
