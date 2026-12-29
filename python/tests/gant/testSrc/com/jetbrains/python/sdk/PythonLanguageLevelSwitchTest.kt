@@ -3,6 +3,8 @@ package com.jetbrains.python.sdk
 
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.roots.impl.FilePropertyPusher
+import com.intellij.openapi.roots.impl.PushedFilePropertiesUpdater
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
@@ -72,6 +74,29 @@ internal class PythonLanguageLevelSwitchTest {
     }
     finally {
       interpreters.forEach { (_, interpreter) -> PythonInterpreterRegistry.getInstance(project).remove(interpreter) }
+    }
+  }
+
+  /** A scan reads the level of a module once, so a scan that runs during a switch gives the pusher the old level. */
+  @Test
+  fun `a scan that holds the old level writes the current one`(): Unit = timeoutRunBlocking {
+    val project = projectFixture.get()
+    val pyProject = pyProjectFixture.get()
+    val baseDir = checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(pyProject.baseDir))
+    val dir = edtWriteAction { baseDir.createChildDirectory(this, "pkg") }
+    val interpreter = addInterpreter(LanguageLevel.PYTHON312)
+    try {
+      pyProject.setPythonInterpreter(interpreter).orThrow()
+      awaitPythonLanguageLevelsForTests(project)
+      IndexingTestUtil.suspendUntilIndexesAreReady(project)
+      val pusher = checkNotNull(FilePropertyPusher.EP_NAME.findExtension(PythonLanguageLevelPusher::class.java))
+
+      readAction { PushedFilePropertiesUpdater.getInstance(project).findAndUpdateValue(dir, pusher, LanguageLevel.PYTHON314) }
+
+      assertThat(readAction { PythonLanguageLevelPusher.getEffectiveLanguageLevel(project, dir) }).isEqualTo(LanguageLevel.PYTHON312)
+    }
+    finally {
+      PythonInterpreterRegistry.getInstance(project).remove(interpreter)
     }
   }
 

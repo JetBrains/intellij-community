@@ -119,9 +119,19 @@ public final class PythonLanguageLevelPusher implements FilePropertyPusher<Langu
     return LanguageLevel.getDefault();
   }
 
+  /**
+   * The current level of the module that holds [file], or {@code null} when the layout has no level for it. It wins over
+   * the level that the caller read before: a file scan reads the level of a module once, and the layout can change while
+   * the scan runs.
+   */
   @Override
   public @Nullable LanguageLevel getImmediateValue(@NotNull Project project, @Nullable VirtualFile file) {
-    return null;
+    if (file == null) return null;
+    // The caller has the forced level, see `getImmediateValue(Module)`.
+    if (ApplicationManager.getApplication().isUnitTestMode() && LanguageLevel.FORCE_LANGUAGE_LEVEL != null) return null;
+
+    final Module module = ModuleUtilCore.findModuleForFile(file, project);
+    return module != null ? PythonLanguageLevels.layoutOf(project).getModuleLevels().get(module) : null;
   }
 
   /**
