@@ -1487,6 +1487,15 @@ diff --git a/kconfig/package.json b/kconfig/package.json
 diff --git a/kotlin/package.json b/kotlin/package.json
 --- a/kotlin/package.json
 +++ b/kotlin/package.json
+@@ -18,7 +18,7 @@
+     "lsp"
+   ],
+   "bugs": "https://github.com/Kotlin/kotlin-lsp",
+-  "license": "SEE LICENSE IN LICENSE.txt",
++  "license": "Apache-2.0",
+   "author": "JetBrains",
+   "repository": {
+     "url": "https://github.com/Kotlin/kotlin-lsp",
 @@ -82,7 +82,8 @@
            "kotlin"
          ],
@@ -1497,3 +1506,39 @@ diff --git a/kotlin/package.json b/kotlin/package.json
          ],
          "configuration": "./syntaxes/language-configuration-kotlin.json"
        }
+diff --git a/kotlin/syntaxes/language-configuration-kotlin.json b/kotlin/syntaxes/language-configuration-kotlin.json
+--- a/kotlin/syntaxes/language-configuration-kotlin.json
++++ b/kotlin/syntaxes/language-configuration-kotlin.json
+@@ -1,5 +1,30 @@
+ {
+   "comments": {
+-    "lineComment": "//"
+-  }
++    "lineComment": "//",
++    "blockComment": ["/*", "*/"]
++  },
++  "brackets": [
++    ["{", "}"],
++    ["[", "]"],
++    ["(", ")"],
++    ["<", ">"]
++  ],
++  "autoClosingPairs": [
++    ["{", "}"],
++    ["[", "]"],
++    ["(", ")"],
++    ["\"", "\""],
++    ["'", "'"],
++    ["<", ">"],
++    ["`", "`"]
++  ],
++  "surroundingPairs": [
++    ["{", "}"],
++    ["[", "]"],
++    ["(", ")"],
++    ["\"", "\""],
++    ["'", "'"],
++    ["<", ">"],
++    ["`", "`"]
++  ]
+ }

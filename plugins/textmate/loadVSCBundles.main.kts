@@ -261,10 +261,12 @@ run {
                         })
 
     importCuratedBundle("kotlin",
+                        // The grammar has the Apache 2.0 license. The LICENSE.txt in kotlin-vscode covers the released extension.
+                        localSource(kotlinVscodeBundleDir.parent) {
+                          copy("LICENSE.txt", "LICENSE")
+                        },
                         localSource(kotlinVscodeBundleDir) {
-                          copy("LICENSE")
                           copy("package.json")
-                          copy("language-configuration.json")
                           copy("syntaxes")
                         })
 
