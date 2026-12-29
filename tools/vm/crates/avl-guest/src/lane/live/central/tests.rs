@@ -191,11 +191,15 @@ fn the_provisioning_pins_the_configuration_imports_on_stdin_starts_the_proxy_and
     .collect();
     assert_eq!(fixture.calls(), expected);
     assert_eq!(provisioned.unwrap().port, 19516);
-    assert_eq!(
-        fs::read_link(fixture.home().join(INSTALLED_CLI)).unwrap(),
-        central.cli,
-        "the wiring of the agents calls the CLI at its installed path"
-    );
+    // The wiring of the agents calls the CLI at its installed path, and the home of an agent is the lane home.
+    let status = Command::new(fixture.home().join(INSTALLED_CLI))
+        .args(["status", "--json"])
+        .env("HOME", "/lane-home")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(status.status.success(), "{status:?}");
+    assert_eq!(fixture.calls().last().unwrap(), &format!("status --json stdin=0 HOME={home}"));
     assert!(
         notes.contains(&"central provisioning: login import ok, proxy :19516, add codex|claude-code|junie ok".to_owned()),
         "{notes:?}"

@@ -5,7 +5,7 @@
 //! names the run secrets directory, and only with every declared runtime of the live context. [`central`] wires the
 //! guest account to Central before the lane IDE launches. [`home`] gives the lane home the Central wiring of that
 //! account, and the bin directory the launchers of the live agents and the Central guard. At the end of the iteration
-//! the run deletes the copies of the lane home and tears the account down.
+//! the run tears the account down and deletes the copies of the lane home.
 //!
 //! [`proxy`] gives a guest without a network its way out, through the controller.
 
@@ -240,7 +240,7 @@ impl LiveRun {
         leftover_junie_sessions(self.account.home(), Path::new(&self.context.project_unpack_root))
     }
 
-    /// The end of the iteration: deletes the credential copies of the lane home, then tears the account down. It runs
+    /// The end of the iteration: tears the account down, then deletes the credential copies of the lane home. It runs
     /// once, also after a failed launch.
     pub(crate) fn end(&self) -> Result<(), AgentRefusal> {
         let mut ended = self.ended.lock().unwrap_or_else(PoisonError::into_inner);
@@ -248,6 +248,8 @@ impl LiveRun {
             return Ok(());
         }
         *ended = true;
+        let torn_down = self.with_central(|central| central.tear_down(&mut |line| self.note(line)));
+        // The teardown ends the agents first: a live Claude writes its configuration again after the delete.
         let seeded = self.lock_seeded().take();
         if let Some(seeded) = seeded {
             let removed = self
@@ -260,10 +262,9 @@ impl LiveRun {
                 ));
             }
         }
-        let removed = self.with_central(|central| central.tear_down(&mut |line| self.note(line)));
-        // After the teardown, whose steps may reach the network.
+        // Last, because the steps of the teardown may reach the network.
         *self.lock_proxy() = None;
-        let removed = removed?;
+        let removed = torn_down?;
         if !removed.is_empty() {
             self.note(&format!(
                 "central provisioning torn down: {}",

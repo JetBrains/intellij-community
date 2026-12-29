@@ -65,6 +65,12 @@ const JUNIE_INDEX: &str = ".junie/sessions/index.jsonl";
 /// Where Junie records below a home that its first-run import of other agents' configuration is done.
 const JUNIE_MIGRATION_STATE: &str = ".junie/misc/migration_state.json";
 
+/// The settings of Junie below a home.
+const JUNIE_SETTINGS: &str = ".junie/settings.json";
+
+/// The key of the Junie settings that holds the answer to its statistics question, as a string.
+const JUNIE_STATISTICS: &str = "shareAnonymousStatistics";
+
 /// The `env` keys of the Claude settings that carry the Central wiring.
 const CLAUDE_WIRING_KEYS: [&str; 3] = ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY"];
 
@@ -330,13 +336,14 @@ impl LiveHome<'_> {
         Ok(provider)
     }
 
-    /// Writes the global configuration of Claude when it is absent: the onboarding done, the copied key approved, the
+    /// Writes the global configuration of Claude when it holds no finished onboarding: the onboarding done, the copied key approved, the
     /// project trusted, and the servers of every enclosing `.mcp.json` declined, so Claude asks nothing before the
     /// session.
     fn seed_claude_global(&self, api_key: Option<&str>) -> Result<(), AgentRefusal> {
         create_dirs(&self.lane_home.join(".claude"))?;
         let global = self.lane_home.join(CLAUDE_GLOBAL);
-        if global.symlink_metadata().is_ok() {
+        // A file without the mark is of a Claude that outlived the close of an earlier run and wrote its defaults.
+        if read_object(&global).is_some_and(|config| config.get("hasCompletedOnboarding") == Some(&Value::Bool(true))) {
             return Ok(());
         }
         let declined = enclosing_mcp_servers(self.project_dir);
@@ -417,10 +424,18 @@ impl LiveHome<'_> {
         (linked && fs::remove_file(&link).is_ok()).then_some(link)
     }
 
-    /// Records in the Junie home of the account that the first-run import of Junie is done, with the project, so its TUI
-    /// starts straight into the session. On its first run Junie offers to import the configuration of Claude Code that
+    /// Answers the first-run questions of Junie in its home of the account, so its TUI starts straight into the session.
+    /// The answer to the statistics question is no, and an answer that is there stays.
+    ///
+    /// It also records that the first-run import is done, with the project. On its first run Junie offers to import the configuration of Claude Code that
     /// `air agents add` wrote, as a full-screen step before the folder trust question. A marker that Junie wrote stays.
     fn seed_junie_first_run(&self) -> Result<(), AgentRefusal> {
+        let settings = self.account_home.join(JUNIE_SETTINGS);
+        let mut answers = read_object(&settings).unwrap_or_default();
+        if !answers.contains_key(JUNIE_STATISTICS) {
+            answers.insert(JUNIE_STATISTICS.to_owned(), json!("false"));
+            write_in(&settings, &pretty(&Value::Object(answers)))?;
+        }
         let state = self.account_home.join(JUNIE_MIGRATION_STATE);
         if state.symlink_metadata().is_ok() {
             return Ok(());

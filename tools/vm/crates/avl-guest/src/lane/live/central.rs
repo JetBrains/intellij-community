@@ -19,7 +19,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Seek, SeekFrom, Write};
-use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -33,6 +33,7 @@ use nix::unistd::{Pid, getuid};
 use regex::Regex;
 use serde::Deserialize;
 
+use crate::lane::context::shell_quote;
 use crate::reply::{AgentRefusal, AgentRefusalExt};
 
 #[cfg(test)]
@@ -239,7 +240,7 @@ impl<R: CentralRunner, P: AgentProcesses> Central<'_, R, P> {
                 joined(&removed)
             ));
         }
-        self.link_installed_cli()?;
+        self.write_installed_cli()?;
         let port = self.port.to_string();
         self.step("config set release-track", &["config", "set", "release-track", self.pinned_version])?;
         self.step("config set google-analytics", &["config", "set", "google-analytics", "off"])?;
@@ -262,13 +263,23 @@ impl<R: CentralRunner, P: AgentProcesses> Central<'_, R, P> {
         Ok(provisioned)
     }
 
-    /// Makes [`INSTALLED_CLI`] a link to the declared CLI. The teardown before it left no file there.
-    fn link_installed_cli(&self) -> Result<(), AgentRefusal> {
-        let link = self.account.home().join(INSTALLED_CLI);
-        link.parent()
+    /// Makes [`INSTALLED_CLI`] a script that runs the declared CLI with the account home as `HOME`. The teardown before it
+    /// left no file there.
+    ///
+    /// The wiring runs `gateway start` through this path from an agent, whose `HOME` is the lane home. A CLI that keeps
+    /// that home starts a second proxy with another secret, and the agents then get `invalid proxy secret`.
+    fn write_installed_cli(&self) -> Result<(), AgentRefusal> {
+        let file = self.account.home().join(INSTALLED_CLI);
+        let text = format!(
+            "#!/bin/sh\nHOME={} exec {} \"$@\"\n",
+            shell_quote(&self.account.home().display().to_string()),
+            shell_quote(&self.cli.display().to_string())
+        );
+        file.parent()
             .map_or(Ok(()), fs::create_dir_all)
-            .and_then(|()| std::os::unix::fs::symlink(self.cli, &link))
-            .map_err(|error| refused(format!("central provisioning: cannot link {}: {}", link.display(), error.kind())))
+            .and_then(|()| fs::write(&file, text))
+            .and_then(|()| fs::set_permissions(&file, fs::Permissions::from_mode(0o755)))
+            .map_err(|error| refused(format!("central provisioning: cannot write {}: {}", file.display(), error.kind())))
     }
 
     /// Stops the proxy, ends the processes that the agents left, then deletes the Central state and every agent home of

@@ -724,6 +724,13 @@ runtimes, the unpack root of the project and the hosts that the agents reach. No
 - The bin directory gets the launchers of the live runtimes, the Node executables of the guest, and the Central
   guard. The guard passes only the subcommands that read on to the Air CLI, with the account home.
   [@test] ../crates/avl-guest/src/lane/live/home/tests.rs (`the_central_guard_passes_reads_to_the_air_cli_with_the_account_home_and_refuses_the_rest`)
+
+- The wiring of the agents calls the Air CLI at `~/.local/bin/air` of the account. The provisioning puts a script there
+  that runs the declared CLI with the account home. So an agent of the lane starts no second Central proxy.
+  [@test] ../crates/avl-guest/src/lane/live/central/tests.rs (`the_provisioning_pins_the_configuration_imports_on_stdin_starts_the_proxy_and_wires_every_agent`)
+
+- The seed answers the statistics question of Junie with no in the account home. An answer that is there stays.
+  [@test] ../crates/avl-guest/src/lane/live/home/tests.rs (`the_seed_answers_the_statistics_question_of_junie_and_keeps_an_answer`)
   [@test] ../crates/avl-guest/src/lane/live/home/tests.rs (`the_launchers_export_their_environment_and_the_node_executables_are_linked`)
 
 - The lane IDE of a live lane gets no fake ACP registry and no Codex mock model. Its project unpacks outside the
@@ -737,9 +744,11 @@ runtimes, the unpack root of the project and the hosts that the agents reach. No
   [@test] ../crates/avl-guest/src/lane/live/home/tests.rs (`only_the_junie_sessions_of_the_lane_project_are_leftovers`)
   [@test] ../crates/avl-guest/src/lane/program/tests/agents.rs (`the_live_host_ids_refresh_the_wiring_and_hand_the_junie_leftovers_to_the_reset`)
 
-- At the end of each iteration, the lane daemon deletes the credential copies of the lane home. This also occurs after
-  a failed launch, and always before the verdict. Then it stops the proxy, ends the agent processes of the account, and deletes
-  the Central state and the agent homes of the account. It never runs `air logout`.
+- At the end of each iteration, the lane daemon stops the proxy and ends the agent processes of the account. It deletes
+  the Central state and the agent homes of the account. Then it deletes the credential copies of the lane home, because
+  a live agent writes them again. This also occurs after a failed launch, and always before the verdict. It never runs
+  `air logout`.
+  [@test] ../crates/avl-guest/src/lane/live/tests.rs (`a_file_that_an_agent_writes_until_its_end_does_not_outlive_the_run`)
   [@test] ../crates/avl-guest/src/lane/live/home/tests.rs (`the_end_of_a_run_deletes_the_copied_wiring_and_the_account_keeps_its_own`)
   [@test] ../crates/avl-guest/src/lane/live/central/tests.rs (`the_teardown_stops_the_proxy_and_deletes_the_accounts_central_and_agent_homes_whole_never_logging_out`)
   [@test] ../crates/avl-guest/src/lane/live/tests.rs (`one_live_iteration_provisions_seeds_and_tears_down_with_fake_clis`)

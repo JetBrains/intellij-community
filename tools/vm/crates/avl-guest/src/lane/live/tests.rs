@@ -393,6 +393,38 @@ fn one_live_iteration_provisions_seeds_and_tears_down_with_fake_clis() {
     drop(fixture.directory);
 }
 
+/// A sweep that ends an agent which writes the file at the path until its end.
+struct WritingAgent(PathBuf);
+
+impl AgentProcesses for WritingAgent {
+    fn stop(&mut self, _names: &[&str], _timeout: Duration) -> Vec<String> {
+        if self.0.parent().is_some_and(Path::is_dir) {
+            fs::write(&self.0, "{}").unwrap();
+        }
+        Vec::new()
+    }
+}
+
+// An agent that lives at the end writes its configuration again. The copies are deleted after the agents end.
+#[test]
+fn a_file_that_an_agent_writes_until_its_end_does_not_outlive_the_run() {
+    let fixture = Fixture::new();
+    fixture.write_login();
+    let prepared = fixture.prepared();
+    let global = Path::new(&prepared.home_dir).join(".claude.json");
+    let live = fixture
+        .start(&fixture.declared)
+        .unwrap()
+        .with_agent_processes(Box::new(WritingAgent(global.clone())));
+    live.provision().unwrap();
+    live.seed(&prepared, Path::new(prepared.project_dir.as_deref().unwrap())).unwrap();
+    assert!(global.exists());
+
+    live.end().unwrap();
+
+    assert!(!global.exists());
+}
+
 // SMOKE-1: a guest that mounts the proxy socket has no network of its own. Each step of the Air CLI and each launcher of
 // a live agent gets the relay as its HTTPS proxy, and the lane IDE gets it as its proxy setting. The end closes the relay.
 #[test]

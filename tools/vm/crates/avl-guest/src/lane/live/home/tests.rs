@@ -283,6 +283,21 @@ fn the_seed_links_the_junie_sessions_of_the_account_to_a_target_it_creates_and_t
     assert!(target.join("index.jsonl").exists());
 }
 
+// Junie asks its statistics question on a full screen before the session, and no test would answer it.
+#[test]
+fn the_seed_answers_the_statistics_question_of_junie_and_keeps_an_answer() {
+    let fixture = Fixture::new();
+    let settings = fixture.account.join(JUNIE_SETTINGS);
+
+    fixture.seed().0.unwrap();
+    assert_eq!(read_object(&settings).unwrap()[JUNIE_STATISTICS], "false");
+
+    fs::write(&settings, r#"{"shareAnonymousStatistics": "true", "selectedTheme": "dark"}"#).unwrap();
+    fixture.home().seed_junie_first_run().unwrap();
+    let kept = read_object(&settings).unwrap();
+    assert_eq!((&kept[JUNIE_STATISTICS], &kept["selectedTheme"]), (&json!("true"), &json!("dark")));
+}
+
 #[test]
 fn a_real_junie_sessions_directory_in_the_lane_home_is_refused() {
     let fixture = Fixture::new();
@@ -571,11 +586,30 @@ fn the_claude_seed_declines_the_servers_of_an_enclosing_mcp_json() {
 fn the_claude_seed_keeps_a_global_config_the_agent_already_wrote() {
     let fixture = Fixture::new();
     fs::create_dir_all(&fixture.lane).unwrap();
-    fs::write(fixture.lane.join(CLAUDE_GLOBAL), "{\"written\": \"by claude\"}").unwrap();
+    fs::write(
+        fixture.lane.join(CLAUDE_GLOBAL),
+        "{\"hasCompletedOnboarding\": true, \"written\": \"by claude\"}",
+    )
+    .unwrap();
 
     fixture.seed().0.unwrap();
 
-    assert_eq!(fixture.lane_text(CLAUDE_GLOBAL), "{\"written\": \"by claude\"}");
+    assert_eq!(
+        fixture.lane_text(CLAUDE_GLOBAL),
+        "{\"hasCompletedOnboarding\": true, \"written\": \"by claude\"}"
+    );
+}
+
+// A Claude that outlives the close of a run writes its defaults again. With them the next Claude asks for its text style.
+#[test]
+fn the_claude_seed_replaces_a_global_config_without_a_finished_onboarding() {
+    let fixture = Fixture::new();
+    fs::create_dir_all(&fixture.lane).unwrap();
+    fs::write(fixture.lane.join(CLAUDE_GLOBAL), "{\"firstStartVersion\": \"2.1.288\"}").unwrap();
+
+    fixture.seed().0.unwrap();
+
+    assert_eq!(fixture.lane_json(CLAUDE_GLOBAL)["hasCompletedOnboarding"], true);
 }
 
 // On its first run Junie offers to import the Claude Code configuration that `air agents add` wrote, as a full-screen step
