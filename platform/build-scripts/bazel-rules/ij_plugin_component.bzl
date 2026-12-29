@@ -168,8 +168,8 @@ def main_jar_destination(descriptor_module):
 def _plugin_stamps(ctx):
     """The facts of the version and the range of the plugin: no version suffix, and `EXACT` for `until_build = "$since_build"`.
 
-    A bundled descriptor states no version and no range, so the bridge reads neither `since_build` nor `until_build` for
-    it. `$since_build` is `exact_version` of a `dist_plugin`, and every other plugin gets the default range of the build.
+    A bundled descriptor states no range, so the bridge reads neither `since_build` nor `until_build` for it.
+    `$since_build` is `exact_version` of a `dist_plugin`, and every other plugin gets the default range of the build.
     """
     exact = ctx.rule.attr.until_build == "$since_build"
     return DistPluginStampsInfo(version_suffix = "", compatible_build_range = "EXACT" if exact else "")
@@ -187,13 +187,14 @@ def _write_descriptor(ctx, stem, descriptor_module, content_modules):
     args.add(descriptor, format = "--out=%s")
     args.add(classpath_descriptor, format = "--reserialized-output=%s")
     args.add(layout, format = "--layout=%s")
+    args.add(ctx.file._build_txt, format = "--build-number-file=%s")
     args.add(descriptor_module.jar, format = "--descriptor-module=" + descriptor_module.name + "=%s")
     for module in content_modules:
         args.add(module.jar, format = "--content-module=" + module.name + "=%s")
     for module in content_modules:
         if module.libraries:
             args.add(module.name, format = "--content-module-with-packed-deps=%s")
-    inputs = [descriptor_module.jar] + [module.jar for module in content_modules]
+    inputs = [ctx.file._build_txt, descriptor_module.jar] + [module.jar for module in content_modules]
     ctx.actions.run(
         # The mnemonic of every plugin descriptor, so a strategy or an execution-info override reaches all of them.
         mnemonic = "DistPluginDescriptor",
@@ -466,6 +467,7 @@ On an `ij_plugin` target it returns `IjPluginComponentInfo`. It reaches the modu
     attr_aspects = ["descriptor_module", "content_modules"],
     requires = [ij_plugin_mode_reach_aspect, library_overlay_aspect, maven_jars_aspect],
     attrs = {
+        "_build_txt": attr.label(default = "@community//:build.txt", allow_single_file = True),
         "_collector": attr.label(default = "//platform/build-scripts/bazel-rules:dist_collector", executable = True, cfg = "exec"),
         "_packer": attr.label(default = "//platform/build-scripts/bazel-rules:content_module_packer", executable = True, cfg = "exec"),
         "_trace_spans": attr.label(default = "//platform/build-scripts/bazel-rules:trace_spans", providers = [BuildSettingInfo]),

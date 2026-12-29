@@ -1,17 +1,15 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-//! The version and the since and until range of a published plugin and of a bundled plugin of an installer.
+//! The version and the since and until range of a plugin.
 //!
 //! This is the part of `doPatchPluginXml`
 //! (`community/platform/build-scripts/src/org/jetbrains/intellij/build/impl/PluginXmlPatcher.kt`) that reads the build
-//! number. The descriptor of a build from the sources states no stamp, because the run time gives a bundled plugin the
-//! build number of the IDE and checks no range. The tools that write a published plugin zip or the jars of an installer
-//! stamp the main jar.
+//! number. The descriptor of a build from the sources states only the version of `build.txt`, see
+//! [`write_plugin_version`]. The tools that write a published plugin zip or the jars of an installer replace it with the
+//! whole [`VersionStamp`] of their build number.
 //!
-//! The **position** of a created element is data, not a detail. `getOrCreateTopElement` puts a new element straight
-//! after the first of `id` or `name`, and at position 0 when the descriptor states neither
-//! (`PluginXmlPatcher.kt:296-315`). `idea-version` is created first and `version` second, so the bytes state `version`
-//! before `idea-version`.
+//! The **position** of a created element is data, not a detail. A new `version` goes straight after the first of `id` or
+//! `name`, and to position 0 when the descriptor states neither. A new `idea-version` goes straight after the `version`.
 
 use std::fmt;
 
@@ -137,8 +135,15 @@ pub fn compatible_platform_version_range(compatible_build_range: CompatibleBuild
     (since_build.to_owned(), until_build)
 }
 
-/// The two children that a created element goes after, in priority order (`PluginXmlPatcher.kt:261`, `:264`).
-const ANCHORS: [&str; 2] = ["id", "name"];
+/// The version that a plugin states: [`plugin_build_number`] of `build_number` with `version_suffix`, such as `-IJ`.
+pub fn plugin_version(build_number: &str, version_suffix: &str) -> Result<String> {
+    Ok(plugin_build_number(build_number)? + version_suffix)
+}
+
+/// Writes `version` into `root`. A stated `version` keeps its position and takes the new text.
+pub fn write_plugin_version(root: &mut Element, version: &str) {
+    get_or_create_top_element(root, "version", &["id", "name"]).set_text(version);
+}
 
 /// The version and the since and until range that a plugin descriptor states.
 ///
@@ -152,10 +157,9 @@ pub struct VersionStamp {
 }
 
 impl VersionStamp {
-    /// The version is [`plugin_build_number`] of `build_number` with `version_suffix`, and the range is
-    /// [`compatible_platform_version_range`].
+    /// The version is [`plugin_version`], and the range is [`compatible_platform_version_range`].
     pub fn compute(build_number: &str, version_suffix: &str, compatible_build_range: CompatibleBuildRange) -> Result<Self> {
-        let version = plugin_build_number(build_number)? + version_suffix;
+        let version = plugin_version(build_number, version_suffix)?;
         let (since_build, until_build) = compatible_platform_version_range(compatible_build_range, build_number);
         Ok(Self {
             version,
@@ -177,10 +181,10 @@ impl VersionStamp {
     /// Writes the stamp into `root`. A stated `version` or `idea-version` keeps its position and takes the stamp, and the
     /// descriptor gets each missing element.
     pub fn write(&self, root: &mut Element) {
-        let idea_version = get_or_create_top_element(root, "idea-version");
+        write_plugin_version(root, &self.version);
+        let idea_version = get_or_create_top_element(root, "idea-version", &["version"]);
         idea_version.set_attribute("since-build", &self.since_build);
         idea_version.set_attribute("until-build", &self.until_build);
-        get_or_create_top_element(root, "version").set_text(&self.version);
     }
 }
 
@@ -192,13 +196,13 @@ impl fmt::Display for VersionStamp {
 
 /// `getOrCreateTopElement` (`PluginXmlPatcher.kt:296-315`).
 ///
-/// It returns the existing child when the root has one. Otherwise it creates one, straight after the first anchor that
-/// the root states, or at position 0 when the root states none of them.
-fn get_or_create_top_element<'r>(root: &'r mut Element, name: &str) -> &'r mut Element {
+/// It returns the existing child when the root has one. Otherwise it creates one, straight after the first of `anchors`
+/// that the root states, or at position 0 when the root states none of them.
+fn get_or_create_top_element<'r>(root: &'r mut Element, name: &str, anchors: &[&str]) -> &'r mut Element {
     let index = if let Some(index) = root.child_index(name) {
         index
     } else {
-        let index = ANCHORS
+        let index = anchors
             .iter()
             .find_map(|anchor| root.child_index(anchor))
             .map_or(0, |anchor| anchor + 1);

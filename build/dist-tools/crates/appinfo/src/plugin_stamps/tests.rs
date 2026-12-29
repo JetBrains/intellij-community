@@ -2,8 +2,11 @@
 
 //! The stamps of a published plugin. The assembly computes the scalars with `computePluginBuildNumber` and
 //! `getCompatiblePlatformVersionRange`, and every `want` of a descriptor is the text that `doPatchPluginXml` produced.
+//! A descriptor that states a version and no range is the exception: the platform puts the range before the version.
 
-use super::{CompatibleBuildRange, VersionStamp, compatible_platform_version_range, plugin_build_number};
+use super::{
+    CompatibleBuildRange, VersionStamp, compatible_platform_version_range, plugin_build_number, plugin_version, write_plugin_version,
+};
 use crate::descriptorxml::{read, write};
 
 #[test]
@@ -111,8 +114,8 @@ fn stamp(source: &str, build_number: &str, suffix: &str, range: CompatibleBuildR
     write(&element)
 }
 
-/// The order of the two created elements is the part a reader cannot guess. `idea-version` is created first and
-/// `version` second, and both go **after the anchor**. So the second one pushes the first one along.
+/// The order of the two created elements is the part a reader cannot guess. The `version` goes after the anchor, and the
+/// `idea-version` goes after the `version`.
 #[test]
 fn the_stamps_match_the_platform() {
     let newer = CompatibleBuildRange::NewerWithSameBaseline;
@@ -150,7 +153,12 @@ fn the_stamps_match_the_platform() {
         (
             "an existing version keeps its position and takes the new text",
             "<idea-plugin><id>a</id><version>9.9</version></idea-plugin>",
-            "<idea-plugin>\n  <id>a</id>\n  <idea-version since-build=\"263.100\" until-build=\"263.*\" />\n  <version>263.100.5</version>\n</idea-plugin>",
+            "<idea-plugin>\n  <id>a</id>\n  <version>263.100.5</version>\n  <idea-version since-build=\"263.100\" until-build=\"263.*\" />\n</idea-plugin>",
+        ),
+        (
+            "the created idea-version follows a version that is not next to the anchor",
+            "<idea-plugin><id>a</id><depends>x</depends><version>9.9</version><depends>y</depends></idea-plugin>",
+            "<idea-plugin>\n  <id>a</id>\n  <depends>x</depends>\n  <version>263.100.5</version>\n  <idea-version since-build=\"263.100\" until-build=\"263.*\" />\n  <depends>y</depends>\n</idea-plugin>",
         ),
     ] {
         assert_eq!(stamp(source, "263.100.5", "", newer), want, "{name}");
@@ -168,6 +176,30 @@ fn the_suffix_follows_the_version_and_an_exact_range_pins_both_ends() {
         ),
         "<idea-plugin>\n  <id>a</id>\n  <version>263.99999999.0-linux-x86_64</version>\n  <idea-version since-build=\"263.SNAPSHOT\" until-build=\"263.SNAPSHOT\" />\n</idea-plugin>"
     );
+}
+
+/// The descriptor of a build from the sources states the version alone. The late stamp of that descriptor has the bytes
+/// of the stamp of the source, so a published zip does not depend on the version in the descriptor.
+#[test]
+fn a_late_stamp_replaces_the_version_of_a_build_from_the_sources() {
+    for source in [
+        "<idea-plugin><id>a</id><depends>x</depends></idea-plugin>",
+        "<idea-plugin><name>N</name><version>@snapshot@</version><depends>x</depends></idea-plugin>",
+    ] {
+        let mut element = read(source).unwrap();
+        write_plugin_version(&mut element, &plugin_version("271.SNAPSHOT", "-IJ").unwrap());
+        let descriptor = write(&element);
+        assert!(descriptor.contains("<version>271.99999999.0-IJ</version>"), "{descriptor}");
+        assert!(
+            !descriptor.contains("idea-version") && !descriptor.contains("@snapshot@"),
+            "{descriptor}"
+        );
+        assert_eq!(VersionStamp::read(&element), None);
+        assert_eq!(
+            stamp(&descriptor, "271.7777", "-IJ", CompatibleBuildRange::Exact),
+            stamp(source, "271.7777", "-IJ", CompatibleBuildRange::Exact)
+        );
+    }
 }
 
 #[test]

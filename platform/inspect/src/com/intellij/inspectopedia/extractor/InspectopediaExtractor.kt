@@ -46,6 +46,13 @@ import java.util.Collections
 import java.util.Locale
 import kotlin.system.exitProcess
 
+/**
+ * The part of a plugin version that names a build from the sources, such as `271.99999999.0`.
+ *
+ * An installer build runs the extractor on a distribution whose plugins still state that version.
+ */
+private const val SNAPSHOT_VERSION_SEGMENT = ".99999999."
+
 internal class InspectopediaExtractor : ModernApplicationStarter() {
   override suspend fun start(args: List<String>) {
     val size = args.size
@@ -63,6 +70,7 @@ internal class InspectopediaExtractor : ModernApplicationStarter() {
     val ideCode = appInfo.build.productCode.lowercase(Locale.getDefault())
     val ideName = appInfo.versionName
     val ideVersion = appInfo.shortVersion
+    val ideBuild = appInfo.build.asStringWithoutProductCode()
 
     val rootOutputPath = Path.of(args[1]).toAbsolutePath().normalize()
     val outputPath = rootOutputPath.resolve(ideCode)
@@ -90,7 +98,10 @@ internal class InspectopediaExtractor : ModernApplicationStarter() {
 
       val availablePlugins = getPluginSet().allPlugins.asSequence()
         .filter { pluginIdFilter.isEmpty() || pluginIdFilter.contains(it.pluginId.idString) }
-        .map { Plugin(id = it.pluginId.idString, name = it.name, version = it.version) }
+        .map { plugin ->
+          val version = plugin.version?.takeUnless { it.contains(SNAPSHOT_VERSION_SEGMENT) } ?: ideBuild
+          Plugin(id = plugin.pluginId.idString, name = plugin.name, version = version)
+        }
         .distinct()
         .associateByTo(HashMap()) { it.id }
 

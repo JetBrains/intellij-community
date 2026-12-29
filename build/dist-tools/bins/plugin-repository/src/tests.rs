@@ -169,7 +169,7 @@ fn the_layout_has_the_versioned_zips_the_block_maps_the_keymaps_and_two_plugins_
     // the stated version of the pool gives way to the stamp. Every other entry keeps its bytes.
     assert_eq!(
         jar_descriptor(&mut archive, "tool/lib/tool.jar"),
-        "<idea-plugin>\n  <id>Plugin9</id>\n  <idea-version since-build=\"271.4694\" until-build=\"271.*\" />\n  <name>Second</name>\n  <version>271.4694.0</version>\n  <vendor>JetBrains</vendor>\n</idea-plugin>"
+        "<idea-plugin>\n  <id>Plugin9</id>\n  <name>Second</name>\n  <version>271.4694.0</version>\n  <idea-version since-build=\"271.4694\" until-build=\"271.*\" />\n  <vendor>JetBrains</vendor>\n</idea-plugin>"
     );
     let mut other = Vec::new();
     archive.by_name("tool/lib/other.jar").unwrap().read_to_end(&mut other).unwrap();

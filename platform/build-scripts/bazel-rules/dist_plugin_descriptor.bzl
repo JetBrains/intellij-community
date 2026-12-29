@@ -8,10 +8,11 @@ Modelled on two neighbours, each for what it already settled. `ij_plugin` for th
 `content_module_jar` for the provider, for the `manual` tag and for a packer named directly rather than pushed in through
 a flag.
 
-**No installer stamp.** The descriptor states no version and no since and until range. The run time gives a bundled
-plugin without a version the build number of the IDE, and it checks no range of a bundled plugin. So the leaf reads no
-flag of an installer build, and its action keeps one key across installer builds. Two late steps stamp the version and
-the range into a main jar: `dist plugin-repository` for a published plugin zip, and `dist_installer_jars` for a bundled
+**No installer stamp.** The descriptor states the version of the checked-in `build.txt` with the version suffix of the
+plugin, such as `271.99999999.0-IJ`. So a plugin of an IDE from the sources is newer than each numbered build. The
+descriptor states no since and until range, because the run time checks no range of a bundled plugin. The leaf reads no
+flag of an installer build, so its action keeps one key across installer builds. Two late steps replace the version and
+add the range in a main jar: `dist plugin-repository` for a published plugin zip, and `dist_installer_jars` for a bundled
 plugin of an installer. The leaf gives them the facts of the plugin through `DistPluginStampsInfo`: the version suffix
 and the stated range.
 
@@ -30,9 +31,9 @@ load(":dist_product_content.bzl", "descriptor_rows", "module_descriptor_rows", "
 load(":dist_tool_info.bzl", "dist_tool_inputs")
 load(":runtime_module_facts.bzl", "INCOMPATIBLE_ROOT_MODULES", "IjPluginModeReachInfo", "ij_plugin_mode_reach_aspect")
 
-# The two inputs of a retained `product-descriptor` besides the pinned build date. `build.txt` gives the baseline of the
-# release version. The `ide_build_number` flag gives only the EAP flag: a build without it is a snapshot.
-_RETAINED_PRODUCT_ATTRS = {
+# The checked-in `build.txt` gives the version of the plugin and the release version of a retained `product-descriptor`.
+# The `ide_build_number` flag gives only the EAP flag of that element: a build without it is a snapshot.
+_BUILD_NUMBER_ATTRS = {
     "_build_txt": attr.label(allow_single_file = True, default = Label("@community//:build.txt")),
     "_ide_build_number": attr.label(
         default = Label("@community//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_build_number"),
@@ -41,7 +42,7 @@ _RETAINED_PRODUCT_ATTRS = {
 }
 
 DistPluginStampsInfo = provider(
-    doc = """The facts of the version and the range of a plugin, which its descriptor does not state.
+    doc = """The facts of the version and the range of a plugin.
 
 A published plugin zip and an installer stamp the main jar with the build number, this suffix and this range. A plugin
 component returns the instance of its leaf. `context_plugin_dir` writes it into the stamps file of the pool, and
@@ -348,18 +349,20 @@ def _descriptor_request(ctx, module_name, refusals = {}, embed_content_modules =
         ("--main-module", module_name, "formatted"),
     ]
 
-    # A retained `product-descriptor` takes the pinned build date as its release date, the baseline of `build.txt` as its
-    # release version, and `eap` for a snapshot build number. No leaf reads an application info or the file
-    # of an installer stamp, so one leaf serves every product and every installer build.
-    retained_inputs = []
+    # The version comes from the checked-in `build.txt`. A retained `product-descriptor` takes the pinned build date as its
+    # release date, the baseline of `build.txt` as its release version, and `eap` for a snapshot build number. No leaf reads
+    # an application info or the file of an installer stamp, so one leaf serves every product and every installer build.
+    stamps = _os_arch_stamps(ctx)
+    build_txt = ctx.file._build_txt
+    parameters.append(("--build-number-file", build_txt, "formatted"))
+    if stamps.version_suffix:
+        parameters.append(("--version-suffix", stamps.version_suffix, "literal"))
     if ctx.attr.retain_product_descriptor:
         snapshot = ctx.attr._ide_build_number[IdeBuildNumberProvider].snapshot
         parameters.extend([
             ("--build-date-seconds", DIST_PINNED_BUILD_DATE_IN_SECONDS, "literal"),
-            ("--build-number-file", ctx.file._build_txt, "formatted"),
             ("--eap", str(snapshot).lower(), "literal"),
         ])
-        retained_inputs.append(ctx.file._build_txt)
     parameters.extend([
         ("--retain-product-descriptor", str(ctx.attr.retain_product_descriptor).lower(), "literal"),
         ("--embed-content-modules", str(embed_content_modules).lower(), "literal"),
@@ -374,7 +377,6 @@ def _descriptor_request(ctx, module_name, refusals = {}, embed_content_modules =
         parameters.insert(1, ("--source", source, "formatted"))
     else:
         parameters.insert(1, ("--source-in-jar", ctx.attr.descriptor_entry + "=" + source_jar.path, "literal"))
-    stamps = _os_arch_stamps(ctx)
     parameters.extend([
         ("--marker", stamps.markers, "repeated"),
         ("--refused-content-module", ctx.attr.refused_content_modules, "repeated"),
@@ -383,12 +385,11 @@ def _descriptor_request(ctx, module_name, refusals = {}, embed_content_modules =
 
     source_file = source if source != None else source_jar
     source_label = ctx.attr.descriptor.label if source != None else jars.descriptor_jar_label
-    inputs = [source_file] + retained_inputs
+    inputs = [source_file, build_txt]
     sources = [
         _descriptor_source_binding("descriptor" if source != None else "descriptor_jar", source_label, ctx.attr.descriptor_entry if source_jar != None else None, [source_file]),
+        _descriptor_source_binding("build_number", ctx.attr._build_txt.label, None, [build_txt]),
     ]
-    if retained_inputs:
-        sources.append(_descriptor_source_binding("build_number", ctx.attr._build_txt.label, None, retained_inputs))
 
     # One answer per load path. The writer seeds the files first and puts a jar entry in only when the path is
     # absent. So a load path two declarations answer is refused here, where every declaration is visible.
@@ -754,8 +755,8 @@ occurrence of a plain string, and an unknown shape fails the action rather than 
         "version_suffix": attr.string(
             doc = """What the version of the plugin appends to the plugin build number - `PluginLayout.versionSuffix`.
 
-A fact of the late steps only, see `DistPluginStampsInfo`. The descriptor of the leaf states no version. Empty for nearly
-every layout. A variant of one platform gives the suffix of that platform, so it states none.""",
+The descriptor and the late steps append it, see `DistPluginStampsInfo`. Empty for nearly every layout. A variant of one
+platform gives the suffix of that platform, so it states none.""",
         ),
         "compatible_build_range": attr.string(
             doc = """The since and until range of the plugin: `EXACT` or `NEWER_WITH_SAME_BASELINE`.
@@ -819,7 +820,7 @@ critical path of the build.""",
             doc = "Set by the macro to the separate classpath descriptor target when the leaf embeds no content modules.",
             providers = [DistPluginClasspathDescriptorInfo],
         ),
-    } | _RETAINED_PRODUCT_ATTRS,
+    } | _BUILD_NUMBER_ATTRS,
 )
 
 def _dist_plugin_classpath_descriptor_impl(ctx):
@@ -894,8 +895,8 @@ _dist_plugin_classpath_descriptor = rule(
         "variant": attr.string(),
         "platforms": attr.string_list(),
         "markers": attr.string_list(),
-        # The facts of the published zip. This target writes no zip, so it takes them only to check them as the leaf does.
         "version_suffix": attr.string(),
+        # The facts of the published zip. This target writes no zip, so it takes them only to check them as the leaf does.
         "compatible_build_range": attr.string(),
         "refused_content_modules": attr.string_list(),
         "separate_jar": attr.string_list(),
@@ -906,7 +907,7 @@ _dist_plugin_classpath_descriptor = rule(
             executable = True,
             cfg = "exec",
         ),
-    } | DIST_STAMP_CLASS_FLAG_ATTR | _RETAINED_PRODUCT_ATTRS | {
+    } | DIST_STAMP_CLASS_FLAG_ATTR | _BUILD_NUMBER_ATTRS | {
         "_allowlist_function_transition": attr.label(default = Label("@bazel_tools//tools/allowlists/function_transition_allowlist")),
     },
 )

@@ -174,6 +174,11 @@ struct PluginRequest {
     output: PathBuf,
     main_module: String,
     source: DescriptorSource,
+    /// `build.txt`, which gives the version, and the release version of a retained `product-descriptor`. The
+    /// `ide_build_number` flag does not reach it.
+    build_number_file: PathBuf,
+    /// What the version appends to the plugin build number, such as `-IJ`. Empty for most plugins.
+    version_suffix: String,
     /// The facts of a retained `product-descriptor`. `None` for a plugin that drops the element.
     retained_product: Option<RetainedProduct>,
     embeds_content: bool,
@@ -207,8 +212,6 @@ struct PluginRequest {
 struct RetainedProduct {
     /// The pinned build date, which is the release date.
     build_date_seconds: i64,
-    /// `build.txt`, whose baseline names the release version. The `ide_build_number` flag does not reach it.
-    build_number_file: PathBuf,
     /// Whether the build states no `ide_build_number`: the rule decides it from the flag, and the file of the flag is
     /// no input.
     eap: bool,
@@ -244,8 +247,10 @@ fn reserialize(content: &str) -> Result<String> {
 /// The counterpart of `applyPluginDescriptorPatch` (`PluginXmlPatcher.kt`), the body that the assembly runs. The plan drives it
 /// instead of the product layout.
 fn patch(parsed: &PluginRequest) -> Result<String> {
+    let build_number = read_text(&parsed.build_number_file)?;
+    let build_number = build_number.trim();
     let product_stamps = match &parsed.retained_product {
-        Some(product) => Some(retained_product_stamps(product)?),
+        Some(product) => Some(retained_product_stamps(product, build_number)?),
         None => None,
     };
 
@@ -266,6 +271,7 @@ fn patch(parsed: &PluginRequest) -> Result<String> {
         },
     );
     structural::resolve_includes(&mut element, &cache)?;
+    stamps::write_snapshot_version(&mut element, build_number, &parsed.version_suffix)?;
     if parsed.reserialize_before_content_embedding {
         element = descriptorxml::read(&descriptorxml::write(&element))?;
     }
@@ -291,11 +297,10 @@ fn patch(parsed: &PluginRequest) -> Result<String> {
 /// is the one the rule states. A bundled plugin is released with its product, so production stamps the facts of the
 /// product here. Every product of such a distribution has the same facts, so the writer derives them from what every
 /// leaf reads.
-fn retained_product_stamps(product: &RetainedProduct) -> Result<stamps::ProductDescriptorStamps> {
-    let build_number = read_text(&product.build_number_file)?;
+fn retained_product_stamps(product: &RetainedProduct, build_number: &str) -> Result<stamps::ProductDescriptorStamps> {
     Ok(stamps::ProductDescriptorStamps {
         release_date: format_major_release_date(None, product.build_date_seconds)?,
-        release_version: stamps::release_version_for_licensing(build_number.trim())?,
+        release_version: stamps::release_version_for_licensing(build_number)?,
         is_eap: product.eap,
     })
 }
@@ -319,7 +324,7 @@ fn parse_plugin_request(mut options: cli::Options) -> Result<PluginRequest> {
         (Some(source), None) if !source.is_empty() => DescriptorSource::File(source.into()),
         (_, None) => bail!("--source is required"),
     };
-    // Only a retained `product-descriptor` reads the build date, `build.txt` and the EAP flag. The rule states them for
+    // Only a retained `product-descriptor` reads the build date and the EAP flag. The rule states them for
     // no other plugin, so the options of another request stay unknown and fail at `finish`.
     let retained_product = if boolean_option(&mut options, "--retain-product-descriptor", false)? {
         Some(parse_retained_product(&mut options)?)
@@ -338,6 +343,8 @@ fn parse_plugin_request(mut options: cli::Options) -> Result<PluginRequest> {
         output,
         main_module,
         source,
+        build_number_file: options.require("--build-number-file")?.into(),
+        version_suffix: options.take("--version-suffix")?.unwrap_or_default(),
         retained_product,
         embeds_content: boolean_option(&mut options, "--embed-content-modules", true)?,
         reserialize_before_content_embedding: boolean_option(&mut options, "--reserialize-before-content-embedding", false)?,
@@ -353,20 +360,15 @@ fn parse_plugin_request(mut options: cli::Options) -> Result<PluginRequest> {
     Ok(request)
 }
 
-/// Reads the options of a retained `product-descriptor`. The rule states all three, so a request without one is one
+/// Reads the options of a retained `product-descriptor`. The rule states both, so a request without one is one
 /// that the rule cannot state.
 fn parse_retained_product(options: &mut cli::Options) -> Result<RetainedProduct> {
     let build_date_seconds = options.require("--build-date-seconds")?;
     let Ok(build_date_seconds) = build_date_seconds.parse::<i64>() else {
         bail!("--build-date-seconds is not a number of seconds: '{build_date_seconds}'");
     };
-    let build_number_file = options.require("--build-number-file")?.into();
     let eap = parse_boolean_strict(&options.require("--eap")?)?;
-    Ok(RetainedProduct {
-        build_date_seconds,
-        build_number_file,
-        eap,
-    })
+    Ok(RetainedProduct { build_date_seconds, eap })
 }
 
 /// Reads an optional path option. The rules never write an empty value, so this function refuses one.

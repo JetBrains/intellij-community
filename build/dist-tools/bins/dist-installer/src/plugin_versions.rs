@@ -82,7 +82,7 @@ pub(crate) fn check(request: &Request) -> Result<()> {
         match VersionStamp::read(&root) {
             Some(actual) if actual == expected => {}
             Some(actual) => problems.push(format!("{module}: {actual}, expected {expected}")),
-            None => problems.push(format!("{module}: no version and range, expected {expected}")),
+            None => problems.push(format!("{module}: no installer stamp, expected {expected}")),
         }
     }
     if problems.is_empty() {

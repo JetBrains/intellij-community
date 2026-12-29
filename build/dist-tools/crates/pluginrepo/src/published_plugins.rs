@@ -4,7 +4,7 @@
 //! the build scripts writes:
 //!
 //! - `<plugin directory>-<version>.zip` of each line of the installer plugin index. The main jar of the zip states the
-//!   version and the since and until range, see [`stamp_main_jar`]. A bundled descriptor states neither;
+//!   version and the since and until range, see [`stamp_main_jar`];
 //! - the zip in `auto-uploading/` for a plugin that the auto-upload list publishes, else at the root;
 //! - `<zip>.blockmap.zip` and `<zip>.hash.json` beside each such zip, see [`crate::blockmap`];
 //! - the keymap plugins in `auto-uploading/`, see [`keymaps`];

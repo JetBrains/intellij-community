@@ -1,6 +1,6 @@
 """The version and the since and until range that a published plugin zip and an installer give a plugin.
 
-The descriptor leaf states neither. A step that depends on the installer stamps computes them from the build number, from
+The descriptor leaf states the version of `build.txt` and no range. A step that depends on the installer stamps computes them from the build number, from
 the `DistPluginStampsInfo` of the plugin and from the default range of the build.
 """
 

@@ -42,6 +42,8 @@ fn the_whole_request_is_patched() {
         format!("--out={}", path_string(&output)),
         "--main-module=intellij.example".to_owned(),
         format!("--source={}", path_string(&source)),
+        format!("--build-number-file={}", build_number_file(dir, "271.SNAPSHOT")),
+        "--version-suffix=-IJ".to_owned(),
         "--retain-product-descriptor=false".to_owned(),
         "--embed-content-modules=true".to_owned(),
         "--refused-content-module=dropped".to_owned(),
@@ -51,11 +53,12 @@ fn the_whole_request_is_patched() {
     ];
     assert_eq!(run_request(dir, &request), 0);
 
-    // A bundled plugin states no version and no range: the run time gives it the build number of the IDE.
+    // A bundled plugin states the version of `build.txt` and no range.
     assert_eq!(
         read_text(&output),
         "<idea-plugin xmlns:xi=\"http://www.w3.org/2001/XInclude\">
   <id>a</id>
+  <version>271.99999999.0-IJ</version>
   <description><![CDATA[<b>x</b>]]></description>
   <extensions />
   <content>
@@ -106,6 +109,7 @@ fn a_reserialized_output_is_written_next_to_the_descriptor() {
         read_text(&reserialized),
         "<idea-plugin>
   <id>a</id>
+  <version>263.99999999.0</version>
   <content>
     <module name=\"a.b\">&lt;idea-plugin package=&quot;a.b&quot;&gt;
   &lt;description&gt;&amp;lt;b&amp;gt;x&amp;lt;/b&amp;gt;&lt;/description&gt;
@@ -151,10 +155,10 @@ impl Plugin {
     /// The request that retains `product-descriptor`, with `build.txt` at `build_number` and the EAP flag `eap`.
     fn retained_request_with(&self, build_number: &str, eap: bool) -> Vec<String> {
         let mut request = self.request();
+        build_number_file(self.dir(), build_number);
         request.extend([
             "--retain-product-descriptor=true".to_owned(),
             PINNED_BUILD_DATE.to_owned(),
-            format!("--build-number-file={}", build_number_file(self.dir(), build_number)),
             format!("--eap={eap}"),
         ]);
         request
@@ -182,23 +186,79 @@ impl Plugin {
     }
 }
 
-/// The request of a plugin that drops `product-descriptor`. It names no application info and no build number.
+/// The request of a plugin that drops `product-descriptor`. It names no application info. It writes `build.txt` with
+/// `263.SNAPSHOT` next to the output.
 fn minimal_request(source: &Path, output: &Path) -> Vec<String> {
+    let dir = output.parent().expect("the output is in the directory of the test");
     vec![
         format!("--out={}", path_string(output)),
         "--main-module=intellij.example".to_owned(),
         format!("--source={}", path_string(source)),
+        format!("--build-number-file={}", build_number_file(dir, "263.SNAPSHOT")),
     ]
 }
 
-/// Without `--reserialized-output`, no second file is written. The descriptor gets no version and no range.
+/// Without `--reserialized-output`, no second file is written. The descriptor gets the version of `build.txt` and no
+/// range.
 #[test]
 fn a_minimal_request_writes_one_descriptor() {
     let plugin = Plugin::new(PLUGIN_A);
     assert_eq!(plugin.run(&plugin.request()), 0);
-    assert_eq!(plugin.output_text(), "<idea-plugin>\n  <id>a</id>\n</idea-plugin>");
+    assert_eq!(
+        plugin.output_text(),
+        "<idea-plugin>\n  <id>a</id>\n  <version>263.99999999.0</version>\n</idea-plugin>"
+    );
     let entries = std::fs::read_dir(plugin.dir()).unwrap().count();
-    assert_eq!(entries, 3, "the source, the flag file and the output are the only files");
+    assert_eq!(
+        entries, 4,
+        "the source, `build.txt`, the flag file and the output are the only files"
+    );
+}
+
+/// The version of the source or of an include takes the version of `build.txt` in its place. A stated range stays.
+#[test]
+fn a_stated_version_is_replaced() {
+    for (name, descriptor, want) in [
+        (
+            "a placeholder in the source",
+            "<idea-plugin><id>a</id><depends>x</depends><version>@snapshot@</version></idea-plugin>",
+            "<idea-plugin>\n  <id>a</id>\n  <depends>x</depends>\n  <version>263.99999999.0-IJ</version>\n</idea-plugin>",
+        ),
+        (
+            "a stated range",
+            r#"<idea-plugin><id>a</id><version>0.1</version><idea-version since-build="251"/></idea-plugin>"#,
+            "<idea-plugin>\n  <id>a</id>\n  <version>263.99999999.0-IJ</version>\n  <idea-version since-build=\"251\" />\n</idea-plugin>",
+        ),
+        (
+            "the version of an include",
+            r#"<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude"><id>a</id><xi:include href="/META-INF/extra.xml"/></idea-plugin>"#,
+            "<idea-plugin xmlns:xi=\"http://www.w3.org/2001/XInclude\">\n  <id>a</id>\n  <version>263.99999999.0-IJ</version>\n</idea-plugin>",
+        ),
+    ] {
+        let plugin = Plugin::new(descriptor);
+        write_file(
+            plugin.dir().join("extra.xml"),
+            "<idea-plugin><version>@snapshot@</version></idea-plugin>",
+        );
+        let mut request = plugin.request();
+        request.push("--version-suffix=-IJ".to_owned());
+        request.push(format!(
+            "--plugin-descriptor=META-INF/extra.xml={}",
+            path(plugin.dir(), "extra.xml")
+        ));
+        assert_eq!(plugin.run(&request), 0, "{name}");
+        assert_eq!(plugin.output_text(), want, "{name}");
+    }
+}
+
+/// A build number that the platform refuses must not reach a descriptor.
+#[test]
+fn a_malformed_build_number_writes_no_output() {
+    let plugin = Plugin::new(PLUGIN_A);
+    let request = plugin.request();
+    build_number_file(plugin.dir(), "271.x.1");
+    assert_eq!(plugin.run(&request), 1);
+    require_absent(&plugin.output);
 }
 
 /// Every rule passes its options in one flag file, so direct arguments are refused.
@@ -225,15 +285,12 @@ fn a_missing_flag_file_is_refused() {
     assert_eq!(run_arguments(&[flagfile]), 1);
 }
 
-/// A bundled plugin states no version and no range, so the rule states no build number, no range and no version
-/// suffix. The writer refuses each one as unknown.
+/// A bundled plugin states no range, so the rule states none. The writer refuses the option as unknown.
 #[test]
-fn a_version_stamp_option_is_refused() {
+fn a_range_option_is_refused() {
     for option in [
-        "--build-number-file=build.txt",
         "--compatible-build-range=EXACT",
         "--compatible-build-range=NEWER_WITH_SAME_BASELINE",
-        "--version-suffix=-IJ",
     ] {
         assert_one_more_option_is_refused(option);
     }
@@ -336,7 +393,7 @@ fn a_missing_required_option_is_refused() {
     write_file(dir.join("plugin.xml"), "<idea-plugin/>");
     let source_option = format!("--source={source}");
     for complete in [
-        &["--out=o", "--main-module=m", &source_option][..],
+        &["--out=o", "--main-module=m", &source_option, "--build-number-file=b"][..],
         &[
             "--out=o",
             "--main-module=m",
@@ -406,6 +463,7 @@ fn a_source_in_a_jar_is_read() {
         format!("--out={}", path_string(&output)),
         "--main-module=intellij.example".to_owned(),
         format!("--source-in-jar=META-INF/plugin.xml={jar}"),
+        format!("--build-number-file={}", build_number_file(dir, "263.SNAPSHOT")),
     ];
     assert_eq!(run_request(dir, &request), 0);
     assert!(read_text(&output).contains("<id>from.jar</id>"));
@@ -542,7 +600,7 @@ fn invalid_modes_are_refused() {
 
 /// The stamps of a retained `product-descriptor` come from `build.txt`, the pinned build date and the EAP flag of the
 /// rule, and the writer reads no application info. `271` is the release 2027.1, so the release version is `2027100`.
-/// The descriptor gets no version and no range.
+/// The descriptor gets no range.
 #[test]
 fn the_stamps_come_from_the_baseline_the_build_date_and_the_rule() {
     for (build_number, eap, descriptor) in [
@@ -563,7 +621,7 @@ fn the_stamps_come_from_the_baseline_the_build_date_and_the_rule() {
         assert_eq!(plugin.run(&plugin.retained_request_with(build_number, eap)), 0, "{build_number}");
         let got = plugin.output_text();
         assert!(got.contains(descriptor), "{build_number}:\n{got}");
-        assert!(!got.contains("version>") && !got.contains("idea-version"), "{build_number}:\n{got}");
+        assert!(!got.contains("idea-version"), "{build_number}:\n{got}");
     }
 }
 

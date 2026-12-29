@@ -37,6 +37,8 @@ pub(crate) struct BoundRequest {
     pub(crate) reserialized_output: Option<PathBuf>,
     /// Receives the layout file of the plugin.
     pub(crate) layout: PathBuf,
+    /// `build.txt`, which gives the version. An `ij_plugin` has no version suffix.
+    pub(crate) build_number_file: PathBuf,
     /// The module whose resource jar holds `META-INF/plugin.xml`.
     pub(crate) descriptor_module: BoundModule,
     /// The bound content modules, in the order of the request.
@@ -62,6 +64,7 @@ pub(crate) fn parse(mut options: cli::Options) -> Result<BoundRequest> {
         value => value.map(PathBuf::from),
     };
     let layout = options.require("--layout")?.into();
+    let build_number_file = options.require("--build-number-file")?.into();
     let descriptor_module = parse_binding("--descriptor-module", &options.require("--descriptor-module")?)?;
 
     let with_packed_deps: Vec<String> = options.take_all("--content-module-with-packed-deps")?;
@@ -90,6 +93,7 @@ pub(crate) fn parse(mut options: cli::Options) -> Result<BoundRequest> {
         output,
         reserialized_output,
         layout,
+        build_number_file,
         descriptor_module,
         content_modules,
     })
@@ -190,7 +194,7 @@ pub(crate) fn run(options: cli::Options) -> Result<()> {
 }
 
 /// The descriptor and the layout of the request. The stages are those of the plugin mode: the round trip, the stamps,
-/// the includes and the content modules.
+/// the includes, the version and the content modules.
 fn patch(request: &BoundRequest) -> Result<(String, Layout)> {
     let cache = seed_cache(request)?;
     let source = descriptor_source(&request.descriptor_module.jar)?;
@@ -198,6 +202,7 @@ fn patch(request: &BoundRequest) -> Result<(String, Layout)> {
     let mut element = descriptorxml::read(&source)?;
     stamps::apply(&mut element, &stamps::Request { product_descriptor: None });
     structural::resolve_includes(&mut element, &cache)?;
+    stamps::write_snapshot_version(&mut element, crate::read_text(&request.build_number_file)?.trim(), "")?;
     let content = content_elements(&element)?;
     let layout = plan_layout(request, &content, |module| states_package(&cache, &module.name))?;
     structural::embed_content_modules(

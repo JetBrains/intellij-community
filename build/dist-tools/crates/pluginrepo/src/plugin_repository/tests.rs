@@ -304,7 +304,7 @@ fn the_repository_stamps_the_main_jar_of_each_pool() {
     let descriptor = main_descriptor(&repository.join("tool.zip"));
     assert_eq!(
         descriptor,
-        "<idea-plugin>\n  <id>Plugin9</id>\n  <idea-version since-build=\"271.12\" until-build=\"271.*\" />\n  <name>Second</name>\n  <version>271.12.0</version>\n  <vendor>JetBrains</vendor>\n</idea-plugin>"
+        "<idea-plugin>\n  <id>Plugin9</id>\n  <name>Second</name>\n  <version>271.12.0</version>\n  <idea-version since-build=\"271.12\" until-build=\"271.*\" />\n  <vendor>JetBrains</vendor>\n</idea-plugin>"
     );
     let plugins = fs::read_to_string(repository.join(PLUGINS_XML)).unwrap();
     assert!(plugins.contains("<version>271.12.0</version>"), "{plugins}");

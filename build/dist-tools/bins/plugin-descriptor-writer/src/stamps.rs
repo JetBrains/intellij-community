@@ -6,9 +6,9 @@
 //! the stage after `reserialized` in the stage list of `main.rs`, without the version and the range. It runs over the
 //! element tree of the round trip, and the descriptor of every plugin reaches it.
 //!
-//! A bundled plugin states no version and no since and until range. The run time gives a bundled plugin without a
-//! version the build number of the IDE, and it checks no range of a bundled plugin. So the descriptor reads no
-//! installer stamp, and the tool that writes a published plugin zip stamps both, see `appinfo::plugin_stamps`.
+//! [`write_snapshot_version`] states the version, after the includes resolve. No stage states a since and until range,
+//! because the run time checks no range of a bundled plugin. The tools that write a published plugin zip or the jars of
+//! an installer stamp both for their build number, see `appinfo::plugin_stamps`.
 //!
 //! The stage does two things, and each one moves bytes:
 //!
@@ -18,6 +18,7 @@
 //!     smaller: the round trip escaped that prose, and the CDATA frame removes the escapes.
 
 use anyhow::{Result, bail};
+use appinfo::plugin_stamps::{plugin_version, write_plugin_version};
 
 use crate::descriptorxml::{Element, Node};
 
@@ -75,6 +76,16 @@ pub(crate) fn apply(root: &mut Element, request: &Request) {
         }
     }
     cdata(root);
+}
+
+/// States the version of a plugin of a build from the sources: the plugin build number of `build.txt` with the version
+/// suffix of the plugin.
+///
+/// It runs after the includes resolve, so it replaces the version of an included descriptor too. `build.txt` changes once
+/// for each baseline, so an installer build does not write the descriptor again.
+pub(crate) fn write_snapshot_version(root: &mut Element, build_number: &str, version_suffix: &str) -> Result<()> {
+    write_plugin_version(root, &plugin_version(build_number, version_suffix)?);
+    Ok(())
 }
 
 /// The last step of the stage: the prose of `description` and `change-notes` goes back into a CDATA section.

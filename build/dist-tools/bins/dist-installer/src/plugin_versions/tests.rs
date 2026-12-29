@@ -70,7 +70,13 @@ fn accepts_the_stamp_of_the_published_zip() {
 fn names_a_plugin_with_another_version_or_range() {
     let temp = TempDir::new();
     for (stamp, actual) in [
-        (String::new(), "no version and range"),
+        (String::new(), "no installer stamp"),
+        // What the descriptor of a build from the sources states: the late step did not run
+        ("  <version>271.99999999.0-mac-arm64</version>\n".to_owned(), "no installer stamp"),
+        (
+            stamp("271.99999999.0-mac-arm64", "271.12"),
+            "271.99999999.0-mac-arm64 (271.12 to 271.12)",
+        ),
         (stamp("271.12.0", "271.12"), "271.12.0 (271.12 to 271.12)"),
         (stamp("271.12.0-mac-arm64", "271.*"), "271.12.0-mac-arm64 (271.12 to 271.*)"),
     ] {

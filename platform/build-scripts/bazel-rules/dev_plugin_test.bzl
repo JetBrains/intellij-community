@@ -490,14 +490,17 @@ _mode_test = analysistest.make(
 _BUILD_SETTINGS = "//platform/build-scripts/bazel-rules/ij-ide-build-settings:"
 
 def _stamp_free_test_impl(ctx):
-    """The leaf reads no installer stamp: no build number, no range, and no `no-remote-cache`."""
+    """The leaf reads the checked-in `build.txt` and no installer stamp: no range, and no `no-remote-cache`."""
     env = analysistest.begin(ctx)
     declaration = analysistest.target_under_test(env)[DistPluginDescriptorInfo]._declaration
     action = declaration.actions[0]
     flags = [flag for flag, _ in action.parameters]
-    for flag in ["--build-number-file", "--compatible-build-range", "--version-suffix", "--eap"]:
+    for flag in ["--compatible-build-range", "--version-suffix", "--eap"]:
         asserts.false(env, flag in flags, "the leaf states %s" % flag)
-    asserts.equals(env, [], [file.basename for file in action.inputs if file.basename == "build.txt"])
+    build_number_files = [value for flag, value in action.parameters if flag == "--build-number-file"]
+    asserts.equals(env, ["build.txt"], [file.basename for file in build_number_files])
+    asserts.equals(env, build_number_files, [file for file in action.inputs if file.basename == "build.txt"])
+    asserts.true(env, build_number_files[0].is_source, "the leaf reads a file that the build number flag writes")
     asserts.equals(env, {}, action.execution_requirements)
     return analysistest.end(env)
 
@@ -518,10 +521,13 @@ _installer_stamp_free_test = analysistest.make(
 def _plugin_stamps_test_impl(ctx):
     """The leaf gives the facts of the published zip: the stated suffix, and the stated range, else `EXACT` for an exact version.
 
-    The facts read no flag, so an installer build gives the same ones.
+    Its descriptor states the suffix too. The facts read no flag, so an installer build gives the same ones.
     """
     env = analysistest.begin(ctx)
-    stamps = analysistest.target_under_test(env)[DistPluginDescriptorInfo].plugin_stamps
+    leaf = analysistest.target_under_test(env)[DistPluginDescriptorInfo]
+    stamps = leaf.plugin_stamps
+    suffixes = [value for flag, value in leaf._declaration.actions[0].parameters if flag == "--version-suffix"]
+    asserts.equals(env, [stamps.version_suffix] if stamps.version_suffix else [], suffixes)
     asserts.equals(env, ctx.attr.expected_version_suffix, stamps.version_suffix)
     asserts.equals(env, ctx.attr.expected_range, stamps.compatible_build_range)
     return analysistest.end(env)

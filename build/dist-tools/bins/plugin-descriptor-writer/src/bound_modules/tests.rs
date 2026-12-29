@@ -6,13 +6,14 @@ use pluginlayout::{Layout, Loading, Placement};
 use testkit::{TempDir, read_text, require_absent};
 
 use super::*;
-use crate::test_support::{descriptor_jar, lines, mode_request, path_string, require_refused_request, run_request};
+use crate::test_support::{build_number_file, descriptor_jar, lines, mode_request, path_string, require_refused_request, run_request};
 
 /// The request of the vagrant plugin: one content module with `packed_deps`, two without.
-const REQUEST: [&str; 8] = [
+const REQUEST: [&str; 9] = [
     "--bound-modules",
     "--out=out/vagrant.plugin.xml",
     "--layout=out/vagrant.layout.json",
+    "--build-number-file=build.txt",
     "--descriptor-module=intellij.vagrant=bazel-out/vagrant.jar",
     "--content-module=intellij.vagrant.remoteRun=bazel-out/remoteRun.jar",
     "--content-module=intellij.vagrant.legacy=bazel-out/legacy.jar",
@@ -51,6 +52,7 @@ fn the_whole_request_is_read() {
             output: "out/vagrant.plugin.xml".into(),
             reserialized_output: None,
             layout: "out/vagrant.layout.json".into(),
+            build_number_file: "build.txt".into(),
             descriptor_module: module("intellij.vagrant", "bazel-out/vagrant.jar", false),
             content_modules: vec![
                 module("intellij.vagrant.remoteRun", "bazel-out/remoteRun.jar", true),
@@ -68,6 +70,7 @@ fn a_request_without_content_modules_is_read() {
         "--out=o.xml",
         "--reserialized-output=c.xml",
         "--layout=l.json",
+        "--build-number-file=build.txt",
         "--descriptor-module=intellij.cron=cron.jar",
     ]);
     assert_eq!(request.content_modules, Vec::new());
@@ -80,7 +83,8 @@ fn a_request_the_bridge_cannot_state_is_refused() {
     let descriptor_bound = changed("", &["--content-module=intellij.vagrant=other.jar"]);
     let unknown_packed = changed("", &["--content-module-with-packed-deps=intellij.vagrant.absent"]);
     let packed_twice = changed("", &["--content-module-with-packed-deps=intellij.vagrant.remoteRun"]);
-    let build_number = changed("", &["--build-number-file=build.txt"]);
+    let no_build_number = changed("--build-number-file", &[]);
+    let suffix = changed("", &["--version-suffix=-IJ"]);
     let range = changed("", &["--compatible-build-range=EXACT"]);
     let old_stamp = changed("", &["--since-build=263.1"]);
     let no_jar = changed("--descriptor-module", &["--descriptor-module=intellij.vagrant="]);
@@ -105,7 +109,8 @@ fn a_request_the_bridge_cannot_state_is_refused() {
             "names 'intellij.vagrant.absent', which no --content-module binds",
         ),
         ("packed deps twice", &packed_twice, "names 'intellij.vagrant.remoteRun' twice"),
-        ("a build number", &build_number, "unknown option: --build-number-file"),
+        ("no build number", &no_build_number, "--build-number-file is required"),
+        ("a version suffix", &suffix, "unknown option: --version-suffix"),
         ("a range", &range, "unknown option: --compatible-build-range"),
         ("a stamp of the ij_plugin rule", &old_stamp, "unknown option: --since-build"),
         ("a binding without a jar", &no_jar, "is '<module>=<jar>'"),
@@ -296,6 +301,7 @@ impl Fixture {
             format!("--out={}", path("out/vagrant.plugin.xml")),
             format!("--reserialized-output={}", path("out/vagrant.classpath.xml")),
             format!("--layout={}", path("out/vagrant.layout.json")),
+            format!("--build-number-file={}", build_number_file(self.dir.path(), "271.SNAPSHOT")),
             format!("--descriptor-module=intellij.vagrant={}", path("vagrant.jar")),
             format!("--content-module=intellij.vagrant.remoteRun={}", path("remoteRun.jar")),
             format!("--content-module=intellij.vagrant.legacy={}", path("legacy.jar")),
@@ -311,6 +317,7 @@ impl Fixture {
             format!("--out={output}"),
             "--main-module=intellij.vagrant".to_owned(),
             format!("--source-in-jar=META-INF/plugin.xml={}", path("vagrant.jar")),
+            format!("--build-number-file={}", build_number_file(self.dir.path(), "271.SNAPSHOT")),
             "--separate-jar=intellij.vagrant.core".to_owned(),
             "--separate-jar=intellij.vagrant.remoteRun".to_owned(),
             format!("--plugin-descriptor-in-jar=META-INF/extra.xml={}", path("vagrant.jar")),
@@ -337,7 +344,7 @@ fn the_descriptor_has_the_bytes_of_the_plugin_mode() {
     assert_eq!(fixture.run(&fixture.plugin_mode_request(&expected)), 0);
     let descriptor = read_text(fixture.path("out/vagrant.plugin.xml"));
     assert_eq!(descriptor, read_text(&expected));
-    assert!(!descriptor.contains("<version>"), "{descriptor}");
+    assert!(descriptor.contains("<version>271.99999999.0</version>"), "{descriptor}");
     assert!(!descriptor.contains("idea-version"), "{descriptor}");
     assert!(!descriptor.contains("product-descriptor"), "{descriptor}");
     assert!(

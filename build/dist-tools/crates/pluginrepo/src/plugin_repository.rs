@@ -228,8 +228,8 @@ pub enum ZipItem {
 }
 
 /// The facts of one plugin: its line `<main module>\t<version suffix>\t<range>` of the stamps file of a pool or of a
-/// distribution. The descriptor of the plugin states no version and no range, so a published zip and an installer get them
-/// from these facts.
+/// distribution. A published zip and an installer take the version and the range from these facts and from their build
+/// number.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PluginStamps {
     /// What the version appends to the plugin build number, such as `-IJ` or `-linux-x86_64`. Empty for most plugins.

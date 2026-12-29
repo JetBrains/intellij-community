@@ -307,7 +307,7 @@ fn stamps_a_plugin_without_searchable_options() {
     assert_eq!(entries["a/A.class"], b"a");
     assert_eq!(
         String::from_utf8(entries["META-INF/plugin.xml"].clone()).unwrap(),
-        "<idea-plugin>\n  <version>271.12.0-IJ</version>\n  <id>my.plugin</id>\n  <idea-version since-build=\"271.12\" until-build=\"271.12\" />\n  <description><![CDATA[<b>text</b>]]></description>\n</idea-plugin>"
+        "<idea-plugin>\n  <version>271.12.0-IJ</version>\n  <idea-version since-build=\"271.12\" until-build=\"271.12\" />\n  <id>my.plugin</id>\n  <description><![CDATA[<b>text</b>]]></description>\n</idea-plugin>"
     );
     assert!(!out.join("lib").exists());
     assert!(!out.join("plugins/help").exists());

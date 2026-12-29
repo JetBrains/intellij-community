@@ -2,7 +2,7 @@
 
 Reads, merges and writes the application info of a product, and holds the one descriptor XML reader and writer. The
 descriptor writer and the product files tool use the application info. The descriptor writer reads the facts for the
-stamps of a plugin descriptor too. The runtime layout tool and `dist` read descriptors through
+stamps of a plugin descriptor too, and it states the snapshot version with `plugin_stamps`. The runtime layout tool and `dist` read descriptors through
 `descriptorxml::read`. `dist` and `dist-installer` stamp the version and the range of a plugin with `plugin_stamps`.
 
 ## Dependency
@@ -24,7 +24,9 @@ pub mod plugin_stamps {
     }
     pub fn plugin_build_number(build_number: &str) -> anyhow::Result<String>; // `computePluginBuildNumber`
     pub fn compatible_platform_version_range(range: CompatibleBuildRange, build_number: &str) -> (String, String);
-    // `<version>` and `<idea-version since-build until-build>`, as `doPatchPluginXml` writes them
+    pub fn plugin_version(build_number: &str, version_suffix: &str) -> anyhow::Result<String>;
+    pub fn write_plugin_version(root: &mut descriptorxml::Element, version: &str); // the version alone, without a range
+    // `<version>`, then `<idea-version since-build until-build>`
     pub struct VersionStamp { pub version: String, pub since_build: String, pub until_build: String }
     // Clone + Debug + Display + PartialEq + Eq
     impl VersionStamp {

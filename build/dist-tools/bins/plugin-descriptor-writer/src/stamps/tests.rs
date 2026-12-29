@@ -3,7 +3,7 @@
 //! The curated stamps cases. Every `want` is the text that
 //! `doPatchPluginXml` produced on a real classpath, over the same source and the same scalars.
 //!
-//! The stage adds no version and no range, so a descriptor without a `product-descriptor` and without prose leaves it
+//! [`apply`] adds no version and no range, so a descriptor without a `product-descriptor` and without prose leaves it
 //! unchanged.
 
 use super::{ProductDescriptorStamps, Request, apply, release_version_for_licensing};
