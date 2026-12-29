@@ -47,7 +47,7 @@ class ConcurrentWeakVersionedValueHashMap<K: Any, V: Any> : ConcurrentMap<K, V>,
   private val actualMap: ConcurrentMap<K, VersionedPayloadMap> = ConcurrentHashMap()
 
   override val entries: MutableSet<MutableMap.MutableEntry<K, V>>
-    get() = entrySnapshotForCurrentVersion().mapTo(LinkedHashSet()) { (key, value) -> Entry(key, value) }
+    get() = EntrySet()
 
   override fun isEmpty(): Boolean = size == 0
 
@@ -336,7 +336,7 @@ class ConcurrentWeakVersionedValueHashMap<K: Any, V: Any> : ConcurrentMap<K, V>,
         currentPayloadMap
       }
       else {
-        currentPayloadMap.cleanupStaleVersions(minVersion) ?: currentPayloadMap
+        keepPayloadMapIfNeeded(currentPayloadMap.cleanupStaleVersions(minVersion) ?: currentPayloadMap)
       }
     }
   }
@@ -358,7 +358,8 @@ class ConcurrentWeakVersionedValueHashMap<K: Any, V: Any> : ConcurrentMap<K, V>,
    */
   private fun VersionedPayloadMap.withPayload(version: Long, payload: WeakValueReference<K, V>?): VersionedPayloadMap {
     val result = insert(version, payload) ?: return this
-    if (result.size() > 1) {
+    // a single value of a forked timeline also needs the cleanup, because the timeline can end without another write
+    if (result.size() > 1 || version % 2 != 0L) {
       InternalPsiVersioning.recordVersionedChange(this@ConcurrentWeakVersionedValueHashMap)
     }
     return result
@@ -393,6 +394,49 @@ class ConcurrentWeakVersionedValueHashMap<K: Any, V: Any> : ConcurrentMap<K, V>,
 
   private fun createReferenceForComparison(key: K, value: V): WeakValueReference<K, V> {
     return WeakValueReference(key, value, null)
+  }
+
+  private inner class EntrySet : AbstractMutableSet<MutableMap.MutableEntry<K, V>>() {
+    override val size: Int
+      get() = this@ConcurrentWeakVersionedValueHashMap.size
+
+    override fun add(element: MutableMap.MutableEntry<K, V>): Boolean {
+      throw UnsupportedOperationException()
+    }
+
+    override fun contains(element: MutableMap.MutableEntry<K, V>): Boolean {
+      return get(element.key) == element.value
+    }
+
+    override fun remove(element: MutableMap.MutableEntry<K, V>): Boolean {
+      return remove(element.key, element.value)
+    }
+
+    override fun clear() {
+      this@ConcurrentWeakVersionedValueHashMap.clear()
+    }
+
+    override fun iterator(): MutableIterator<MutableMap.MutableEntry<K, V>> {
+      val delegate = entrySnapshotForCurrentVersion().iterator()
+      return object : MutableIterator<MutableMap.MutableEntry<K, V>> {
+        private var lastReturned: Entry? = null
+
+        override fun hasNext(): Boolean = delegate.hasNext()
+
+        override fun next(): MutableMap.MutableEntry<K, V> {
+          val (key, value) = delegate.next()
+          val entry = Entry(key, value)
+          lastReturned = entry
+          return entry
+        }
+
+        override fun remove() {
+          val entry = lastReturned ?: throw IllegalStateException()
+          lastReturned = null
+          this@ConcurrentWeakVersionedValueHashMap.remove(entry.key, entry.value)
+        }
+      }
+    }
   }
 
   private inner class Entry(
