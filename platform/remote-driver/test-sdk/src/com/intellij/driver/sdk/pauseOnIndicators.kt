@@ -1,6 +1,8 @@
 package com.intellij.driver.sdk
 
 import com.intellij.driver.client.Driver
+import com.intellij.driver.client.Remote
+import com.intellij.driver.model.OnDispatcher
 import org.jetbrains.annotations.ApiStatus
 
 private val suppressed = ThreadLocal.withInitial { false }
@@ -32,3 +34,17 @@ fun <T> withoutPauseOnIndicators(action: () -> T): T {
  */
 @ApiStatus.Internal
 fun isPauseOnIndicatorsSuppressed(): Boolean = suppressed.get()
+
+/**
+ * Reports that a modal dialog or a modal progress is open.
+ */
+fun Driver.isInModalContext(): Boolean {
+  return withContext(OnDispatcher.EDT) {
+    utility(LaterInvocator::class).isInModalContext()
+  }
+}
+
+@Remote("com.intellij.openapi.application.impl.LaterInvocator")
+internal interface LaterInvocator {
+  fun isInModalContext(): Boolean
+}
