@@ -37,7 +37,7 @@ The controller is a command line. No resident process counts an idle period afte
 8. **The fixtures turn it off.** The host testkit sets `AIR_VM_IDLE_STOP=off`, so no suite starts a detached process.
    A suite of the idle stop sets the grace.
 
-The [worker lease and the warm daemon](../../../../spec/lane-controller.spec.md#the-worker-lease-and-the-warm-daemon)
+The [worker lease and the warm daemon](../../../specs/vm-lane-worker-lease/spec.md#the-worker-lease-and-the-warm-daemon)
 state the contract.
 
 ## Alternatives rejected

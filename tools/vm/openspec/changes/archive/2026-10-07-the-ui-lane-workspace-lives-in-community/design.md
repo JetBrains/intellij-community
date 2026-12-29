@@ -39,7 +39,7 @@ of the ultimate root. So each input of the workspace that crosses the module edg
     harness of every lane. A changed path under it reaches every suite of every UI lane. So the controller names no
     area directory in its code.
 
-The [suites a change reaches](../../../../spec/lane-controller.spec.md#the-suites-a-change-reaches) state the
+The [suites a change reaches](../../../specs/vm-lane-suite-selection/spec.md#the-suites-a-change-reaches) state the
 contract.
 
 ## Consequences

@@ -17,7 +17,7 @@ The controller already records a process identity in two places: the owner recor
 The receipt has a liveness check that reads a zombie as dead.
 
 The contract is in
-[the worker lease and the warm daemon](../../../../spec/lane-controller.spec.md#the-worker-lease-and-the-warm-daemon).
+[the worker lease and the warm daemon](../../../specs/vm-lane-worker-lease/spec.md#the-worker-lease-and-the-warm-daemon).
 
 ## Decisions
 

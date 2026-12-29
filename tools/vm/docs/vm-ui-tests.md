@@ -1076,7 +1076,7 @@ Every UI scenario leaves a **trace bundle**, whichever launcher ran it, in the m
 trace viewer. A bundle holds a video and a picture at every instruction boundary and held check.
 It also holds the Swing tree at each of those moments, the gestures, the bridge calls, the scenario's slice
 of `idea.log`, and the generated program, so the instructions a failure never reached are visible. The
-contract is [`community/tools/vm/spec/scenario-trace.spec.md`](../spec/scenario-trace.spec.md). The lane's side is
+contract is [`community/tools/vm/openspec/specs/vm-trace-bundle/spec.md`](../openspec/specs/vm-trace-bundle/spec.md). The lane's side is
 [`plugins/air/spec/docs/flow-trace.spec.md`](../../../../plugins/air/spec/docs/flow-trace.spec.md), and
 [A UI scenario leaves one self-contained trace bundle, and the run brings it home as each test ends](../../../../plugins/air/openspec/changes/archive/2026-10-09-a-ui-scenario-leaves-one-trace-bundle-that-the-run-brings-home/design.md) is why the trace is shaped this way.
 

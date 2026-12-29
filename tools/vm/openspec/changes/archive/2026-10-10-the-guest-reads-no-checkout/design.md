@@ -14,7 +14,7 @@ A MANIFEST target name alone does not tell a share target from a checkout target
 repository directory of the output base can be a link into the checkout. Only the real path tells.
 
 The contract is in
-[the daemon build and the launch identity](../../../../spec/lane-controller.spec.md#the-daemon-build-and-the-launch-identity).
+[the daemon build and the launch identity](../../../specs/vm-lane-daemon-build/spec.md#the-daemon-build-and-the-launch-identity).
 
 ## Decisions
 

@@ -198,7 +198,7 @@ There a suppressed registration is asserted against a non-empty layout.
 
 ## References
 
-- `../../../../plugins/air/spec/frame/agent-sessions-window-project-switching.spec.md`
+- `../../../../plugins/air/openspec/specs/air-frame-window-project-switching/spec.md`
 - [The platform welcome project is the Agent Sessions window, with no fallback frame](../../../../plugins/air/openspec/changes/archive/2026-08-29-the-welcome-project-hosts-the-agent-sessions/design.md)
 - `../../welcome-screen/src/com/intellij/openapi/wm/ex/WelcomeScreenProjectProvider.kt`
 - `../../../.ai/spec/SPEC_GUIDE.md`

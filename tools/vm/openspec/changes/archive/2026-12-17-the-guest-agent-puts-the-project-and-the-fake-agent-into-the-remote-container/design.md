@@ -20,7 +20,7 @@ So three steps handled one project: an unpack, a copy and a switch. Each fixture
 that read a file of the project from the disk of the IDE still passed, and the mode looks for that fault. The switch
 needed special cases in the state reset: the trust of the project, the recent projects and the frame of the IDE.
 
-The contract is in [the lane-daemon verb](../../../../spec/lane-controller.spec.md#the-lane-daemon-verb).
+The contract is in [the lane-daemon verb](../../../specs/vm-lane-runner/spec.md#the-lane-daemon-verb).
 
 ## Decisions
 

@@ -11,7 +11,7 @@ The TeamCity Bazel plugin imports each `test.xml` with the JUnit processor. That
 condition "Support test retry" then mutes a failure that a later run of the same test in the build passes. IJ infra
 sets that condition on the bucket configurations.
 
-The requirements are in [the lane-daemon verb](../../../../spec/lane-controller.spec.md#the-lane-daemon-verb). The code
+The requirements are in [the lane-daemon verb](../../../specs/vm-lane-runner/spec.md#the-lane-daemon-verb). The code
 is [rerun.rs](../../../../crates/avl-guest/src/lane/rerun.rs).
 
 ## Decisions

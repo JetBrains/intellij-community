@@ -47,7 +47,7 @@ host, its macOS release and two variables:
 No setting overrides the rule. A set `AIR_VM_DOCKER_ENGINE` or `AIR_VM_LIMA_HOME` is refused `invalid_environment`.
 `status` prints `engine=host` or `engine=container` in its first line.
 
-The rule is in [the daemon build and the launch identity](../../../../spec/lane-controller.spec.md#the-daemon-build-and-the-launch-identity).
+The rule is in [the daemon build and the launch identity](../../../specs/vm-lane-daemon-build/spec.md#the-daemon-build-and-the-launch-identity).
 
 ### 2. The host facts come in at the load
 
@@ -128,7 +128,7 @@ own.
 that fails answers `None`, and the pool keeps two slots. `status` names the size and its rule, for example
 `pool=4 (host 128 GiB, 8 GiB per worker)`, and its JSON has `poolSize` and `poolRule`.
 
-The rule is in [the worker lease and the warm daemon](../../../../spec/lane-controller.spec.md#the-worker-lease-and-the-warm-daemon).
+The rule is in [the worker lease and the warm daemon](../../../specs/vm-lane-worker-lease/spec.md#the-worker-lease-and-the-warm-daemon).
 
 ### 8. The pool commands own the builder, never the server
 

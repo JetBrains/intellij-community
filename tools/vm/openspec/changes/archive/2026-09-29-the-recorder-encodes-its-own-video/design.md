@@ -15,7 +15,7 @@ These facts decide the options:
 - The host cannot encode for the guest. Raw 1080p frames at 10 frames per second are about 83 MB/s.
 - An external encoder program is the largest part of the worker image.
 
-The requirements are in [Capture and video](../../../../spec/scenario-trace.spec.md#capture-and-video).
+The requirements are in [Capture and video](../../../specs/vm-trace-recorder/spec.md#capture-and-video).
 
 ## Decisions
 

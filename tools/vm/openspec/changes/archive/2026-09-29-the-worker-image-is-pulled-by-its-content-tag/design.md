@@ -12,7 +12,7 @@ the same image as a local build. The tag is the only pin.
 The registry `registry.jetbrains.team/p/ij/containers-public` lets a lane host pull without a login. A push needs a
 login.
 
-The requirements are in [the daemon build and the launch identity](../../../../spec/lane-controller.spec.md#the-daemon-build-and-the-launch-identity).
+The requirements are in [the daemon build and the launch identity](../../../specs/vm-lane-daemon-build/spec.md#the-daemon-build-and-the-launch-identity).
 
 ## Decisions
 

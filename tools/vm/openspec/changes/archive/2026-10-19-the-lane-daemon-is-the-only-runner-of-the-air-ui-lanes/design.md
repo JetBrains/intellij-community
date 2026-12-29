@@ -12,7 +12,7 @@ docs and the tests must describe both.
 A lane that hangs until the job limit of TeamCity loses its log and its JUnit XML. A muted case that hangs can also make
 a cut run look green.
 
-The requirements are in [the lane-daemon verb](../../../../spec/lane-controller.spec.md#the-lane-daemon-verb).
+The requirements are in [the lane-daemon verb](../../../specs/vm-lane-runner/spec.md#the-lane-daemon-verb).
 
 ## Decisions
 

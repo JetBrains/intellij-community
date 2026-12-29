@@ -27,7 +27,7 @@ also for a developer who never runs a lane. A sync is not a request.
    and keep `TART_MIN_VERSION` of `provision/versions.env` equal to it.
 
 The Docker CLI, `docker-buildx` and Apple `container` follow the same rule. The
-[worker lease and the warm daemon](../../../../spec/lane-controller.spec.md#the-worker-lease-and-the-warm-daemon)
+[worker lease and the warm daemon](../../../specs/vm-lane-worker-lease/spec.md#the-worker-lease-and-the-warm-daemon)
 state the contract.
 
 ## Alternatives rejected

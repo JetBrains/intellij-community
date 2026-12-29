@@ -13,7 +13,7 @@ on the build agent itself, with its display and its window manager. The build ag
 the build account runs the Docker CLI without `sudo`. A build agent runs one build at a time, and it lives longer
 than one build.
 
-The contract is in [the lane-daemon verb](../../../../spec/lane-controller.spec.md#the-lane-daemon-verb), with the
+The contract is in [the lane-daemon verb](../../../specs/vm-lane-runner/spec.md#the-lane-daemon-verb), with the
 requirements of `lane-run`.
 
 ## Decisions

@@ -48,14 +48,14 @@ two golden conventions and duplicated mechanisms. This change sets one rule for 
 8. **A fixture per test.** A test builds one fixture and shares it across its cases. A pure decision has tests of its
    own, without a fixture.
 9. **The transfers move only the bytes that they need.** The
-   [packing and the VM pull](../../../../spec/scenario-trace.spec.md#packing-and-the-vm-pull) state the contract.
+   [packing and the VM pull](../../../specs/vm-trace-publish/spec.md#packing-and-the-vm-pull) state the contract.
    - A pull on Tart and Docker moves the raw bytes through the guest verb `read-file`. The receipt of the verb names
      the size and the SHA-256, and a mismatch is `pull_digest_mismatch`. A pull on Parallels stays base64.
    - The stage manifest arrives on the standard input of `stage`.
    - The hot-jar push opens one connection for each 8 MiB begun, at least 1 and at most 4.
 10. **The server answers only what the site reads.** The server test writes
     [the route transcript](../../../../crates/avl-trace/testdata/serve-transcript.json) from its own answers, and the
-    docs site test reads the same file. [The server](../../../../spec/scenario-trace.spec.md#the-server) states the
+    docs site test reads the same file. [The server](../../../specs/vm-trace-viewer/spec.md#the-server) states the
     contract.
 11. **The workspace follows the shared configuration of
     [rust-tools](../../../../../../build/rust-tools/README.md).** `sync.mjs` writes the lint tables, `rustfmt.toml`

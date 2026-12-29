@@ -71,12 +71,12 @@ programs stays compatible, and a change of that contract changes both ends in on
 6. **These contracts stay compatible, and a test pins each one.**
    - The lane protocol NDJSON between the lane and the recorder. The golden transcript
      [`lane-transcript.ndjson`](../../../../crates/avl-trace/testdata/lane-transcript.ndjson) pins it. See
-     [the lane protocol](../../../../spec/scenario-trace.spec.md#the-lane-protocol).
+     [the lane protocol](../../../specs/vm-trace-recorder/spec.md#the-lane-protocol).
    - The OTLP files of a bundle, `bundle.json`, the video index, the snapshot trees and the viewer URLs, with the
      docs site at the far end. The golden bundles in `crates/avl-trace/testdata` pin them.
    - The `air-trace serve` API and its SSE stream. The transcript
      [`serve-transcript.json`](../../../../crates/avl-trace/testdata/serve-transcript.json) pins both sides. See
-     [the server](../../../../spec/scenario-trace.spec.md#the-server).
+     [the server](../../../specs/vm-trace-viewer/spec.md#the-server).
    - The runtime descriptor of the daemon and its `schemaVersion`, with
      [`air_ui_daemon_runtime.bzl`](../../../../../../../plugins/air/tests/integration/air_ui_daemon_runtime.bzl) at the
      far end.
@@ -110,7 +110,7 @@ programs stays compatible, and a change of that contract changes both ends in on
     and an argument list that the verb cannot act on answers 64. The controller reads a 64 as an agent older than
     itself. That reading is sound only while every failure inside the agent answers 70. So the class of a failure is
     the code of the envelope, never a status. See
-    [supervision and evidence](../../../../spec/lane-controller.spec.md#supervision-and-evidence).
+    [supervision and evidence](../../../specs/vm-lane-evidence/spec.md#supervision-and-evidence).
 
 12. **The image contains no checkout, no Bazel and no toolchain.** The agent binary is an input of the image build.
     [`air-macos.pkr.hcl`](../../../../provision/air-macos.pkr.hcl) uploads it, runs the two verbs and removes it

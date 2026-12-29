@@ -15,8 +15,8 @@ the icons around the IDE frame. The agent image belongs to infra, and every UI b
 The host probe of `lane-run` refuses a display without a window manager. A keyboard scenario needs the X input focus
 on the frame of the project.
 
-The requirements are in [the lane-daemon verb](../../../../spec/lane-controller.spec.md#the-lane-daemon-verb) and in
-[Capture and video](../../../../spec/scenario-trace.spec.md#capture-and-video).
+The requirements are in [the lane-daemon verb](../../../specs/vm-lane-runner/spec.md#the-lane-daemon-verb) and in
+[Capture and video](../../../specs/vm-trace-recorder/spec.md#capture-and-video).
 
 ## Decisions
 

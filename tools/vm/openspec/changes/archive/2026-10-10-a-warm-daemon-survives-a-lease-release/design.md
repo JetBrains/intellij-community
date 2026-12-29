@@ -16,7 +16,7 @@ first free slot often lands on a cold or an absent slot while a warm one is free
 or a clone, and a daemon start.
 
 The contract is in
-[the worker lease and the warm daemon](../../../../spec/lane-controller.spec.md#the-worker-lease-and-the-warm-daemon).
+[the worker lease and the warm daemon](../../../specs/vm-lane-worker-lease/spec.md#the-worker-lease-and-the-warm-daemon).
 
 ## Decisions
 

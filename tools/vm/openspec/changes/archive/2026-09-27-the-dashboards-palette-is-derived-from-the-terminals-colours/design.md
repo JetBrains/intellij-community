@@ -29,7 +29,7 @@ sets `TERMINAL_EMULATOR=JetBrains-JediTerm` and renders true colour, but it sets
 5. **Styles are `anstyle`.** `console` cannot write an RGB colour, and `anstyle` is the style type of the clap
    ecosystem. `console` stays for the text width and the terminal size.
 
-[Supervision and evidence](../../../../spec/lane-controller.spec.md#supervision-and-evidence) state the contract of
+[Supervision and evidence](../../../specs/vm-lane-evidence/spec.md#supervision-and-evidence) state the contract of
 the dashboard.
 
 ## Alternatives rejected

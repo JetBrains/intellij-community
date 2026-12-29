@@ -12,7 +12,7 @@ machine. A lane with such a machine runs the scenarios that exist, and a direct 
 The lane IDE of the default worker runs in a container that reaches no container engine. On TeamCity a lane runs
 `lane-run` on the build agent, without a controller.
 
-The contract is in [the worker lease and the warm daemon](../../../../spec/lane-controller.spec.md#the-worker-lease-and-the-warm-daemon).
+The contract is in [the worker lease and the warm daemon](../../../specs/vm-lane-worker-lease/spec.md#the-worker-lease-and-the-warm-daemon).
 
 ## Decisions
 

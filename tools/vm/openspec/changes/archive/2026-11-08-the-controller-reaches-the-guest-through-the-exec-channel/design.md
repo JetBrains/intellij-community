@@ -15,7 +15,7 @@ Two connections need a guest port: the connection to the lane daemon, and the Pa
 Packer takes no custom transport. Its SSH communicator offers a SOCKS5 proxy and an SSH bastion. The Tart plugin
 overwrites `ssh_host` with the address from `tart ip`.
 
-The contract is in [supervision and evidence](../../../../spec/lane-controller.spec.md#supervision-and-evidence).
+The contract is in [supervision and evidence](../../../specs/vm-lane-evidence/spec.md#supervision-and-evidence).
 
 ## Decisions
 

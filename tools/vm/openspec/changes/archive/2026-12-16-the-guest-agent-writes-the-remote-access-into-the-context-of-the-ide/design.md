@@ -15,7 +15,7 @@ build, and two builds of one machine write the same file. The build account cann
 The image of the first version held the host keys of its SSH server, because the package makes them at its install.
 That image was local to one host. An image in a registry gives the same host keys to every container of every host.
 
-The contract is in [the lane-daemon verb](../../../../spec/lane-controller.spec.md#the-lane-daemon-verb).
+The contract is in [the lane-daemon verb](../../../specs/vm-lane-runner/spec.md#the-lane-daemon-verb).
 
 ## Decisions
 

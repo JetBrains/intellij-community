@@ -49,7 +49,7 @@ The image builds from the repository. So the image can carry Node from the start
     `unsupported_backend_operation`. `pool stop` stops the container and never suspends. `pool recycle` removes the
     container and its volume. `pool gc` removes stopped, unleased containers and keeps their volumes.
 
-The [daemon build and the launch identity](../../../../spec/lane-controller.spec.md#the-daemon-build-and-the-launch-identity)
+The [daemon build and the launch identity](../../../specs/vm-lane-daemon-build/spec.md#the-daemon-build-and-the-launch-identity)
 state the contract.
 
 ## Alternatives rejected

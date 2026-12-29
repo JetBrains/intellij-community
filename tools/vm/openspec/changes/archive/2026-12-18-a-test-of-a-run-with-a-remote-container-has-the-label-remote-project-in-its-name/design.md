@@ -10,9 +10,9 @@ TeamCity knows a test by its name. A mute of a test with the scope of the projec
 history of the test mixed both builds. So a scenario that fails only with a remote container looked like a flaky
 test of the build without one. For that reason the build with a remote container had no trigger.
 
-[The UI-lane Controller](../../../../spec/lane-controller.spec.md) holds the requirements, in its sections about the
+[The UI-lane Controller](../../../specs/vm-lane-suite-selection/spec.md) holds the requirements, in its sections about the
 JUnit XML and about a run with a remote container.
-[Scenario Traces](../../../../spec/scenario-trace.spec.md) holds the requirement of the publish step.
+[Scenario Traces](../../../specs/vm-trace-bundle/spec.md) holds the requirement of the publish step.
 
 ## Decisions
 

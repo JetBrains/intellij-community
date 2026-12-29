@@ -12,7 +12,7 @@ The two runners of one build counted 12 and 28 failures, so neither reran a scen
 red: 4 of the first 10 builds were red. Of 24 builds without a remote container in the same hours, 1 was red. The
 failed scenarios also took about 16 of the 24 minutes of one runner.
 
-[The UI-lane Controller](../../../../spec/lane-controller.spec.md) holds the requirements, in its section about a
+[The UI-lane Controller](../../../specs/vm-lane-suite-selection/spec.md) holds the requirements, in its section about a
 run with a remote container.
 
 ## Decisions

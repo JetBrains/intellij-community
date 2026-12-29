@@ -13,7 +13,7 @@ runtimes out. Air looks for an agent CLI on the `PATH` of the machine of the pro
 CLI failed in such a run: the remote container had no `codex`.
 
 The requirements are in the section about a run with a remote container of
-[The UI-lane Controller](../../../../spec/lane-controller.spec.md).
+[The UI-lane Controller](../../../specs/vm-lane-suite-selection/spec.md).
 
 ## Decisions
 

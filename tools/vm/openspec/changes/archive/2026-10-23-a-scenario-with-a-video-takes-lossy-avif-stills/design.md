@@ -12,7 +12,7 @@ The video of the scenario already shows each moment with loss. The Swing tree st
 libaom 3.15 has the `iq` tuning for stills, and its speed 6 keeps pace with a lane. On the step pictures of a CI build,
 lossy AVIF at quality 50 takes about 41% of the size of lossy WebP. It also scores higher on SSIMULACRA2.
 
-The requirements are in [The bundle](../../../../spec/scenario-trace.spec.md#the-bundle).
+The requirements are in [The bundle](../../../specs/vm-trace-bundle/spec.md#the-bundle).
 
 ## Decisions
 

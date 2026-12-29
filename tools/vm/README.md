@@ -12,10 +12,9 @@ follows [`AGENTS.md`](AGENTS.md).
 
 - [`docs/`](docs) holds the guide to the UI lanes, `vm-ui-tests.md`, and the notes on the Linux guest, the Windows
   lane and the open work.
-- [`openspec/`](openspec/README.md) is the OpenSpec root of the workspace. A decision is the `design.md` of a change
-  there, and the archive `openspec/changes/archive/` keeps it.
-- [`spec/`](spec) holds the specs of the controller and the recorder. Its [`README.md`](spec/README.md) states the
-  path conventions and the gate.
+- [`openspec/`](openspec/README.md) is the OpenSpec root of the workspace, with the specs of the controller, the lane
+  services and the recorder. A decision is the `design.md` of a change there, and the archive
+  `openspec/changes/archive/` keeps it.
 
 ## Binaries
 

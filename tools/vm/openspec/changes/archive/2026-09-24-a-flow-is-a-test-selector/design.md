@@ -34,8 +34,8 @@ lane choice and a self-leased command, `shard`.
 7. **The planner prints one `vm.cmd run` line per run.** Each line takes its own lease. A GUI-chat line names
    `--backend parallels`, because that lane belongs on the guest that the user chose.
 
-The [suites a change reaches](../../../../spec/lane-controller.spec.md#the-suites-a-change-reaches) and
-[the planner](../../../../spec/scenario-trace.spec.md#the-planner) state the contract. A selection that reaches two
+The [suites a change reaches](../../../specs/vm-lane-suite-selection/spec.md#the-suites-a-change-reaches) and
+[the planner](../../../specs/vm-trace-viewer/spec.md#the-planner) state the contract. A selection that reaches two
 lanes runs one iteration per lane, as the decision
 [one run takes every lane it reaches](../../../../../../../plugins/air/openspec/changes/archive/2026-09-24-one-run-takes-every-lane-it-reaches/design.md)
 records. `shard`, `flake` and `bt.cmd` still refuse it with `affected_lanes_ambiguous`.
