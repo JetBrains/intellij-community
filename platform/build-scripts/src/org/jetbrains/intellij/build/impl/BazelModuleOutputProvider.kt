@@ -32,6 +32,9 @@ object BazelBuildInputs {
     get() = BazelRunfiles.isRunningFromBazel
 
   fun resolve(label: String): Path = BazelRunfiles.getFileByLabel(BazelLabel.fromString(label))
+
+  /** The file of [label], or `null` outside `bazel run` and `bazel test` and when the target does not declare the label. */
+  fun find(label: String): Path? = if (canResolveLabels) findRunfileByLabel(label) else null
 }
 
 @Internal
