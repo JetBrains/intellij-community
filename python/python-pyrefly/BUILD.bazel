@@ -53,6 +53,10 @@ jvm_library(
         "//python/python-pytools/backend",
         "//platform/eel-provider",
         "//platform/util-ex",
+        "//python/python-exec-service:community-execService",
+        "//python/python-pytools-runtime/backend:python-pytools-backend-runtime",
+        "//platform/progress/shared:ide-progress",
+        "//python/python-pyproject:pyproject",
     ],
 )
 ### auto-generated section `build intellij.python.pyrefly` end
