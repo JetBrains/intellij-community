@@ -31,7 +31,6 @@ import kotlin.io.path.extension
 import kotlin.io.path.fileVisitor
 import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
-import kotlin.io.path.moveTo
 import kotlin.io.path.name
 import kotlin.io.path.useDirectoryEntries
 import kotlin.io.path.visitFileTree
@@ -458,7 +457,8 @@ fun cloneLatestSparse(repoUrl: String, destination: Path, sparsePaths: List<Stri
 
 fun replaceTargetBundlesDirectory() {
   targetBundlesDir.deleteRecursively()
-  bundlesDir.moveTo(targetBundlesDir)
+  // A move of a directory fails when the temporary directory is on another file system.
+  bundlesDir.copyToRecursively(targetBundlesDir, overwrite = false, followLinks = false)
 }
 
 fun runCommand(workingDir: Path, command: List<String>, failOnError: Boolean = true): Boolean {
