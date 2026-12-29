@@ -411,6 +411,7 @@ def rust_tool_crate(
         test_size = None,
         test_tags = [],
         integration_test_data = [],
+        integration_test_own_data = {},
         integration_test_env = {},
         integration_test_dirs = {},
         integration_test_tags = {},
@@ -490,6 +491,8 @@ def rust_tool_crate(
       test_size: the Bazel size of the unit test.
       test_tags: the tags of the unit test.
       integration_test_data: more run-time data of each integration test, such as a library that the binary loads.
+      integration_test_own_data: `{stem: data}` of the run-time data that one integration test alone reads, such as the
+        sources that a guard checks. A change of such a file runs only that test again.
       integration_test_env: the run-time environment of each integration test, such as an `$(rootpath ...)` of
         `integration_test_data`.
       integration_test_dirs: `{stem: folder}` of more integration tests, the `[[test]]` tables of `Cargo.toml` whose
@@ -574,6 +577,7 @@ def rust_tool_crate(
         test_size = test_size,
         test_tags = test_tags,
         integration_test_data = integration_test_data,
+        integration_test_own_data = integration_test_own_data,
         integration_test_env = integration_test_env,
         integration_test_dirs = integration_test_dirs,
         integration_test_tags = integration_test_tags,
@@ -689,6 +693,7 @@ def _rust_tool_targets(
         test_size = None,
         test_tags = [],
         integration_test_data = [],
+        integration_test_own_data = {},
         integration_test_env = {},
         integration_test_dirs = {},
         integration_test_tags = {},
@@ -809,6 +814,9 @@ def _rust_tool_targets(
     integration_test_names = []
     if integration_tests:
         tests = rust_tool_integration_tests(integration_test_dirs)
+        for stem in integration_test_own_data:
+            if stem not in tests:
+                fail("{}: `integration_test_own_data` names the test {}, which tests/ does not have.".format(package, stem))
 
         # A test of a library links the library, as Cargo does.
         library = [] if is_binary else [":" + crate_target]
@@ -827,7 +835,7 @@ def _rust_tool_targets(
                 name = test_name,
                 srcs = test_srcs,
                 compile_data = compile_data + testdata,
-                data = [":" + target for target in under_test.values()] + compile_data + testdata + integration_test_data,
+                data = [":" + target for target in under_test.values()] + compile_data + testdata + integration_test_data + integration_test_own_data.get(stem, []),
                 deps = integration_test_deps + library,
                 env = env | integration_test_env | {"CARGO_BIN_EXE_" + binary: "$(rootpath :{})".format(target) for binary, target in under_test.items()},
                 lint_config = lints,
