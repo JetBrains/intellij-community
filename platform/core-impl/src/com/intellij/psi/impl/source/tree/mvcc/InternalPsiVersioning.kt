@@ -19,6 +19,7 @@ import com.intellij.openapi.progress.Cancellation
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.psi.util.PsiVersioningService
 import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.runSuppressing
 import kotlinx.coroutines.ThreadContextElement
@@ -225,6 +226,18 @@ object InternalPsiVersioning {
   @JvmStatic
   fun isInForkedTimeline(): Boolean {
     return getCurrentPsiVersion() % MAIN_TIMELINE_DELTA != 0L
+  }
+
+  /**
+   * Checks whether [PsiVersioningService.forkTimeline] created [forkedVersion] from exactly the main version [mainVersion].
+   *
+   * Returns `true` when the PSI is not versioned, because each timeline then sees the same PSI.
+   */
+  internal fun isForkedFrom(forkedVersion: PsiVersioningService.OpaquePsiVersion, mainVersion: Long): Boolean {
+    if (forkedVersion !is PsiVersioningServiceImpl.OpaquePsiVersionImpl) {
+      return true
+    }
+    return forkedVersion.actualVersion == mainVersion + FORKED_TIMELINE_DELTA
   }
 
   /**

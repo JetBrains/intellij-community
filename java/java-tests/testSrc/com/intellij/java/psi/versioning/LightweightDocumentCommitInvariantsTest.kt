@@ -1999,6 +1999,102 @@ internal class LightweightDocumentCommitInvariantsTest {
     return InternalPsiVersioning.PsiVersionRegistry.instance.getFrozenKeys().filterTo(mutableSetOf()) { it % 2 != 0L }
   }
 
+  /**
+   * The AST load of `prepareForIsolatedCommit` waits for the PSI lock on EDT.
+   * A background commit holds the lock and transfers its write action to EDT.
+   * `PsiLock` runs the transferred write action on EDT inside `freezePsiVersion`.
+   * So the background commit publishes a new version between the preparation and the fork.
+   * The isolated commit must then prepare the PSI again, because the first trees are older than the fork.
+   */
+  @Test
+  fun `an isolated commit prepares the PSI again when a background commit publishes during the AST load`(@TestDisposable disposable: Disposable) = runVersionedTest(timeout = 90.seconds) {
+    val document = editor.document
+    resetToBaseText(document)
+    val documentManager = PsiDocumentManager.getInstance(project)
+    val psiManager = PsiManagerEx.getInstanceEx(project)
+    val file = readAction { currentPsiFile(document) as PsiFileImpl }
+    val psiLock = (file.viewProvider as AbstractFileViewProvider).filePsiLock
+    val existing = readAction {
+      file.stubbedSpine
+      Assertions.assertTrue(usesSpineRefs(file), "The precondition: the PSI of the file must find its nodes through the stubbed spine")
+      methodAt(file, "existing")
+    }
+    withContext(Dispatchers.UiWithModelAccess) {
+      WriteCommandAction.runWriteCommandAction(project) {
+        document.insertString(document.text.indexOf("  void existing"), ADDED_METHOD)
+      }
+    }
+    val expectedText = document.text
+    trackAst(file).ensureCollected()
+    val edtThread = withContext(Dispatchers.UiWithModelAccess) { Thread.currentThread() }
+
+    val backgroundCommitHoldsPsiLock = CompletableDeferred<Unit>()
+    val lightweightCommitFinished = AtomicBoolean()
+    val transferredPreprocessorRanOnEdt = AtomicBoolean()
+    val firstEventUnderPsiLock = AtomicBoolean(true)
+    val edtStackWhenQueued = Ref<Array<StackTraceElement>>()
+
+    psiManager.addTreeChangePreprocessor(PsiTreeChangePreprocessor {
+      if (EDT.isCurrentThreadEdt() && backgroundCommitHoldsPsiLock.isCompleted) {
+        transferredPreprocessorRanOnEdt.set(true)
+      }
+    }, disposable)
+    psiManager.addTreeChangePreprocessorBackgroundable(PsiTreeChangePreprocessor {
+      if (EDT.isCurrentThreadEdt() || !psiLock.lockForTests.isHeldByCurrentThread || !firstEventUnderPsiLock.compareAndSet(true, false)) {
+        return@PsiTreeChangePreprocessor
+      }
+      backgroundCommitHoldsPsiLock.complete(Unit)
+      val deadline = System.nanoTime() + 30.seconds.inWholeNanoseconds
+      while (!psiLock.lockForTests.hasQueuedThreads() && !lightweightCommitFinished.get()) {
+        check(System.nanoTime() < deadline) { "The lightweight commit on EDT did not reach the PSI lock in time" }
+        Thread.sleep(1)
+      }
+      edtStackWhenQueued.set(edtThread.stackTrace)
+    }, disposable)
+
+    val outcome = coroutineScope {
+      val backgroundCommit = async(Dispatchers.Default) {
+        runCatching { backgroundWriteAction { documentManager.commitDocument(document) } }.exceptionOrNull()
+      }
+      backgroundCommitHoldsPsiLock.await()
+      val lightweight = withContext(Dispatchers.UiWithModelAccess) {
+        runCatching {
+          documentManager.allowIsolatedCommits(document) {
+            documentManager.commitDocument(document)
+            val forkedFile = currentPsiFile(document) as PsiFileImpl
+            listOf(
+              "forked text matches the document" to (forkedFile.text == expectedText),
+              "existing is the PSI of the fork" to (methodAt(forkedFile, "existing") === existing),
+              "existing finds its own node in the fork" to (existing.node.psi === existing),
+              "existing node is in the forked tree" to containsNode(forkedFile.treeElement!!, existing.node),
+              "existing range in the fork" to (existing.textRange == methodRange(expectedText, "existing")),
+            )
+          }
+        }
+      }
+      lightweightCommitFinished.set(true)
+      lightweight to backgroundCommit.await()
+    }
+
+    val stack = edtStackWhenQueued.get()?.joinToString("\n  ") ?: "<none>"
+    val mainState = readAction {
+      listOf(
+        "main text" to (currentPsiFile(document).text == expectedText),
+        "main existing same" to (methodAt(currentPsiFile(document), "existing") === existing),
+        "main existing node psi" to (existing.node.psi === existing),
+        "main existing valid" to existing.isValid,
+      )
+    }
+
+    Assertions.assertTrue(stack.contains("prepareForIsolatedCommit"), "The precondition: EDT must wait for the PSI lock in prepareForIsolatedCommit, but its stack is:\n  $stack")
+    Assertions.assertTrue(transferredPreprocessorRanOnEdt.get(), "The precondition: the background commit must transfer its write action to EDT")
+    Assertions.assertNull(outcome.second, "The background commit must succeed")
+    val checks = outcome.first.getOrThrow()
+    Assertions.assertTrue(checks.all { it.second }, "Fork checks: $checks")
+    Assertions.assertTrue(mainState.all { it.second }, "Main checks: $mainState")
+    Reference.reachabilityFence(existing)
+  }
+
   private fun runVersionedTest(timeout: Duration = DEFAULT_TEST_TIMEOUT, action: suspend () -> Unit) {
     val disposable = Disposer.newDisposable()
     (PsiDocumentManagerBase.getInstance(project) as PsiDocumentManagerBase).disableBackgroundCommit(disposable)
