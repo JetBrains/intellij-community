@@ -758,6 +758,11 @@ public interface SoftLinkable {
   public fun updateLink(oldLink: SymbolicEntityId<*>, newLink: SymbolicEntityId<*>): Boolean
 }
 
+public interface WithDependentSymbolicId {
+  public fun updateParentSymbolicId(connectionId: ConnectionId, parentId: SymbolicEntityId<*>): Boolean
+  public fun connectionsInSymbolicId(): Set<ConnectionId>
+}
+
 @WorkspaceEntityInternalApi
 public abstract class WorkspaceEntityData<E : WorkspaceEntity> : Cloneable {
   public lateinit var entitySource: EntitySource
@@ -857,6 +862,4 @@ public abstract class WorkspaceEntityData<E : WorkspaceEntity> : Cloneable {
   }
 
   public open fun getRequiredParents(): List<Class<out WorkspaceEntity>> = emptyList()
-
-  public open fun updateParentSymbolicId(connectionId: ConnectionId, parentId: SymbolicEntityId<*>): Boolean = false
 }
