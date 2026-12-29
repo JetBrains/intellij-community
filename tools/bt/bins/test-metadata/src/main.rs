@@ -11,7 +11,6 @@
 
 mod metadata;
 mod owners;
-mod service_message;
 
 use std::io::{self, BufWriter, Write};
 use std::path::PathBuf;

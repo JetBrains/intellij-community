@@ -23,3 +23,13 @@ fn a_metadata_entry_names_its_test_its_kind_and_its_value() {
          ##teamcity[testMetadata testName='a.B.c' type='text' name='Code Owner' value='The Team']\n"
     );
 }
+
+#[test]
+fn a_parameter_is_set_by_its_name() {
+    let mut out = Vec::new();
+    set_parameter(&mut out, "testFlags", "--jobs=3").unwrap();
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        "##teamcity[setParameter name='testFlags' value='--jobs=3']\n"
+    );
+}

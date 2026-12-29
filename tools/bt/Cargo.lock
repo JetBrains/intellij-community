@@ -766,6 +766,7 @@ dependencies = [
 name = "test-metadata"
 version = "0.1.0"
 dependencies = [
+ "bt-core",
  "bt-junit",
  "clap",
  "pretty_assertions",

@@ -39,6 +39,7 @@ pub mod rule_calls;
 pub mod runtime;
 pub mod selector;
 pub mod shard_advice;
+pub mod team_city;
 pub mod test_repo;
 
 /// A `&'static Regex` compiled once, on first use.

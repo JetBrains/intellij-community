@@ -15,6 +15,7 @@
 //! - The six exit codes of [`bt_core::exit`] are a stable contract too: a caller automates against them.
 
 mod build;
+mod ci_plan;
 mod cli;
 mod digest;
 mod execute;

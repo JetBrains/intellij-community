@@ -11,6 +11,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+bt-core.workspace = true
 bt-junit.workspace = true
 clap.workspace = true
 serde.workspace = true

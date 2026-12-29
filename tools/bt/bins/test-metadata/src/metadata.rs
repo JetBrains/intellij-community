@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use bt_junit::{IntegrityStatus, TestCase};
 
 use crate::owners::Owners;
-use crate::service_message::{ValueKind, test_metadata, warning};
+use bt_core::team_city::{ValueKind, test_metadata, warning};
 
 /// The tests that get their code owner.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]

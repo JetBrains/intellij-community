@@ -8,6 +8,7 @@ use bt_core::{Refusal, ResolutionInputs, exit, fail_usage};
 use serde::{Deserialize, Serialize};
 
 use crate::build::execute_build;
+use crate::ci_plan::execute_ci_plan;
 use crate::digest::{
     DEFAULT_MAX_FRAMES, RenderOptions, RunTime, failure_detail, failure_message, failure_type, format_duration, render_digest,
     rerun_filter, tail_lines, trim_frames,
@@ -234,6 +235,7 @@ where
             None => execute_build(&args, runtime),
         },
         Invocation::Shards(args) => execute_shards(&args, runtime, &areas),
+        Invocation::CiPlan(args) => execute_ci_plan(&args, runtime),
         Invocation::Run(args) => match &args.shared.host {
             Some(alias) => {
                 let host = Host { alias };

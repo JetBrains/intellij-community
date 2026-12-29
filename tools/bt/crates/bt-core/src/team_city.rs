@@ -1,4 +1,4 @@
-//! The TeamCity service messages of the step.
+//! The TeamCity service messages that `bt` and `test-metadata` print. TeamCity reads each from the output of a build step.
 
 use std::io::{self, Write};
 
@@ -12,20 +12,25 @@ fn print(out: &mut dyn Write, name: &str, attributes: &[(&str, &str)]) -> io::Re
 }
 
 /// Shows `text` as a warning in the build log.
-pub(crate) fn warning(out: &mut dyn Write, text: &str) -> io::Result<()> {
+pub fn warning(out: &mut dyn Write, text: &str) -> io::Result<()> {
     print(out, "message", &[("text", text), ("status", "WARNING")])
+}
+
+/// Sets the configuration parameter `parameter` of the build to `value` for the steps that follow.
+pub fn set_parameter(out: &mut dyn Write, parameter: &str, value: &str) -> io::Result<()> {
+    print(out, "setParameter", &[("name", parameter), ("value", value)])
 }
 
 /// How TeamCity shows the value of a metadata entry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ValueKind {
+pub enum ValueKind {
     Text,
     /// The path of an artifact of the build, which TeamCity shows as a link.
     Artifact,
 }
 
 /// Adds the entry `name` with `value` to the test `test_name`.
-pub(crate) fn test_metadata(out: &mut dyn Write, test_name: &str, kind: ValueKind, name: &str, value: &str) -> io::Result<()> {
+pub fn test_metadata(out: &mut dyn Write, test_name: &str, kind: ValueKind, name: &str, value: &str) -> io::Result<()> {
     let kind = match kind {
         ValueKind::Text => "text",
         ValueKind::Artifact => "artifact",

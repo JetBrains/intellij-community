@@ -19,6 +19,7 @@ Usage:
   bt --module <jps module> [options] [-- <raw bazel args>...]
   bt build <pattern>... [options] [-- <raw bazel args>...]   (see bt build --help)
   bt shards --write <pattern>... [--fresh] [--dry-run]       (see bt shards --help)
+  bt ci-plan --parameter <name>                              (see bt ci-plan --help)
 
 Selectors (one, or several labels, patterns or directories):
   ClassName                  bare simple name, in the whole repository; the pinned accio
@@ -186,6 +187,26 @@ infrastructure), and at least 3 when a target was refused; 2 for a usage error."
 
 /// The verb of `bt shards`, the first argument.
 pub(crate) const SHARDS_VERB: &str = "shards";
+
+/// The help text of `bt ci-plan`.
+const CI_PLAN_USAGE: &str = r"Chooses the number of concurrent test jobs for a TeamCity build.
+
+Usage:
+  bt ci-plan --parameter <name>
+
+A step of a TeamCity build runs the command before the step that runs bazel test. bt reads the CPUs and the
+memory of the agent, and sets the configuration parameter <name> to --local_test_jobs=<n> with a
+setParameter message. An agent with little memory, or of unknown memory, gets 2 jobs. bt reads the
+memory only on Linux.
+
+Options:
+  --parameter <name>       the configuration parameter with the flags of the test step (required)
+  --help
+
+Exit codes: 0 green, 2 usage.";
+
+/// The verb of `bt ci-plan`, the first argument.
+pub(crate) const CI_PLAN_VERB: &str = "ci-plan";
 
 /// The column a lane's description starts at, and the width it wraps at.
 const LANE_COLUMN: usize = 13;
@@ -355,6 +376,15 @@ pub(crate) struct ShardsArgs {
     pub(crate) patterns: Vec<String>,
 }
 
+/// One parsed invocation of `bt ci-plan`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Parser)]
+#[command(name = "bt ci-plan", disable_version_flag = true, arg_required_else_help = true)]
+pub(crate) struct CiPlanArgs {
+    /// The configuration parameter of TeamCity that holds the flags of the test step.
+    #[arg(long, value_name = "NAME", allow_hyphen_values = true, value_parser = flag_value)]
+    pub(crate) parameter: String,
+}
+
 /// A target pattern: a label or a pattern from the root of a repository. A relative pattern resolves against the
 /// working directory of bazel, which is the checkout root, so it is refused as the likely typo of a selector.
 fn target_pattern(value: &str) -> Result<String, String> {
@@ -413,6 +443,7 @@ pub(crate) enum Invocation {
     Run(Args),
     Build(BuildArgs),
     Shards(ShardsArgs),
+    CiPlan(CiPlanArgs),
     /// `--help` is green; no arguments at all is a usage failure that still prints the help, because the help is
     /// the answer to it.
     Help {
@@ -440,6 +471,13 @@ where
         return ShardsArgs::try_parse_from(argv).map_or_else(
             |error| help_or_refusal(&error, SHARDS_USAGE.to_owned()),
             |args| Ok(Invocation::Shards(args)),
+        );
+    }
+    if argv.next_if(|first| first.as_os_str() == CI_PLAN_VERB).is_some() {
+        let argv = std::iter::once(OsString::from("bt ci-plan")).chain(argv);
+        return CiPlanArgs::try_parse_from(argv).map_or_else(
+            |error| help_or_refusal(&error, CI_PLAN_USAGE.to_owned()),
+            |args| Ok(Invocation::CiPlan(args)),
         );
     }
     let argv = std::iter::once(OsString::from("bt")).chain(argv);
