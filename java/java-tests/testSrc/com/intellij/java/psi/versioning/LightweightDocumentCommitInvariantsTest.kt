@@ -10,6 +10,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.application.backgroundWriteAction
+import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.WriteCommandAction
@@ -18,6 +19,7 @@ import com.intellij.openapi.command.writeCommandAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.impl.DocumentImpl
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Ref
@@ -27,6 +29,7 @@ import com.intellij.psi.AbstractFileViewProvider
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileFactory
+import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiTreeChangeAdapter
@@ -1395,6 +1398,41 @@ internal class LightweightDocumentCommitInvariantsTest {
       Assertions.assertSame(existing, existing.node.psi)
       Assertions.assertEquals(methodRange(BASE_TEXT, "existing"), existing.textRange)
     }
+  }
+
+  /**
+   * A fork drops the stubs, so the stub PSI of a file with no AST would have no node.
+   *
+   * ```
+   * collect the AST of the file
+   * existing = the stub PSI of existing()
+   * assert allowIsolatedCommits(document) throws IllegalStateException
+   * ```
+   */
+  @Test
+  fun `an isolated commit is not allowed for a stub-only file`() = runVersionedTest(timeout = 90.seconds) {
+    val document = editor.document
+    resetToBaseText(document)
+    val documentManager = PsiDocumentManager.getInstance(project)
+    val file = readAction { currentPsiFile(document) as PsiFileImpl }
+    // the index serves the stubs of a saved file
+    edtWriteAction { FileDocumentManager.getInstance().saveDocument(document) }
+    IndexingTestUtil.waitUntilIndexesAreReady(project)
+    trackAst(file).ensureCollected()
+    val existing = readAction {
+      Assertions.assertNotNull(file.stubTree, "The precondition: the file must have a stub tree")
+      (file as PsiJavaFile).classes.single().methods.single()
+    }
+    Assertions.assertFalse(file.isContentsLoaded, "The precondition: the file must have no AST")
+
+    withContext(Dispatchers.UiWithModelAccess) {
+      val exception = assertThrows<IllegalStateException> {
+        documentManager.allowIsolatedCommits(document) {}
+      }
+      Assertions.assertTrue(exception.message!!.contains("Cannot initiate isolated timeline for stub-only file"),
+                            "Unexpected failure: $exception")
+    }
+    Reference.reachabilityFence(existing)
   }
 
   /**

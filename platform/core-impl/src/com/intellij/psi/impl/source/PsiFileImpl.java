@@ -1450,6 +1450,7 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
    * The forked version reaches the main version, so without its own values the fork would see these spine refs.
    *
    * @return an action that sets the computed trees and the AST refs in the forked timeline
+   * @throws IllegalStateException if this file has a stub tree and no AST
    */
   @ApiStatus.Internal
   public final @NotNull Runnable prepareForIsolatedCommit() {
@@ -1462,6 +1463,10 @@ public abstract class PsiFileImpl extends ElementBase implements PsiFileEx, PsiF
       // the load binds the cached PSI to the new nodes and replaces the trees
       ast = calcTreeElement();
       trees = getTrees();
+    }
+    // the live stub PSI keeps the stub tree reachable, and the fork would have no AST node for this PSI
+    if (ast == null && trees.derefStub() != null) {
+      throw new IllegalStateException("Cannot initiate isolated timeline for stub-only file: " + myViewProvider.getVirtualFile());
     }
     FileTrees isolatedTrees = trees.withoutStubAndSpineRefs();
     List<StubBasedPsiElementBase<?>> boundPsi = new ArrayList<>();
