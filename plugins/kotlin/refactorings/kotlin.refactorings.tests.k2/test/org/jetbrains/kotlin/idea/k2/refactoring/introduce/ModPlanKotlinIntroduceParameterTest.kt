@@ -685,23 +685,143 @@ class ModPlanKotlinIntroduceParameterTest {
     }
 
     /**
-     * The overriding function only changes, and the Java base class has an overload that it overrides then: the engine refuses, as the
-     * legacy decides after the write whether `override` stays.
+     * LSP-3006: the overriding function only changes, and the new parameter takes the place of the removed one with the same type, so the
+     * function still overrides the base one and keeps `override`.
      */
     @Test
-    fun testOverloadOfTheJavaBaseIsRefusedIfTheAnswerIsNo() {
+    fun testOverrideStaysIfTheSignatureIsTheSame() {
+        introduceInFunctionOnly(
+            """
+            open class Base {
+                open fun calculate(a: Int): Int = a + 1
+            }
+
+            class Derived : Base() {
+                override fun calculate(a: Int): Int = <selection>a + 1</selection>
+            }
+
+            fun test() = Derived().calculate(2)
+            """.trimIndent(),
+            "kotlin.Int", parametersToRemove = "0",
+        )
+
+        assertEquals(
+            """
+            open class Base {
+                open fun calculate(a: Int): Int = a + 1
+            }
+
+            class Derived : Base() {
+                override fun calculate(i: Int): Int = i
+            }
+
+            fun test() = Derived().calculate(2 + 1)
+            """.trimIndent(),
+            text(),
+        )
+    }
+
+    /** As [testOverrideStaysIfTheSignatureIsTheSame], but the new parameter has another type: the function overrides nothing. */
+    @Test
+    fun testOverrideIsDroppedIfTheParameterTypeDiffers() {
+        introduceInFunctionOnly(
+            """
+            open class Base {
+                open fun print(a: Int) {}
+            }
+
+            class Derived : Base() {
+                override fun print(a: Int) {
+                    println(<selection>a.toString()</selection>)
+                }
+            }
+
+            fun test() = Derived().print(2)
+            """.trimIndent(),
+            "kotlin.String", parametersToRemove = "0",
+        )
+
+        assertEquals(
+            """
+            open class Base {
+                open fun print(a: Int) {}
+            }
+
+            class Derived : Base() {
+                fun print(i: String) {
+                    println(i)
+                }
+            }
+
+            fun test() = Derived().print(2.toString())
+            """.trimIndent(),
+            text(),
+        )
+    }
+
+    /** The type of the parameter of the base class is substituted, and the type of the new parameter needs an import. */
+    @Test
+    fun testOverrideStaysForAGenericBaseAndATypeWithoutImport() {
+        introduceInFunctionOnly(
+            """
+            open class Base<T> {
+                open fun use(a: T) {}
+            }
+
+            class Derived : Base<java.io.File>() {
+                override fun use(a: java.io.File) {
+                    println(<selection>a.absoluteFile</selection>)
+                }
+            }
+            """.trimIndent(),
+            "java.io.File", parametersToRemove = "0",
+        )
+
+        assertEquals(
+            """
+            import java.io.File
+
+            open class Base<T> {
+                open fun use(a: T) {}
+            }
+
+            class Derived : Base<java.io.File>() {
+                override fun use(i: File) {
+                    println(i)
+                }
+            }
+            """.trimIndent(),
+            text(),
+        )
+    }
+
+    /** The overriding function only changes, and the Java base class has an overload that it overrides then: `override` stays. */
+    @Test
+    fun testOverrideStaysForAnOverloadOfTheJavaBase() {
         myFixture.addFileToProject("B.java", "public class B { public void f() {} public void f(int a) {} }")
 
-        assertNotSupported(sourceWithBaseClass, REFACTOR_FUNCTION_ONLY)
+        introduceInFunctionOnly(sourceWithBaseClass, "kotlin.Int")
+
+        assertEquals(resultWithBaseClass, text())
     }
 
-    /** As [testOverloadOfTheJavaBaseIsRefusedIfTheAnswerIsNo], for a Kotlin base class. */
+    /** As [testOverrideStaysForAnOverloadOfTheJavaBase], for a Kotlin base class. */
     @Test
-    fun testOverloadOfTheKotlinBaseIsRefusedIfTheAnswerIsNo() {
+    fun testOverrideStaysForAnOverloadOfTheKotlinBase() {
         myFixture.addFileToProject("B.kt", "open class B { open fun f() {}; open fun f(a: Int) {} }")
 
-        assertNotSupported(sourceWithBaseClass, REFACTOR_FUNCTION_ONLY)
+        introduceInFunctionOnly(sourceWithBaseClass, "kotlin.Int")
+
+        assertEquals(resultWithBaseClass, text())
     }
+
+    private val resultWithBaseClass = """
+        class C : B() {
+            override fun f(i: Int) {
+                val p = i
+            }
+        }
+    """.trimIndent()
 
     private val sourceWithBaseClass = """
         class C : B() {
@@ -1118,6 +1238,13 @@ class ModPlanKotlinIntroduceParameterTest {
     private fun introduce(answers: ModPlanOptionValues) {
         myFixture.configureByText("Test.kt", source)
         execute(inBackground { ModPlanKotlinIntroduceParameterRefactoring().plan(request(answers)) })
+    }
+
+    /** Introduces the parameter `i` of [type] for the selection in [text] only in the overriding function, without its [parametersToRemove]. */
+    private fun introduceInFunctionOnly(text: String, type: String, parametersToRemove: String = "") {
+        myFixture.configureByText("Test.kt", text)
+        val answers = REFACTOR_FUNCTION_ONLY.with(ModPlanIntroduceParameterOptions.PARAMETERS_TO_REMOVE, parametersToRemove)
+        execute(inBackground { ModPlanKotlinIntroduceParameterRefactoring().plan(request(answers, type = type)) })
     }
 
     private fun execute(plan: ModPlan) {

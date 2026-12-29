@@ -48,6 +48,7 @@ import org.jetbrains.kotlin.idea.k2.refactoring.overriddenDeclarations
 import org.jetbrains.kotlin.idea.refactoring.canRefactorElement
 import org.jetbrains.kotlin.idea.refactoring.changeSignature.KotlinValVar
 import org.jetbrains.kotlin.idea.refactoring.introduce.introduceParameter.IntroduceParameterDescriptor
+import org.jetbrains.kotlin.idea.refactoring.rename.KotlinRenameRefactoringSupport
 import org.jetbrains.kotlin.idea.search.ExpectActualUtils
 import org.jetbrains.kotlin.idea.search.ideaExtensions.KotlinReferencesSearchOptions
 import org.jetbrains.kotlin.idea.search.ideaExtensions.KotlinReferencesSearchParameters
@@ -199,7 +200,7 @@ private fun createSignatureEdits(
     val overridersByDeclaration = primaryDeclarations.associateWith { (it as? KtNamedFunction)?.findAllOverridings()?.toList().orEmpty() }
     val conflictUsages = ArrayList<UsageInfo>()
     val edits = ArrayList<ModPlanEdit>()
-    edits += createDeclarationEdits(descriptor, changeInfo, overridersByDeclaration, removedIndices, valueToPass) ?: return null
+    edits += createDeclarationEdits(descriptor, changeInfo, overridersByDeclaration, removedIndices, valueToPass)
     if (overridersByDeclaration.values.flatten().any { it !is KtNamedFunction } && valueToPass == null) return null
     edits += createForeignOverriderEdits(changeInfo, overridersByDeclaration, conflictUsages) ?: return null
     // With a default value no call changes: the legacy removes no parameter then.
@@ -225,7 +226,6 @@ private fun createSignatureEdits(
  * `Child : Base<String>`. A primary declaration loses `override` and an operator `operator` where the change breaks them.
  *
  * @param removedIndices the indices of the removed value parameters, in descending order
- * @return null if a primary declaration may override another function after the change, which the legacy decides after the write
  */
 private fun createDeclarationEdits(
     descriptor: IntroduceParameterDescriptor<KtNamedDeclaration>,
@@ -233,7 +233,7 @@ private fun createDeclarationEdits(
     overridersByDeclaration: Map<KtNamedDeclaration, List<PsiElement>>,
     removedIndices: List<Int>,
     valueToPass: KtExpression?,
-): List<ModPlanEdit>? {
+): List<ModPlanEdit> {
     val target = changeInfo.method
     val newIndex = changeInfo.getNonReceiverParameters().filter { !it.isContextParameter }.indexOfFirst { it.isNewParameter }
     val keptContextIndices = changeInfo.newParameters.filter { it.wasContextParameter }.mapTo(HashSet()) { it.oldIndex }
@@ -258,8 +258,9 @@ private fun createDeclarationEdits(
                             (defaultValueText?.let { " = $it" } ?: "")
         val parameterCount = ((declaration as? KtFunction)?.valueParameters?.size ?: 0) - removedIndices.size + 1
         val breaksOperator = declaration is KtNamedFunction && isBrokenOperator(declaration, parameterCount)
-        val dropsOverride = isPrimary && declaration.hasModifier(KtTokens.OVERRIDE_KEYWORD)
-        if (dropsOverride && hasBaseOverload(declaration, parameterCount)) return null
+        // The full type name, as the scratch copy has no import for the short one.
+        val dropsOverride = isPrimary && declaration.hasModifier(KtTokens.OVERRIDE_KEYWORD) &&
+                            isOverrideLost(declaration, removesReceiver, removedContextIndices, removedIndices, newIndex, "${descriptor.newParameterName}: $typeText")
         edits += ModPlanEdit.update(declaration) { copy: KtNamedDeclaration ->
             if (breaksOperator) copy.removeModifierKeyword(KtTokens.OPERATOR_KEYWORD)
             if (dropsOverride) copy.removeModifierKeyword(KtTokens.OVERRIDE_KEYWORD)
@@ -274,19 +275,31 @@ private fun createDeclarationEdits(
 }
 
 /**
- * Whether a class of a base declaration of [declaration] has a function of its name with [parameterCount] value parameters, which
- * [declaration] may override after the change: the legacy keeps `override` then (`dropOverrideKeywordIfNecessary` after the write).
+ * Whether [declaration], which has `override`, overrides nothing after the change of its parameters. The legacy decides it after
+ * the write (`dropOverrideKeywordIfNecessary`); here the same check runs before the write, on a scratch copy of the file.
+ *
+ * For example, only `Derived.calculate` changes, and `a + 1` becomes the parameter `i` in place of `a`: the function still overrides
+ * `Base.calculate(Int)` and keeps `override`. With a parameter `i: String` it would lose it.
+ * ```
+ * open class Base { open fun calculate(a: Int): Int = a + 1 }
+ * class Derived : Base() { override fun calculate(a: Int): Int = a + 1 }   ->   override fun calculate(i: Int): Int = i
+ * ```
  */
-private fun hasBaseOverload(declaration: KtNamedDeclaration, parameterCount: Int): Boolean {
-    val name = declaration.name ?: return false
-    return overriddenDeclarations(declaration, emptyList()).any { base ->
-        when (base) {
-            is KtNamedFunction -> base.containingClassOrObject?.declarations.orEmpty()
-                .any { it is KtNamedFunction && it.name == name && it.valueParameters.size == parameterCount }
-            is PsiMethod -> base.containingClass?.findMethodsByName(name, true).orEmpty().any { it.parameterList.parametersCount == parameterCount }
-            else -> false
-        }
-    }
+private fun isOverrideLost(
+    declaration: KtNamedDeclaration,
+    removesReceiver: Boolean,
+    removedContextIndices: List<Int>,
+    removedIndices: List<Int>,
+    newIndex: Int,
+    parameterText: String,
+): Boolean {
+    val scratchFile = declaration.containingKtFile.copy() as KtFile
+    val scratchDeclaration = PsiTreeUtil.findSameElementInCopy(declaration, scratchFile) as? KtCallableDeclaration ?: return false
+    if (removesReceiver) scratchDeclaration.setCallableReceiverTypeReference(null)
+    removedContextIndices.forEach { KotlinSignatureEdits.removeContextParameter(scratchDeclaration, it) }
+    removedIndices.forEach { KotlinSignatureEdits.removeParameter(scratchDeclaration, it) }
+    KotlinSignatureEdits.addParameter(scratchDeclaration, newIndex, parameterText)
+    return KotlinRenameRefactoringSupport.getInstance().overridesNothing(scratchDeclaration)
 }
 
 /**
