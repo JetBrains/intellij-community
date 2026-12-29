@@ -115,7 +115,7 @@ fn the_fixture_names_the_catalog_and_the_suite_lanes() {
         (
             "plugins/air/tests/integration/flow-profiles/resources/flow-profiles",
             "plugins/air/docs/flows",
-            "plugins/air/spec"
+            "plugins/air/openspec/specs"
         )
     );
     assert_eq!(table.catalog_lane_names(), ["GUI_CHAT", "UI", "UI_LIGHT", "UI_REAL"]);

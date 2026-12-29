@@ -1,7 +1,7 @@
 {
   "flowProfileDir": "plugins/air/tests/integration/flow-profiles/resources/flow-profiles",
   "flowTextDir": "plugins/air/docs/flows",
-  "specDir": "plugins/air/spec",
+  "specDir": "plugins/air/openspec/specs",
   "laneWideModules": {
     "intellij.air.integrationTests.bridge": [],
     "intellij.air.integrationTests.bridge.plugin": [],

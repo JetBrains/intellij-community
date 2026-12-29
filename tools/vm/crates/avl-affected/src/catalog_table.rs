@@ -17,7 +17,7 @@ pub const AIR_CATALOG_FILE: &str = "plugins/air/tests/integration/suite-catalog.
 ///
 /// - `flowProfileDir`: where the flow catalog generator writes one document per suite.
 /// - `flowTextDir`: where the flow text generator writes one plain-text rendering per story flow.
-/// - `specDir`: where the specs live.
+/// - `specDir`: the `specs` directory of the OpenSpec root, which holds one directory for each spec.
 /// - `laneWideModules`: every JPS module that holds the lane harness, with the lanes it serves (`[]` is every lane).
 /// - `laneWidePaths`: every harness file or directory that no module of the area holds, by its repo-relative path, in
 ///   the same shape.

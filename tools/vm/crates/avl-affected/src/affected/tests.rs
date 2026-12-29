@@ -705,9 +705,9 @@ fn a_suite_selector_names_an_authored_suite() {
     assert_eq!(classes_of(&affected), "ui/AgentSessionToolWindowComposerUiTest");
 }
 
-const FEEDBACK_SPEC: &str = "plugins/air/spec/core/feedback.spec.md";
-const GENERATED_SPEC: &str = "plugins/air/spec/other/generated.spec.md";
-const GENERATED_LINK: &str = "  [@test] ../../tests/integration/bridge/testGen/AirFlowEnums.generated.kt";
+const FEEDBACK_SPEC: &str = "plugins/air/openspec/specs/air-core-feedback/spec.md";
+const GENERATED_SPEC: &str = "plugins/air/openspec/specs/air-other-generated/spec.md";
+const GENERATED_LINK: &str = "  [@test] plugins/air/tests/integration/bridge/testGen/AirFlowEnums.generated.kt";
 
 /// The authored catalog plus two specs: one owns a directory by a glob and links an authored test class and a suite
 /// document, and one links only a generated bridge file.
@@ -720,16 +720,16 @@ fn spec_tree() -> Tree {
             "---",
             "name: Feedback",
             "targets:",
-            "  - ../../frontend/src/*.kt",
-            "  - ../../notes/src",
-            "style: plain-1",
+            "  - plugins/air/frontend/src/*.kt",
+            "  - plugins/air/notes/src",
+            "style: openspec-1",
             "---",
             "",
             "# Feedback",
             "",
             "- The dialog opens.",
-            "  [@test] ../../tests/integration/bridge/tests/authored/AirPluginUnloadLeakTest.kt",
-            "  [@test] ../../tests/integration/flow-profiles/resources/flow-profiles/new-session-terminal.json",
+            "  [@test] plugins/air/tests/integration/bridge/tests/authored/AirPluginUnloadLeakTest.kt",
+            "  [@test] plugins/air/tests/integration/flow-profiles/resources/flow-profiles/new-session-terminal.json",
         ]
         .join("\n"),
     );
@@ -740,7 +740,7 @@ fn spec_tree() -> Tree {
             "---",
             "name: Generated",
             "targets:",
-            "  - ../../session/src/Quiet.kt",
+            "  - plugins/air/session/src/Quiet.kt",
             "---",
             "",
             GENERATED_LINK,
@@ -778,7 +778,7 @@ fn the_spec_relation_and_the_module_relation_both_answer_an_untagged_path() {
     let mut tree = spec_tree();
     let relinked = tree[GENERATED_SPEC].replace(
         GENERATED_LINK,
-        "  [@test] ../../tests/integration/bridge/tests/authored/AirPluginUnloadLeakTest.kt",
+        "  [@test] plugins/air/tests/integration/bridge/tests/authored/AirPluginUnloadLeakTest.kt",
     );
     put(&mut tree, GENERATED_SPEC, relinked);
     let affected = affected_of(&FakeRuntime::with_tree(&tree), &["plugins/air/session/src/Quiet.kt"]);
