@@ -242,11 +242,17 @@ private fun buildNonBundledPlugins(
     }
   }
 
-  val helpPluginSpec = buildHelpPlugin(
-    pluginVersion = context.pluginBuildNumber,
-    targetDir = context.nonBundledPluginsToBePublished,
-    context = context,
-  )
+  // only the repository of archived plugins reads the help plugin too
+  val helpPluginSpec = if (isPlanOnly) {
+    null
+  }
+  else {
+    buildHelpPlugin(
+      pluginVersion = context.pluginBuildNumber,
+      targetDir = context.nonBundledPluginsToBePublished,
+      context = context,
+    )
+  }
   if (helpPluginSpec != null) {
     val helpDirectoryName = helpPluginSpec.pluginZip.fileName.toString().removeSuffix(".zip")
     descriptorCacheContainer.forPlugin(context.nonBundledPluginsToBePublished.resolve(helpDirectoryName))

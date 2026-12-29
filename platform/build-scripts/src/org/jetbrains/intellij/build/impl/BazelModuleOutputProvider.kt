@@ -11,6 +11,7 @@ import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.intellij.build.BuildLifetime
 import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.ModuleOutputProvider
+import org.jetbrains.intellij.build.PlannedModuleOutput
 import org.jetbrains.intellij.build.buildSpan
 import org.jetbrains.intellij.build.mapConcurrent
 import org.jetbrains.jps.model.module.JpsModule
@@ -286,6 +287,16 @@ class BazelModuleOutputProvider(
     }
     val owner = moduleMoniker(module, forTests)
     return jars.mapNotNull { missing.takeIfPresent(jar = it, owner = owner) }
+  }
+
+  /** Only runfiles can lack a module jar on purpose. Outside Bazel, a build has the module jars in the output directories. */
+  override fun getPlannedModuleOutputs(module: JpsModule, forTests: Boolean): List<PlannedModuleOutput>? {
+    if (state.mode != BazelOutputMode.RUNFILES) {
+      return null
+    }
+    val moduleDescription = findModuleDescription(module, forTests)
+    val targets = if (forTests) moduleDescription.testTargets else moduleDescription.productionTargets
+    return targets.map { PlannedModuleOutput(label = it, resources = resolveProbeRoot(moduleTarget = it, resolveFile = ::findRunfileByLabel)) }
   }
 
   private fun moduleMoniker(module: JpsModule, forTests: Boolean): String = "module '${module.name}'" + if (forTests) " (tests)" else ""

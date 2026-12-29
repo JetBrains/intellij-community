@@ -837,7 +837,11 @@ internal fun layoutDistribution(
       val relevantModuleExcludes = layout.moduleExcludes.filterKeys(includedModuleNames::contains)
       if (relevantModuleExcludes.isNotEmpty()) {
         fork("check module excludes") {
-          checkModuleExcludes(relevantModuleExcludes, context.outputProvider)
+          checkModuleExcludes(
+            moduleExcludes = relevantModuleExcludes,
+            isPlanOnly = context.options.planOnlyPackaging,
+            outputProvider = context.outputProvider,
+          )
         }
       }
 
@@ -975,9 +979,14 @@ private fun layoutAdditionalResources(layout: BaseLayout, targetDirectory: Path,
   }
 }
 
-private fun checkModuleExcludes(moduleExcludes: Map<String, List<String>>, outputProvider: ModuleOutputProvider) {
+private fun checkModuleExcludes(moduleExcludes: Map<String, List<String>>, isPlanOnly: Boolean, outputProvider: ModuleOutputProvider) {
   for (module in moduleExcludes.keys) {
-    check(outputProvider.getModuleOutputRoots(outputProvider.findRequiredModule(module)).all(Files::exists)) {
+    val jpsModule = outputProvider.findRequiredModule(module)
+    // a plan names the output of a module that is not compiled
+    if (isPlanOnly && outputProvider.getPlannedModuleOutputs(jpsModule) != null) {
+      continue
+    }
+    check(outputProvider.getModuleOutputRoots(jpsModule).all(Files::exists)) {
       "There are excludes defined for module '${module}', but the module wasn't compiled;" +
       " most probably it means that '${module}' isn't included in the product distribution," +
       " so it doesn't make sense to define excludes for it."

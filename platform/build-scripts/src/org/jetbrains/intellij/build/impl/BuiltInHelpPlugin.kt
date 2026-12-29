@@ -60,42 +60,21 @@ internal fun buildHelpPlugin(pluginVersion: String, targetDir: Path, context: Bu
     val imagesDir = resourceRoot.resolve("images").takeIf { it.isDirectory() }
     val zhCnTopicsDir = resourceRoot.resolve("zh-cn/topics").takeIf { it.isDirectory() }
     val zhCnSearchDir = if (zhCnTopicsDir != null) resourceRoot.resolve("zh-cn/search") else null
-    if (context.options.planOnlyPackaging) {
-      withDistInstallerTempDirectory { directory ->
-        runHelpPluginTool(
-          tool = NativeBinaryDownloader.getDistTool(context, "dist-installer"),
-          productName = productName,
-          buildNumber = context.buildNumber,
-          pluginVersion = pluginVersion,
-          expectedDirectory = directoryName,
-          mainJar = mainJar,
-          libJars = libJars,
-          topicsDir = topicsDir,
-          imagesDir = imagesDir,
-          searchDir = searchDir,
-          zhCnTopicsDir = zhCnTopicsDir,
-          zhCnSearchDir = zhCnSearchDir,
-          out = directory.resolve("$directoryName.zip"),
-        )
-      }
-    }
-    else {
-      runHelpPluginTool(
-        tool = NativeBinaryDownloader.getDistTool(context, "dist-installer"),
-        productName = productName,
-        buildNumber = context.buildNumber,
-        pluginVersion = pluginVersion,
-        expectedDirectory = directoryName,
-        mainJar = mainJar,
-        libJars = libJars,
-        topicsDir = topicsDir,
-        imagesDir = imagesDir,
-        searchDir = searchDir,
-        zhCnTopicsDir = zhCnTopicsDir,
-        zhCnSearchDir = zhCnSearchDir,
-        out = destFile,
-      )
-    }
+    runHelpPluginTool(
+      tool = NativeBinaryDownloader.getDistTool(context, "dist-installer"),
+      productName = productName,
+      buildNumber = context.buildNumber,
+      pluginVersion = pluginVersion,
+      expectedDirectory = directoryName,
+      mainJar = mainJar,
+      libJars = libJars,
+      topicsDir = topicsDir,
+      imagesDir = imagesDir,
+      searchDir = searchDir,
+      zhCnTopicsDir = zhCnTopicsDir,
+      zhCnSearchDir = zhCnSearchDir,
+      out = destFile,
+    )
   }
   return PluginRepositorySpec(pluginZip = destFile, pluginXml = report.pluginXml.encodeToByteArray())
 }

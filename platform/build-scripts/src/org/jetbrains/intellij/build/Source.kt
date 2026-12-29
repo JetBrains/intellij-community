@@ -111,6 +111,24 @@ data class ZipSource(
   }
 }
 
+/**
+ * The output of the module [moduleName] in a jar that the packer plans and does not write, see [BuildOptions.planOnlyPackaging].
+ *
+ * A plan reads no class, so the source names the Bazel [label] of the module jar, and the jar can be absent.
+ * [resources] is the jar with the resources of the module, or `null` when the module has none.
+ * [manifest] is the manifest file in the source roots of the module. The manifest entry of [resources] is no substitute,
+ * because `singlejar` writes its own manifest into each resource jar.
+ */
+internal class PlannedModuleSource(
+  @JvmField val moduleName: String,
+  @JvmField val label: String,
+  @JvmField val resources: Path?,
+  @JvmField val manifest: Path?,
+  override val filter: (String) -> Boolean,
+) : Source {
+  override fun toString(): String = "PlannedModule(module=$moduleName, label=$label)"
+}
+
 data class DirSource(
   @JvmField val dir: Path,
   @JvmField val excludes: List<PathMatcher> = emptyList(),

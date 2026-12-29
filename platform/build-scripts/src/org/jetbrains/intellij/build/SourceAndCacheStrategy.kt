@@ -47,6 +47,7 @@ internal fun createSourceAndCacheStrategyList(sources: Collection<Source>, class
       }
       is LazySource -> LazySourceAndCacheStrategy(source)
       is UnpackedZipSource -> throw UnsupportedOperationException("UnpackedZipSource is expected to be wrapped into LazySourceAndCacheStrategy")
+      is PlannedModuleSource -> throw UnsupportedOperationException("$source belongs to a planned jar, which is not written")
       is CustomAssetShimSource -> throw UnsupportedOperationException("CustomAssetShimSource is expected to be wrapped into LazySourceAndCacheStrategy")
     }
   }

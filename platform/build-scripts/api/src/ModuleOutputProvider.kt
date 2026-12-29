@@ -2,6 +2,7 @@
 package org.jetbrains.intellij.build
 
 import org.jetbrains.annotations.ApiStatus.Experimental
+import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.jps.model.module.JpsModule
 import java.nio.file.Path
 
@@ -73,6 +74,14 @@ interface ModuleOutputProvider {
   fun getModuleOutputRoots(module: JpsModule, forTests: Boolean = false): List<Path>
 
   /**
+   * The outputs of [module] for a pack that writes no jar, one for each root of [getModuleOutputRoots].
+   *
+   * Such a pack needs the identity and the resources of an output, and no class. `null` means that the provider cannot
+   * name an output without its file, so the caller takes [getModuleOutputRoots].
+   */
+  fun getPlannedModuleOutputs(module: JpsModule, forTests: Boolean = false): List<PlannedModuleOutput>? = null
+
+  /**
    * Searches for a file across module outputs.
    * Used for xi:include resolution where the included file may be in any module, not just dependencies.
    * Returns the file content if found, or null if the file doesn't exist in any module output.
@@ -85,3 +94,12 @@ interface ModuleOutputProvider {
   @Experimental
   fun readFileContentFromModuleOutput(module: JpsModule, relativePath: String, forTests: Boolean = false): ByteArray?
 }
+
+/**
+ * One output of a module that a pack plans and does not read.
+ *
+ * [label] is the Bazel label of the module jar, which can be absent. [resources] is the jar with the resources of the
+ * module, or `null` when the module has none.
+ */
+@Internal
+class PlannedModuleOutput(@JvmField val label: String, @JvmField val resources: Path?)

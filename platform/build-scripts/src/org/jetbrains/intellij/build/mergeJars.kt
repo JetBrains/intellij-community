@@ -219,6 +219,10 @@ private fun writeSource(
       throw UnsupportedOperationException("UnpackedZipSource is not supported")
     }
 
+    is PlannedModuleSource -> {
+      throw UnsupportedOperationException("$source belongs to a planned jar, which is not written")
+    }
+
     is CustomAssetShimSource -> {
       throw UnsupportedOperationException("CustomAssetShimSource is not supported")
     }
@@ -376,6 +380,15 @@ private fun collectNativeNames(
       }
     }
 
+    is PlannedModuleSource -> {
+      readZipFile(source.resources ?: return) { name, _ ->
+        if (source.filter(name) && isNativeDistributionEntry(name)) {
+          nativeNames.add(name)
+        }
+        ZipEntryProcessorResult.CONTINUE
+      }
+    }
+
     is LazySource -> {
       for (subSource in source.getSources()) {
         require(subSource !== source)
@@ -392,8 +405,8 @@ private fun collectNativeNames(
 /**
  * Checks the module manifests of the jar of [sources], as [buildJar] does, but writes no jar.
  *
- * It reads the manifest of each module output: a file of a directory, or one entry of a zip. A [LazySource] is expanded,
- * because [buildJar] expands it too.
+ * It reads the manifest of each module output: a file of a directory, one entry of a zip, or the source file of a planned
+ * module. A [LazySource] is expanded, because [buildJar] expands it too.
  */
 internal fun checkModuleManifests(sources: Collection<Source>, targetFile: Path, jarName: String) {
   val moduleManifestCheck = ModuleManifestCheck(targetFile = targetFile, jarName = jarName)
@@ -429,6 +442,12 @@ private fun checkModuleManifest(source: Source, sources: Collection<Source>, mod
           moduleManifestCheck.check(source, dataSupplier())
         }
         ZipEntryProcessorResult.STOP
+      }
+    }
+
+    is PlannedModuleSource -> {
+      if (source.manifest != null && source.filter(MANIFEST_ENTRY_NAME)) {
+        moduleManifestCheck.check(source, ByteBuffer.wrap(Files.readAllBytes(source.manifest)))
       }
     }
 
@@ -491,12 +510,13 @@ private fun isExcludedFromDirSource(source: DirSource, normalizedDir: Path, file
 }
 
 private fun isLibModuleSource(source: Source): Boolean {
-  if (source is DirSource) {
-    return source.moduleName != null && source.moduleName.startsWith(LIB_MODULE_PREFIX)
+  val moduleName = when (source) {
+    is DirSource -> source.moduleName
+    is ZipSource -> source.moduleName
+    is PlannedModuleSource -> source.moduleName
+    else -> null
   }
-  else {
-    return source is ZipSource && source.moduleName != null && source.moduleName.startsWith(LIB_MODULE_PREFIX)
-  }
+  return moduleName != null && moduleName.startsWith(LIB_MODULE_PREFIX)
 }
 
 /**

@@ -18,7 +18,10 @@ import org.jetbrains.intellij.build.CompilationContext
 import org.jetbrains.intellij.build.DirSource
 import org.jetbrains.intellij.build.LazySource
 import org.jetbrains.intellij.build.MAVEN_REPO
+import org.jetbrains.intellij.build.ModuleOutputProvider
 import org.jetbrains.intellij.build.NativeFileHandler
+import org.jetbrains.intellij.build.PlannedModuleOutput
+import org.jetbrains.intellij.build.PlannedModuleSource
 import org.jetbrains.intellij.build.SearchableOptionSetDescriptor
 import org.jetbrains.intellij.build.SignNativeFileMode
 import org.jetbrains.intellij.build.Source
@@ -38,6 +41,7 @@ import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleLibraryFi
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ProjectLibraryEntry
 import org.jetbrains.intellij.build.inferModuleSources
+import org.jetbrains.intellij.build.io.MANIFEST_ENTRY_NAME
 import org.jetbrains.intellij.build.io.ZipEntryProcessorResult
 import org.jetbrains.intellij.build.io.defaultLibrarySourcesNamesFilter
 import org.jetbrains.intellij.build.io.readZipFile
@@ -71,6 +75,7 @@ internal enum class JarPackMode {
 
   /**
    * Checks the sources of each jar as [WRITE] does, and registers the presigned native files, but writes no file.
+   * It needs no class of a module, see [PlannedModuleSource].
    * See [BuildOptions.planOnlyPackaging].
    */
   PLAN,
@@ -281,7 +286,6 @@ class JarPackager private constructor(
 
     val module = context.outputProvider.findRequiredModule(moduleName)
     val useTestModuleOutput = helper.isTestPluginModule(moduleName, module)
-    val moduleOutputRoots = context.outputProvider.getModuleOutputRoots(module, forTests = useTestModuleOutput)
     val extraExcludes = layout?.moduleExcludes?.get(moduleName) ?: emptyList()
     val filterCacheKey = if (extraExcludes.isEmpty()) emptyList() else extraExcludes.toSortedSet().toList()
 
@@ -314,11 +318,24 @@ class JarPackager private constructor(
       result
     }
 
-    for (moduleOutDir in moduleOutputRoots) {
-      val source = createModuleSource(module = module, outputDir = moduleOutDir, excludes = excludes, filterCacheKey = filterCacheKey)
-      if (source != null) {
-        moduleSources.add(source)
+    // Only a written jar needs the classes of the module.
+    val plannedOutputs = if (mode == JarPackMode.WRITE) null else context.outputProvider.getPlannedModuleOutputs(module, forTests = useTestModuleOutput)
+    if (plannedOutputs == null) {
+      for (moduleOutDir in context.outputProvider.getModuleOutputRoots(module, forTests = useTestModuleOutput)) {
+        val source = createModuleSource(module = module, outputDir = moduleOutDir, excludes = excludes, filterCacheKey = filterCacheKey)
+        if (source != null) {
+          moduleSources.add(source)
+        }
       }
+    }
+    else {
+      createPlannedModuleSources(
+        module = module,
+        outputs = plannedOutputs,
+        forTests = useTestModuleOutput,
+        excludes = excludes,
+        outputProvider = context.outputProvider,
+      ).toCollection(moduleSources)
     }
 
     if (layout is PluginLayout && layout.mainModule == moduleName) {
@@ -1049,6 +1066,21 @@ private fun createModuleSource(module: JpsModule, outputDir: Path, excludes: Lis
     )
     module.sourceRoots.any { !it.rootType.isForTests } -> error("Module ${module.name} output does not exist: $outputDir")
     else -> null
+  }
+}
+
+/** The sources of a module in a planned jar. Each output of the module gives one source, also an output without resources. */
+internal fun createPlannedModuleSources(
+  module: JpsModule,
+  outputs: List<PlannedModuleOutput>,
+  forTests: Boolean,
+  excludes: List<PathMatcher>,
+  outputProvider: ModuleOutputProvider,
+): List<Source> {
+  val filter = createModuleSourcesNamesFilter(excludes)
+  val manifest = outputProvider.findFileInModuleSources(module, MANIFEST_ENTRY_NAME, onlyProductionSources = !forTests)
+  return outputs.map {
+    PlannedModuleSource(moduleName = module.name, label = it.label, resources = it.resources, manifest = manifest, filter = filter)
   }
 }
 
