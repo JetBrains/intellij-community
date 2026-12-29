@@ -3,6 +3,7 @@ package com.jetbrains.python.newProjectWizard
 
 import com.intellij.facet.ui.FacetConfigurationQuickFix
 import com.intellij.facet.ui.ValidationResult
+import com.intellij.ide.welcomeScreen.WelcomeUtils
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.edtWriteAction
@@ -159,7 +160,9 @@ abstract class PyV3ProjectBaseGenerator<TYPE_SPECIFIC_SETTINGS : PyV3ProjectType
     val peer = generatorPeer
     return when (val pathOrError = validatePath(baseDirPath, (peer?.eel ?: DEFAULT_EEL_FOR_NEW_PROJECTS).descriptor)) {
       is Result.Success -> {
-        ValidationResult.OK
+        // The platform creates no module in the Home project, and a new project there replaces its settings.
+        if (WelcomeUtils.isWelcomeProjectHome(pathOrError.result)) ValidationResult(PyBundle.message("new.project.location.is.home"))
+        else ValidationResult.OK
       }
       is Result.Failure -> {
         val quickFix = if (peer != null) {
