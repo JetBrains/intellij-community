@@ -79,7 +79,10 @@ public final class LeakHunter {
 
   @TestOnly
   public static void checkProjectLeak(@NotNull Predicate<Field> shouldExamineField) throws AssertionError {
-    checkLeak(allRoots(), ProjectImpl.class, shouldExamineField, project -> !project.isDefault() && !project.isLight());
+    Predicate<ProjectImpl> isReallyLeak = project -> !project.isDefault() && !project.isLight();
+    if (canProjectLeak(isReallyLeak)) {
+      checkLeak(allRoots(), ProjectImpl.class, shouldExamineField, isReallyLeak);
+    }
   }
 
   @TestOnly
@@ -89,7 +92,10 @@ public final class LeakHunter {
 
   @TestOnly
   public static void checkNonDefaultProjectLeak(@NotNull Predicate<Field> shouldExamineField) {
-    checkLeak(allRoots(), ProjectImpl.class, shouldExamineField, project -> !project.isDefault());
+    Predicate<ProjectImpl> isReallyLeak = project -> !project.isDefault();
+    if (canProjectLeak(isReallyLeak)) {
+      checkLeak(allRoots(), ProjectImpl.class, shouldExamineField, isReallyLeak);
+    }
   }
 
   @TestOnly
@@ -100,7 +106,30 @@ public final class LeakHunter {
   @TestOnly
   public static void checkNonDefaultProjectLeakWithIgnoredEntries(@NotNull List<? extends IgnoredTraverseEntry> ignoredTraverseEntries,
                                                                   @NotNull Predicate<Field> shouldExamineField) {
-    checkLeak(allRoots(), ProjectImpl.class, ignoredTraverseEntries, shouldExamineField, project -> !project.isDefault());
+    Predicate<ProjectImpl> isReallyLeak = project -> !project.isDefault();
+    if (canProjectLeak(isReallyLeak)) {
+      checkLeak(allRoots(), ProjectImpl.class, ignoredTraverseEntries, shouldExamineField, isReallyLeak);
+    }
+  }
+
+  /**
+   * Whether a project that matches {@code isReallyLeak} is still in memory after a full garbage collection.
+   * The heap walk follows only strong references, so without such a project it finds nothing, and the caller can skip it.
+   * {@link ProjectImpl} tracks its instances only in the unit test mode. Outside this mode, the answer is always {@code true}.
+   */
+  private static boolean canProjectLeak(@NotNull Predicate<ProjectImpl> isReallyLeak) {
+    Application application = ApplicationManager.getApplication();
+    if (application == null || !application.isUnitTestMode()) {
+      return true;
+    }
+
+    tryClearingNonReachableObjects();
+    for (ProjectImpl project : ProjectImpl.getUncollectedProjects()) {
+      if (isReallyLeak.test(project)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @TestOnly

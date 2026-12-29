@@ -55,6 +55,7 @@ import com.intellij.util.ExceptionUtil
 import com.intellij.util.TimedReference
 import com.intellij.util.concurrency.SynchronizedClearableLazy
 import com.intellij.util.concurrency.ThreadingAssertions
+import com.intellij.util.containers.UnsafeWeakList
 import com.intellij.util.messages.impl.MessageBusEx
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -80,6 +81,19 @@ internal val projectAndScopeMethodType: MethodType = MethodType.methodType(Void.
 private val LOG = logger<ProjectImpl>()
 
 private val DISPOSE_EARLY_DISPOSABLE_TRACE = Key.create<String>("ProjectImpl.DISPOSE_EARLY_DISPOSABLE_TRACE")
+
+/** Holds each project of the unit test mode by a weak reference, so that a leak check knows whether any project is left. */
+private object TestProjectTracker {
+  private val projects = UnsafeWeakList<ProjectImpl>()
+
+  fun add(project: ProjectImpl) {
+    synchronized(projects) {
+      projects.add(project)
+    }
+  }
+
+  fun getUncollected(): List<ProjectImpl> = synchronized(projects) { projects.toStrongList() }
+}
 
 @Internal
 open class ProjectImpl(parent: ComponentManagerImpl, private val isLightTestProject: Boolean, projectName: String?)
@@ -107,6 +121,15 @@ open class ProjectImpl(parent: ComponentManagerImpl, private val isLightTestProj
     @TestOnly
     @JvmField
     val USED_TEST_NAMES: Key<String> = Key.create("ProjectImpl.USED_TEST_NAMES")
+
+    /**
+     * The projects created in the unit test mode that the garbage collector has not collected, in any state and of any kind.
+     * An object that is absent here right after a full garbage collection has no strong references.
+     */
+    @Internal
+    @TestOnly
+    @JvmStatic
+    fun getUncollectedProjects(): List<ProjectImpl> = TestProjectTracker.getUncollected()
   }
 
   // used by Rider
@@ -135,6 +158,10 @@ open class ProjectImpl(parent: ComponentManagerImpl, private val isLightTestProj
 
   init {
     storeCreationTrace()
+    if (ApplicationManager.getApplication().isUnitTestMode) {
+      @Suppress("LeakingThis")
+      TestProjectTracker.add(this)
+    }
 
     @Suppress("LeakingThis")
     putUserData(CREATION_TIME, System.nanoTime())
