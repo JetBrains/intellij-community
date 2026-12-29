@@ -36,6 +36,7 @@ import com.intellij.workspaceModel.codegen.impl.writer.getAllProperties
 import com.intellij.workspaceModel.codegen.impl.writer.getAllReferenceProperties
 import com.intellij.workspaceModel.codegen.impl.writer.getJavaType
 import com.intellij.workspaceModel.codegen.impl.writer.getToStringProperty
+import com.intellij.workspaceModel.codegen.impl.writer.referencesInSymbolicId
 import com.intellij.workspaceModel.codegen.impl.writer.symbolicIdImplementationCode
 import com.intellij.workspaceModel.codegen.impl.writer.symbolicIdPropertyName
 import com.intellij.workspaceModel.codegen.impl.writer.toQualifiedName
@@ -49,6 +50,7 @@ fun CodeContext.entityImplementationClassCode(objClass: ObjClass<*>) {
 
   val entityReferenceProperties = getAllReferenceProperties(objClass)
   val hasConnections = entityReferenceProperties.isNotEmpty()
+  val referencesInSymbolicId = referencesInSymbolicId(objClass)
 
   annotation("file:OptIn($EntityStorageInstrumentationApi::class)")
   packageDirective(objClass.module.implPackage)
@@ -56,17 +58,24 @@ fun CodeContext.entityImplementationClassCode(objClass: ObjClass<*>) {
   entityImplementationAnnotations(objClass)
   section("internal ${inheritanceModifier}class ${objClass.javaImplName}(private val dataSource: ${objClass.javaDataName}): ${objClass.javaFullName}, ${WorkspaceEntityBase}(dataSource)") {
     if (hasConnections) {
-      section("private companion object") {
+      val companionVisibility = if (referencesInSymbolicId.isNullOrEmpty()) "private " else "internal "
+      section("${companionVisibility}companion object") {
         for (refField in entityReferenceProperties) {
           connectionInitialization(refField)
         }
         +entityReferenceProperties.joinToString(prefix = "private val connections = listOf<$ConnectionId>(",
                                                 postfix = ")",
                                                 separator = ",") { connectionIdForReference(it) }
+        val parentReferencesInSymbolicId = parentReferencesInSymbolicId(objClass, referencesInSymbolicId ?: emptySet())
+        if (parentReferencesInSymbolicId.isNotEmpty()) {
+          +parentReferencesInSymbolicId.joinToString(prefix = "internal val $CONNECTIONS_IN_SYMBOLIC_ID_FIELD_NAME: Set<$ConnectionId> = setOf(",
+                                                     postfix = ")",
+                                                     separator = ", ") { it.connectionId }
+        }
       }
     }
 
-    symbolicIdImplementationCode(objClass)
+    symbolicIdImplementationCode(objClass, referencesInSymbolicId)
 
     for (property in getAllProperties(objClass).filter { it.name !in listOf(entitySourcePropertyName, symbolicIdPropertyName) }) {
       entityImplementationPropertyCode(property)

@@ -9,14 +9,17 @@ import com.intellij.workspaceModel.codegen.impl.dsl.GeneratorContext
 import com.intellij.workspaceModel.codegen.impl.dsl.optInWorkspaceEntityInternalApi
 import com.intellij.workspaceModel.codegen.impl.dsl.unsupportedTypeError
 import com.intellij.workspaceModel.codegen.impl.metadata.getFullName
+import com.intellij.workspaceModel.codegen.impl.writer.ConnectionId
 import com.intellij.workspaceModel.codegen.impl.writer.EntityMetadata
 import com.intellij.workspaceModel.codegen.impl.writer.MetadataStorage
 import com.intellij.workspaceModel.codegen.impl.writer.ModifiableWorkspaceEntityBase
 import com.intellij.workspaceModel.codegen.impl.writer.SoftLinkable
 import com.intellij.workspaceModel.codegen.impl.writer.StorageCollection
+import com.intellij.workspaceModel.codegen.impl.writer.SymbolicEntityId
 import com.intellij.workspaceModel.codegen.impl.writer.WorkspaceEntity
 import com.intellij.workspaceModel.codegen.impl.writer.WorkspaceEntityData
 import com.intellij.workspaceModel.codegen.impl.writer.WorkspaceEntityWithSymbolicId
+import com.intellij.workspaceModel.codegen.impl.writer.WithDependentSymbolicId
 import com.intellij.workspaceModel.codegen.impl.writer.collectionProperties
 import com.intellij.workspaceModel.codegen.impl.writer.entitySourcePropertyName
 import com.intellij.workspaceModel.codegen.impl.writer.extensions.hasSetter
@@ -49,14 +52,67 @@ fun Regex.getFirstMatch(input: String): String? {
   return matchEntire(input)?.groupValues?.getOrNull(1)
 }
 
+internal data class ParentReferenceInSymbolicId(val connectionId: String, val syntheticName: String, val symbolicIdType: String)
+
+internal const val CONNECTIONS_IN_SYMBOLIC_ID_FIELD_NAME = "CONNECTIONS_IN_SYMBOLIC_ID"
+
+internal fun GeneratorContext.parentReferencesInSymbolicId(
+  objClass: ObjClass<*>,
+  referencesInSymbolicId: Set<ObjProperty<*, *>>,
+): List<ParentReferenceInSymbolicId> {
+  return referencesInSymbolicId.mapNotNull { reference ->
+    val referenceType = unwrapReferenceType(reference.valueType) ?: return@mapNotNull null
+    if (referenceType.child) return@mapNotNull null
+    val referencedSymbolicId = referenceType.target.symbolicIdProperty ?: return@mapNotNull null
+    ParentReferenceInSymbolicId(connectionIdForReference(reference),
+                                referenceNameToSyntheticSymbolicIdFieldName(reference.name),
+                                getJavaType(referencedSymbolicId).toString())
+  }
+}
+
+private fun CodeContext.withDependentSymbolicIdCode(objClass: ObjClass<*>, parentReferences: List<ParentReferenceInSymbolicId>) {
+  if (parentReferences.isEmpty()) return
+  val implName = objClass.javaImplName
+
+  section("override fun updateParentSymbolicId(connectionId: $ConnectionId, parentId: $SymbolicEntityId<*>): Boolean") {
+    val singleReference = parentReferences.singleOrNull()
+    if (singleReference != null) {
+      val (connectionId, syntheticName, symbolicIdType) = singleReference
+      `if`("connectionId != $implName.$connectionId || $syntheticName == parentId") {
+        line("return false")
+      }
+      line("$syntheticName = parentId as $symbolicIdType")
+      line("return true")
+    }
+    else {
+      section("when") {
+        for ((connectionId, syntheticName, symbolicIdType) in parentReferences) {
+          section("connectionId == $implName.$connectionId && $syntheticName != parentId ->") {
+            line("$syntheticName = parentId as $symbolicIdType")
+            line("return true")
+          }
+        }
+      }
+      line("return false")
+    }
+  }
+
+  section("override fun connectionsInSymbolicId(): Set<$ConnectionId>") {
+    line("return $implName.$CONNECTIONS_IN_SYMBOLIC_ID_FIELD_NAME")
+  }
+}
+
 fun CodeContext.entityDataClassCode(objClass: ObjClass<*>) {
   val entityDataBaseClass = "${WorkspaceEntityData}<${objClass.javaFullName}>()"
   val referencesInSymbolicId = referencesInSymbolicId(objClass) ?: emptySet()
   val hasSoftLinks = objClass.hasSoftLinks() || referencesInSymbolicId.isNotEmpty()
   val softLinkable = if (hasSoftLinks) SoftLinkable else null
+  val parentReferencesInSymbolicId = parentReferencesInSymbolicId(objClass, referencesInSymbolicId)
+  val withDependentSymbolicId = if (parentReferencesInSymbolicId.isNotEmpty()) WithDependentSymbolicId else null
 
   optInWorkspaceEntityInternalApi()
-  val supers = listOfNotNull(entityDataBaseClass, softLinkable?.encodedString).joinToString(separator = ", ")
+  val supers = listOfNotNull(entityDataBaseClass, softLinkable?.encodedString, withDependentSymbolicId?.encodedString)
+    .joinToString(separator = ", ")
   section("internal class ${objClass.javaDataName} : $supers") {
     for (property in getAllProperties(objClass, withSymbolicId = false, withRefs = false, withEntitySource = false)) {
       implWsDataFieldCode(property)
@@ -87,6 +143,8 @@ fun CodeContext.entityDataClassCode(objClass: ObjClass<*>) {
       val capitalizedSyntheticName = syntheticName.replaceFirstChar { it.titlecaseChar() }
       line("internal fun is${capitalizedSyntheticName}Initialized(): Boolean = ::$syntheticName.isInitialized")
     }
+
+    withDependentSymbolicIdCode(objClass, parentReferencesInSymbolicId)
 
     softLinksCode(objClass, hasSoftLinks, referencesInSymbolicId)
 

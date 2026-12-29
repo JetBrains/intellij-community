@@ -28,6 +28,7 @@ internal val EntityType = fqn(workspaceStoragePackageName, "EntityType")
 internal val ConnectionId = fqn(workspaceStoragePackageName, "ConnectionId")
 internal val WorkspaceEntityBase = fqn(workspaceStorageImplPackageName, "WorkspaceEntityBase")
 internal val SoftLinkable = fqn(workspaceStorageImplPackageName, "SoftLinkable")
+internal val WithDependentSymbolicId = fqn(workspaceStorageImplPackageName, "WithDependentSymbolicId")
 
 internal val VirtualFileUrl = fqn(workspaceStorageUrlPackageName, "VirtualFileUrl")
 internal object WorkspaceEntity {

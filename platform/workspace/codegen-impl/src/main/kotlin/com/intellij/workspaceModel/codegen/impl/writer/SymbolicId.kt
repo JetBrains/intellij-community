@@ -62,9 +62,8 @@ private fun GeneratorContext.symbolicIdPropertyToRepresentation(property: OwnPro
   return SymbolicIdRepresentation(javaType = symbolicIdType, args = args)
 }
 
-fun CodeContext.symbolicIdImplementationCode(objClass: ObjClass<*>) {
+fun CodeContext.symbolicIdImplementationCode(objClass: ObjClass<*>, referencesInSymbolicId: Set<OwnProperty<*, *>>?) {
   val theProperty = objClass.symbolicIdProperty ?: return
-  val referencesInSymbolicId = referencesInSymbolicId(objClass)
   if (referencesInSymbolicId.isNullOrEmpty()) {
     +"override val symbolicId: ${getJavaType(theProperty)} = super.symbolicId"
     return
