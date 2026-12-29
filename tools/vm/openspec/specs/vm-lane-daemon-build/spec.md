@@ -148,7 +148,7 @@ IDE has an identity, so the controller knows what it must push, restart or keep.
 ## Concepts
 
 The rest of the scenario matrix is in
-[Flow UI Scenarios](../../../../../../plugins/air/spec/docs/flow-ui-scenarios.spec.md#the-scenario-matrix).
+[Flow UI Scenarios](../../../../../../plugins/air/openspec/specs/air-testing-ui-lanes/spec.md#coverage).
 
 ## Requirements
 

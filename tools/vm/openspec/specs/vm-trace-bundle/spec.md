@@ -22,7 +22,7 @@ OpenTelemetry spans that the IDE ended in the scenario are in it too, under the 
 A Rust sidecar, `air-trace-record`, writes the bundle while the lane runs. `air-trace serve` shows the bundles in the
 Air docs site. `air-trace plan` says what to run to record new ones.
 
-[Flow UI Scenario Traces](../../../../../../plugins/air/spec/docs/flow-trace.spec.md) specifies the lane's side of a trace,
+[Flow UI Scenario Traces](../../../../../../plugins/air/openspec/specs/air-docs-trace-lane/spec.md) specifies the lane's side of a trace,
 the bridge routes and the viewer.
 
 The contract is declared once, in Rust, in `community/tools/vm/crates/avl-trace`. Two golden files there
@@ -487,7 +487,7 @@ A trace pull of the controller MUST NOT fail an iteration.
 
 - [A UI scenario leaves one self-contained trace bundle, and the run brings it home as each test ends](../../../../../../plugins/air/openspec/changes/archive/2026-10-09-a-ui-scenario-leaves-one-trace-bundle-that-the-run-brings-home/design.md), the rationale of the trace
 - [VM guide](../../../docs/vm-ui-tests.md), section Traces
-- [Flow UI Scenario Traces](../../../../../../plugins/air/spec/docs/flow-trace.spec.md)
+- [Flow UI Scenario Traces](../../../../../../plugins/air/openspec/specs/air-docs-trace-lane/spec.md)
 - [The UI-lane Controller](../vm-lane-suite-selection/spec.md)
 - `../crates/avl-trace/testdata/lane-transcript.ndjson`
 - `../crates/avl-trace/testdata/example.airtrace/`

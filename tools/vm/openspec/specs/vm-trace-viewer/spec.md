@@ -22,8 +22,9 @@ bundle that they read.
 
 ## Concepts
 
-The Runs page, the run page and the trace page are in
-[Flow UI Scenario Traces](../../../../../../plugins/air/spec/docs/flow-trace.spec.md#user-experience).
+The Runs page and the run page are in
+[`air-docs-recorded-runs`](../../../../../../plugins/air/openspec/specs/air-docs-recorded-runs/spec.md#runs-page).
+The trace page is in [`air-docs-trace-page`](../../../../../../plugins/air/openspec/specs/air-docs-trace-page/spec.md).
 
 ## Requirements
 

@@ -22,7 +22,7 @@ The recorder takes a picture and a Swing tree at each snapshot, and it records t
 
 ## Concepts
 
-The lane's side is [Flow UI Scenario Traces](../../../../../../plugins/air/spec/docs/flow-trace.spec.md#the-lanes-side).
+The lane's side is [Flow UI Scenario Traces](../../../../../../plugins/air/openspec/specs/air-docs-trace-lane/spec.md#recorder-session).
 
 ## Requirements
 

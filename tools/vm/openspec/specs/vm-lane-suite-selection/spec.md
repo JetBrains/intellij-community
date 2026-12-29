@@ -24,7 +24,7 @@ Date: 2026-12-29
 The UI-lane controller runs the Air UI scenarios on a worker. It leases the worker and starts the lane daemon
 there. Then it runs the suites that a change reaches, and it reports the verdict with the evidence.
 
-[Flow UI Scenarios](../../../../../../plugins/air/spec/docs/flow-ui-scenarios.spec.md) specifies the scenario programs, the
+[Flow UI Scenarios](../../../../../../plugins/air/openspec/specs/air-testing-ui-suite-documents/spec.md) specifies the scenario programs, the
 lane harness and the daemon's side of the control channel. [Scenario Traces](../vm-trace-bundle/spec.md) specifies the
 trace bundle.
 
@@ -44,7 +44,7 @@ trace bundle.
 ## Concepts
 
 The generator publishes the suite facts that the controller reads, as
-[Flow UI Scenarios](../../../../../../plugins/air/spec/docs/flow-ui-scenarios.spec.md#generated-scenario-programs)
+[Flow UI Scenarios](../../../../../../plugins/air/openspec/specs/air-testing-ui-suite-documents/spec.md#generation)
 states.
 
 ## Requirements
@@ -279,5 +279,5 @@ The [controller to-do list](../../../docs/ui-lane-controller-todo.md) holds the 
 - [The controller reaches the guest daemon and the image-build SSH through the exec channel](../../changes/archive/2026-11-08-the-controller-reaches-the-guest-through-the-exec-channel/design.md)
 - [A worker on Apple container is reached without `exec -i`](../../changes/archive/2026-12-28-a-worker-on-apple-container-is-reached-without-exec-i/design.md)
 - [The lane IDE runs closed under the guest agent, and the HTTP bridge is the only way in](../../../../../../plugins/air/openspec/changes/archive/2026-10-09-the-lane-ide-is-a-closed-process-that-the-http-bridge-reaches/design.md)
-- [Flow UI Scenarios](../../../../../../plugins/air/spec/docs/flow-ui-scenarios.spec.md)
+- [Flow UI Scenarios](../../../../../../plugins/air/openspec/specs/air-testing-ui-suite-documents/spec.md)
 - [Scenario Traces](../vm-trace-bundle/spec.md)

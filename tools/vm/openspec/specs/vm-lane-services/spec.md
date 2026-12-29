@@ -25,7 +25,7 @@ are the fake ACP registry, the JetBrains Cloud emulator, the feedback capture an
 has a control route. An in-IDE scenario body uses that route to arm a fault or to read what the IDE sent.
 
 [The UI-lane Controller](../vm-lane-suite-selection/spec.md) specifies the guest agent.
-[Flow UI Scenarios](../../../../../../plugins/air/spec/docs/flow-ui-scenarios.spec.md) specifies the scenario programs.
+[Flow UI Scenarios](../../../../../../plugins/air/openspec/specs/air-testing-ui-suite-documents/spec.md) specifies the scenario programs.
 
 ## Goals
 

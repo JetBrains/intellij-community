@@ -47,7 +47,7 @@ messages all derive from it. A watchdog ends a run that stands still, and it lea
 ## Concepts
 
 The daemon's half and the IDE's half of supervision are in
-[Flow UI Scenarios](../../../../../../plugins/air/spec/docs/flow-ui-scenarios.spec.md#supervision-and-evidence).
+[Flow UI Scenarios](../../../../../../plugins/air/openspec/specs/air-testing-ui-supervision/spec.md#verdict).
 
 ## Requirements
 

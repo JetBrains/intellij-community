@@ -1077,7 +1077,7 @@ trace viewer. A bundle holds a video and a picture at every instruction boundary
 It also holds the Swing tree at each of those moments, the gestures, the bridge calls, the scenario's slice
 of `idea.log`, and the generated program, so the instructions a failure never reached are visible. The
 contract is [`community/tools/vm/openspec/specs/vm-trace-bundle/spec.md`](../openspec/specs/vm-trace-bundle/spec.md). The lane's side is
-[`plugins/air/spec/docs/flow-trace.spec.md`](../../../../plugins/air/spec/docs/flow-trace.spec.md), and
+[`plugins/air/openspec/specs/air-docs-trace-lane/spec.md`](../../../../plugins/air/openspec/specs/air-docs-trace-lane/spec.md), and
 [A UI scenario leaves one self-contained trace bundle, and the run brings it home as each test ends](../../../../plugins/air/openspec/changes/archive/2026-10-09-a-ui-scenario-leaves-one-trace-bundle-that-the-run-brings-home/design.md) is why the trace is shaped this way.
 
 The recorder is `air-trace-record`, a binary that the lane daemon starts from its runfiles, once per iteration. The
