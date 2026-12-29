@@ -25,11 +25,11 @@ public final class PyUnindentUtil {
     final Document document = editor.getDocument();
     int offset = editor.getCaretModel().getOffset();
     CharSequence text = document.getCharsSequence();
+    int line_start_offset = document.getLineStartOffset(document.getLineNumber(offset));
     if (offset >= text.length()) {
       offset = text.length() - 1;
     }
 
-    int line_start_offset = document.getLineStartOffset(document.getLineNumber(offset));
     int nonspace_offset = findBeginning(line_start_offset, text);
 
 
