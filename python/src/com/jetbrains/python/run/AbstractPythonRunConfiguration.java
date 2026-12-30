@@ -236,6 +236,9 @@ public abstract class AbstractPythonRunConfiguration<T extends AbstractPythonRun
       }
       else {
         if (findPyProjectInterpreter() == null) {
+          if (getModule() == null && PyRunConfigurationInterpreter.findRunConfigurationPyProject(getProject(), myWorkingDirectory) != null) {
+            throw new RuntimeConfigurationError(PyBundle.message("runcfg.unittest.no_valid_sdk"));
+          }
           throw new RuntimeConfigurationError(PyBundle.message("runcfg.unittest.no_module_sdk"));
         }
       }
