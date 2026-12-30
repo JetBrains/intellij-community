@@ -8,6 +8,7 @@ import com.intellij.driver.sdk.PluginId
 import com.intellij.driver.sdk.invokeAction
 import com.intellij.driver.sdk.step
 import com.intellij.driver.sdk.ui.Finder
+import com.intellij.driver.sdk.ui.UiText.Companion.asString
 import com.intellij.driver.sdk.ui.accessibleName
 import com.intellij.driver.sdk.ui.components.ComponentData
 import com.intellij.driver.sdk.ui.components.UIComponentsList
@@ -901,15 +902,21 @@ class PluginDetailsPage(data: ComponentData) : LoadablePluginsUiComponent(data) 
   /**
    * Selects Uninstall in the dropdown and confirms the "Uninstall Plugin?" dialog with Yes.
    * When [expectedDialogSubText] is not null, the dialog text must contain it.
+   * When [dialogTextMatches] is not null, the joined text of the dialog must satisfy it.
    */
-  fun uninstallPlugin(expectedDialogSubText: String? = null): PluginDetailsPage =
-    uninstallFromDropdown(itemText = "Uninstall", dialogTitle = "Uninstall Plugin?", expectedDialogSubText)
+  fun uninstallPlugin(expectedDialogSubText: String? = null, dialogTextMatches: ((String) -> Boolean)? = null): PluginDetailsPage =
+    uninstallFromDropdown(itemText = "Uninstall", dialogTitle = "Uninstall Plugin?", expectedDialogSubText, dialogTextMatches)
 
   /** Selects Uninstall update in the dropdown of an updated bundled plugin and confirms the "Uninstall Plugin Update?" dialog with Yes. */
   fun uninstallBundledPluginUpdate(): PluginDetailsPage =
-    uninstallFromDropdown(itemText = "Uninstall update", dialogTitle = "Uninstall Plugin Update?", expectedDialogSubText = null)
+    uninstallFromDropdown(itemText = "Uninstall update", dialogTitle = "Uninstall Plugin Update?", expectedDialogSubText = null, dialogTextMatches = null)
 
-  private fun uninstallFromDropdown(itemText: String, dialogTitle: String, expectedDialogSubText: String?): PluginDetailsPage {
+  private fun uninstallFromDropdown(
+    itemText: String,
+    dialogTitle: String,
+    expectedDialogSubText: String?,
+    dialogTextMatches: ((String) -> Boolean)?,
+  ): PluginDetailsPage {
     step("Click on dropdown and select '$itemText'") {
       arrowButton.click()
       driver.ui.popup().accessibleList().clickItem(itemText)
@@ -917,6 +924,9 @@ class PluginDetailsPage(data: ComponentData) : LoadablePluginsUiComponent(data) 
     step("Confirm the '$dialogTitle' dialog") {
       driver.ui.dialog(title = dialogTitle) {
         if (expectedDialogSubText != null) waitContainsText(expectedDialogSubText)
+        if (dialogTextMatches != null) {
+          waitFor("The text of the '$dialogTitle' dialog matches the expected text", getter = { getAllTexts().asString() }, checker = dialogTextMatches)
+        }
         button("Yes").click()
       }
     }
