@@ -74,6 +74,7 @@ export const clippyCrateCopies = {
       "ide/air-genui-charts",
       "ide/air-genui-swing",
       "ide/air-genui-swing-wire",
+      "ide/air-sandbox-sessions",
       "shared/air-agent-routing",
       "shared/air-chat-model",
       "shared/air-chat-read",
