@@ -17,7 +17,7 @@ abstract class ScanningRequestToken {
     successful = false
   }
 
-  fun isSuccessful() = successful
+  fun isSuccessful(): Boolean = successful
 }
 
 internal object RequestFullHeavyScanningToken : ScanningRequestToken() {
@@ -32,8 +32,7 @@ internal object RequestFullHeavyScanningToken : ScanningRequestToken() {
 
 @ApiStatus.Internal
 @VisibleForTesting
-class WriteOnlyScanningRequestTokenImpl(appIndexingDependencies: AppIndexingDependenciesToken, private val forceCheckingForOutdatedIndexesUsingFileModCount: Boolean) : ScanningRequestToken() {
-  override val appIndexingDependencies: AppIndexingDependenciesToken = appIndexingDependencies
+class WriteOnlyScanningRequestTokenImpl(override val appIndexingDependencies: AppIndexingDependenciesToken, private val forceCheckingForOutdatedIndexesUsingFileModCount: Boolean) : ScanningRequestToken() {
   override fun getFileIndexingStamp(file: VirtualFile): FileIndexingStamp {
     if (file !is VirtualFileWithId) return ProjectIndexingDependenciesService.NULL_STAMP
     val fileStamp = PersistentFS.getInstance().getModificationCount(file)
@@ -42,7 +41,7 @@ class WriteOnlyScanningRequestTokenImpl(appIndexingDependencies: AppIndexingDepe
 
   @VisibleForTesting
   fun getFileIndexingStamp(fileStamp: Int): FileIndexingStamp {
-    return WriteOnlyFileIndexingStampImpl.create(this@WriteOnlyScanningRequestTokenImpl.appIndexingDependencies.toInt(), fileStamp, forceCheckingForOutdatedIndexesUsingFileModCount)
+    return WriteOnlyFileIndexingStampImpl.create(appIndexingDependencies.toInt(), fileStamp, forceCheckingForOutdatedIndexesUsingFileModCount)
   }
 }
 
@@ -61,6 +60,6 @@ class ReadWriteScanningRequestTokenImpl(
 
   @VisibleForTesting
   fun getFileIndexingStamp(fileStamp: Int): FileIndexingStamp {
-    return ReadWriteFileIndexingStampImpl.create(this@ReadWriteScanningRequestTokenImpl.appIndexingDependencies.toInt(), fileStamp, forceCheckingForOutdatedIndexesUsingFileModCount)
+    return ReadWriteFileIndexingStampImpl.create(appIndexingDependencies.toInt(), fileStamp, forceCheckingForOutdatedIndexesUsingFileModCount)
   }
 }
