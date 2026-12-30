@@ -10,7 +10,6 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.concurrent.atomic.AtomicReference
 
 /**
  * This service collects all the indexing dependencies (e.g. plugins, project and app configuration, whatnot)
@@ -62,7 +61,7 @@ class IndexingDependenciesFingerprint {
     val NULL_FINGERPRINT: FingerprintImpl = FingerprintImpl(0)
   }
 
-  private val latestFingerprint = AtomicReference(NULL_FINGERPRINT)
+  @Volatile
   private var debugHelperToken: Int = 0
 
   // As the IDE fingerprint, the value does not change when the IDE loads or unloads a plugin.
@@ -82,22 +81,10 @@ class IndexingDependenciesFingerprint {
     hasher.asLong
   }
 
-  private fun calculateFingerprint(): FingerprintImpl = FingerprintImpl(processFingerprint + debugHelperToken)
-
-  fun getFingerprint(): FingerprintImpl {
-    if (latestFingerprint.get() == NULL_FINGERPRINT) {
-      latestFingerprint.compareAndSet(NULL_FINGERPRINT, calculateFingerprint())
-    }
-    return latestFingerprint.get()
-  }
-
-  fun resetCache() {
-    latestFingerprint.set(NULL_FINGERPRINT)
-  }
+  fun getFingerprint(): FingerprintImpl = FingerprintImpl(processFingerprint + debugHelperToken)
 
   @TestOnly
   fun changeFingerprintInTest() {
     debugHelperToken++
-    latestFingerprint.set(NULL_FINGERPRINT)
   }
 }

@@ -4,7 +4,6 @@ package com.intellij.util.indexing;
 import com.intellij.ide.plugins.DynamicPluginListener;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
-import com.intellij.util.indexing.dependencies.IndexingDependenciesFingerprint;
 import org.jetbrains.annotations.NotNull;
 
 final class FileBasedIndexPluginListener implements DynamicPluginListener {
@@ -52,12 +51,9 @@ final class FileBasedIndexPluginListener implements DynamicPluginListener {
         myPendingTurnOnCount++;
       }
     }
-    ApplicationManager.getApplication().getService(IndexingDependenciesFingerprint.class).resetCache();
   }
 
   private void afterPluginSetChanged() {
-    // we don't use dedicated listener for IndexingDependenciesFingerprint, because order is important: first invalidate, then scan.
-    ApplicationManager.getApplication().getService(IndexingDependenciesFingerprint.class).resetCache();
     if (isIndexReloadSkippedInTests()) {
       return;
     }
