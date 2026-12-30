@@ -17,6 +17,7 @@ import com.intellij.openapi.fileTypes.FileTypeRegistry
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.util.application
+import com.intellij.util.concurrency.annotations.RequiresEdt
 import org.jetbrains.annotations.ApiStatus
 
 /**
@@ -62,6 +63,7 @@ abstract class WelcomeScreenFeatureBackend {
 
   protected abstract val featureKey: String
 
+  @RequiresEdt
   abstract fun onClick(project: Project)
 }
 
