@@ -38,7 +38,7 @@ use super::{Element, Namespace, Node};
 
 /// Serializes an element the way `JDOMUtil.write` does.
 pub fn write(element: &Element) -> String {
-    let mut writer = Writer::new_with_indent(Vec::new(), b' ', 2);
+    let mut writer = Writer::new_with_indent(Vec::new(), ' ', 2);
     writer.config_mut().add_space_before_slash_in_empty_elements = true;
     write_element(&mut writer, element, &mut Vec::new()).expect("a writer to memory does not fail");
     String::from_utf8(writer.into_inner()).expect("the writer writes UTF-8 text")

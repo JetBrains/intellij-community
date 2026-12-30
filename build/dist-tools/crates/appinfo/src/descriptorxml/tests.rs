@@ -219,7 +219,8 @@ fn a_construct_outside_the_subset_is_refused() {
             "<idea-plugin xmlns:xi=\"http://www.w3.org/2001/XInclude\"><xi:include href=\"a.xml\" xml:base=\"b\"/></idea-plugin>",
             "the attribute xml:base is not supported",
         ),
-        ("<idea-plugin a=\"1\" a=\"2\"/>", "a"),
+        ("<idea-plugin a=\"1\" a=\"2\"/>", "duplicate"),
+        ("<idea-plugin><name></id></idea-plugin>", "expected `</name>`"),
         ("", "the document has no root element"),
         ("<!-- only a comment -->\n", "the document has no root element"),
         (

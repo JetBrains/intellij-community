@@ -96,12 +96,12 @@ impl<'a> Reader<'a> {
 
     /// Accepts the declaration that every declared descriptor writes, `version="1.0"` with an optional UTF-8 encoding.
     fn check_declaration(&self, declaration: &BytesDecl<'_>) -> Result<()> {
-        let version = declaration.version().map_err(|error| self.error(&error.to_string()))?;
+        let version = declaration.version().map_err(|error| self.error(&with_cause(error)))?;
         if version != "1.0" {
             return Err(self.error(&format!("XML version {version} is not supported")));
         }
         if let Some(encoding) = declaration.encoding() {
-            let encoding = encoding.map_err(|error| self.error(&error.to_string()))?;
+            let encoding = encoding.map_err(|error| self.error(&with_cause(error)))?;
             if !encoding.eq_ignore_ascii_case("utf-8") {
                 return Err(self.error(&format!("the encoding {encoding} is not supported")));
             }
@@ -113,10 +113,10 @@ impl<'a> Reader<'a> {
     fn read_element(&mut self, start: &BytesStart<'a>, empty: bool, is_root: bool) -> Result<Element> {
         let mut attributes = Vec::new();
         for attribute in start.attributes() {
-            let attribute = attribute.map_err(|error| self.error(&error.to_string()))?;
+            let attribute = attribute.map_err(|error| self.error(&with_cause(error)))?;
             let value = attribute
                 .normalized_value(XmlVersion::Implicit1_0)
-                .map_err(|error| self.error(&error.to_string()))?;
+                .map_err(|error| self.error(&with_cause(error)))?;
             let name = attribute.key.0;
             let declared_prefix = if name == "xmlns" { Some("") } else { name.strip_prefix("xmlns:") };
             match declared_prefix {
@@ -255,7 +255,7 @@ impl<'a> Reader<'a> {
     fn next_event(&mut self) -> Result<Event<'a>> {
         self.xml.read_event().map_err(|error| {
             let at = usize::try_from(self.xml.error_position()).unwrap_or(usize::MAX);
-            self.error_at(at, &error.to_string())
+            self.error_at(at, &with_cause(error))
         })
     }
 
@@ -270,6 +270,11 @@ impl<'a> Reader<'a> {
         let line = 1 + self.input.as_bytes()[..at].iter().filter(|&&byte| byte == b'\n').count();
         anyhow!("line {line}, offset {at}: {message}")
     }
+}
+
+/// The text of an error of `quick-xml` with its cause, because the error alone says only that the XML is ill-formed.
+fn with_cause(error: impl Into<anyhow::Error>) -> String {
+    format!("{:#}", error.into())
 }
 
 /// Moves the run into the tree as a text node, or as a CDATA node with `cdata`, unless it is whitespace only.

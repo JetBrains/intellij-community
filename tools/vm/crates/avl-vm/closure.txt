@@ -71,15 +71,12 @@ is_terminal_polyfill
 itoa
 jiff
 jiff_core
-lock_api
 log
 memchr
 miniz_oxide
 mio
 monostate
 once_cell
-parking_lot
-parking_lot_core
 percent_encoding
 pin_project_lite
 portable_atomic
@@ -91,7 +88,6 @@ regex
 regex_automata
 regex_syntax
 same_file
-scopeguard
 serde
 serde_core
 serde_json
