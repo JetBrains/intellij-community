@@ -153,7 +153,7 @@ class BazelDistInstallersTest {
         "crossPlatformZip": "_main/build/light_installer_cross_platform_zip.zip",
         "exports": [
           {"platform": "darwin_aarch64", "content": "_main/build/darwin.json", "jarChecksums": "_main/build/darwin.jar-checksums.json", "libraryMetadata": "_main/build/darwin-library-metadata.json", "productInfo": "_main/build/darwin-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macZip": "_main/build/darwin.mac.zip", "macZipWithoutRuntime": "_main/build/darwin-no-jdk.mac.zip", "macSit": "_main/build/darwin.sit", "macNotarizationLog": "_main/build/darwin.notarization.log", "macSitWithoutRuntime": "_main/build/darwin-no-jdk.sit", "runtimeChecksums": "+platform_downloads+jbr_runtime_darwin_aarch64_extracted/archive-checksums.json"},
-          {"platform": "linux_x64", "content": "_main/build/linux.json", "jarChecksums": "_main/build/linux.jar-checksums.json", "libraryMetadata": "_main/build/linux-library-metadata.json", "productInfo": "_main/build/linux-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": "_main/build/linux.tar.gz", "runtimeChecksums": "+platform_downloads+jbr_runtime_linux_x64_extracted/archive-checksums.json"},
+          {"platform": "linux_x64", "content": "_main/build/linux.json", "jarChecksums": "_main/build/linux.jar-checksums.json", "libraryMetadata": "_main/build/linux-library-metadata.json", "productInfo": "_main/build/linux-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": "_main/build/linux.tar.gz", "snaps": {"ide": "_main/build/ide.snap", "ide-ultimate": "_main/build/ide-ultimate.snap"}, "runtimeChecksums": "+platform_downloads+jbr_runtime_linux_x64_extracted/archive-checksums.json"},
           {"platform": "windows_x64", "content": "_main/build/win.json", "jarChecksums": "_main/build/win.jar-checksums.json", "libraryMetadata": "_main/build/win-library-metadata.json", "productInfo": "_main/build/win-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/win-product-info.json", "windowsZip": "_main/build/win.zip", "windowsZipWithoutRuntime": "_main/build/win-no-jbr.zip", "windowsExe": "_main/build/win.exe", "windowsUninstaller": "_main/build/win.Uninstall.exe"}
         ],
         "publishedPlugins": "_main/build/light_installer_published_plugins",
@@ -180,6 +180,10 @@ class BazelDistInstallersTest {
     assertThat(linux.jarChecksums).isEqualTo(runfiles.resolve("_main/build/linux.jar-checksums.json"))
     assertThat(linux.productInfo).isEqualTo(runfiles.resolve("_main/build/linux-product-info-with-runtime.json"))
     assertThat(linux.linuxArchive).isEqualTo(runfiles.resolve("_main/build/linux.tar.gz"))
+    assertThat(linux.snaps).isEqualTo(
+      mapOf("ide" to runfiles.resolve("_main/build/ide.snap"), "ide-ultimate" to runfiles.resolve("_main/build/ide-ultimate.snap"))
+    )
+    assertThat(mac.snaps).isEmpty()
     assertThat(linux.runtimeChecksums).isEqualTo(runfiles.resolve("+platform_downloads+jbr_runtime_linux_x64_extracted/archive-checksums.json"))
     assertThat(win.macSit).isNull()
     assertThat(win.windowsZip).isEqualTo(runfiles.resolve("_main/build/win.zip"))
@@ -210,7 +214,7 @@ class BazelDistInstallersTest {
 
   @Test
   fun `the build fails when Bazel and the build scripts select different platforms or steps`(@TempDir tempDir: Path) {
-    fun inputs(vararg platforms: Pair<OsFamily, JvmArchitecture>, skippedSteps: List<String> = emptyList()): BazelDistInstallerInputs {
+    fun inputs(vararg platforms: Pair<OsFamily, JvmArchitecture>, skippedSteps: List<String> = emptyList(), snaps: Set<String> = emptySet()): BazelDistInstallerInputs {
       return BazelDistInstallerInputs(
         exports = platforms.map { (os, arch) ->
           BazelDistExport(
@@ -222,17 +226,19 @@ class BazelDistInstallersTest {
             productInfoWithoutRuntime = tempDir,
             jarChecksums = tempDir,
             libraryMetadata = tempDir,
+            snaps = snaps.associateWith { tempDir },
           )
         },
         skippedSteps = skippedSteps,
       )
     }
 
-    fun check(inputs: BazelDistInstallerInputs) {
+    fun check(inputs: BazelDistInstallerInputs, snaps: Set<String> = emptySet()) {
       checkBazelInstallerSelection(
         inputs = inputs,
         isRequested = { os, arch -> os == OsFamily.LINUX && arch == JvmArchitecture.x64 },
         stepsToSkip = setOf(BuildOptions.SEARCHABLE_OPTIONS_INDEX_STEP, BuildOptions.SOURCES_ARCHIVE_STEP),
+        snaps = snaps,
       )
     }
 
@@ -247,6 +253,13 @@ class BazelDistInstallersTest {
     assertThatThrownBy { check(inputs(linux, skippedSteps = listOf(BuildOptions.NON_BUNDLED_PLUGINS_STEP))) }
       .hasMessageContaining(BuildOptions.NON_BUNDLED_PLUGINS_STEP)
       .hasMessageContaining("--@community//build:installer_skip_steps")
+
+    check(inputs(linux, snaps = setOf("ide")), snaps = setOf("ide"))
+    for ((bazel, buildScripts) in listOf(setOf("ide") to emptySet(), emptySet<String>() to setOf("ide"), setOf("ide") to setOf("ide", "ide-ultimate"))) {
+      assertThatThrownBy { check(inputs(linux, snaps = bazel), snaps = buildScripts) }
+        .hasMessageContaining("$bazel of linux_x64, and the build publishes $buildScripts")
+        .hasMessageContaining("--@community//build:installer_snaps")
+    }
   }
 
   @Test

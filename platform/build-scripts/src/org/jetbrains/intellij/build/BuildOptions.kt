@@ -8,8 +8,6 @@ import kotlinx.collections.immutable.toPersistentMap
 import org.jetbrains.annotations.ApiStatus.Experimental
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.TestOnly
-import org.jetbrains.intellij.build.BuildPaths.Companion.COMMUNITY_ROOT
-import org.jetbrains.intellij.build.dependencies.DependenciesProperties
 import org.jetbrains.intellij.build.dependencies.TeamCityHelper
 import org.jetbrains.jps.api.GlobalOptions
 import java.nio.file.Path
@@ -391,6 +389,9 @@ data class BuildOptions(
      */
     const val BUILD_STEPS_TO_SKIP_PROPERTY: String = "intellij.build.skip.build.steps"
 
+    /** See [BuildOptions.buildUnixSnaps]. */
+    internal const val UNIX_SNAPS_PROPERTY: String = "intellij.build.unix.snaps"
+
     /**
      * By default, the build process produces temporary and resulting files under `<projectHome>/out/<productName>` directory.
      * Use this property to change the output directory.
@@ -474,15 +475,9 @@ data class BuildOptions(
   var useLocalJetbrainsDaemon: Boolean = getBooleanProperty("intellij.build.local.jetbrainsd", false)
 
   /**
-   * Pass `true` to this system property to produce .snap packages. Requires Docker.
+   * Pass `true` to this system property to publish the .snap packages that Bazel builds with `--@community//build:installer_snaps`.
    */
-  var buildUnixSnaps: Boolean = getBooleanProperty("intellij.build.unix.snaps", false)
-
-  /**
-   * Docker image for snap package creation.
-   */
-  var snapDockerImage: String = System.getProperty("intellij.build.snap.docker.image") ?: DEPENDENCIES_PROPERTIES["snapDockerImage"]
-  var snapDockerBuildTimeoutMin: Long = System.getProperty("intellij.build.snap.timeoutMin")?.toLong() ?: 20
+  var buildUnixSnaps: Boolean = getBooleanProperty(UNIX_SNAPS_PROPERTY, false)
 
   /**
    * When `true`, `.resx` files are generated and bundled in the localization plugins. Requires Docker.
@@ -659,10 +654,6 @@ private fun parseBooleanValue(text: String): Boolean = when {
   text.toBoolean() -> true
   text.equals(false.toString(), ignoreCase = true) -> false
   else -> throw IllegalArgumentException("Could not parse as boolean, accepted values are only 'true' or 'false': $text")
-}
-
-private val DEPENDENCIES_PROPERTIES: DependenciesProperties by lazy {
-  DependenciesProperties(COMMUNITY_ROOT)
 }
 
 private fun computeBuildDateInSeconds(): Long {

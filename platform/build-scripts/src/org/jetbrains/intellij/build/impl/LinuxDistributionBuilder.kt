@@ -2,7 +2,6 @@
 package org.jetbrains.intellij.build.impl
 
 import com.intellij.platform.buildData.productInfo.ProductInfoLaunchData
-import io.opentelemetry.api.trace.Span
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions
 import org.jetbrains.intellij.build.JvmArchitecture
@@ -25,28 +24,20 @@ import org.jetbrains.intellij.build.impl.productInfo.writeProductInfoJson
 import org.jetbrains.intellij.build.impl.qodana.generateQodanaLaunchData
 import org.jetbrains.intellij.build.impl.stdioMcpRunner.generateStdioMcpRunnerLaunchData
 import org.jetbrains.intellij.build.io.copyFile
-import org.jetbrains.intellij.build.io.moveFileToDir
-import org.jetbrains.intellij.build.io.runProcess
 import org.jetbrains.intellij.build.io.substituteTemplatePlaceholders
 import org.jetbrains.intellij.build.isLanguageServer
-import org.jetbrains.intellij.build.isWindows
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
-import org.jetbrains.intellij.build.withPermit
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
-import java.util.concurrent.Semaphore
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.name
-import kotlin.time.Duration.Companion.minutes
 
 private const val EXECUTABLE_TEMPLATE_NAME = "executable-template.sh"
 private const val NO_RUNTIME_SUFFIX = "-no-jbr"
-
-private val BuildSnapSemaphore = Semaphore(Integer.getInteger("intellij.build.unix.snaps.concurrency", 1))
 
 class LinuxDistributionBuilder(
   private val customizer: LinuxDistributionCustomizer,
@@ -101,6 +92,10 @@ class LinuxDistributionBuilder(
   }
 
   override fun buildArtifacts(osAndArchSpecificDistPath: Path, arch: JvmArchitecture) {
+    check(!context.options.buildUnixSnaps || customizer.snaps.isEmpty()) {
+      "Only Bazel builds the snap packages '${customizer.snaps.joinToString { it.name }}'. Build the installers from the Bazel distributions, " +
+      "or do not set '${BuildOptions.UNIX_SNAPS_PROPERTY}'"
+    }
     copyFilesForOsDistribution(osAndArchSpecificDistPath, arch)
     setLastModifiedTime(osAndArchSpecificDistPath, context)
     val targetLibcImpl = this.targetLibcImpl
@@ -139,7 +134,7 @@ class LinuxDistributionBuilder(
         tempDir = context.paths.tempDir,
       )
       updateExecutablePermissions(runtimeDir, executableFileMatchers)
-      val tarGzPath: Path? = context.executeStep(
+      context.executeStep(
         spanBuilder("Build Linux .tar.gz with bundled Runtime")
           .setAttribute("arch", arch.name)
           .setAttribute("targetLibcImpl", targetLibcImpl.name)
@@ -151,20 +146,13 @@ class LinuxDistributionBuilder(
           buildTarGz(arch, runtimeDir, osAndArchSpecificDistPath, suffix)
         }
       }
-
-      if (targetLibcImpl != LinuxLibcImpl.MUSL) {
-        fork("build Snap package") {
-          buildSnapPackage(tarGzPath, arch, targetLibcImpl)
-        }
-      }
-
     }
   }
 
   /**
    * Publishes [archive], the `.tar.gz` of a Bazel installer export with the runtime, as the `.tar.gz` of [buildArtifacts]: under
-   * the same name, with `product-info.json` of [export] beside it, the signed checksums and the snaps.
-   * [export] is the Bazel export home directory (no separate staged home is needed).
+   * the same name, with [productInfo] beside it and the signed checksums. It publishes each snap package of [snaps] in the same
+   * way. The key of [snaps] is the name of the snap.
    *
    * Bazel writes the archive with the modes and the links of the export, see `ide_linux_archive` of `community/build/ide_installer_rules.bzl`.
    * The validation action `dist check-linux-archive` of the rule checks the root directory, compares the archive with the export
@@ -172,13 +160,13 @@ class LinuxDistributionBuilder(
    * [rootDirectoryName] of the customizer states. This method checks `product-info.json` against its schema and its build
    * number against the build number of the build, so the root directory of the archive is [rootDirectoryName]. The archive keeps every runtime file, see [buildDistributionsFromBazelDist].
    */
-  fun publishBazelArchive(archive: Path, productInfo: Path, arch: JvmArchitecture) {
+  fun publishBazelArchive(archive: Path, productInfo: Path, arch: JvmArchitecture, snaps: Map<String, Path>) {
     check(!customizer.buildArtifactWithoutRuntime) { "A Bazel installer export gives no Linux .tar.gz without the runtime" }
     context.executeStep(
       spanBuilder("Build Linux artifacts").setAttribute("arch", arch.name).setAttribute("targetLibcImpl", targetLibcImpl.name),
       BuildOptions.LINUX_ARTIFACTS_STEP
     ) {
-      val tarGzPath = context.executeStep(
+      context.executeStep(
         spanBuilder("publish the Linux .tar.gz of the Bazel export").setAttribute("arch", arch.name).setAttribute("archive", "$archive"),
         "linux_tar_gz_${arch.name}"
       ) { _ ->
@@ -199,12 +187,11 @@ class LinuxDistributionBuilder(
         }
       }
 
-      if (targetLibcImpl != LinuxLibcImpl.MUSL) {
-        fork("build Snap package") {
-          buildSnapPackage(tarGzPath, arch, targetLibcImpl)
+      for ((name, file) in snaps) {
+        fork("publish the snap $name") {
+          publishSnap(name = name, file = file, productInfo = productInfo, arch = arch)
         }
       }
-
     }
   }
 
@@ -287,6 +274,7 @@ class LinuxDistributionBuilder(
     return tarPath
   }
 
+  /** The version in the name of a snap artifact. The tool `snap-archive` writes the same version into the snap. */
   private val snapVersion: String by lazy {
     val appInfo = context.applicationInfo
     val versionSuffix = appInfo.versionSuffix?.replace(' ', '-') ?: ""
@@ -295,118 +283,19 @@ class LinuxDistributionBuilder(
 
   private fun getSnapArtifactName(snapName: String, arch: JvmArchitecture): String = "${snapName}_${snapVersion}_${getSnapArchName(arch)}.snap"
 
-  /**
-   * Packs each snap of [customizer] from [tarGzPath], the Linux `.tar.gz` with the bundled runtime.
-   *
-   * The `.tar.gz` holds the executable bits of the patterns, so the snap does not read the disk modes of the distribution
-   * directories.
-   */
-  private fun buildSnapPackage(tarGzPath: Path?, arch: JvmArchitecture, targetLibcImpl: LinuxLibcImpl) {
-    if (!context.options.buildUnixSnaps || customizer.snaps.isEmpty()) {
-      Span.current().addEvent("Linux .snap package build is disabled, or the product has no snap")
-      return
-    }
-    checkNotNull(tarGzPath) {
-      "A Linux .snap package is built from the .tar.gz with the bundled runtime, but the build skips the step 'linux_tar_gz_${arch.name}'"
-    }
-    customizer.snaps.forEach { (val name, val description) ->
-      buildSnapPackage(name, description, tarGzPath, arch, targetLibcImpl)
-    }
-  }
-
-  private fun buildSnapPackage(
-    snapName: String,
-    snapDescription: String,
-    tarGzPath: Path,
-    arch: JvmArchitecture,
-    targetLibcImpl: LinuxLibcImpl,
-  ) = BuildSnapSemaphore.withPermit {
-    val architecture = getSnapArchName(arch)
-    val snapDir = context.paths.buildOutputDir.resolve("dist.snap.$snapName.$architecture")
-    val snapArtifactName = getSnapArtifactName(snapName, arch)
-    spanBuilder("build Linux .snap package")
-      .setAttribute("snapName", snapName)
-      .setAttribute("arch", arch.name)
-      .use { span ->
-        check(!isWindows) {
-          ".snap package cannot be built on Windows"
-        }
-        check(Docker.isAvailable) { "Docker is required to build .snap package" }
-        requireNotNull(iconPngPath) { "'iconPngPath' not set" }
-
-        span.addEvent("prepare files")
-        val appInfo = context.applicationInfo
-        val productName = appInfo.productNameWithEdition
-        substituteTemplatePlaceholders(
-          inputFile = context.paths.communityHomeDir.resolve("platform/platform-resources/src/entry.desktop"),
-          outputFile = snapDir.resolve("$snapName.desktop"),
-          placeholder = "$",
-          values = listOf(
-            "NAME" to productName,
-            "ICON" to $$"${SNAP}/bin/$${context.productProperties.baseFileName}.png",
-            "SCRIPT" to snapName,
-            "COMMENT" to (appInfo.motto ?: ""),
-            "WM_CLASS" to getLinuxFrameClass(context)
-          )
-        )
-        copyFile(iconPngPath, snapDir.resolve("$snapName.png"))
-        val snapcraftTemplate = context.paths.communityHomeDir.resolve("platform/build-scripts/resources/linux/snap/snapcraft-template.yaml")
-        val snapcraftConfig = snapDir.resolve("snapcraft.yaml")
-        substituteTemplatePlaceholders(
-          inputFile = snapcraftTemplate,
-          outputFile = snapcraftConfig,
-          placeholder = "$",
-          values = listOf(
-            "NAME" to snapName,
-            "VERSION" to snapVersion,
-            "SUMMARY" to productName,
-            "DESCRIPTION" to snapDescription,
-            "GRADE" to if (appInfo.isEAP) "devel" else "stable",
-            "LAUNCHER" to "bin/${launcherFileName}"
-          )
-        )
-        context.messages.info(
-          """
-          |# <${snapcraftConfig.name}>
-          |${Files.readString(snapcraftConfig)}
-          |# </${snapcraftConfig.name}>
-        """.trimMargin()
-        )
-        val resultDir = snapDir.resolve("result")
-        Files.createDirectories(resultDir)
-
-        span.addEvent("build package")
-        runProcess(
-          args = listOf(
-            "docker", "run", "--rm",
-            "--volume=$snapcraftConfig:/build/snapcraft.yaml:ro",
-            "--volume=$snapDir/$snapName.desktop:/build/snap/gui/$snapName.desktop:ro",
-            "--volume=$snapDir/$snapName.png:/build/prime/meta/gui/icon.png:ro",
-            "--volume=$snapDir/result:/build/result",
-            "--volume=$tarGzPath:/build/dist.tar.gz:ro",
-            "--workdir=/build",
-            context.options.snapDockerImage,
-            "snapcraft",
-            "snap",
-            "--build-for=$architecture",
-            "-o", "result/$snapArtifactName"
-          ),
-          workingDir = snapDir,
-          timeout = context.options.snapDockerBuildTimeoutMin.minutes,
-        )
-
-        val snapArtifactPath = moveFileToDir(resultDir.resolve(snapArtifactName), context.paths.artifactDir)
-        context.notifyArtifactBuilt(snapArtifactPath)
-        checkExecutablePermissions(distribution = snapArtifactPath, root = "", includeRuntime = true, arch, targetLibcImpl, context)
-
-        createChecksumAndGpgSignFiles(context) {
-          snapArtifactPath
-        }
-
-        val snapProductInfoJsonPath = snapArtifactPath.resolveProductInfoJsonSibling()
-        copyFile(tarGzPath.resolveProductInfoJsonSibling(), snapProductInfoJsonPath)
+  /** Publishes the snap package [file] of Bazel with its signed checksums and with [productInfo] beside it. */
+  private fun publishSnap(name: String, file: Path, productInfo: Path, arch: JvmArchitecture) {
+    spanBuilder("publish the snap package of Bazel").setAttribute("snapName", name).setAttribute("arch", arch.name).use {
+      createChecksumAndGpgSignFiles(context) {
+        val snapPath = context.paths.artifactDir.resolve(getSnapArtifactName(name, arch))
+        Files.copy(file, snapPath, StandardCopyOption.REPLACE_EXISTING)
+        val snapProductInfoJsonPath = snapPath.resolveProductInfoJsonSibling()
+        copyFile(productInfo, snapProductInfoJsonPath)
         context.notifyArtifactBuilt(snapProductInfoJsonPath)
+        context.notifyArtifactBuilt(snapPath)
+        snapPath
       }
+    }
   }
 
   override fun distributionFilesBuilt(arch: JvmArchitecture): List<Path> {

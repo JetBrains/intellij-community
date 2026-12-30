@@ -3,7 +3,6 @@ package org.jetbrains.intellij.build.impl
 
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.io.FileUtilRt
-import com.intellij.util.text.nullize
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions
@@ -16,7 +15,6 @@ import org.jetbrains.intellij.build.executeStep
 import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
 import org.jetbrains.intellij.build.impl.productInfo.decodeProductJson
 import org.jetbrains.intellij.build.io.copyFileToDir
-import org.jetbrains.intellij.build.io.runProcess
 import org.jetbrains.intellij.build.isLanguageServer
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
@@ -146,22 +144,8 @@ interface OsSpecificDistributionBuilder {
       }
   }
 
-  /** Checks the executable permissions in [distribution]: a directory, a `.tar.gz`, a `.zip`, or a `.snap`. */
+  /** Checks the executable permissions in [distribution]: a directory, a `.tar.gz`, or a `.zip`. */
   fun checkExecutablePermissions(distribution: Path, root: String, includeRuntime: Boolean = true, arch: JvmArchitecture, libc: LibcImpl, context: BuildContext) {
-    if (!distribution.isDirectory() && "$distribution".endsWith(".snap")) {
-      spanBuilder("Permissions check for ${distribution.name}").use {
-        val patterns = generateExecutableFilesMatchers(includeRuntime, arch, libc)
-        if (patterns.isEmpty()) return@use
-        reportExecutablePermissions(distribution, patterns, checkSnap(distribution, root, patterns.keys, context), context)
-      }
-    }
-    else {
-      checkFileExecutablePermissions(distribution, root, includeRuntime, arch, libc, context)
-    }
-  }
-
-  /** The plain twin of [checkExecutablePermissions] for a directory, a `.tar.gz`, or a `.zip`. A `.snap` file goes to the suspend member. */
-  fun checkFileExecutablePermissions(distribution: Path, root: String, includeRuntime: Boolean = true, arch: JvmArchitecture, libc: LibcImpl, context: BuildContext) {
     spanBuilder("Permissions check for ${distribution.name}").use {
       val patterns = generateExecutableFilesMatchers(includeRuntime, arch, libc)
       if (patterns.isEmpty()) {
@@ -299,41 +283,4 @@ private fun checkDirectory(distribution: Path, patterns: Collection<PathMatcher>
 
 private class MatchedFile(val relativePath: String, val isValid: Boolean, val patterns: Collection<PathMatcher>) {
   override fun toString() = relativePath
-}
-
-private fun checkSnap(distribution: Path, root: String, patterns: Collection<PathMatcher>, context: BuildContext): List<MatchedFile> {
-  val stdout = ArrayList<String>()
-  val extractionRoot = "ROOT"
-  runProcess(
-    args = listOf("unsquashfs", "-llnumeric", "-dest", extractionRoot, "$distribution"),
-    inheritOut = false,
-    stdOutConsumer = { s ->
-      s.nullize()?.trim()?.let { stdout.add(it) }
-    },
-    stdErrConsumer = context.messages::warning,
-  )
-
-  val matched = mutableListOf<MatchedFile>()
-  val extractionPrefix = "$extractionRoot/"
-
-  for (line in stdout) {
-    if (line.isEmpty()) continue
-    if (line[0] == 'd') continue // directory
-    if (line[0] == 'l') continue // symlink
-    if (line[0] != '-') continue // regular file
-    // `-rw-r--r-- 0/0                    1820 2025-03-11 15:19 ROOT/Install-Linux-tar.txt`
-    val i = line.indexOf(extractionPrefix)
-    if (i == -1) continue // preamble
-    val path = line.substring(i + extractionPrefix.length)
-    var entryPath = Path.of(path)
-    if (!root.isEmpty()) {
-      entryPath = Path.of(root).relativize(entryPath)
-    }
-    val matchedPatterns = patterns.filter { it.matches(entryPath) }
-    if (matchedPatterns.isNotEmpty()) {
-      matched.add(MatchedFile(relativePath = path, isValid = line.startsWith("-rwx"), patterns = matchedPatterns))
-    }
-  }
-
-  return matched
 }

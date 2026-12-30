@@ -26,11 +26,6 @@ fun moveFile(source: Path, target: Path) {
   Files.move(source, target)
 }
 
-fun moveFileToDir(file: Path, targetDir: Path): Path {
-  Files.createDirectories(targetDir)
-  return Files.move(file, targetDir.resolve(file.fileName))
-}
-
 fun copyFile(file: Path, target: Path) {
   doCopyFile(file = file, target = target, targetDir = target.parent, overwrite = false)
 }
