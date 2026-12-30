@@ -13,8 +13,11 @@ import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.backend.workspace.WorkspaceModelChangeListener
+import com.intellij.platform.backend.workspace.WorkspaceModelTopics
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.entities.LibraryEntity
+import com.intellij.platform.workspace.storage.VersionedStorageChange
 import com.intellij.platform.workspace.storage.entities
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
@@ -22,7 +25,9 @@ import com.intellij.python.pyproject.model.evolution.PyInterpreterLibrarySync
 import com.intellij.python.pyproject.model.evolution.setPythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterRegistry
+import com.intellij.python.sdk.backend.PythonInterpreterRoots
 import com.intellij.python.sdk.backend.addMockPythonInterpreter
+import com.intellij.python.sdk.backend.evolution.EvoPyProject
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKeyAppLevel
@@ -237,6 +242,43 @@ internal class PythonSitePackagesExclusionLibraryFlowTest : PythonSitePackagesEx
 
       assertThat(changed).isTrue()
       assertThat(isInLibrary(packageFile)).isTrue()
+    }
+  }
+
+  @Test
+  @TestFor(issues = ["PY-95458"])
+  fun `a sync repeats when the roots change during its commit`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking {
+    val project = projectFixture.get()
+    val lib = newDir("lib")
+    val packageFile = newFile(lib, "pkg.py")
+    withMockInterpreter(listOf(lib.path)) {
+      val evoPyProjects = EvoPyProjectModel.getInstance(project).snapshot().evoPyProjects.toList()
+      val roots = PythonInterpreterRoots.getInstance(project)
+      val registry = PythonInterpreterRegistry.getInstance(project)
+      val other = registry.addMockPythonInterpreter(evoPyProjects.single().pyProject, PythonMockSdk.create(tempDir.get().resolve("other").toString()))
+      try {
+        // The first read of the sync is outdated: it has no project, so the sync removes the library.
+        var reads = 0
+        val outdatedFirst = Sequence { if (reads++ == 0) emptyList<EvoPyProject>().iterator() else evoPyProjects.iterator() }
+        var changed = false
+        project.messageBus.connect(disposable).subscribe(WorkspaceModelTopics.CHANGED, object : WorkspaceModelChangeListener {
+          // It runs in the commit, after the check of the sync. The first read of the roots of an interpreter is a change.
+          override fun beforeChanged(event: VersionedStorageChange) {
+            if (changed || event.getChanges(LibraryEntity::class.java).isEmpty()) return
+            val before = roots.changeCount
+            roots.classRoots(other)
+            changed = roots.changeCount != before
+          }
+        })
+
+        PyInterpreterLibrarySync.getInstance(project).syncForTests(outdatedFirst)
+
+        assertThat(changed).isTrue()
+        assertThat(isInLibrary(packageFile)).isTrue()
+      }
+      finally {
+        registry.remove(other)
+      }
     }
   }
 

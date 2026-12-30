@@ -118,7 +118,7 @@ class PyInterpreterLibrarySync(private val project: Project, private val scope: 
     }
   }
 
-  /** Returns `false` when the roots changed before the write, so nothing was written, see [updateWithCurrentRoots]. */
+  /** Returns `false` when the roots changed after the read, so the caller syncs again, see [updateWithCurrentRoots]. */
   private suspend fun syncLibraries(evoPyProjects: Sequence<EvoPyProject>): Boolean {
     val rootsVersion = rootsVersion()
     val workspaceModel = project.workspaceModel
@@ -160,9 +160,12 @@ class PyInterpreterLibrarySync(private val project: Project, private val scope: 
   private fun rootsVersion(): Long? = project.serviceIfCreated<PythonInterpreterRoots>()?.changeCount
 
   /**
-   * Runs [updater] when the interpreter roots are still those of [rootsVersion], and returns whether it ran. Syncs run in
-   * parallel, so a slow one can hold roots that a faster one already replaced. The check runs inside the write, which
-   * admits one sync at a time. No sync waits for another one outside it, see [written].
+   * Runs [updater] when the interpreter roots are still those of [rootsVersion]. Returns whether they are the current
+   * roots also after the write. Syncs run in parallel, so a slow one can hold roots that a faster one already replaced.
+   *
+   * The workspace model runs [updater] before it takes the write lock, so the roots can change between the check and the
+   * commit. A sync for that change can read the storage before the commit, and then it finds nothing to write. So only
+   * this sync can repair its own write. No sync waits for another one, see [written].
    */
   private suspend fun updateWithCurrentRoots(description: String, rootsVersion: Long?, updater: (MutableEntityStorage) -> Unit): Boolean {
     var isCurrent = false
@@ -170,7 +173,7 @@ class PyInterpreterLibrarySync(private val project: Project, private val scope: 
       isCurrent = rootsVersion() == rootsVersion
       if (isCurrent) updater(storage)
     }
-    return isCurrent
+    return isCurrent && rootsVersion() == rootsVersion
   }
 
   /**
@@ -250,7 +253,7 @@ class PyInterpreterLibrarySync(private val project: Project, private val scope: 
    * root that holds each of them. A root that the module already has, from its `.iml` or as a content root, is left
    * alone. The roots that a module had from an earlier interpreter go away.
    *
-   * Returns `false` when the roots changed before the write, so nothing was written, see [updateWithCurrentRoots].
+   * Returns `false` when the roots changed after the read, so the caller syncs again, see [updateWithCurrentRoots].
    */
   private suspend fun syncSourceRoots(evoPyProjects: Sequence<EvoPyProject>): Boolean {
     val rootsVersion = rootsVersion()
