@@ -34,8 +34,8 @@ fn a_full_run_spawns_bazel_once_digests_the_result_and_deletes_the_bep_file() {
         spawned[0]
     );
     assert_eq!(outcome.exit_code, exit::GREEN);
-    // The fake bazel takes 5 s; the fake wrapper names no build time, and the fake checkout is no linked work tree.
-    assert_eq!(outcome.text, format!("PASS  2 tests  5.0s  {CORE_LABEL}\ntime   bazel 5.0s"));
+    // The fake bazel takes 5 s, a short part, so the digest has no time line.
+    assert_eq!(outcome.text, format!("PASS  2 tests  5.0s  {CORE_LABEL}"));
     // No payload without --json: stdout stays untouched for a caller that did not ask for one.
     assert_eq!(outcome.json, None);
     assert_eq!(fake.state().removed, [BEP_PATH]);
@@ -118,12 +118,22 @@ fn json_returns_a_structured_payload_alongside_the_digest() {
     );
 }
 
-/// The digest goes to the caller and progress goes to stderr, which is what keeps `--json` stdout machine-clean.
+/// The digest goes to the caller and progress goes to stderr, which is what keeps `--json` stdout machine-clean. A
+/// quiet run echoes no command line: the digest names the target, and the echo only grew a captured stderr. A
+/// `--verbose` run echoes it, without the BEP path.
 #[test]
-fn the_invoked_command_line_is_echoed_to_stderr_never_to_stdout() {
+fn the_command_line_is_echoed_to_stderr_only_in_a_verbose_run_and_never_to_stdout() {
     let fake = fake_sample_tree();
     fake.put_absolute(BEP_PATH, "");
     run(&["AgentThreadIdentityTest"], &fake);
+    let state = fake.state();
+    assert!(!state.stderr.iter().any(|line| line.starts_with("> bazel")), "{:?}", state.stderr);
+    assert!(state.stdout.is_empty(), "{:?}", state.stdout);
+    drop(state);
+
+    let fake = fake_sample_tree();
+    fake.put_absolute(BEP_PATH, "");
+    run(&["AgentThreadIdentityTest", "--verbose"], &fake);
     let state = fake.state();
     assert!(
         state.stderr.iter().any(|line| line.starts_with("> bazel test ")),
@@ -279,9 +289,10 @@ fn a_method_filtered_run_that_executes_nothing_names_the_method_filter() {
     assert!(!class_level.text.contains("#method filter"), "{}", class_level.text);
 }
 
-/// A long run reports that it is still running, through the progress sink and never in the answer.
+/// A long run reports that it is still running, through the progress sink and never in the answer. A runtime
+/// without a terminal, such as the captured stderr of an agent, gets no such line.
 #[test]
-fn the_heartbeat_reaches_stderr_as_a_progress_line() {
+fn the_heartbeat_reaches_stderr_as_a_progress_line_for_a_terminal_only() {
     let fake = green_run(vec![case("a")]);
     let outcome = run(&["AgentThreadIdentityTest"], &fake);
     assert!(
@@ -290,6 +301,15 @@ fn the_heartbeat_reaches_stderr_as_a_progress_line() {
         fake.state().stderr
     );
     assert!(!outcome.text.contains("still running"), "{}", outcome.text);
+
+    let fake = green_run(vec![case("a")]);
+    fake.state().no_heartbeats = true;
+    run(&["AgentThreadIdentityTest"], &fake);
+    assert!(
+        !fake.state().stderr.iter().any(|line| line.contains("still running")),
+        "{:?}",
+        fake.state().stderr
+    );
 }
 
 #[test]
@@ -437,4 +457,43 @@ fn a_repeated_run_reports_the_failed_runs_of_each_test_and_is_flaky_when_a_run_p
         "one entry a test:\n{}",
         outcome.text
     );
+}
+
+/// A run with many failures gives a digest within the bound, and the whole digest is in `digest.txt` of the run
+/// directory, which the `more` line names. `--verbose` keeps the whole digest on the stderr.
+#[test]
+fn a_digest_over_the_bound_goes_to_the_run_directory_and_the_stderr_gets_its_head_and_tail() {
+    let many_failures = || {
+        let cases: Vec<CaseSpec> = (1..=50)
+            .map(|position| failing(&format!("case{position}"), "E", "boom", "\tat com.intellij.sample.X.y(X.kt:1)"))
+            .collect();
+        let fake = fake_sample_tree();
+        one_attempt(&fake, "FAILED", &suite_xml(&suite(FAILED_CLASS, cases)));
+        spawn_answers(&fake, 3, "");
+        fake
+    };
+    let fake = many_failures();
+    let outcome = run(&["AgentThreadIdentityTest", "--max-failures", "50"], &fake);
+    assert_eq!(outcome.exit_code, exit::TEST_FAILED);
+    assert!(outcome.text.lines().count() <= DIGEST_MAX_LINES, "{}", outcome.text);
+    let whole = outcome
+        .text
+        .lines()
+        .find_map(|line| line.strip_prefix("more   ")?.split_once("  ").map(|(path, _)| path.to_owned()))
+        .unwrap_or_else(|| panic!("no more line in:\n{}", outcome.text));
+    assert!(whole.starts_with("out/bt-runs/") && whole.ends_with("/digest.txt"), "{whole}");
+    let kept = fake
+        .state()
+        .files
+        .get(&format!("{REPO_ROOT}/{whole}"))
+        .cloned()
+        .expect("the whole digest is kept");
+    assert!(kept.lines().count() > DIGEST_MAX_LINES, "{kept}");
+    assert!(kept.contains("50) AgentThreadIdentityTest#case50"), "{kept}");
+    assert!(outcome.text.contains("\nrerun  "), "{}", outcome.text);
+
+    let fake = many_failures();
+    let outcome = run(&["AgentThreadIdentityTest", "--max-failures", "50", "--verbose"], &fake);
+    assert!(outcome.text.lines().count() > DIGEST_MAX_LINES, "{}", outcome.text);
+    assert!(!outcome.text.contains("\nmore   "), "{}", outcome.text);
 }

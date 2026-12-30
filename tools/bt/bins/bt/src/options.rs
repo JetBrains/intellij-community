@@ -8,107 +8,44 @@ use bt_core::{AREAS_FILE, Areas, Refusal, exit, fail_usage};
 use clap::Parser;
 use clap::error::{ContextKind, ContextValue, ErrorKind};
 
-/// The help text, kept from the tool's first version so a caller reading either sees one tool. `{lanes}` is where
-/// [`usage`] lists the lanes of the areas.
-const USAGE: &str = r#"Agent-friendly wrapper over `bazel test`.
+/// The help text: one screen. `{lanes}` is where [`usage`] names the lanes of the areas; `bt lanes` describes them,
+/// and the README of bt holds the rest.
+const USAGE: &str = r"Agent-friendly wrapper over `bazel test`. The digest is bounded; read it whole.
 
 Usage:
-  bt <selector>... [--affected [--base <rev>]] [options] [-- <raw bazel args>...]
-  bt --lane <name> [options] [-- <raw bazel args>...]
-  bt --lane <name> --affected [--base <rev>] [options] [-- <raw bazel args>...]
-  bt --module <jps module> [options] [-- <raw bazel args>...]
-  bt build <pattern>... [options] [-- <raw bazel args>...]   (see bt build --help)
-  bt shards --write <pattern>... [--fresh] [--dry-run]       (see bt shards --help)
-  bt ci-plan --parameter <name>                              (see bt ci-plan --help)
+  bt <selector>... [options] [-- <raw bazel args>...]
+  bt --lane <name> [--affected [--base <rev>]] [options]
+  bt --module <jps module> [--filter <value>] [options]
+  bt build <pattern>... [options]                    (bt build --help)
+  bt lanes                                           the lanes of each area, with their descriptions
 
-Selectors (one, or several labels, patterns or directories):
-  ClassName                  bare simple name, in the whole repository; the pinned accio
-                             (community/tools/accio.cmd) gives the label and the FQN
-  ClassName#method           bare simple name plus a single test method
-  a.b.c.ClassName[#method]   fully-qualified name, for a simple name of several classes
-  community/platform/util    directory; every test target under it, as //<dir>/..., or as
-                             @community//<rest>/... for community/<rest> in the ultimate root
-  //pkg:target               explicit label, no resolution (works outside every area); in the
-                             ultimate root, //community/<rest> runs as @community//<rest>
-  @repo//pkg:target          explicit label of another repository, such as @community, the same way
-  //pkg/...                  wildcard pattern; a filter may not be combined with it
-  //a:test //b:test          several labels, patterns or directories in one run (with -k, no filter);
-                             explicit labels keep their tags, while patterns and directories add
-                             the wildcard guards below
-  --module <jps module>      the module's jps_test target, from .idea/modules.xml and accio;
-                             refused when the module is neither in
-                             community/build/bazel-migrated-test-modules.txt nor inside an area;
-                             a class runs under the same rule
-  A package is no selector: pass --module <jps module> --filter <package>.
+Selectors, one or several in one call:
+  ClassName  ClassName#method  a.b.ClassName[#method]   classes, resolved through the pinned accio;
+                                                        the classes of one target run in one JVM
+  community/platform/util                               a directory: every test target under it
+  //pkg:target  @repo//pkg:target  //pkg/...            a label or a pattern, as bazel takes it
+  A package is no selector: --module <jps module> --filter <package>.
 
-To validate a change, run --lane <name> --affected with a lane of the list below rather than a
-directory: a subtree misses the modules that depend on the one you changed. --affected runs every
-target of the lane that depends on a changed path, and Bazel reports a selected target whose inputs
-did not change as cached. A full lane run is for an explicit request, another machine and CI.
-
---affected works with --lane <name> or with any labels, target patterns or directories. It takes the
-changed paths since the merge base of HEAD and master (or --base <rev>): the commits, the index, the
-work tree and the untracked files. One `bazel query --output=label` gives the test targets that
-depend on them. A file of the Bazel configuration (MODULE.bazel, .bazelrc, a .bzl, Cargo.toml, a
-lock file), the lane table and its toolchain paths (for a lane run), a package that came or went,
-and a path in no package select the whole scope. A test target that reads the checkout outside the
-sandbox runs when its row in the lane table names a changed path (or on every change without a row).
-No reached target is exit 0 and runs nothing. --dry-run runs the query and prints the changed paths,
-selected targets and commands.
-
-A run covering several targets (a directory or a //pkg/... pattern) gets
---build_tests_only and the integration tag exclusions of the areas, so it cannot accidentally launch a real IDE;
-pass "-- --test_tag_filters=..." to override. The digest's cost line reports what actually ran.
-
-Each target runs in the shards of the shard_count of its BUILD.bazel, or in one shard without it.
-After a run of all classes, a `shards` line names each target whose class times want more shards,
-and the shard_count to set.
+Options:
+  --runs <N>               run each test N times without the test cache; the digest counts the failed
+                           runs of each test (FLAKY when a failed test also passed)
+  --affected               with --lane, patterns or directories: only the test targets that the changed
+                           paths reach, by one bazel query
+  --base <rev>             with --affected: the merge base of HEAD and <rev> (default master)
+  --filter <value>         with one label or --module: a class, FQN#method, package or libtest filter
+  --no-cache               --cache_test_results=no
+  --unsharded              one shard for each target (a class filter is unsharded anyway)
+  --test-env <NAME>        forward a host env var into the test sandbox (repeatable)
+  --test_output <mode>     summary, errors, all or streamed; all and streamed stream bazel live
+  --max-failures <n>       failures rendered in full before one-liners (default 3)
+  --host <alias>           run this working tree on that machine through brd-host of Branch Deck
+  --json                   one JSON object on stdout and nothing else
+  --dry-run                print the labels, the filter and the argv; run nothing
+  --verbose                stream the output of bazel live, with the command line and the whole digest
 
 {lanes}
-Options:
-  --filter <value>         filter for one explicit label or --module (alias: --test_filter);
-                           takes a class, FQN#method, dotted package, or libtest filter
-                           (mod::test, mod::, or snake_case); no wildcard, no regex, no list
-  --unsharded              run each target in one shard, whatever its shard_count
-                           (alias: --shards 1; a class or libtest filter always runs unsharded)
-  --max-failures <n>       failures rendered in full before collapsing to one-liners (default 3)
-  --test-env <NAME>        forward a host env var into the test sandbox (repeatable;
-                           alias: --test_env)
-  --no-cache               --cache_test_results=no (alias: --nocache_test_results)
-  --test_output <mode>     Bazel --test_output mode: summary, errors, all, or streamed;
-                           all and streamed stream output live to stderr
-  --enforce-time-budget    exit 3 when a class exceeds a lane's class-time budget
-                           (advisory by default)
-  --affected               with --lane, patterns or directories: run only the test targets that the
-                           changed paths reach
-  --base <rev>             with --affected: compare with the merge base of HEAD and <rev> (default
-                           master); bt --host names the merge base of this checkout to the host
-  --json                   emit one JSON object on stdout and nothing else
-  --dry-run                print the resolved label, filter, and argv; run nothing
-  --verbose                stream bazel's output live to stderr
-  --host <ssh alias>       run the working tree, local changes included, on that machine through
-                           brd-host of Branch Deck: send the missing git objects, check the tree out in
-                           a host slot that the machine lends to this run only, run the same command,
-                           stream its output, copy back the kept logs of out/bt-runs; Ctrl+C cancels
-                           the run there; `brd install` puts brd-host into ~/.local/bin, and
-                           `brd-host setup <alias>` readies the machine
-  --help
-
-Examples:
-  bt FileUtilLightTest
-  bt 'FileUtilLightTest#isAncestor'
-  bt community/platform/util
-  bt community/platform/util --affected
-  bt //community/tools/bt:bt_test //community/tools/bt:bt-clippy
-  bt --lane <name> --affected
-  bt --lane <name> --affected --dry-run
-  bt --lane <name>
-  bt --host <ssh alias> --lane <name>
-  bt //community/platform/util:util-tests_test --filter com.intellij.openapi.util.io.FileUtilLightTest
-  bt --module intellij.platform.util.tests --filter com.intellij.openapi.util.io.FileUtilLightTest
-
-Exit codes: 0 green, 2 usage, 3 tests failed, 4 zero tests executed,
-            5 build failure before tests, 6 infrastructure."#;
+Exit codes: 0 green, 2 usage, 3 tests failed, 4 zero tests executed, 5 build failure, 6 infrastructure.
+Details: community/tools/bt/README.md.";
 
 /// The help text of `bt build`.
 const BUILD_USAGE: &str = r"Agent-friendly wrapper over `bazel build`.
@@ -208,17 +145,35 @@ Exit codes: 0 green, 2 usage.";
 /// The verb of `bt ci-plan`, the first argument.
 pub(crate) const CI_PLAN_VERB: &str = "ci-plan";
 
+/// The verb of `bt lanes`, the first argument.
+pub(crate) const LANES_VERB: &str = "lanes";
+
 /// The column a lane's description starts at, and the width it wraps at.
 const LANE_COLUMN: usize = 13;
 const HELP_WIDTH: usize = 100;
 
-/// The help text, with the lanes of every area.
+/// The help text, with the names of the lanes of every area on one line each.
 pub(crate) fn usage(areas: &Areas) -> String {
-    USAGE.replace("{lanes}", &lanes_text(areas))
+    USAGE.replace("{lanes}", &lane_names_text(areas))
 }
 
-/// One block per area: its lanes in declared order, each with its description wrapped under it.
-fn lanes_text(areas: &Areas) -> String {
+/// One line per area: the names of its lanes, and where their descriptions are.
+fn lane_names_text(areas: &Areas) -> String {
+    if areas.is_empty() {
+        return format!("Lanes: none, because {AREAS_FILE} names no area.\n");
+    }
+    let mut lines = Vec::new();
+    for area in areas.iter() {
+        let names: Vec<&str> = area.lanes().iter().map(|lane| lane.name.as_str()).collect();
+        lines.push(format!("Lanes of {}: {}  (bt lanes describes them)", area.dir(), names.join(", ")));
+    }
+    lines.push(String::new());
+    lines.join("\n")
+}
+
+/// The text of `bt lanes`: one block per area, its lanes in declared order, each with its description wrapped under
+/// it.
+pub(crate) fn lanes_text(areas: &Areas) -> String {
     if areas.is_empty() {
         return format!("Lanes: none, because {AREAS_FILE} names no area.\n");
     }
@@ -447,6 +402,8 @@ pub(crate) enum Invocation {
     Build(BuildArgs),
     Shards(ShardsArgs),
     CiPlan(CiPlanArgs),
+    /// `bt lanes`: the lanes of each area with their descriptions.
+    Lanes,
     /// `--help` is green; no arguments at all is a usage failure that still prints the help, because the help is
     /// the answer to it.
     Help {
@@ -475,6 +432,15 @@ where
             |error| help_or_refusal(&error, SHARDS_USAGE.to_owned()),
             |args| Ok(Invocation::Shards(args)),
         );
+    }
+    if argv.next_if(|first| first.as_os_str() == LANES_VERB).is_some() {
+        return match argv.next() {
+            None => Ok(Invocation::Lanes),
+            Some(extra) => Err(fail_usage(format!(
+                "bt lanes takes no argument, and got {}",
+                extra.to_string_lossy()
+            ))),
+        };
     }
     if argv.next_if(|first| first.as_os_str() == CI_PLAN_VERB).is_some() {
         let argv = std::iter::once(OsString::from("bt ci-plan")).chain(argv);

@@ -37,6 +37,8 @@ pub(crate) struct Boundary<'a> {
     pub(crate) host_slot: bool,
     /// The process runs on CI, see [`bt_core::os_runtime::OsRuntimeBuilder::ci`].
     pub(crate) ci: bool,
+    /// A long run reports that it still runs, see [`bt_core::Runtime::heartbeats`].
+    pub(crate) heartbeats: bool,
     /// The time of the build of this binary, see [`bt_core::Runtime::self_build_ms`].
     pub(crate) self_build_ms: Option<u64>,
 }
@@ -76,6 +78,7 @@ where
         .spawn(Spawner::ChildIn(repo_root.to_path_buf()))
         .host_slot(boundary.host_slot)
         .ci(boundary.ci)
+        .heartbeats(boundary.heartbeats)
         .self_build_ms(boundary.self_build_ms)
         .build();
     execute(argv, &runtime)

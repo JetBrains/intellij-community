@@ -413,3 +413,48 @@ fn only_the_logs_of_failing_targets_are_blamed() {
     assert!(text.contains("log    red.log"), "{text}");
     assert!(!text.contains("green.log"), "{text}");
 }
+
+/// A digest over the bound keeps its first lines and its last block, and a `more` line names the file of the whole
+/// text. A digest within the bound stays as it is.
+#[test]
+fn a_long_digest_keeps_its_head_and_its_tail_block_within_the_bound() {
+    let mut lines = vec!["FAIL  50 of 60 tests  1m00s  //p:t".to_owned(), String::new()];
+    for position in 1..=50 {
+        lines.push(format!("{position}) FooTest#case{position}"));
+        lines.push("   AssertionError: boom".to_owned());
+        lines.push(String::new());
+    }
+    lines.push("log    out/bazel-testlogs/p/t/test.log".to_owned());
+    lines.push("kept   out/bt-runs/0000000001000".to_owned());
+    lines.push("rerun  ./community/tools/bt.cmd 'a.FooTest'".to_owned());
+    let text = lines.join("\n");
+    let bounded = bound_digest(&text, "out/bt-runs/0000000001000/digest.txt");
+    let out: Vec<&str> = bounded.lines().collect();
+    assert!(out.len() <= DIGEST_MAX_LINES, "{} lines:\n{bounded}", out.len());
+    assert!(bounded.len() <= DIGEST_MAX_BYTES, "{} bytes", bounded.len());
+    assert_eq!(out[0], "FAIL  50 of 60 tests  1m00s  //p:t");
+    assert!(out.contains(&"1) FooTest#case1"), "{bounded}");
+    assert!(
+        out.iter()
+            .any(|line| line.starts_with("more   out/bt-runs/0000000001000/digest.txt  (the whole digest, ")),
+        "{bounded}"
+    );
+    assert_eq!(
+        out[out.len() - 3..],
+        [
+            "log    out/bazel-testlogs/p/t/test.log",
+            "kept   out/bt-runs/0000000001000",
+            "rerun  ./community/tools/bt.cmd 'a.FooTest'"
+        ]
+    );
+
+    let short = "PASS  2 tests  5.0s  //p:t";
+    assert_eq!(bound_digest(short, "unused"), short);
+
+    // One very long line is cut at the byte bound, and the tail block stays whole.
+    let long = format!("FAIL  1 of 1 tests\n\n1) X\n   {}\n\nlog    out/l.log", "x".repeat(10_000));
+    let bounded = bound_digest(&long, "out/bt-runs/2/digest.txt");
+    assert!(bounded.len() <= DIGEST_MAX_BYTES, "{}", bounded.len());
+    assert!(bounded.ends_with("\nlog    out/l.log"), "{bounded}");
+    assert!(bounded.contains("…\nmore   "), "{bounded}");
+}

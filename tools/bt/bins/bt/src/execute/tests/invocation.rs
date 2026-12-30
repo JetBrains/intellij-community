@@ -107,14 +107,14 @@ fn a_failed_build_without_a_known_error_shows_the_tail_of_bazel() {
     let log = outcome
         .text
         .lines()
-        .find_map(|line| line.strip_prefix("bazel  ")?.split_once("  ").map(|(path, _)| path.to_owned()))
+        .find_map(|line| line.strip_prefix("bazel  ").map(str::to_owned))
         .unwrap_or_else(|| panic!("no bazel line in:\n{}", outcome.text));
     assert!(log.starts_with("out/bt-runs/") && log.ends_with("/bazel-output.log"), "{log}");
     assert_mentions(
         &outcome.text,
         &[
             &format!("cause  bt recognised no build error; the output of bazel is in {log}"),
-            &format!("bazel  {log}  (the output of bazel, where the build failed)"),
+            &format!("bazel  {log}"),
         ],
     );
     assert_eq!(

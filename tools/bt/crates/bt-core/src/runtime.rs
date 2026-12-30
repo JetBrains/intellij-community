@@ -112,6 +112,13 @@ pub trait Runtime: Sync {
         false
     }
 
+    /// Whether a long child reports on the stderr that it still runs. A person at a terminal wants the line; a
+    /// captured stderr, such as the one of an agent, only grows by it. The OS runtime answers for a terminal, and for
+    /// `BT_HEARTBEAT` set to a true value.
+    fn heartbeats(&self) -> bool {
+        true
+    }
+
     /// Answers for a directory as well as a file: every test source root this crate probes is a directory.
     fn exists(&self, path: &Path) -> bool;
 

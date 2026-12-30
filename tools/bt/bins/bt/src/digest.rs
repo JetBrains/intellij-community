@@ -331,6 +331,61 @@ pub(crate) struct RenderOptions {
     pub(crate) repeats: Vec<RepeatedFailure>,
 }
 
+/// The bound of a digest on the stderr: lines and bytes. An agent reads the whole digest when it is short, and cuts a
+/// long one blind, which loses the first line with the verdict. A digest over the bound keeps its first lines and its
+/// last block, and a `more` line names the file of the whole text.
+pub(crate) const DIGEST_MAX_LINES: usize = 40;
+pub(crate) const DIGEST_MAX_BYTES: usize = 4096;
+
+/// A digest within [`DIGEST_MAX_LINES`] and [`DIGEST_MAX_BYTES`] as it is; a longer one as its head, a `more` line that
+/// names `whole`, the file of the whole text, and its last block, the lines after the last empty line, which name the
+/// log, the kept run, the rerun and the cost. A long line of the head is cut at its end.
+pub(crate) fn bound_digest(text: &str, whole: &str) -> String {
+    if text.lines().count() <= DIGEST_MAX_LINES && text.len() <= DIGEST_MAX_BYTES {
+        return text.to_owned();
+    }
+    let lines: Vec<&str> = text.lines().collect();
+    let tail_start = lines.iter().rposition(|line| line.is_empty()).map_or(lines.len(), |at| at + 1);
+    let tail: Vec<&str> = lines[tail_start..].to_vec();
+    let more = format!("more   {whole}  (the whole digest, {} lines)", lines.len());
+    let tail_bytes: usize = tail.iter().map(|line| line.len() + 1).sum::<usize>() + more.len() + 2;
+    let head_lines = DIGEST_MAX_LINES.saturating_sub(tail.len() + 2).max(1);
+    let head_bytes = DIGEST_MAX_BYTES.saturating_sub(tail_bytes);
+    let mut head: Vec<String> = Vec::new();
+    let mut used = 0;
+    for line in &lines[..tail_start.min(lines.len())] {
+        if head.len() >= head_lines {
+            break;
+        }
+        let room = head_bytes.saturating_sub(used);
+        if line.len() + 1 > room {
+            // The ellipsis is three bytes, and the line end one.
+            if room > 8 && head.len() < head_lines {
+                let cut = line
+                    .char_indices()
+                    .map(|(at, _)| at)
+                    .take_while(|at| *at + 4 <= room)
+                    .last()
+                    .unwrap_or(0);
+                head.push(format!("{}…", &line[..cut]));
+            }
+            break;
+        }
+        used += line.len() + 1;
+        head.push((*line).to_owned());
+    }
+    while head.last().is_some_and(String::is_empty) {
+        head.pop();
+    }
+    let mut out = head;
+    out.push(more);
+    if !tail.is_empty() {
+        out.push(String::new());
+        out.extend(tail.iter().map(|line| (*line).to_owned()));
+    }
+    out.join("\n")
+}
+
 /// How many targets that did not build the digest names one by one.
 const MAX_UNBUILT_TARGETS: usize = 6;
 
@@ -350,7 +405,8 @@ pub(crate) struct RunTime {
 /// A part of a run that takes at least this long gets a `note` with its cause and its fix.
 const SLOW_PART_MS: u64 = 10_000;
 
-/// The `time` line of a run, and a `note` for each part that is slow for a known reason.
+/// The `time` line of a run whose build of bt or whose analysis took [`SLOW_PART_MS`] or more, and a `note` for each
+/// part that is slow for a known reason. A run of short parts gets no line.
 fn render_time(time: &RunTime) -> Vec<String> {
     let mut parts = Vec::new();
     if let Some(build) = time.self_build_ms {
@@ -364,6 +420,11 @@ fn render_time(time: &RunTime) -> Vec<String> {
         ));
     } else {
         parts.push(format!("bazel {}", format_duration(time.bazel_ms)));
+    }
+    // A run whose parts are all short needs no account of its time: the duration of the first line is enough.
+    let slow_build = time.self_build_ms.is_some_and(|build| build >= SLOW_PART_MS);
+    if !slow_build && time.analysis_ms < SLOW_PART_MS {
+        return Vec::new();
     }
     let mut lines = vec![format!("time   {}", parts.join(" · "))];
     if let Some(build) = time.self_build_ms.filter(|build| *build >= SLOW_PART_MS) {
@@ -524,7 +585,11 @@ pub(crate) fn render_digest(result: &RunResult, options: &RenderOptions) -> Stri
             } else {
                 format!("  ({})", notes.join(", "))
             };
-            out.push(format!("PASS  {}{scope}  {duration}{suffix}{single}", plural(sum.tests, "test")));
+            let runs = options.runs.map_or_else(String::new, |runs| format!("  {runs} runs"));
+            out.push(format!(
+                "PASS  {}{runs}{scope}  {duration}{suffix}{single}",
+                plural(sum.tests, "test")
+            ));
             for flaky in &result.flaky {
                 out.push(format!(
                     "flaky  {}  passed on attempt {} of {}",
@@ -685,14 +750,12 @@ pub(crate) fn render_digest(result: &RunResult, options: &RenderOptions) -> Stri
     if let Some(log) = &options.bazel_log
         && result.status == RunStatus::BuildFailed
     {
-        out.push(format!("bazel  {log}  (the output of bazel, where the build failed)"));
+        out.push(format!("bazel  {log}"));
     }
     if let Some(kept) = &options.kept_run
         && result.status != RunStatus::Pass
     {
-        out.push(format!(
-            "kept   {kept}  (the logs of each failed shard; a rerun overwrites out/bazel-testlogs)"
-        ));
+        out.push(format!("kept   {kept}"));
     }
     if let Some(hint) = &options.rerun_hint
         && matches!(result.status, RunStatus::Fail | RunStatus::Flaky)

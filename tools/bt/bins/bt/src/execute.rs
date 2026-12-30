@@ -10,16 +10,16 @@ use serde::{Deserialize, Serialize};
 use crate::build::execute_build;
 use crate::ci_plan::execute_ci_plan;
 use crate::digest::{
-    DEFAULT_MAX_FRAMES, RenderOptions, RunTime, failure_detail, failure_message, failure_type, format_duration, render_digest,
-    rerun_filter, tail_lines, trim_frames,
+    DEFAULT_MAX_FRAMES, DIGEST_MAX_BYTES, DIGEST_MAX_LINES, RenderOptions, RunTime, bound_digest, failure_detail, failure_message,
+    failure_type, format_duration, render_digest, rerun_filter, tail_lines, trim_frames,
 };
-use crate::options::{Args, Invocation, parse_args};
+use crate::options::{Args, Invocation, lanes_text, parse_args};
 use crate::remote::brd_host::BrdHost;
 use crate::remote::{Host, HostLink, run_on_host};
 use crate::shards::execute_shards;
 use bt_core::affected_targets::{DEFAULT_BASE, Scope, Selection, TargetScope, read_change, select};
 use bt_core::bep::{BepSummary, parse_bep};
-use bt_core::evidence::{keep_bazel_output, keep_failed_evidence};
+use bt_core::evidence::{keep_bazel_output, keep_digest, keep_failed_evidence};
 use bt_core::lanes::{
     BEP_FLAG, LaneSpec, RunPlan, TestOutput, bazel_command, bep_override, build_bazel_args, default_local_test_jobs, own_package_tags,
     test_filter_override, test_output_override, wildcard_guards, without_tag_exclusions,
@@ -235,6 +235,11 @@ where
             None => execute_build(&args, runtime),
         },
         Invocation::Shards(args) => execute_shards(&args, runtime, &areas),
+        Invocation::Lanes => Ok(Outcome {
+            exit_code: exit::GREEN,
+            text: lanes_text(&areas).trim_end().to_owned(),
+            json: None,
+        }),
         Invocation::CiPlan(args) => execute_ci_plan(&args, runtime),
         Invocation::Run(args) => match &args.shared.host {
             Some(alias) => {
@@ -448,7 +453,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
             area: lane.map(|(area, _)| area),
             own_package_tags: &own_package_tags,
         };
-        let selection = select(runtime, &target_scope, change, Some(&heartbeat))?;
+        let selection = select(runtime, &target_scope, change, runtime.heartbeats().then_some(&heartbeat))?;
         if let Some(labels) = selection.labels() {
             resolution.labels = labels.to_vec();
             extra = admitted;
@@ -678,7 +683,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
             rerun_hint,
             method_filtered,
             no_tests_hint,
-            kept_run,
+            kept_run: kept_run.clone(),
             class_time_budget_violations,
             class_time_budget_enforced: args.enforce_time_budget,
             shard_advice,
@@ -688,11 +693,31 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
             repeats,
         },
     );
+    // A streamed run and a payload keep the whole digest on the stderr: the first is read live, the second by a
+    // program. Each other digest stays within the bound, and the whole text goes to the run directory.
+    let text = if stream_output || args.shared.json {
+        text
+    } else {
+        bound_text(runtime, text, kept_run.as_deref())
+    };
     Ok(Outcome {
         exit_code: result.exit_code,
         json,
         text,
     })
+}
+
+/// The digest within its bound, see [`bound_digest`]. A digest over the bound goes to `digest.txt` of the run directory
+/// first, so the `more` line names a file that is there. When the file cannot be written, the digest stays whole: a cut
+/// without the whole text would lose the failures.
+fn bound_text(runtime: &dyn Runtime, text: String, kept_run: Option<&str>) -> String {
+    if text.lines().count() <= DIGEST_MAX_LINES && text.len() <= DIGEST_MAX_BYTES {
+        return text;
+    }
+    match keep_digest(runtime, kept_run, &text) {
+        Some(whole) => bound_digest(&text, &whole),
+        None => text,
+    }
 }
 
 /// Whether a selector names a class, which accio resolves to its target and its filter.
@@ -707,8 +732,8 @@ pub(crate) struct BazelRun {
     pub(crate) result: RunResult,
 }
 
-/// Echoes the command line on the stderr, runs bazel (streaming live when requested, otherwise with a heartbeat),
-/// and reads its BEP and its results.
+/// Runs bazel (streaming live when requested, otherwise quiet with a heartbeat for a terminal), and reads its BEP and
+/// its results.
 pub(crate) fn run_bazel(
     runtime: &dyn Runtime,
     command: &[OsString],
@@ -728,7 +753,9 @@ pub(crate) fn run_bazel(
     BazelRun { spawned, bep, result }
 }
 
-/// Echoes the command line on the stderr, runs bazel, and reads its BEP.
+/// Runs bazel and reads its BEP. A streaming run echoes the command line on the stderr first, and writes each line
+/// of bazel. A quiet run writes nothing but the heartbeat of [`Runtime::heartbeats`]: the digest names the target, and
+/// `--dry-run` shows the command line, so the echo would only grow a captured stderr.
 ///
 /// The BEP path is stripped from the echo: it is a temporary file nobody can act on, and it would make every echoed
 /// command line differ from the last.
@@ -739,20 +766,20 @@ fn spawn_bazel(
     bep_path: &str,
     stream_output: bool,
 ) -> (SpawnResult, BepSummary) {
-    let echoed: Vec<&str> = bazel_args
-        .iter()
-        .map(String::as_str)
-        .filter(|argument| !argument.strip_prefix(BEP_FLAG).is_some_and(|rest| rest.starts_with('=')))
-        .collect();
-    runtime.write_error(&format!("> bazel {}", echoed.join(" ")));
     let spawned = if stream_output {
+        let echoed: Vec<&str> = bazel_args
+            .iter()
+            .map(String::as_str)
+            .filter(|argument| !argument.strip_prefix(BEP_FLAG).is_some_and(|rest| rest.starts_with('=')))
+            .collect();
+        runtime.write_error(&format!("> bazel {}", echoed.join(" ")));
         let on_line = |line: &str| runtime.write_error(line);
         runtime.spawn_streaming(command, None, Some(&on_line))
     } else {
         let heartbeat = |elapsed: u64| {
             runtime.write_error(&format!("  … still running, {} elapsed", format_duration(elapsed)));
         };
-        runtime.spawn_streaming(command, Some(&heartbeat), None)
+        runtime.spawn_streaming(command, runtime.heartbeats().then_some(&heartbeat), None)
     };
     let bep = parse_bep(runtime.read_lines(Path::new(bep_path)), runtime.platform());
     (spawned, bep)

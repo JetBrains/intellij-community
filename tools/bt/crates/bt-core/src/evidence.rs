@@ -81,6 +81,21 @@ pub fn keep_bazel_output(runtime: &dyn Runtime, kept_run: Option<&str>, output: 
     Some(path)
 }
 
+/// The file of the whole digest of a run whose digest is over the bound of the stderr.
+pub const DIGEST_FILE: &str = "digest.txt";
+
+/// Writes the whole digest of a run to `digest.txt` of its run directory, or of a new run directory when the run kept
+/// nothing else. Answers the repo-relative path of the file, or `None` when it cannot be written.
+pub fn keep_digest(runtime: &dyn Runtime, kept_run: Option<&str>, digest: &str) -> Option<String> {
+    let run = kept_run.map_or_else(|| new_run_dir(runtime), str::to_owned);
+    let path = format!("{run}/{DIGEST_FILE}");
+    runtime.write_text_file(&repo_file(runtime, &path), digest).ok()?;
+    if kept_run.is_none() {
+        remove_old_runs(runtime);
+    }
+    Some(path)
+}
+
 /// A repo-relative run directory that no earlier run uses. The name starts with the wall clock in milliseconds,
 /// zero-padded, so the names sort in run order, which is what the retention removes by.
 fn new_run_dir(runtime: &dyn Runtime) -> String {

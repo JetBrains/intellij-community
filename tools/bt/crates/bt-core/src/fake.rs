@@ -102,6 +102,10 @@ pub fn area_files() -> [(String, String); 2] {
 
 /// The fake's state. Behind a mutex because a directory walk fans out over worker threads.
 #[derive(Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each answer of the runtime that a test scripts is one field"
+)]
 pub struct State {
     pub files: BTreeMap<String, String>,
     /// Every read attempted, in order, so a test can pin how much I/O a code path does.
@@ -141,6 +145,8 @@ pub struct State {
     pub host_cpus: Option<usize>,
     /// The answer of [`Runtime::is_ci`].
     pub is_ci: bool,
+    /// The answer of [`Runtime::heartbeats`]: a terminal, unless a test says otherwise.
+    pub no_heartbeats: bool,
     /// The model that [`Runtime::accio`] answers from.
     pub accio: FakeAccio,
     /// Each [`Runtime::accio`] call, as its arguments joined by spaces, in order.
@@ -537,6 +543,10 @@ impl Runtime for FakeRuntime {
 
     fn host_cpus(&self) -> Option<usize> {
         self.state().host_cpus
+    }
+
+    fn heartbeats(&self) -> bool {
+        !self.state().no_heartbeats
     }
 
     fn is_ci(&self) -> bool {

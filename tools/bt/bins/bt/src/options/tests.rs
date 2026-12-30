@@ -261,16 +261,25 @@ fn a_shard_count_above_one_names_the_build_file() {
     }
 }
 
+/// The help is one screen: the selectors, the flags an agent reaches for, the names of the lanes and the exit codes.
+/// The README holds the rest, and the help names it.
 #[test]
-fn usage_text_names_the_selectors_and_the_exit_codes() {
+fn usage_text_names_the_selectors_the_flags_and_the_exit_codes_in_one_screen() {
+    let text = usage(areas());
     for expected in [
         "Agent-friendly wrapper",
         "ClassName#method",
-        "--lane <name> --affected",
+        "--runs <N>",
+        "--affected",
+        "bt lanes",
         "Exit codes: 0 green, 2 usage, 3 tests failed, 4 zero tests executed",
+        "community/tools/bt/README.md",
     ] {
-        assert!(usage(areas()).contains(expected), "the usage text does not mention {expected:?}");
+        assert!(text.contains(expected), "the usage text does not mention {expected:?}");
     }
+    assert!(text.lines().count() <= 45, "{} lines:\n{text}", text.lines().count());
+    assert!(text.len() <= 4000, "{} bytes", text.len());
+    assert!(!text.contains("shards"), "the maintenance command stays out of the help:\n{text}");
 }
 
 /// The curated text names no area, no lane and no path of an area. The lanes come from the lane tables alone.
@@ -305,15 +314,22 @@ fn help_is_the_curated_text_and_no_arguments_is_a_usage_failure() {
     );
 }
 
-/// The help lists the lanes of every area with their descriptions, and says so when there is no area.
+/// The help names the lanes of every area on one line, and `bt lanes` describes them. Without an area, both say so.
 #[test]
-fn the_help_lists_the_lanes_of_the_areas() {
+fn the_help_names_the_lanes_and_bt_lanes_describes_them() {
     let text = usage(areas());
-    assert!(text.contains("Lanes of plugins/sample:\n  fast       "), "{text}");
-    assert!(text.contains("\n  headless   "), "{text}");
+    assert!(text.contains("Lanes of plugins/sample: fast, "), "{text}");
+    assert!(text.contains("headless"), "{text}");
     assert!(!text.contains("{lanes}"), "{text}");
     let none = usage(&bt_core::Areas::default());
     assert!(none.contains("Lanes: none, because bt.json names no area."), "{none}");
+
+    assert_eq!(parse_args(["lanes"], areas()), Ok(Invocation::Lanes));
+    let described = super::lanes_text(areas());
+    assert!(described.contains("Lanes of plugins/sample:\n  fast       "), "{described}");
+    assert!(described.contains("\n  headless   "), "{described}");
+    let extra = parse_args(["lanes", "fast"], areas()).expect_err("an argument is refused");
+    assert!(extra.message.contains("takes no argument"), "{}", extra.message);
 }
 
 /// `--module` is a selector of its own, so a second selector or a lane beside it is a usage refusal.
@@ -339,9 +355,5 @@ fn module_conflicts_with_a_selector_and_a_lane() {
 #[test]
 fn usage_text_names_the_module_selector() {
     let text = usage(areas());
-    assert!(text.contains("bt --module <jps module> [options]"), "{text}");
-    assert!(
-        text.contains("community/build/bazel-migrated-test-modules.txt nor inside an area"),
-        "{text}"
-    );
+    assert!(text.contains("bt --module <jps module> [--filter <value>] [options]"), "{text}");
 }

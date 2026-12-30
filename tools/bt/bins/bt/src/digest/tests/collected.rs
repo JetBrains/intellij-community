@@ -144,21 +144,28 @@ fn a_no_tests_run_where_a_target_ran_tests_gives_no_filter_hint() {
     assert!(!digest.contains("hint      H"), "{digest}");
 }
 
-/// The `time` line names each part of a narrow run that bt knows. A part without a time, such as the build of a binary
-/// that no wrapper started, is left out. A slow part gets a `note` with its cause and its fix.
+/// The `time` line names each part of a run with a slow part. A run of short parts gets no line: its duration is on
+/// the first line. A part without a time, such as the build of a binary that no wrapper started, is left out. A slow
+/// part gets a `note` with its cause and its fix.
 #[test]
-fn the_time_line_names_the_parts_of_the_run_and_a_note_for_each_slow_one() {
+fn the_time_line_names_the_parts_of_a_run_with_a_slow_part_and_a_note_for_each_slow_one() {
     let quick = RunTime {
         self_build_ms: Some(2_100),
         bazel_ms: 4_000,
         analysis_ms: 1_100,
     };
-    assert_eq!(render_time(&quick), ["time   bt build 2.1s · bazel 4.0s (analysis 1.1s)"]);
+    assert_eq!(render_time(&quick), Vec::<String>::new());
     let bare = RunTime {
-        bazel_ms: 4_000,
+        bazel_ms: 40_000,
         ..RunTime::default()
     };
-    assert_eq!(render_time(&bare), ["time   bazel 4.0s"]);
+    assert_eq!(render_time(&bare), Vec::<String>::new());
+    let slow_analysis = render_time(&RunTime {
+        bazel_ms: 40_000,
+        analysis_ms: 12_000,
+        ..RunTime::default()
+    });
+    assert_eq!(slow_analysis, ["time   bazel 40.0s (analysis 12.0s)"]);
 
     let slow = render_time(&RunTime {
         self_build_ms: Some(34_800),
@@ -171,20 +178,25 @@ fn the_time_line_names_the_parts_of_the_run_and_a_note_for_each_slow_one() {
     assert_eq!(slow.len(), 3);
 }
 
-/// The digest of a run ends with its `time` line when the run measured one.
+/// The digest of a run ends with its `time` line when the run measured a slow part.
 #[test]
 fn the_digest_ends_with_the_time_line() {
     let text = render_digest(
         &digest_result(|_| {}),
         &RenderOptions {
             time: Some(RunTime {
+                self_build_ms: Some(30_000),
                 bazel_ms: 3_300,
                 ..RunTime::default()
             }),
             ..RenderOptions::default()
         },
     );
-    assert_eq!(text.lines().last(), Some("time   bazel 3.3s"), "{text}");
+    assert!(text.contains("\ntime   bt build 30.0s · bazel 3.3s\n"), "{text}");
+    assert!(
+        text.lines().last().is_some_and(|line| line.starts_with("note   bt built itself")),
+        "{text}"
+    );
 }
 
 /// A lane whose build failed for some targets still ran the tests of the others. The digest counts them, names each
@@ -230,10 +242,7 @@ fn a_build_failure_of_a_lane_names_the_targets_that_did_not_build_and_the_bazel_
         lines[4], "did not build  //plugins/sample/tests/integration/contract:contract_test",
         "{text}"
     );
-    assert!(
-        text.contains("bazel  out/bt-runs/0000000001000/bazel-output.log  (the output of bazel, where the build failed)"),
-        "{text}"
-    );
+    assert!(text.contains("bazel  out/bt-runs/0000000001000/bazel-output.log"), "{text}");
     assert!(!text.contains("cause"), "a known build error needs no cause line: {text}");
 
     let unknown = render_digest(

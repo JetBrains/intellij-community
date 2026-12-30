@@ -2,7 +2,8 @@
 //! `openspec/specs/cli/host/spec.md` of Branch Deck.
 //!
 //! bt looks for `brd-host` on the PATH, else at `~/.local/bin/brd-host`, where `brd install` links it. The child gets the
-//! stdin and the stderr of bt, and bt reads its stdout. A run writes its report to the descriptor 3, which a shell
+//! stdin of bt, bt forwards the lines of its stderr that a reader acts on ([`forwards_host_line`]), and bt reads its
+//! stdout. A run writes its report to the descriptor 3, which a shell
 //! opens on a temporary file, because std cannot give a child a descriptor of a chosen number. bt keeps a handler of
 //! Ctrl+C during a run, so the Ctrl+C of the terminal reaches only `brd-host` with its effect, and bt waits for the end.
 
@@ -134,9 +135,38 @@ fn find_binary(path: Option<&OsStr>, home: Option<&Path>, is_file: impl Fn(&Path
     on_path.chain(installed).find(|candidate| is_file(candidate))
 }
 
-/// Runs a child to its end with the stdin and the stderr of bt, and answers its exit code and its stdout.
+/// Whether a line of the stderr of `brd-host` reaches the stderr of bt. The lines of the host command pass, and so
+/// does each line of `brd-host` that a reader acts on: a wait for a slot or for the heavy turn, a refusal, an error,
+/// and the last lines of a command that failed. The progress of a run, such as the slot, the checkout, the phases and
+/// the cores, stays out: a captured stderr grew by a sixth with it, and the digest holds the verdict.
+pub(crate) fn forwards_host_line(line: &str) -> bool {
+    let Some(rest) = line.strip_prefix(BINARY).and_then(|rest| rest.strip_prefix(':')) else {
+        return true;
+    };
+    // The note on another build of brd-host says itself that it is no error.
+    if rest.contains("runs another build") {
+        return false;
+    }
+    [
+        " waits ",
+        "refus",
+        "error",
+        "cannot",
+        "fail",
+        "still_running",
+        "its last",
+        "cancel",
+        "behind",
+        "lost",
+    ]
+    .iter()
+    .any(|word| rest.contains(word))
+}
+
+/// Runs a child to its end with the stdin of bt, forwards the lines of its stderr that [`forwards_host_line`] keeps,
+/// and answers its exit code and its stdout.
 fn run_to_end(mut command: Command, binary: &Path) -> Result<(i32, String), HostRefusal> {
-    command.stdin(Stdio::inherit()).stdout(Stdio::piped()).stderr(Stdio::inherit());
+    command.stdin(Stdio::inherit()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command.spawn().map_err(|error| {
         HostRefusal::new(
             code::NOT_INSTALLED,
@@ -144,10 +174,26 @@ fn run_to_end(mut command: Command, binary: &Path) -> Result<(i32, String), Host
             format!("cannot start {}: {error}; {INSTALL_HINT}", binary.display()),
         )
     })?;
+    let forwarding = child.stderr.take().map(|stderr| {
+        std::thread::spawn(move || {
+            use std::io::{BufRead as _, Write as _};
+            let reader = std::io::BufReader::new(stderr);
+            let mut out = std::io::stderr();
+            for line in reader.lines().map_while(Result::ok) {
+                if forwards_host_line(&line) {
+                    // A closed stderr loses a progress line and nothing else.
+                    let _ = writeln!(out, "{line}");
+                }
+            }
+        })
+    });
     let mut bytes = Vec::new();
     if let Some(mut stdout) = child.stdout.take() {
         // What arrived before a broken pipe is what the child said; its exit code and its report tell the rest.
         let _ = stdout.read_to_end(&mut bytes);
+    }
+    if let Some(forwarding) = forwarding {
+        let _ = forwarding.join();
     }
     let status = child
         .wait()

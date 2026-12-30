@@ -60,6 +60,7 @@ pub struct OsRuntime {
     spawner: Spawner,
     host_slot: bool,
     ci: bool,
+    heartbeats: bool,
     self_build_ms: Option<u64>,
     write: Sink,
     write_error: Sink,
@@ -71,6 +72,7 @@ pub struct OsRuntimeBuilder {
     spawner: Spawner,
     host_slot: bool,
     ci: bool,
+    heartbeats: bool,
     self_build_ms: Option<u64>,
     write: Option<Sink>,
     write_error: Option<Sink>,
@@ -86,6 +88,7 @@ impl OsRuntime {
             spawner: Spawner::Refuse,
             host_slot: false,
             ci: false,
+            heartbeats: true,
             self_build_ms: None,
             write: None,
             write_error: None,
@@ -128,6 +131,13 @@ impl OsRuntimeBuilder {
         self
     }
 
+    /// Whether a long child reports that it still runs, see [`Runtime::heartbeats`]. The default is `true`.
+    #[must_use]
+    pub const fn heartbeats(mut self, heartbeats: bool) -> Self {
+        self.heartbeats = heartbeats;
+        self
+    }
+
     /// How long the wrapper built this binary, see [`Runtime::self_build_ms`]. The default is `None`.
     #[must_use]
     pub const fn self_build_ms(mut self, self_build_ms: Option<u64>) -> Self {
@@ -156,6 +166,7 @@ impl OsRuntimeBuilder {
             spawner: self.spawner,
             host_slot: self.host_slot,
             ci: self.ci,
+            heartbeats: self.heartbeats,
             self_build_ms: self.self_build_ms,
             // A handle per call rather than a held lock: the heartbeat writes from its own thread while the run is
             // in progress.
@@ -837,6 +848,10 @@ impl Runtime for OsRuntime {
 
     fn is_ci(&self) -> bool {
         self.ci
+    }
+
+    fn heartbeats(&self) -> bool {
+        self.heartbeats
     }
 
     fn exists(&self, path: &Path) -> bool {

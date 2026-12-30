@@ -279,3 +279,33 @@ fn brd_host_comes_from_the_path_else_from_the_local_bin() {
     );
     assert_eq!(find_binary(None, None, is_file), None);
 }
+
+/// The lines of the host command pass, and of the lines of `brd-host` only a wait, a refusal, an error and the last
+/// lines of a failed command do. The progress of a run stays out.
+#[test]
+fn only_the_lines_of_brd_host_that_a_reader_acts_on_are_forwarded() {
+    for line in [
+        "PASS  2 tests  5.0s  //p:t",
+        "  … still running, 30.0s elapsed",
+        "brd-host: 1 run 7 waits for the heavy turn of app30, 2 runs ahead: `brd-host runs app30` names the runs that hold it",
+        "brd-host: run 7 in the group session-e1 waits 3 min for the heavy turn of the host, all its 32 cores",
+        "brd-host: refused: host_behind",
+        "brd-host: cannot start the command",
+        "brd-host: its last 20 lines:",
+        "brd-host: still_running: the run 7 goes on on app30 after a wait of 10m00s",
+    ] {
+        assert!(forwards_host_line(line), "{line}");
+    }
+    for line in [
+        "brd-host: 1 run 7 checks out its commit and prepares on app30",
+        "brd-host: 1 run 7 runs its command on app30",
+        "brd-host: running in /data/pool/idea-1 (slot 3): load 2 on 32 cores, nice 0, 10 open files",
+        "brd-host: the command used 4 cores on average and 9 at its peak, of the 32 of the host",
+        "brd-host: phases: slot 1s, pack_wait 0s, checkout 3s, prepare 2s, command 1m05s, measure 0s, stage 0s, fetch 1s",
+        "brd-host: app30 runs another build of brd-host (1.2.3 abc, this client def); runs work across builds, so this is no error",
+        "brd-host: copied 3 files of the run 7 into /Users/x/idea-1",
+        "brd-host: TMPDIR on the RAM disk of the host: /x (2 GiB free of 8 GiB)",
+    ] {
+        assert!(!forwards_host_line(line), "{line}");
+    }
+}

@@ -23,6 +23,7 @@ mod options;
 mod remote;
 mod shards;
 
+use std::io::IsTerminal as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -40,6 +41,7 @@ fn main() -> ExitCode {
         repo_root: repo_root.as_deref(),
         host_slot: std::env::var_os("BD_HOST_RUN").is_some_and(|run| !run.is_empty()),
         ci: env_truthy("TEAMCITY_VERSION") || env_truthy("CI"),
+        heartbeats: env_truthy("BT_HEARTBEAT") || std::io::stderr().is_terminal(),
         self_build_ms: std::env::var("BT_SELF_BUILD_MS").ok().and_then(|millis| millis.trim().parse().ok()),
     };
     // Unlocked handles: the heartbeat writes to stderr from its own thread while a run is in progress.

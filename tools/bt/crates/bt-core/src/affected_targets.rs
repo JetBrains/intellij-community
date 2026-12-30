@@ -454,7 +454,6 @@ fn run_query(runtime: &dyn Runtime, expression: &str, heartbeat: Option<Heartbea
         })?;
         let args = query_args(&expression_file, &output_file);
         let command = bazel_command(runtime.repo_root(), runtime.platform(), &args);
-        runtime.write_error(&format!("> bazel {}", args.join(" ")));
         let SpawnResult { exit_code, output } = runtime.spawn(&command, heartbeat);
         if exit_code != 0 && exit_code != QUERY_PARTIAL {
             return Err(fail_infra(format!(
