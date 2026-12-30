@@ -169,7 +169,7 @@ internal class EditorCaretMutator internal constructor(
     if (!editor.isPurePaintingMode && updateCursor.getAndSet(false)) {
       val placements = editor.caretPlacements()
       val repaintMetrics = editor.view.caretRepaintMetrics
-      if (shouldSetCursorPositionImmediately()) {
+      if (shouldSetCursorPositionImmediately() || isShortMove(placements)) {
         caretMovedImmediately(placements, repaintMetrics)
       } else {
         caretMovedAnimated(placements, repaintMetrics)
@@ -366,6 +366,29 @@ internal class EditorCaretMutator internal constructor(
       settings = settings.get(),
       elapsedQuietTime = caretCursor().quietTimeAt(now),
     )
+  }
+
+  /**
+   * Whether every caret stays on its visual line and moves at most [EditorRegistry.smoothCaretSnapColumns] columns,
+   * which is what typing produces. Such a move snaps, because the typed character already repaints that line.
+   */
+  private fun isShortMove(placements: List<CaretPlacement>): Boolean {
+    val maxColumns = EditorRegistry.current().smoothCaretSnapColumns()
+    if (maxColumns <= 0) {
+      return false
+    }
+    val locations = caretCursor().locations()
+    if (locations.size != placements.size) {
+      return false
+    }
+    val maxDistance = maxColumns * editor.view.plainSpaceWidth
+    return placements.indices.all { i ->
+      val location = locations[i]
+      val placement = placements[i]
+      location.caret == placement.caret() &&
+      location.targetY == placement.y() &&
+      abs(location.targetX - placement.x()) <= maxDistance
+    }
   }
 
   private fun shouldSetCursorPositionImmediately(): Boolean {
