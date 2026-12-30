@@ -11,6 +11,7 @@ import com.intellij.openapi.actionSystem.AnActionWrapper
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.actionSystem.LangDataKeys
 import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.application.ApplicationManager
@@ -115,7 +116,7 @@ class WelcomeScreenLeftPanelActions(val project: Project) {
    * `WelcomeScreen.OpenDirectoryProject`.
    */
   private fun createOpenAction(actionManager: ActionManager): AnAction? {
-    val openFile = actionManager.getAction("OpenFile") ?: return null
+    val openFile = actionManager.getAction(IdeActions.ACTION_OPEN_FILE) ?: return null
     val welcomeOpen = actionManager.getAction("WelcomeScreen.OpenDirectoryProject") ?: return null
     return WelcomeScreenOpenAction(openFile, welcomeOpen)
   }

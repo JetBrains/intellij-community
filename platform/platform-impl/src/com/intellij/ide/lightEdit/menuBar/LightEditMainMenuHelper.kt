@@ -27,7 +27,7 @@ internal fun getLightEditMainMenuActionGroup(): ActionGroup {
                       Separator.create(),
                       LightEditNewFileAction(),
                       Separator.create(),
-                      standardAction("OpenFile"),
+                      standardAction(IdeActions.ACTION_OPEN_FILE),
                       LightEditRecentFileActionGroup(),
                       Separator.create(),
                       LightEditSaveAsAction(),

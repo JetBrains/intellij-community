@@ -10,6 +10,7 @@ import com.intellij.notification.NotificationType
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionUiKind
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
@@ -83,7 +84,7 @@ class DefaultWhatsNewQueryHandler @JvmOverloads constructor(
           }
         }
       })
-      if (!performAction("OpenFile")) {
+      if (!performAction(IdeActions.ACTION_OPEN_FILE)) {
         connection.disconnect()
       }
     }

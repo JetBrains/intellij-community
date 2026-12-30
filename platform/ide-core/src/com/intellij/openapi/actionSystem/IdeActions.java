@@ -1,6 +1,8 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.actionSystem;
 
+import org.jetbrains.annotations.ApiStatus;
+
 /**
  * Identifiers for absolutely basic and standard actions and action groups.
  * Do not add any product- or plugin-specific, temporary, or experimental constants.
@@ -335,6 +337,7 @@ public interface IdeActions {
   String ACTION_RECENT_FILES = "RecentFiles";
   String ACTION_SEARCH_EVERYWHERE = "SearchEverywhere";
   String ACTION_RUN_ANYTHING = "RunAnything";
+  @ApiStatus.Internal String ACTION_OPEN_FILE = "OpenFile";
   String ACTION_OPEN_IN_RIGHT_SPLIT = "OpenInRightSplit";
   String ACTION_OPEN_IN_NEW_WINDOW = "OpenElementInNewWindow";
   String ACTION_EDIT_SOURCE_IN_NEW_WINDOW = "EditSourceInNewWindow";
