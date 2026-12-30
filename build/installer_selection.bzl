@@ -6,7 +6,9 @@ needs the same choice as flags:
 
 - `--@community//build:installer_target_os`: `all`, `linux`, `windows`, `mac` or `none`;
 - `--@community//build:installer_target_arch`: `x64` or `aarch64`, empty for both;
-- `--@community//build:installer_skip_steps`: the comma-separated ids of the skipped steps, the constants of `BuildOptions`.
+- `--@community//build:installer_skip_steps`: the comma-separated ids of the skipped steps, the constants of `BuildOptions`;
+- `--@community//build:installer_mac_notarize`: whether Apple notarizes the signed macOS archives, which
+  `intellij.build.mac.notarize` selects for the build scripts. The step `mac_notarize` skips the notarization too.
 
 Without the flags, Bazel builds every platform and every step. `run_build_target` passes both forms from the same
 arguments, and `buildDistributionsFromBazelDist` fails when they do not agree.
@@ -16,7 +18,7 @@ runfiles is not enough: Bazel still builds the `_validation` outputs of each dep
 validation.
 """
 
-load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo", "string_flag", "string_list_flag")
+load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo", "bool_flag", "string_flag", "string_list_flag")
 load(":host_platforms.bzl", "HOST_PLATFORMS")
 
 _OS_PREFIXES = {
@@ -86,6 +88,11 @@ def installer_selection_settings():
     string_list_flag(
         name = "installer_skip_steps",
         build_setting_default = [],
+        visibility = ["//visibility:public"],
+    )
+    bool_flag(
+        name = "installer_mac_notarize",
+        build_setting_default = False,
         visibility = ["//visibility:public"],
     )
     native.config_setting(

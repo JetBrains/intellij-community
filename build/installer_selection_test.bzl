@@ -24,6 +24,7 @@ def installer_selection_test_suite(name):
         platforms = HOST_PLATFORMS,
         prefix = "idea_community",
         present = [
+            "_installer_mac_sit_",
             "_installer_mac_zip_",
             "_installer_win_exe_windows_aarch64",
             "_installer_win_exe_windows_x64",
@@ -43,7 +44,7 @@ def installer_selection_test_suite(name):
     _windows_test(
         name = name + "_windows",
         size = "small",
-        absent = ["_linux_archive", "_mac_zip", "_win_exe_"],
+        absent = ["_linux_archive", "_mac_sit", "_mac_zip", "_win_exe_"],
         platforms = ["windows_aarch64", "windows_x64"],
         prefix = "idea_community",
         present = ["_installer_win_zip_"],

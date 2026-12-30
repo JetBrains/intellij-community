@@ -16,6 +16,7 @@ _INPUT_ATTRIBUTES = {
     "dist": "label_value",
     "index": "label_value",
     "linux_archive": "label_value",
+    "mac_sit": "label_value",
     "mac_zip": "label_value",
     "options": "label_value",
     "platform_pools": "dict_value",

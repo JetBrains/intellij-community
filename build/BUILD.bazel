@@ -15,6 +15,7 @@ load(":dev_run_configuration_test.bzl", "dev_run_configuration_test_suite")
 load(":dist_plugins_test.bzl", "dist_plugins_test_suite")
 load(":dist_product_test.bzl", "dist_product_test_suite")
 load(":downloads_test.bzl", "downloads_test_suite")
+load(":ide_mac_archive_test.bzl", "ide_mac_archive_test_suite")
 load(":installer_selection_test.bzl", "installer_selection_test_suite")
 load(":intellij_add_opens_test.bzl", "intellij_add_opens_test_suite")
 load(":jps_modules_test.bzl", "jps_modules_test_suite")
@@ -31,6 +32,8 @@ exports_files(
 )
 
 downloads_test_suite(name = "downloads_test")
+
+ide_mac_archive_test_suite(name = "ide_mac_archive_test")
 
 installer_selection_test_suite(name = "installer_selection_test")
 

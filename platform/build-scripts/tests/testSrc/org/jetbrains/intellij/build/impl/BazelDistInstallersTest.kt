@@ -152,7 +152,7 @@ class BazelDistInstallersTest {
         "artifacts": "_main/build/light_installer_artifacts",
         "crossPlatformZip": "_main/build/light_installer_cross_platform_zip.zip",
         "exports": [
-          {"platform": "darwin_aarch64", "content": "_main/build/darwin.json", "jarChecksums": "_main/build/darwin.jar-checksums.json", "libraryMetadata": "_main/build/darwin-library-metadata.json", "productInfo": "_main/build/darwin-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macZip": "_main/build/darwin.mac.zip", "macZipWithoutRuntime": "_main/build/darwin-no-jdk.mac.zip", "runtimeChecksums": "+platform_downloads+jbr_runtime_darwin_aarch64_extracted/archive-checksums.json"},
+          {"platform": "darwin_aarch64", "content": "_main/build/darwin.json", "jarChecksums": "_main/build/darwin.jar-checksums.json", "libraryMetadata": "_main/build/darwin-library-metadata.json", "productInfo": "_main/build/darwin-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macZip": "_main/build/darwin.mac.zip", "macZipWithoutRuntime": "_main/build/darwin-no-jdk.mac.zip", "macSit": "_main/build/darwin.sit", "macNotarizationLog": "_main/build/darwin.notarization.log", "macSitWithoutRuntime": "_main/build/darwin-no-jdk.sit", "runtimeChecksums": "+platform_downloads+jbr_runtime_darwin_aarch64_extracted/archive-checksums.json"},
           {"platform": "linux_x64", "content": "_main/build/linux.json", "jarChecksums": "_main/build/linux.jar-checksums.json", "libraryMetadata": "_main/build/linux-library-metadata.json", "productInfo": "_main/build/linux-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": "_main/build/linux.tar.gz", "runtimeChecksums": "+platform_downloads+jbr_runtime_linux_x64_extracted/archive-checksums.json"},
           {"platform": "windows_x64", "content": "_main/build/win.json", "jarChecksums": "_main/build/win.jar-checksums.json", "libraryMetadata": "_main/build/win-library-metadata.json", "productInfo": "_main/build/win-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/win-product-info.json", "windowsZip": "_main/build/win.zip", "windowsZipWithoutRuntime": "_main/build/win-no-jbr.zip", "windowsExe": "_main/build/win.exe", "windowsUninstaller": "_main/build/win.Uninstall.exe"}
         ],
@@ -171,12 +171,17 @@ class BazelDistInstallersTest {
     assertThat(mac.linuxArchive).isNull()
     assertThat(mac.macZip).isEqualTo(runfiles.resolve("_main/build/darwin.mac.zip"))
     assertThat(mac.macZipWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/darwin-no-jdk.mac.zip"))
+    assertThat(mac.macSit!!.file).isEqualTo(runfiles.resolve("_main/build/darwin.sit"))
+    assertThat(mac.macSit!!.notarizationLog).isEqualTo(runfiles.resolve("_main/build/darwin.notarization.log"))
+    assertThat(mac.macSitWithoutRuntime!!.file).isEqualTo(runfiles.resolve("_main/build/darwin-no-jdk.sit"))
+    assertThat(mac.macSitWithoutRuntime!!.notarizationLog).isNull()
     assertThat(mac.runtimeChecksums).isEqualTo(runfiles.resolve("+platform_downloads+jbr_runtime_darwin_aarch64_extracted/archive-checksums.json"))
     assertThat(mac.productInfoWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/darwin-product-info.json"))
     assertThat(linux.jarChecksums).isEqualTo(runfiles.resolve("_main/build/linux.jar-checksums.json"))
     assertThat(linux.productInfo).isEqualTo(runfiles.resolve("_main/build/linux-product-info-with-runtime.json"))
     assertThat(linux.linuxArchive).isEqualTo(runfiles.resolve("_main/build/linux.tar.gz"))
     assertThat(linux.runtimeChecksums).isEqualTo(runfiles.resolve("+platform_downloads+jbr_runtime_linux_x64_extracted/archive-checksums.json"))
+    assertThat(win.macSit).isNull()
     assertThat(win.windowsZip).isEqualTo(runfiles.resolve("_main/build/win.zip"))
     assertThat(win.runtimeChecksums).isNull()
     assertThat(win.windowsZipWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/win-no-jbr.zip"))

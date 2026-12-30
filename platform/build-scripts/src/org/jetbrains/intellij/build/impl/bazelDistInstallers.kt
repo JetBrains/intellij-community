@@ -63,8 +63,17 @@ class BazelDistExport(
   @JvmField val windowsUninstaller: Path? = null,
   @JvmField val macZip: Path? = null,
   @JvmField val macZipWithoutRuntime: Path? = null,
+  @JvmField val macSit: BazelMacSit? = null,
+  @JvmField val macSitWithoutRuntime: BazelMacSit? = null,
   @JvmField val runtimeChecksums: Path? = null,
 )
+
+/**
+ * The macOS archive [file] that Bazel signed, see `ide_mac_sit` of `community/build/ide_mac_archive_rules.bzl`. A signed build
+ * gets it in place of the unsigned `.zip`. [notarizationLog] is the log of Apple, or `null` when Bazel did not notarize the archive.
+ */
+@ApiStatus.Internal
+class BazelMacSit(@JvmField val file: Path, @JvmField val notarizationLog: Path?)
 
 /**
  * The inputs of [buildDistributionsFromBazelDist].
@@ -126,6 +135,9 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
     val platform = required(export, "platform", "An export")
     check(exportsByPlatform.put(platform, export) == null) { "The platform $platform has two exports in $manifest" }
   }
+  fun macSit(export: Map<*, *>, suffix: String): BazelMacSit? = optional(export, "macSit$suffix")?.let {
+    BazelMacSit(file = resolve(it), notarizationLog = optional(export, "macNotarizationLog$suffix")?.let(resolve))
+  }
   val exports = SUPPORTED_DISTRIBUTIONS.mapNotNull { (os, arch, libc) ->
     val platform = bazelDistPlatform(os, arch)
     val export = exportsByPlatform.remove(platform) ?: return@mapNotNull null
@@ -146,6 +158,8 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
       windowsUninstaller = optional(export, "windowsUninstaller")?.let(resolve),
       macZip = optional(export, "macZip")?.let(resolve),
       macZipWithoutRuntime = optional(export, "macZipWithoutRuntime")?.let(resolve),
+      macSit = macSit(export, suffix = ""),
+      macSitWithoutRuntime = macSit(export, suffix = "WithoutRuntime"),
       runtimeChecksums = optional(export, "runtimeChecksums")?.let(resolve),
     )
   }
@@ -181,7 +195,8 @@ private class PreparedExport(
  *
  * Bazel builds all platform archives, Windows NSIS installers, cross-platform portable zip, jar checksums, and runs all
  * validations (junk files, class files, native signatures) directly from zero-copy `resolved-layout.json` manifests.
- * This entry point runs only the thin agent publishing steps: macOS `.dmg`/notarization, Linux Snap, GPG signing and
+ * It also signs and notarizes the macOS `.sit` archives.
+ * This entry point runs only the thin agent publishing steps: macOS `.dmg`, Linux Snap, GPG signing and
  * checksums, SBOM emission, optional sources/Maven artifacts, and TeamCity artifact notifications.
  */
 @ApiStatus.Internal
@@ -448,7 +463,7 @@ internal fun resolvePublishedPluginZips(repositoryDir: Path, zips: List<Publishe
 }
 
 /**
- * Publishes the pre-built Bazel artifacts of each platform and runs agent-bound OS steps (macOS `.dmg`/notarization,
+ * Publishes the pre-built Bazel artifacts of each platform and runs agent-bound OS steps (macOS `.dmg`,
  * Linux Snap, GPG signing/checksums, repair utility manifests).
  */
 private fun buildArtifactsFromExports(context: BuildContext, exports: List<PreparedExport>): List<DistributionForOsTaskResult> {
@@ -469,13 +484,7 @@ private fun buildArtifactsFromExports(context: BuildContext, exports: List<Prepa
               builder.publishBazelArchive(archive = archive, productInfo = prepared.export.productInfo, arch = prepared.arch)
             }
             is MacDistributionBuilder -> {
-              builder.publishBazelZip(
-                bazelMacZip = prepared.export.macZip,
-                bazelMacZipWithoutRuntime = prepared.export.macZipWithoutRuntime,
-                productInfo = prepared.export.productInfo,
-                productInfoWithoutRuntime = prepared.export.productInfoWithoutRuntime,
-                arch = prepared.arch,
-              )
+              builder.publishBazelArchives(prepared.export)
             }
             is WindowsDistributionBuilder -> {
               val winZip = checkNotNull(prepared.export.windowsZip) { "The Windows export $prepared has no windowsZip" }

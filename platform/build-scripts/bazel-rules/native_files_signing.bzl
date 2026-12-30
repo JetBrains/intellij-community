@@ -42,6 +42,8 @@ NativeFilesSigningInfo = provider(
         "options": "File: the signing options file of the native files tool, or `None`.",
         "inputs": "depset of File: the client, the options file and the files that the options name.",
         "credentials": "string: the path of the credentials file, which the tool reads at run time without a declaration, or empty.",
+        "entitlements": "File: the entitlements of a macOS binary, or `None`. The rule of a macOS archive passes them itself.",
+        "mac_extensions": "list of string: the other extensions of a macOS file, each as `name=value`, for the same rule.",
     },
 )
 
@@ -69,11 +71,11 @@ _FLAG = "//platform/build-scripts/bazel-rules:native_files_signing"
 def _native_files_signing_impl(ctx):
     client = ctx.file.client
     if not client:
-        return [NativeFilesSigningInfo(client = None, options = None, inputs = depset(), credentials = "")]
+        return [NativeFilesSigningInfo(client = None, options = None, inputs = depset(), credentials = "", entitlements = None, mac_extensions = [])]
+    mac_extensions = ["%s=%s" % extension for extension in _MAC_EXTENSIONS]
+    mac_extensions.insert(1, "mac_codesign_identity=" + ctx.attr.mac_identity)
     lines = ["client-version=" + ctx.attr.client_version, "mac-content-type=" + _MAC_CONTENT_TYPE]
-    lines += ["mac-extension=%s=%s" % extension for extension in _MAC_EXTENSIONS[:1]]
-    lines.append("mac-extension=mac_codesign_identity=" + ctx.attr.mac_identity)
-    lines += ["mac-extension=%s=%s" % extension for extension in _MAC_EXTENSIONS[1:]]
+    lines += ["mac-extension=" + extension for extension in mac_extensions]
     lines += [
         "mac-entitlements=" + ctx.file.entitlements.path,
         "mac-certificate=" + ctx.attr.mac_certificate,
@@ -92,6 +94,8 @@ def _native_files_signing_impl(ctx):
         options = options,
         inputs = depset([client, options, ctx.file.entitlements]),
         credentials = ctx.attr._credentials[BuildSettingInfo].value,
+        entitlements = ctx.file.entitlements,
+        mac_extensions = mac_extensions,
     )]
 
 native_files_signing = rule(

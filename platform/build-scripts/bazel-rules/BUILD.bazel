@@ -61,6 +61,13 @@ string_flag(
     visibility = ["//visibility:public"],
 )
 
+# The credentials file of the notary service of Apple on the agent of an installer build, see `ide_mac_archive_rules.bzl`.
+string_flag(
+    name = "notary_credentials",
+    build_setting_default = "",
+    visibility = ["//visibility:public"],
+)
+
 # Whether `content_module_jar` runs the per-outer-class Kotlin horizontal class merger on module jars before packing.
 #
 # Off by default so existing build action keys and caches stay untouched until explicitly opted in:
@@ -74,6 +81,19 @@ bool_flag(
 
 # The tools of the dev distribution, one binary each for all products. A rule attribute names these targets with
 # `cfg = "exec"`, never the `rust_binary` itself. See `dist_tool`.
+# The tools that sign and notarize a macOS archive, see `ide_mac_archive_rules.bzl`.
+dist_tool(
+    name = "archive_signer",
+    tool = "//build/dist-tools/bins/archive-signer",
+    visibility = ["//visibility:public"],
+)
+
+dist_tool(
+    name = "notary_client",
+    tool = "//build/dist-tools/bins/notary-client",
+    visibility = ["//visibility:public"],
+)
+
 dist_tool(
     name = "archive_tree",
     tool = "//build/dist-tools/bins/archive-tree",

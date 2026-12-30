@@ -11,6 +11,7 @@ load("//platform/build-scripts/bazel-rules:dist_tool_info.bzl", "dist_tool_input
 load("//platform/build-scripts/bazel-rules:intellij_dist.bzl", "DistPlacementInfo", "IntellijDevComponentInfo", "IntellijDistInfo", "dist_home_path")
 load("//platform/build-scripts/bazel-rules:native_files_signing.bzl", "NATIVE_FILES_SIGNING_ATTRS", "SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS", "check_native_files_signatures", "native_files_signing_for", "sign_home")
 load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INSTALLER_STAMPS_ATTRS", "installer_stamps_execution_requirements")
+load(":ide_mac_archive_rules.bzl", "MacSitInfo")
 
 WindowsInstallerInfo = provider(
     doc = "The Windows NSIS `.exe` installer (and optional standalone `Uninstall.exe`) built by `ide_windows_installer`.",
@@ -33,6 +34,8 @@ IdeInstallerPlatformInfo = provider(
         "product_info_without_runtime": "File: `product-info.json` without bundled runtime.",
         "runtime_checksums": "Optional File: archive checksums JSON of the bundled runtime.",
         "linux_archive": "Optional File: `.tar.gz` archive for Linux platforms.",
+        "mac_sit": "Optional `MacSitInfo`: the signed archive with runtime for macOS platforms.",
+        "mac_sit_without_runtime": "Optional `MacSitInfo`: the signed archive without runtime for macOS platforms.",
         "mac_zip": "Optional File: `.mac.zip` archive with runtime for macOS platforms.",
         "mac_zip_without_runtime": "Optional File: `.mac.zip` archive without runtime for macOS platforms.",
         "windows_zip": "Optional File: `.win.zip` archive with runtime for Windows platforms.",
@@ -144,6 +147,8 @@ def _ide_installer_platform_impl(ctx):
         product_info_without_runtime = ctx.file.product_info_without_runtime,
         runtime_checksums = ctx.file.runtime_checksums,
         linux_archive = ctx.file.linux_archive,
+        mac_sit = ctx.attr.mac_sit[MacSitInfo] if ctx.attr.mac_sit else None,
+        mac_sit_without_runtime = ctx.attr.mac_sit_without_runtime[MacSitInfo] if ctx.attr.mac_sit_without_runtime else None,
         mac_zip = ctx.file.mac_zip,
         mac_zip_without_runtime = ctx.file.mac_zip_without_runtime,
         windows_zip = ctx.file.windows_zip,
@@ -171,6 +176,8 @@ packaging and validation.""",
         "dist": attr.label(mandatory = True, providers = [IntellijDistInfo]),
         "library_metadata": attr.label(allow_single_file = [".json"], mandatory = True),
         "linux_archive": attr.label(allow_single_file = True),
+        "mac_sit": attr.label(doc = "The `ide_mac_sit` target of `mac_zip`.", providers = [MacSitInfo]),
+        "mac_sit_without_runtime": attr.label(doc = "The `ide_mac_sit` target of `mac_zip_without_runtime`.", providers = [MacSitInfo]),
         "mac_zip": attr.label(allow_single_file = True),
         "mac_zip_without_runtime": attr.label(allow_single_file = True),
         "platform": attr.string(mandatory = True),
@@ -540,8 +547,12 @@ def _repo_root_of(file):
     return file.path[:-len(rel) - 1]
 
 def _windows_installer_resources(_os, _inputs):
-    """`linux-archive nsis` runs parallel LZMA repacking across worker threads."""
-    return {"cpu": 8, "memory": 2048}
+    """`linux-archive nsis` runs parallel LZMA repacking across worker threads.
+
+    It takes about 14 minutes, and an archive takes one or two. So it reserves less than it uses: two installers must not
+    keep a macOS archive waiting, because Apple needs an hour after it.
+    """
+    return {"cpu": 4, "memory": 2048}
 
 def _windows_installer_impl(ctx):
     dist = ctx.attr.dist[IntellijDistInfo]
@@ -771,6 +782,10 @@ def _ide_installer_inputs_impl(ctx):
             ("windowsUninstaller", info.windows_uninstaller),
             ("macZip", info.mac_zip),
             ("macZipWithoutRuntime", info.mac_zip_without_runtime),
+            ("macSit", info.mac_sit and info.mac_sit.sit),
+            ("macSitWithoutRuntime", info.mac_sit_without_runtime and info.mac_sit_without_runtime.sit),
+            ("macNotarizationLog", info.mac_sit and info.mac_sit.notarization_log),
+            ("macNotarizationLogWithoutRuntime", info.mac_sit_without_runtime and info.mac_sit_without_runtime.notarization_log),
             ("runtimeChecksums", info.runtime_checksums),
         ]:
             if file != None:

@@ -8,7 +8,8 @@ and the manifest holds the `$(rlocationpath)` of each input:
 
 - `exports`: for each platform (`ide_installer_platform`), the runtime module repository layout, precomputed jar
   checksums (`jar-checksums.json`), `product-info.json` (with and without runtime), bundled runtime checksums, and
-  platform archives (`.tar.gz`, `.mac.zip`, `.win.zip`, Windows NSIS `.exe` / `Uninstall.exe`);
+  platform archives (`.tar.gz`, `.mac.zip`, the signed `.sit` with its notarization log, `.win.zip`, Windows NSIS `.exe` /
+  `Uninstall.exe`);
 - `crossPlatformZip`: optional cross-platform portable `.zip` built by `ide_cross_platform_zip` from all six
   `resolved-layout.json` manifests;
 - `artifacts`: the artifact directory of `ide_installer_artifact_directory`, which the build publishes beside the
@@ -49,6 +50,7 @@ load(
     "ide_zip_archive",
     "is_linux_platform",
 )
+load(":ide_mac_archive_rules.bzl", "ide_mac_sit")
 load(":installer_selection.bzl", "selected_by_platform", "selected_by_step")
 load(":intellij_dist_declarations.bzl", "expand_launch_model", "jbr_runtime_archive_checksums_label")
 
@@ -304,6 +306,8 @@ def _ide_installer_targets(
         )
 
         linux_archive_target = None
+        mac_sit_target = None
+        mac_sit_no_runtime_target = None
         mac_zip_target = None
         mac_zip_no_runtime_target = None
         win_zip_target = None
@@ -366,6 +370,13 @@ def _ide_installer_targets(
                 visibility = visibility,
                 **mac_zip_root_kwargs
             )
+            mac_sit_target = ":%s_installer_mac_sit_%s" % (prefix, platform)
+            ide_mac_sit(
+                name = "%s_installer_mac_sit_%s" % (prefix, platform),
+                mac_zip = mac_zip_target,
+                tags = ["manual"],
+                visibility = visibility,
+            )
             if build_mac_zip_without_runtime:
                 mac_zip_no_runtime_target = ":%s_installer_mac_zip_without_runtime_%s" % (prefix, platform)
                 ide_zip_archive(
@@ -375,6 +386,13 @@ def _ide_installer_targets(
                     tags = ["manual"],
                     visibility = visibility,
                     **mac_zip_root_kwargs
+                )
+                mac_sit_no_runtime_target = ":%s_installer_mac_sit_without_runtime_%s" % (prefix, platform)
+                ide_mac_sit(
+                    name = "%s_installer_mac_sit_without_runtime_%s" % (prefix, platform),
+                    mac_zip = mac_zip_no_runtime_target,
+                    tags = ["manual"],
+                    visibility = visibility,
                 )
 
         archive_signatures_target = None
@@ -394,6 +412,8 @@ def _ide_installer_targets(
             dist = ":" + layout_target,
             library_metadata = ":%s_library_metadata" % platform_set,
             linux_archive = linux_archive_target,
+            mac_sit = selected_by_step("installer_mac_zip", mac_sit_target) if mac_sit_target else None,
+            mac_sit_without_runtime = selected_by_step("installer_mac_zip", mac_sit_no_runtime_target) if mac_sit_no_runtime_target else None,
             mac_zip = selected_by_step("installer_mac_zip", mac_zip_target) if mac_zip_target else None,
             mac_zip_without_runtime = selected_by_step("installer_mac_zip", mac_zip_no_runtime_target) if mac_zip_no_runtime_target else None,
             platform = platform,
@@ -533,8 +553,9 @@ def ide_installer_declarations(tables):
           jars.
         - `<prefix>_installer_platform_<platform>`, the unified `ide_installer_platform` target collecting the platform's
           resolved layout, runtime module repository layout, precomputed `jar-checksums.json`, `product-info.json` (with
-          and without runtime), runtime checksums, and platform archives (`.tar.gz`, `.mac.zip`, `.win.zip`, Windows NSIS
-          `.exe` / `Uninstall.exe`).
+          and without runtime), runtime checksums, and platform archives (`.tar.gz`, `.mac.zip`, `.sit`, `.win.zip`, Windows
+          NSIS `.exe` / `Uninstall.exe`).
+        - `<prefix>_installer_mac_sit_<platform>`, the signed and notarized archive of a macOS platform, see `ide_mac_sit`.
         - `<prefix>_installer_archive_signatures_<platform>`, the check of the archives of a macOS platform for unsigned files.
         - `<prefix>_installer_artifacts` and `<prefix>_installer_local_artifacts`, the artifact directory of the target
           with and without the published plugins. With `doc_authoring_assets` in `installer_artifacts` of the plan, the

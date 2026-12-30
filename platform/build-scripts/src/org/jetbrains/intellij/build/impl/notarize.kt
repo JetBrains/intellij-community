@@ -28,6 +28,11 @@ private val json = Json { prettyPrint = true }
 
 private fun useNotaryRestApi() = keyId.isNotBlank() && privateKey.isNotBlank() && issuerId.isNotBlank()
 
+/** The artifact with the log of Apple about [sitFile]. The function creates its directory. */
+internal fun getNotarizationLogFile(sitFile: Path, context: BuildContext): Path {
+  return Files.createDirectories(context.paths.artifactDir.resolve("macos-logs")).resolve("notarize-${sitFile.name}.log")
+}
+
 internal fun notarize(sitFile: Path, context: BuildContext) {
   context.executeStep(spanBuilder("Notarizing .sit via Notary REST API").setAttribute("sitFile", "$sitFile"), MAC_NOTARIZE_STEP) {
     require(useNotaryRestApi()) {
@@ -54,10 +59,7 @@ internal fun notarize(sitFile: Path, context: BuildContext) {
     Files.move(zipFile, sitFile)
     val logs = json.encodeToString(result.logs)
     context.messages.info("Notarization logs:\n$logs")
-    val logFile = context.paths.artifactDir
-      .resolve("macos-logs")
-      .resolve("notarize-${sitFile.name}.log")
-    Files.createDirectories(logFile.parent)
+    val logFile = getNotarizationLogFile(sitFile, context)
     logFile.writeText(logs)
     when (result.status) {
       SubmissionResponse.Status.ACCEPTED -> {
