@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.java.psi.resolve;
 
+import com.google.protobuf.AbstractMessage;
 import com.intellij.JavaTestUtil;
 import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.application.ReadAction;
@@ -47,9 +48,12 @@ import org.junit.jupiter.api.TestInfo;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -73,13 +77,15 @@ public class ResolveInLibrariesTest {
   @Test
   public void testInheritanceTransitivity() throws IOException {
     JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    VirtualFile protobufJar =
-      IntelliJProjectConfiguration.getVirtualFile(IntelliJProjectConfiguration.getModuleLibrary("intellij.libraries.protobuf", "protobuf"));
-    VirtualFile jarCopy = WriteAction.computeAndWait(() -> JarFileSystem.getInstance().getLocalByEntry(protobufJar)
-      .copy(this, myFixture.getTempDirFixture().findOrCreateDir("lib"), "protoJar.jar"));
-
-    PsiTestUtil.addProjectLibrary(myFixture.getModule(), "proto1", List.of(protobufJar), List.of());
-    PsiTestUtil.addProjectLibrary(myFixture.getModule(), "proto2", List.of(JarFileSystem.getInstance().getJarRootForLocalFile(jarCopy)), List.of());
+    // The local Maven repository of a CI agent does not always have the current version, so take the JAR from the classpath.
+    // On CI that JAR is a link to the Bazel cache, which the VFS must not access in a test. So the test uses only copies.
+    Path protobufPath = Objects.requireNonNull(PathManager.getJarForClass(AbstractMessage.class));
+    Path libDir = Files.createDirectories(Path.of(myFixture.getTempDirPath(), "lib"));
+    for (String name : List.of("proto1", "proto2")) {
+      VirtualFile jar = VfsUtil.findFile(Files.copy(protobufPath, libDir.resolve(name + ".jar")), true);
+      assertNotNull(jar);
+      PsiTestUtil.addProjectLibrary(myFixture.getModule(), name, List.of(JarFileSystem.getInstance().getJarRootForLocalFile(jar)), List.of());
+    }
 
     GlobalSearchScope scope = GlobalSearchScope.allScope(myFixture.getProject());
 

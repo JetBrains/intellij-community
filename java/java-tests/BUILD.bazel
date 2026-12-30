@@ -252,6 +252,7 @@ jvm_library(
         "//plugins/junit/testFramework",
         "//platform/execution/testFramework",
         "//platform/project/shared:project",
+        "//libraries/protobuf",
     ],
 )
 ### auto-generated section `build intellij.java.tests` end
