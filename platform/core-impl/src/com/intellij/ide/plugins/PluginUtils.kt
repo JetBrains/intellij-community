@@ -23,6 +23,19 @@ import kotlin.io.path.invariantSeparatorsPathString
 object PluginUtils {
   private val LOG = logger<PluginUtils>()
 
+  /** The build scripts write this number in place of `SNAPSHOT`. See `computePluginBuildNumber` of the build scripts. */
+  private const val SOURCE_BUILD_VERSION_SEGMENT = "99999999"
+
+  /**
+   * Whether [version] is the version of a JetBrains plugin that a build from the sources packed, such as `271.99999999.0-IJ`.
+   *
+   * Each such build states the same version, so an equal version does not mean an equal content.
+   */
+  @JvmStatic
+  fun isSourceBuildVersion(version: String): Boolean {
+    return version.substringBefore('-').split('.').contains(SOURCE_BUILD_VERSION_SEGMENT)
+  }
+
   @JvmStatic
   fun Iterable<IdeaPluginDescriptor>.toPluginIdSet(): Set<PluginId> = mapTo(LinkedHashSet()) { it.pluginId }
 

@@ -19,6 +19,16 @@ private const val THIRD_PARTY_CLASS = "com.example.thirdParty.ThirdPartyAction"
 internal class PluginUtilsTest {
 
   @Test
+  fun `a source build version has the segment that replaces SNAPSHOT`() {
+    for (version in listOf("271.99999999.0", "271.99999999.0-IJ", "271.99999999.0-mac-arm64", "271.100.99999999")) {
+      assertThat(PluginUtils.isSourceBuildVersion(version)).describedAs(version).isTrue()
+    }
+    for (version in listOf("271.7777.0", "271.7777.0-99999999", "271.199999999.0", "1.0-SNAPSHOT", "13.4.1.261")) {
+      assertThat(PluginUtils.isSourceBuildVersion(version)).describedAs(version).isFalse()
+    }
+  }
+
+  @Test
   fun `plugin exception is attributed without a plugin set`() {
     val pluginId = PluginId.getId("com.example.plugin")
 

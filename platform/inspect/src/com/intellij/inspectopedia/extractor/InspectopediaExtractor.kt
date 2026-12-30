@@ -25,6 +25,7 @@ import com.intellij.codeInspection.options.OptTable
 import com.intellij.codeInspection.options.OptTableColumn
 import com.intellij.codeInspection.options.OptionController
 import com.intellij.ide.plugins.PluginManagerCore.getPluginSet
+import com.intellij.ide.plugins.PluginUtils
 import com.intellij.inspectopedia.extractor.data.Inspection
 import com.intellij.inspectopedia.extractor.data.OptionsPanelInfo
 import com.intellij.openapi.application.ApplicationInfo
@@ -45,13 +46,6 @@ import java.nio.file.Path
 import java.util.Collections
 import java.util.Locale
 import kotlin.system.exitProcess
-
-/**
- * The part of a plugin version that names a build from the sources, such as `271.99999999.0`.
- *
- * An installer build runs the extractor on a distribution whose plugins still state that version.
- */
-private const val SNAPSHOT_VERSION_SEGMENT = ".99999999."
 
 internal class InspectopediaExtractor : ModernApplicationStarter() {
   override suspend fun start(args: List<String>) {
@@ -99,7 +93,8 @@ internal class InspectopediaExtractor : ModernApplicationStarter() {
       val availablePlugins = getPluginSet().allPlugins.asSequence()
         .filter { pluginIdFilter.isEmpty() || pluginIdFilter.contains(it.pluginId.idString) }
         .map { plugin ->
-          val version = plugin.version?.takeUnless { it.contains(SNAPSHOT_VERSION_SEGMENT) } ?: ideBuild
+          // an installer build runs the extractor on a distribution whose plugins still state the version of a source build
+          val version = plugin.version?.takeUnless(PluginUtils::isSourceBuildVersion) ?: ideBuild
           Plugin(id = plugin.pluginId.idString, name = plugin.name, version = version)
         }
         .distinct()

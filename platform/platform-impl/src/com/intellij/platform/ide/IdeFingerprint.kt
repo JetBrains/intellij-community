@@ -6,6 +6,7 @@ import com.dynatrace.hash4j.hashing.Hashing
 import com.intellij.ide.plugins.IdeaPluginDescriptor
 import com.intellij.ide.plugins.IdeaPluginDescriptorImpl
 import com.intellij.ide.plugins.PluginManagerCore
+import com.intellij.ide.plugins.PluginUtils
 import com.intellij.idea.AppMode
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.application.impl.ApplicationInfoImpl
@@ -112,7 +113,8 @@ private fun computeIdeFingerprint(debugHelperToken: Int): IdeFingerprint {
 private fun addPluginFingerprint(plugin: IdeaPluginDescriptor, hasher: HashStream64) {
   hasher.putString(plugin.pluginId.idString)
   hasher.putString(plugin.version)
-  if (plugin.version.contains("SNAPSHOT", ignoreCase = true)) {
+  // such a version stays the same when the plugin is built again
+  if (plugin.version.contains("SNAPSHOT", ignoreCase = true) || PluginUtils.isSourceBuildVersion(plugin.version)) {
     hashByFileContent(plugin as IdeaPluginDescriptorImpl, hasher)
   }
 }
