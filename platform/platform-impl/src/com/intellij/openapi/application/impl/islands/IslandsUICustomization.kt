@@ -546,13 +546,13 @@ class IslandsUICustomization : InternalUICustomization() {
             }
 
             if (DistractionFreeModeController.isDistractionFreeModeEnabled()) {
-              tabContainer.border = JBUI.Borders.emptyBottom(2)
+              setEmptyBorderIfChanged(tabContainer, 0, 0, 2, 0)
             }
             else {
               val left = if (leftVisible) JBUI.unscale(buttonManager.left.width) + 1 else gap
               val right = if (rightVisible) JBUI.unscale(buttonManager.right.width) + 2 else gap + 1
 
-              tabContainer.border = JBUI.Borders.empty(0, left, 2, right)
+              setEmptyBorderIfChanged(tabContainer, 0, left, 2, right)
             }
           }
           else if (tabContainer.border != null) {
@@ -591,6 +591,18 @@ class IslandsUICustomization : InternalUICustomization() {
         }
       }
     }
+  }
+
+  private fun setEmptyBorderIfChanged(component: JComponent, top: Int, left: Int, bottom: Int, right: Int) {
+    val border = component.border
+    if (border != null) {
+      val insets = border.getBorderInsets(component)
+      if (JBUI.unscale(insets.top) == top && JBUI.unscale(insets.left) == left &&
+          JBUI.unscale(insets.bottom) == bottom && JBUI.unscale(insets.right) == right) {
+        return
+      }
+    }
+    component.border = JBUI.Borders.empty(top, left, bottom, right)
   }
 
   private val frameActiveListener = object : WindowAdapter() {

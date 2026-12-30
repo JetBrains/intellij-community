@@ -33,6 +33,7 @@ internal open class ToolWindowPaneNewButtonManager(paneId: String, isPrimary: Bo
   private var isStripesOverlaid = false
 
   private val visibleToolbarsListeners = mutableListOf<(Boolean, Boolean) -> Unit>()
+  private var lastNotifiedVisibleToolbars: Pair<Boolean, Boolean>? = null
 
   override val isNewUi: Boolean
     get() = true
@@ -101,7 +102,11 @@ internal open class ToolWindowPaneNewButtonManager(paneId: String, isPrimary: Bo
       it.isVisible = newVisible
     }
 
-    visibleToolbarsListeners.forEach { it(isLeftVisible, isRightVisible) }
+    val visibleToolbars = isLeftVisible to isRightVisible
+    if (lastNotifiedVisibleToolbars != visibleToolbars) {
+      lastNotifiedVisibleToolbars = visibleToolbars
+      visibleToolbarsListeners.forEach { it(isLeftVisible, isRightVisible) }
+    }
     return result
   }
   internal fun addVisibleToolbarsListener(listener: (Boolean, Boolean) -> Unit) {
