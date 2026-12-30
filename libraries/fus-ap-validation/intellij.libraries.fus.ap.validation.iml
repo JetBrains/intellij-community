@@ -9,21 +9,21 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="com.jetbrains.fus.reporting.ap.validation.all" type="repository">
-        <properties include-transitive-deps="false" maven-id="com.jetbrains.fus.reporting:ap-validation-all:2.0.251">
+        <properties include-transitive-deps="false" maven-id="com.jetbrains.fus.reporting:ap-validation-all:2.0.253">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/jetbrains/fus/reporting/ap-validation-all/2.0.251/ap-validation-all-2.0.251.jar">
-              <sha256sum>3fdc5c5556f2793f82d0a3a5a4d1a84d34e931cbac88bfab740c97e7c9f25762</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/jetbrains/fus/reporting/ap-validation-all/2.0.253/ap-validation-all-2.0.253.jar">
+              <sha256sum>e4e50b67f8616f9b132e4512ef43ff6ecb73d6a90347c7666b597aa3ed675fbe</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/fus/reporting/ap-validation-all/2.0.251/ap-validation-all-2.0.251.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/fus/reporting/ap-validation-all/2.0.253/ap-validation-all-2.0.253.jar!/" />
         </CLASSES>
         <JAVADOC>
-          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/fus/reporting/ap-validation-all/2.0.251/ap-validation-all-2.0.251-javadoc.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/fus/reporting/ap-validation-all/2.0.253/ap-validation-all-2.0.253-javadoc.jar!/" />
         </JAVADOC>
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/fus/reporting/ap-validation-all/2.0.251/ap-validation-all-2.0.251-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/jetbrains/fus/reporting/ap-validation-all/2.0.253/ap-validation-all-2.0.253-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

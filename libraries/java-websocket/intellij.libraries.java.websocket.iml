@@ -9,10 +9,10 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="Java-WebSocket" type="repository">
-        <properties maven-id="org.java-websocket:Java-WebSocket:1.6.0">
+        <properties maven-id="org.java-websocket:Java-WebSocket:1.6.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/java-websocket/Java-WebSocket/1.6.0/Java-WebSocket-1.6.0.jar">
-              <sha256sum>eae29213e4f16515639c28957200f011b3967fffcada1962cf0255d24919c22f</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/java-websocket/Java-WebSocket/1.6.1/Java-WebSocket-1.6.1.jar">
+              <sha256sum>4ad9ff6bb4d6910488a71b08d2a02545852ac327c37a38844f525f9e0332b6d5</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -20,13 +20,13 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/java-websocket/Java-WebSocket/1.6.0/Java-WebSocket-1.6.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/java-websocket/Java-WebSocket/1.6.1/Java-WebSocket-1.6.1.jar!/" />
         </CLASSES>
         <JAVADOC>
-          <root url="jar://$MAVEN_REPOSITORY$/org/java-websocket/Java-WebSocket/1.6.0/Java-WebSocket-1.6.0-javadoc.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/java-websocket/Java-WebSocket/1.6.1/Java-WebSocket-1.6.1-javadoc.jar!/" />
         </JAVADOC>
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/java-websocket/Java-WebSocket/1.6.0/Java-WebSocket-1.6.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/java-websocket/Java-WebSocket/1.6.1/Java-WebSocket-1.6.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

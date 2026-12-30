@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="xz" type="repository">
-        <properties maven-id="org.tukaani:xz:1.12">
+        <properties maven-id="org.tukaani:xz:1.13">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/tukaani/xz/1.12/xz-1.12.jar">
-              <sha256sum>3e158a87bd73d8afb4b6e8239c013b7d049c48563f45860ce99cd2e448cf4a6b</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/tukaani/xz/1.13/xz-1.13.jar">
+              <sha256sum>f70ae2e4063c125d2eba65752e166445239162ba8f0cdc60230a08c1b6902e2c</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/tukaani/xz/1.12/xz-1.12.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/tukaani/xz/1.13/xz-1.13.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/tukaani/xz/1.12/xz-1.12-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/tukaani/xz/1.13/xz-1.13-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

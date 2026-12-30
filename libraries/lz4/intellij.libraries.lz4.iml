@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="lz4-java" type="repository">
-        <properties maven-id="at.yawk.lz4:lz4-java:1.16.0">
+        <properties maven-id="at.yawk.lz4:lz4-java:1.17.1">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/at/yawk/lz4/lz4-java/1.16.0/lz4-java-1.16.0.jar">
-              <sha256sum>512cb85a9a0bc75c3b59ae469dd31506505924b48531a0ed3e1ba271cb2aee1e</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/at/yawk/lz4/lz4-java/1.17.1/lz4-java-1.17.1.jar">
+              <sha256sum>ba429714ead01defef32613c0cfb8dd587111a96dca521533e7bf4040bd48073</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/at/yawk/lz4/lz4-java/1.16.0/lz4-java-1.16.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/at/yawk/lz4/lz4-java/1.17.1/lz4-java-1.17.1.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/at/yawk/lz4/lz4-java/1.16.0/lz4-java-1.16.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/at/yawk/lz4/lz4-java/1.17.1/lz4-java-1.17.1-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

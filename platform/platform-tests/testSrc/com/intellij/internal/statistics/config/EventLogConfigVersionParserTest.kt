@@ -171,9 +171,11 @@ class EventLogConfigVersionParserTest {
 }""")
   }
 
+  // The FUS library reads a border that is not a number as 0.0, and 0 is a valid major version for 0.x products.
+  // So this border accepts each version.
   @Test
   fun `test parse endpoint with boolean from version`() {
-    doTestNoVersion("""
+    doTestVersion("""
 {
   "majorBuildVersionBorders": {
     "from": true
@@ -183,12 +185,13 @@ class EventLogConfigVersionParserTest {
     "send": "https://send/endpoint",
     "metadata": "https://metadata/endpoint/"
   }
-}""")
+}""", mapOf("send" to "https://send/endpoint", "metadata" to "https://metadata/endpoint/"))
   }
 
+  // The FUS library reads "my.version" as 0.0, so this border accepts each version.
   @Test
   fun `test parse endpoint with alphabet from version`() {
-    doTestNoVersion("""
+    doTestVersion("""
 {
   "majorBuildVersionBorders": {
     "from": "my.version"
@@ -198,7 +201,7 @@ class EventLogConfigVersionParserTest {
     "send": "https://send/endpoint",
     "metadata": "https://metadata/endpoint/"
   }
-}""")
+}""", mapOf("send" to "https://send/endpoint", "metadata" to "https://metadata/endpoint/"))
   }
   //endregion
 

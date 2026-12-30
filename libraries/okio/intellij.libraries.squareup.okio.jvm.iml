@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="squareup.okio.jvm" type="repository">
-        <properties include-transitive-deps="false" maven-id="com.squareup.okio:okio-jvm:3.18.2">
+        <properties include-transitive-deps="false" maven-id="com.squareup.okio:okio-jvm:3.19.0">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/squareup/okio/okio-jvm/3.18.2/okio-jvm-3.18.2.jar">
-              <sha256sum>681fed549d1d2c63710f42c9eab433d642c71af778babd67035c50f8c425aaff</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/squareup/okio/okio-jvm/3.19.0/okio-jvm-3.19.0.jar">
+              <sha256sum>66035b05da4b8f6b60840bd0abaedc2b317ffa456d89312bec3382b1501adbda</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/squareup/okio/okio-jvm/3.18.2/okio-jvm-3.18.2.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/squareup/okio/okio-jvm/3.19.0/okio-jvm-3.19.0.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/squareup/okio/okio-jvm/3.18.2/okio-jvm-3.18.2-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/squareup/okio/okio-jvm/3.19.0/okio-jvm-3.19.0-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

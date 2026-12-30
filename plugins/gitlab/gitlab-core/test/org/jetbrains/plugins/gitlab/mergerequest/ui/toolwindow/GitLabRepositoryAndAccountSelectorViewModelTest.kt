@@ -13,11 +13,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import org.jetbrains.plugins.gitlab.GitLabRepositoriesManager
+import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
 import org.jetbrains.plugins.gitlab.api.GitLabServerPath
 import org.jetbrains.plugins.gitlab.authentication.GitLabCredentials
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
 import org.jetbrains.plugins.gitlab.mergerequest.ui.toolwindow.model.GitLabRepositoryAndAccountSelectorViewModel
+import org.jetbrains.plugins.gitlab.util.GitLabProjectPath
 import org.jetbrains.plugins.gitlab.util.GitLabRemoteMapping
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -31,14 +33,7 @@ internal class GitLabRepositoryAndAccountSelectorViewModelTest {
 
   @Test
   fun `single mapping and account initial selection`() = timeoutRunBlocking {
-    val projectMapping = mockk<GitLabRemoteMapping> {
-      every { repository } answers {
-        mockk {
-          every { serverPath } returns GitLabServerPath.DEFAULT_SERVER
-        }
-      }
-    }
-
+    val projectMapping = createProjectMapping()
     every { projectManager.knownRepositoriesState } returns MutableStateFlow(setOf(projectMapping))
 
     val account = GitLabAccount(name = "test", server = GitLabServerPath.DEFAULT_SERVER)
@@ -61,7 +56,7 @@ internal class GitLabRepositoryAndAccountSelectorViewModelTest {
 
   @Test
   fun `multiple accounts initial selection falls back to the first account by name`() = timeoutRunBlocking {
-    val projectMapping = mockProjectMapping()
+    val projectMapping = createProjectMapping()
     every { projectManager.knownRepositoriesState } returns MutableStateFlow(setOf(projectMapping))
 
     val account = GitLabAccount(name = "test", server = GitLabServerPath.DEFAULT_SERVER)
@@ -87,7 +82,7 @@ internal class GitLabRepositoryAndAccountSelectorViewModelTest {
 
   @Test
   fun `selected account is shown when the accounts get it`() = timeoutRunBlocking {
-    val projectMapping = mockProjectMapping()
+    val projectMapping = createProjectMapping()
     every { projectManager.knownRepositoriesState } returns MutableStateFlow(setOf(projectMapping))
 
     val account = GitLabAccount(name = "test", server = GitLabServerPath.DEFAULT_SERVER)
@@ -108,13 +103,8 @@ internal class GitLabRepositoryAndAccountSelectorViewModelTest {
     scope.cancel()
   }
 
-  private fun mockProjectMapping(): GitLabRemoteMapping = mockk {
-    every { repository } answers {
-      mockk {
-        every { serverPath } returns GitLabServerPath.DEFAULT_SERVER
-      }
-    }
-  }
+  private fun createProjectMapping(): GitLabRemoteMapping =
+    TestProjectMapping(GitLabProjectCoordinates(GitLabServerPath.DEFAULT_SERVER, GitLabProjectPath("owner", "project")))
 
   private fun mockAccounts(accounts: StateFlow<Set<GitLabAccount>>) {
     every { accountManager.accountsState } returns accounts
@@ -130,3 +120,11 @@ internal class GitLabRepositoryAndAccountSelectorViewModelTest {
     first { it == expected }
   }
 }
+
+/**
+ * Overrides [repository] in a class, because the view model reads it through the supertype `HostedGitRemoteMapping`.
+ * A MockK stub of the narrowed property does not answer that call.
+ */
+private class TestProjectMapping(
+  override val repository: GitLabProjectCoordinates,
+) : GitLabRemoteMapping by mockk()
