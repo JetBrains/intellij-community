@@ -15,8 +15,8 @@ import org.jdom.Element
  * The settings of the Python projects, see [PyProjectSettingsKey], by the directory of each project, see
  * [LightDirectories]. Each option of a state has the name `<key id>.<option name>`, so one value holds the states of all
  * the keys. The value holds only the options that differ from the default state of their key, as the `.iml` file of a
- * module does. A project without such an option has no value. A directory without a value inherits the value of its
- * parent directory.
+ * module does. A directory without a value inherits all the options of its parent. An empty map overrides them with
+ * the defaults.
  */
 internal val PY_LIGHT_SETTINGS: SettingsKey<Map<String, Map<String, String>>?> =
   SettingsKey("python.pyproject.settings", default = null, serializer = StringSerializer.mapOf().mapOf().nullable(),

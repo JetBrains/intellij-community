@@ -335,6 +335,25 @@ internal class PyLightHostTest {
   }
 
   @Test
+  fun `a child can reset the last option that it inherits from its parent`(): Unit = timeoutRunBlocking {
+    val project = projectFixture.get()
+    rebuildPyProjectModelForTest(project)
+    val parent = project.pyProjects.single { it.name == "foo" }
+    val child = project.pyProjects.single { it.name == "nested" }
+    TEST_SETTINGS.storeOf(parent).update { it.flag = true }
+    assertThat(TEST_SETTINGS.storeOf(child).read().flag).isTrue()
+
+    TEST_SETTINGS.storeOf(child).write(TestSettings())
+    assertThat(TEST_SETTINGS.storeOf(child).read().flag).isFalse()
+    val context = SettingsContext.project(project)
+    SettingsVault.getInstance().flush(context)
+    SettingsVault.getInstance().reload(context)
+    assertThat(PY_LIGHT_SETTINGS[context]).containsEntry("foo/nested", emptyMap())
+    assertThat(TEST_SETTINGS.storeOf(child).read().flag).isFalse()
+    assertThat(TEST_SETTINGS.storeOf(parent).read().flag).isTrue()
+  }
+
+  @Test
   fun `the settings for new projects do not replace the stored settings of a project`(): Unit = timeoutRunBlocking {
     val project = projectFixture.get()
     rebuildPyProjectModelForTest(project)

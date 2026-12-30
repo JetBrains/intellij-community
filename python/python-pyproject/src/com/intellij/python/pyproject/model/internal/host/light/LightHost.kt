@@ -178,8 +178,11 @@ internal class LightHost(private val project: Project, scope: CoroutineScope) : 
     synchronized(settingsLock) {
       val settings = currentSettings()
       val current = settings?.let { directories.valueOf(it, dir) }
-      // A project without an override keeps no value, so the settings file holds no record for it.
-      val options = withOptions(current.orEmpty(), key, state).ifEmpty { null }
+      // An empty map masks the inherited options when the child resets its last option.
+      val options = withOptions(current.orEmpty(), key, state).ifEmpty {
+        val inherited = dir.parent?.let { directories.valueOf(settings.orEmpty(), it) }
+        if (inherited.isNullOrEmpty()) null else emptyMap()
+      }
       if (options == current) return
       val updated = directories.withValue(settings, dir, options)
       pendingSettings.set(PendingSettings(updated))
