@@ -89,6 +89,7 @@ if ($installers) {
     @('--@community//build:installer_target_os', $targetOs),
     @('--@community//build:installer_target_arch', $targetArch),
     @('--@community//build:installer_skip_steps', $skipSteps),
+    @('--@community//build:installer_snaps', "$($properties['intellij.build.unix.snaps'])"),
     @('--ide_build_number', $buildNumber),
     @('--ide_build_date_in_seconds', $env:SOURCE_DATE_EPOCH),
     @('--ide_git_revision', $gitRevision),

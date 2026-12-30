@@ -8,7 +8,7 @@ and the manifest holds the `$(rlocationpath)` of each input:
 
 - `exports`: for each platform (`ide_installer_platform`), the runtime module repository layout, precomputed jar
   checksums (`jar-checksums.json`), `product-info.json` (with and without runtime), bundled runtime checksums, and
-  platform archives (`.tar.gz`, `.mac.zip`, the signed `.sit` with its notarization log, `.win.zip`, Windows NSIS `.exe` /
+  platform archives (`.tar.gz`, the snap packages, `.mac.zip`, the signed `.sit` with its notarization log, `.win.zip`, Windows NSIS `.exe` /
   `Uninstall.exe`);
 - `crossPlatformZip`: optional cross-platform portable `.zip` built by `ide_cross_platform_zip` from all six
   `resolved-layout.json` manifests;
@@ -50,8 +50,9 @@ load(
     "ide_zip_archive",
     "is_linux_platform",
 )
+load(":ide_linux_snap_rules.bzl", "ide_linux_snap")
 load(":ide_mac_archive_rules.bzl", "ide_mac_sit")
-load(":installer_selection.bzl", "selected_by_platform", "selected_by_step")
+load(":installer_selection.bzl", "NOTARIZED_PLATFORM_CONDITION", "selected_by_platform", "selected_by_step")
 load(":intellij_dist_declarations.bzl", "expand_launch_model", "jbr_runtime_archive_checksums_label")
 
 def installer_products(plans):
@@ -267,6 +268,12 @@ def _ide_installer_targets(
     else:
         searchable_options = selected_by_step("installer_searchable_options", ":%s_searchable_options" % prefix)
 
+    mac_sit_targets = {
+        platform: [":%s_installer_mac_sit_%s" % (prefix, platform)] +
+                  ([":%s_installer_mac_sit_without_runtime_%s" % (prefix, platform)] if build_mac_zip_without_runtime else [])
+        for platform in platform_sets
+        if platform.startswith("darwin_")
+    }
     for platform, platform_set in platform_sets.items():
         platform_extra = extra_platform_components.get(platform, struct(components = [], names = []))
         dist_installer_jars(
@@ -306,6 +313,7 @@ def _ide_installer_targets(
         )
 
         linux_archive_target = None
+        snap_targets = {}
         mac_sit_target = None
         mac_sit_no_runtime_target = None
         mac_zip_target = None
@@ -323,6 +331,21 @@ def _ide_installer_targets(
                 tags = ["manual"],
                 visibility = visibility,
             )
+            for snap_name, snap_description in getattr(plan.installer_artifacts, "snaps", {}).items():
+                snap_target = "%s_installer_snap_%s_%s" % (prefix, snap_name, platform)
+                snap_targets[snap_name] = ":" + snap_target
+                ide_linux_snap(
+                    name = snap_target,
+                    application_info = application_info.source,
+                    base_file_name = plan.launch.model["baseFileName"],
+                    description = snap_description,
+                    dist = ":" + layout_target,
+                    mac_archives = selected_by_platform(mac_sit_targets, condition = NOTARIZED_PLATFORM_CONDITION, empty = []),
+                    platform = platform,
+                    snap_name = snap_name,
+                    tags = ["manual"],
+                    visibility = visibility,
+                )
         elif platform.startswith("windows_"):
             win_zip_target = ":%s_installer_win_zip_%s" % (prefix, platform)
             ide_zip_archive(
@@ -420,6 +443,7 @@ def _ide_installer_targets(
             product_info = installer_sets[platform].installer_product_info,
             product_info_without_runtime = installer_sets[platform].installer_product_info_without_runtime,
             runtime_checksums = jbr_runtime_archive_checksums_label(platform),
+            snaps = selected_by_step("installer_linux_snaps", snap_targets, empty = {}) if snap_targets else {},
             windows_installer = selected_by_step("installer_windows_exe", win_exe_target) if win_exe_target else None,
             windows_zip = win_zip_target,
             windows_zip_without_runtime = win_zip_no_runtime_target,
@@ -555,6 +579,8 @@ def ide_installer_declarations(tables):
           resolved layout, runtime module repository layout, precomputed `jar-checksums.json`, `product-info.json` (with
           and without runtime), runtime checksums, and platform archives (`.tar.gz`, `.mac.zip`, `.sit`, `.win.zip`, Windows
           NSIS `.exe` / `Uninstall.exe`).
+        - `<prefix>_installer_snap_<name>_<platform>`, a snap package of a Linux platform for each `snaps` in
+          `installer_artifacts` of the plan, see `ide_linux_snap`. Only `--//build:installer_snaps` adds it to the installers.
         - `<prefix>_installer_mac_sit_<platform>`, the signed and notarized archive of a macOS platform, see `ide_mac_sit`.
         - `<prefix>_installer_archive_signatures_<platform>`, the check of the archives of a macOS platform for unsigned files.
         - `<prefix>_installer_artifacts` and `<prefix>_installer_local_artifacts`, the artifact directory of the target

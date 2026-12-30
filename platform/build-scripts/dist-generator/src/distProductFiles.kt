@@ -141,6 +141,7 @@ private fun planFacts(product: ProductComponentPlan, model: JsonObject): Starlar
       "doc_authoring_assets" to if (names.docAuthoringAssets) starlarkBoolean(true) else null,
       "linux_root_directory" to names.linuxRootDirectory?.let(::starlarkText),
       "linux_release_root_directory" to names.linuxReleaseRootDirectory?.let(::starlarkText),
+      "snaps" to names.snaps.takeIf { it.isNotEmpty() }?.let { snaps -> StarlarkDict(snaps.mapValues { starlarkText(it.value) }) },
       "target_prefix" to starlarkText(names.targetPrefix),
     )
   })

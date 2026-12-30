@@ -26,8 +26,11 @@ _NOTARY_CREDENTIALS_FLAG = "//platform/build-scripts/bazel-rules:notary_credenti
 _EXECUTION_REQUIREMENTS = SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS | {"no-cache": "1"}
 
 def _waiting_resources(_os, _inputs):
-    """The tools send a file and wait for a service, so they must not take the CPU from the archives of other platforms."""
-    return {"cpu": 0.5, "memory": 128}
+    """The tools send a file and wait for a service, so they reserve no CPU.
+
+    With a part of a CPU, such an action waits until another action releases one, and Apple gets the archive later.
+    """
+    return {"cpu": 0, "memory": 128}
 
 def _ide_mac_sit_impl(ctx):
     skipped = ctx.attr._skip_steps[BuildSettingInfo].value

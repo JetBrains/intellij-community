@@ -3421,6 +3421,8 @@ internal data class InstallerArtifactNames(
    * `ProductProperties.applicationInfoTarget` has one, because `--ide_eap` states at build time whether the build is a release.
    */
   @JvmField val linuxReleaseRootDirectory: String?,
+  /** The description of each snap package by its name, from `LinuxDistributionCustomizer.snaps`. */
+  @JvmField val snaps: Map<String, String>,
   /** [SplitDistribution.installerTargetPrefix], the prefix of the installer targets in `//build`. */
   @JvmField val targetPrefix: String,
   /** `ProductProperties.buildDocAuthoringAssets`: whether the installers publish the doc authoring assets. */
@@ -3464,6 +3466,7 @@ private fun installerArtifactNames(
     linuxReleaseRootDirectory = linuxCustomizer?.takeIf { properties.applicationInfoTarget != null }
       ?.getRootDirectoryName(releaseInfo, INSTALLER_BUILD_NUMBER_PLACEHOLDER)
       ?.takeIf { it != linuxRootDirectory },
+    snaps = linuxCustomizer?.snaps.orEmpty().associate { it.name to it.description },
     targetPrefix = targetPrefix,
     docAuthoringAssets = properties.buildDocAuthoringAssets,
   )

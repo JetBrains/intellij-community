@@ -8,10 +8,13 @@ needs the same choice as flags:
 - `--@community//build:installer_target_arch`: `x64` or `aarch64`, empty for both;
 - `--@community//build:installer_skip_steps`: the comma-separated ids of the skipped steps, the constants of `BuildOptions`;
 - `--@community//build:installer_mac_notarize`: whether Apple notarizes the signed macOS archives, which
-  `intellij.build.mac.notarize` selects for the build scripts. The step `mac_notarize` skips the notarization too.
+  `intellij.build.mac.notarize` selects for the build scripts. The step `mac_notarize` skips the notarization too;
+- `--@community//build:installer_snaps`: whether the Linux platforms have the snap packages of the product, which
+  `intellij.build.unix.snaps` selects for the build scripts.
 
-Without the flags, Bazel builds every platform and every step. `run_build_target` passes both forms from the same
-arguments, and `buildDistributionsFromBazelDist` fails when they do not agree.
+Without the flags, Bazel builds every platform and every step, but not the snap packages, and Apple notarizes nothing.
+`run_build_target` passes both forms from the same arguments, and `buildDistributionsFromBazelDist` fails when they do not
+agree.
 
 The macros of `ide_installer_declarations.bzl` drop the unselected inputs with `select`. A rule that only leaves a file out of its
 runfiles is not enough: Bazel still builds the `_validation` outputs of each dependency, and an archive is an input of its
@@ -37,6 +40,11 @@ _STEP_CONDITIONS = {
     "installer_windows_exe": "windows_exe_installer",
 }
 
+_PLATFORM_CONDITION = "installer_platform_"
+
+# The prefix of the condition of a macOS platform whose archives the build sends to Apple.
+NOTARIZED_PLATFORM_CONDITION = "installer_notarized_platform_"
+
 def is_installer_platform_selected(platform, target_os, target_arch):
     """Whether a build with the values `target_os` and `target_arch` of the flags publishes the installers of `platform`."""
     if target_os not in _OS_PREFIXES:
@@ -49,22 +57,25 @@ def _installer_condition_impl(ctx):
     skipped = ctx.attr._skip_steps[BuildSettingInfo].value
     met = all([is_installer_platform_selected(platform, target_os, target_arch) for platform in ctx.attr.platforms])
     met = met and not [step for step in ctx.attr.steps if step in skipped]
+    met = met and (not ctx.attr.notarized or ctx.attr._notarize[BuildSettingInfo].value)
     return [config_common.FeatureFlagInfo(value = "true" if met else "false")]
 
 _installer_condition = rule(
-    doc = "`true` when the build selects each platform of `platforms` and skips no step of `steps`, a flag value for a `config_setting`.",
+    doc = "`true` when the build selects each platform of `platforms` and skips no step of `steps`, a flag value for a `config_setting`. With `notarized`, Apple also notarizes the macOS archives.",
     implementation = _installer_condition_impl,
     attrs = {
+        "notarized": attr.bool(),
         "platforms": attr.string_list(),
         "steps": attr.string_list(),
+        "_notarize": attr.label(default = Label("//build:installer_mac_notarize"), providers = [BuildSettingInfo]),
         "_skip_steps": attr.label(default = Label("//build:installer_skip_steps"), providers = [BuildSettingInfo]),
         "_target_arch": attr.label(default = Label("//build:installer_target_arch"), providers = [BuildSettingInfo]),
         "_target_os": attr.label(default = Label("//build:installer_target_os"), providers = [BuildSettingInfo]),
     },
 )
 
-def _condition(name, platforms = [], steps = []):
-    _installer_condition(name = name + "_value", platforms = platforms, steps = steps, tags = ["manual"])
+def _condition(name, platforms = [], steps = [], notarized = False):
+    _installer_condition(name = name + "_value", notarized = notarized, platforms = platforms, steps = steps, tags = ["manual"])
     native.config_setting(
         name = name,
         flag_values = {":%s_value" % name: "true"},
@@ -95,37 +106,50 @@ def installer_selection_settings():
         build_setting_default = False,
         visibility = ["//visibility:public"],
     )
+    bool_flag(
+        name = "installer_snaps",
+        build_setting_default = False,
+        visibility = ["//visibility:public"],
+    )
+    native.config_setting(
+        name = "installer_linux_snaps",
+        flag_values = {":installer_snaps": "True"},
+        visibility = ["//visibility:public"],
+    )
     native.config_setting(
         name = "installer_no_platform",
         flag_values = {":installer_target_os": "none"},
         visibility = ["//visibility:public"],
     )
     for platform in HOST_PLATFORMS:
-        _condition("installer_platform_" + platform, platforms = [platform])
+        _condition(_PLATFORM_CONDITION + platform, platforms = [platform])
+        if platform.startswith("darwin_"):
+            _condition(NOTARIZED_PLATFORM_CONDITION + platform, notarized = True, platforms = [platform], steps = ["mac_artifacts"])
     for name, step in _STEP_CONDITIONS.items():
         _condition(name, steps = [step])
 
     # The cross-platform zip holds the files of every platform.
     _condition("installer_cross_platform_zip", platforms = list(HOST_PLATFORMS), steps = ["cross_platform_dist"])
 
-def selected_by_platform(platform_values, empty):
+def selected_by_platform(platform_values, empty, condition = _PLATFORM_CONDITION):
     """Joins the value of each selected platform.
 
     Args:
         platform_values: a dict from a platform of the installers to its value, a list or a dict.
         empty: the value of a platform that the build does not select, `[]` or `{}`.
+        condition: the prefix of the `config_setting` of a platform, such as `NOTARIZED_PLATFORM_CONDITION`.
     """
     result = empty
     for platform, value in platform_values.items():
         chosen = select({
-            Label("//build:installer_platform_" + platform): value,
+            Label("//build:" + condition + platform): value,
             "//conditions:default": empty,
         })
         result = result + chosen if type(empty) == "list" else result | chosen
     return result
 
 def selected_by_step(condition, value, empty = None):
-    """`value` when the build runs the step of the `config_setting` `//build:<condition>`, else `empty`."""
+    """`value` when the build meets the `config_setting` `//build:<condition>` of a step or of the snap packages, else `empty`."""
     return select({
         Label("//build:" + condition): value,
         "//conditions:default": empty,

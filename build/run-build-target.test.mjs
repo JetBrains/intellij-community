@@ -62,6 +62,7 @@ test("each property of the choice becomes a flag of Bazel and stays a JVM option
     "-Dintellij.build.target.os=linux",
     "-Dintellij.build.target.arch=x64",
     "-Dintellij.build.skip.build.steps=search_index,mac_dmg",
+    "-Dintellij.build.unix.snaps=true",
     "-Dbuild.number=271.42",
   ]
   assert.deepEqual(bazelArguments(properties), [
@@ -69,6 +70,7 @@ test("each property of the choice becomes a flag of Bazel and stays a JVM option
     "--@community//build:installer_target_os=linux",
     "--@community//build:installer_target_arch=x64",
     "--@community//build:installer_skip_steps=search_index,mac_dmg",
+    "--@community//build:installer_snaps=true",
     "--ide_build_number=271.42",
     ...VALUE_FLAGS,
     TARGET,

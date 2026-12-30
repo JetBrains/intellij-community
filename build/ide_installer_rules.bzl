@@ -34,6 +34,7 @@ IdeInstallerPlatformInfo = provider(
         "product_info_without_runtime": "File: `product-info.json` without bundled runtime.",
         "runtime_checksums": "Optional File: archive checksums JSON of the bundled runtime.",
         "linux_archive": "Optional File: `.tar.gz` archive for Linux platforms.",
+        "snaps": "Dictionary from the name of a snap to its `.snap` File. It is empty without `--//build:installer_snaps`.",
         "mac_sit": "Optional `MacSitInfo`: the signed archive with runtime for macOS platforms.",
         "mac_sit_without_runtime": "Optional `MacSitInfo`: the signed archive without runtime for macOS platforms.",
         "mac_zip": "Optional File: `.mac.zip` archive with runtime for macOS platforms.",
@@ -147,6 +148,7 @@ def _ide_installer_platform_impl(ctx):
         product_info_without_runtime = ctx.file.product_info_without_runtime,
         runtime_checksums = ctx.file.runtime_checksums,
         linux_archive = ctx.file.linux_archive,
+        snaps = {name: _single_file(target, "snaps") for name, target in ctx.attr.snaps.items()},
         mac_sit = ctx.attr.mac_sit[MacSitInfo] if ctx.attr.mac_sit else None,
         mac_sit_without_runtime = ctx.attr.mac_sit_without_runtime[MacSitInfo] if ctx.attr.mac_sit_without_runtime else None,
         mac_zip = ctx.file.mac_zip,
@@ -184,6 +186,7 @@ packaging and validation.""",
         "product_info": attr.label(allow_single_file = True, mandatory = True),
         "product_info_without_runtime": attr.label(allow_single_file = True, mandatory = True),
         "runtime_checksums": attr.label(allow_single_file = True),
+        "snaps": attr.string_keyed_label_dict(allow_files = [".snap"], doc = "The `ide_linux_snap` target of each snap name."),
         "windows_installer": attr.label(providers = [WindowsInstallerInfo]),
         "windows_zip": attr.label(allow_single_file = True),
         "windows_zip_without_runtime": attr.label(allow_single_file = True),
@@ -785,6 +788,9 @@ def _ide_installer_inputs_impl(ctx):
             if file != None:
                 export[key] = rlocation_path(ctx, file)
                 runfile_files.append(file)
+        if info.snaps:
+            export["snaps"] = {name: rlocation_path(ctx, file) for name, file in info.snaps.items()}
+            runfile_files.extend(info.snaps.values())
         if is_linux_platform(platform) and info.linux_archive == None:
             fail("The Linux platform %s has no linux_archive" % platform, attr = "platforms")
         exports.append(export)

@@ -16,6 +16,7 @@ _INPUT_ATTRIBUTES = {
     "dist": "label_value",
     "index": "label_value",
     "linux_archive": "label_value",
+    "mac_archives": "list_value",
     "mac_sit": "label_value",
     "mac_zip": "label_value",
     "options": "label_value",
@@ -25,6 +26,7 @@ _INPUT_ATTRIBUTES = {
     "published_plugins": "label_value",
     "replacement_trees": "list_value",
     "resource": "label_value",
+    "snaps": "dict_value",
     "srcs": "list_value",
     "windows_installer": "label_value",
     "windows_zip": "label_value",
@@ -126,13 +128,14 @@ def installer_input_graph(name, root):
         visibility = ["//build:__pkg__"],
     )
 
-def installer_selection_config(target_os = "all", target_arch = "", skip_steps = []):
+def installer_selection_config(target_os = "all", target_arch = "", skip_steps = [], snaps = False):
     """The `config_settings` of an analysis test for a build with this choice of the flags of `installer_selection.bzl`."""
 
     # Bazel limits an analysis test with `config_settings` to 2000 dependencies. The limit keeps the tests cheap: a transition
     # of another rule has no such limit.
     return {
         str(Label("//build:installer_skip_steps")): skip_steps,
+        str(Label("//build:installer_snaps")): snaps,
         str(Label("//build:installer_target_arch")): target_arch,
         str(Label("//build:installer_target_os")): target_os,
     }

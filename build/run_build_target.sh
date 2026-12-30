@@ -39,6 +39,7 @@ args=()
 target_os=""
 target_arch=""
 skip_steps=""
+snaps=""
 build_number=""
 pyrefly_bundle="false"
 for arg in "$@"; do
@@ -52,6 +53,7 @@ for arg in "$@"; do
     -Dintellij.build.target.os=*) target_os="$(printf '%s' "${arg#*=}" | tr '[:upper:]' '[:lower:]')" ;;
     -Dintellij.build.target.arch=*) target_arch="${arg#*=}" ;;
     -Dintellij.build.skip.build.steps=*) skip_steps="${arg#*=}" ;;
+    -Dintellij.build.unix.snaps=*) snaps="${arg#*=}" ;;
     -Dbuild.number=*) build_number="${arg#*=}" ;;
     -Dpyrefly.bundle=*) pyrefly_bundle="${arg#*=}" ;;
   esac
@@ -73,6 +75,9 @@ if [ "$installers" == true ]; then
   fi
   if [ -n "$skip_steps" ]; then
     command+=("--@community//build:installer_skip_steps=$skip_steps")
+  fi
+  if [ -n "$snaps" ]; then
+    command+=("--@community//build:installer_snaps=$snaps")
   fi
   # Without a number, Bazel makes a local distribution, whose application info states no build number.
   if [ -z "$build_number" ] && [ -f "$root/build.txt" ]; then
