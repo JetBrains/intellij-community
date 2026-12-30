@@ -19,19 +19,19 @@
     <orderEntry type="module" module-name="intellij.platform.testFramework.junit5" scope="TEST" />
     <orderEntry type="module-library" scope="TEST">
       <library name="grpc-inprocess" type="repository">
-        <properties include-transitive-deps="false" maven-id="io.grpc:grpc-inprocess:1.65.1">
+        <properties include-transitive-deps="false" maven-id="io.grpc:grpc-inprocess:1.86.0">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/grpc/grpc-inprocess/1.65.1/grpc-inprocess-1.65.1.jar">
-              <sha256sum>6e3b197f5668e26fec19a831d2dd1f6d53b6eb9d4d3978b8ffd4ff68f1aae020</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/grpc/grpc-inprocess/1.86.0/grpc-inprocess-1.86.0.jar">
+              <sha256sum>9ee347f13940559831c0b140dd79de5e9e5ee396fec178ce382b4ece357dc928</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/grpc/grpc-inprocess/1.65.1/grpc-inprocess-1.65.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/grpc/grpc-inprocess/1.86.0/grpc-inprocess-1.86.0.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/grpc/grpc-inprocess/1.65.1/grpc-inprocess-1.65.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/grpc/grpc-inprocess/1.86.0/grpc-inprocess-1.86.0-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

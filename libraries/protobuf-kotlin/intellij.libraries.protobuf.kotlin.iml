@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="google.protobuf.kotlin" type="repository">
-        <properties include-transitive-deps="false" maven-id="com.google.protobuf:protobuf-kotlin:3.25.5">
+        <properties include-transitive-deps="false" maven-id="com.google.protobuf:protobuf-kotlin:3.25.9">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/google/protobuf/protobuf-kotlin/3.25.5/protobuf-kotlin-3.25.5.jar">
-              <sha256sum>3e47fdf6c1e01878274de4a6015d521a609835e2334545ca7478c6eddc88898d</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/google/protobuf/protobuf-kotlin/3.25.9/protobuf-kotlin-3.25.9.jar">
+              <sha256sum>9aa03861e680f8ef853383565606a9a356866ab9ac3c14c163418cbf0c937991</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/google/protobuf/protobuf-kotlin/3.25.5/protobuf-kotlin-3.25.5.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/google/protobuf/protobuf-kotlin/3.25.9/protobuf-kotlin-3.25.9.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/google/protobuf/protobuf-kotlin/3.25.5/protobuf-kotlin-3.25.5-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/google/protobuf/protobuf-kotlin/3.25.9/protobuf-kotlin-3.25.9-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

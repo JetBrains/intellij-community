@@ -1501,24 +1501,24 @@ jvm_import(
 )
 
 copy_file(
-    name = "io.grpc/grpc-inprocess-1.65.1.jar_copy",
-    src = "@io_grpc-grpc-inprocess-1_65_1_http//file",
-    out = "io.grpc/grpc-inprocess-1.65.1.jar",
+    name = "io.grpc/grpc-inprocess-1.86.0.jar_copy",
+    src = "@io_grpc-grpc-inprocess-1_86_0_http//file",
+    out = "io.grpc/grpc-inprocess-1.86.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "execution-process-mediator-client-grpc-inprocess",
-    jar = "@io_grpc-grpc-inprocess-1_65_1_http//file",
-    source_jar = "@io_grpc-grpc-inprocess-1_65_1-sources_http//file",
+    jar = "@io_grpc-grpc-inprocess-1_86_0_http//file",
+    source_jar = "@io_grpc-grpc-inprocess-1_86_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "execution-process-mediator-client-tests-grpc-inprocess",
-    jar = "@io_grpc-grpc-inprocess-1_65_1_http//file",
-    source_jar = "@io_grpc-grpc-inprocess-1_65_1-sources_http//file",
+    jar = "@io_grpc-grpc-inprocess-1_86_0_http//file",
+    source_jar = "@io_grpc-grpc-inprocess-1_86_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
@@ -9293,17 +9293,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "io.grpc/grpc-core-1.73.0.jar_copy",
-    src = "@io_grpc-grpc-core-1_73_0_http//file",
-    out = "io.grpc/grpc-core-1.73.0.jar",
+    name = "io.grpc/grpc-core-1.86.0.jar_copy",
+    src = "@io_grpc-grpc-core-1_86_0_http//file",
+    out = "io.grpc/grpc-core-1.86.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.grpc/grpc-api-1.73.0.jar_copy",
-    src = "@io_grpc-grpc-api-1_73_0_http//file",
-    out = "io.grpc/grpc-api-1.73.0.jar",
+    name = "io.grpc/grpc-api-1.86.0.jar_copy",
+    src = "@io_grpc-grpc-api-1_86_0_http//file",
+    out = "io.grpc/grpc-api-1.86.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -9317,9 +9317,9 @@ copy_file(
 )
 
 copy_file(
-    name = "org.codehaus.mojo/animal-sniffer-annotations-1.24.jar_copy",
-    src = "@org_codehaus_mojo-animal-sniffer-annotations-1_24_http//file",
-    out = "org.codehaus.mojo/animal-sniffer-annotations-1.24.jar",
+    name = "org.codehaus.mojo/animal-sniffer-annotations-1.28.jar_copy",
+    src = "@org_codehaus_mojo-animal-sniffer-annotations-1_28_http//file",
+    out = "org.codehaus.mojo/animal-sniffer-annotations-1.28.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -9333,9 +9333,9 @@ copy_file(
 )
 
 copy_file(
-    name = "io.grpc/grpc-context-1.73.0.jar_copy",
-    src = "@io_grpc-grpc-context-1_73_0_http//file",
-    out = "io.grpc/grpc-context-1.73.0.jar",
+    name = "io.grpc/grpc-context-1.86.0.jar_copy",
+    src = "@io_grpc-grpc-context-1_86_0_http//file",
+    out = "io.grpc/grpc-context-1.86.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -9345,25 +9345,25 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":io_grpc-grpc-core-1_73_0_http_import",
-        ":io_grpc-grpc-api-1_73_0_http_import",
+        ":io_grpc-grpc-core-1_86_0_http_import",
+        ":io_grpc-grpc-api-1_86_0_http_import",
         ":com_google_android-annotations-4_1_1_4_http_import",
-        ":org_codehaus_mojo-animal-sniffer-annotations-1_24_http_import",
+        ":org_codehaus_mojo-animal-sniffer-annotations-1_28_http_import",
         ":io_perfmark-perfmark-api-0_27_0_http_import",
-        ":io_grpc-grpc-context-1_73_0_http_import",
+        ":io_grpc-grpc-context-1_86_0_http_import",
     ],
 )
 
 jvm_import(
-    name = "io_grpc-grpc-core-1_73_0_http_import",
-    jar = "@io_grpc-grpc-core-1_73_0_http//file",
-    source_jar = "@io_grpc-grpc-core-1_73_0-sources_http//file",
+    name = "io_grpc-grpc-core-1_86_0_http_import",
+    jar = "@io_grpc-grpc-core-1_86_0_http//file",
+    source_jar = "@io_grpc-grpc-core-1_86_0-sources_http//file",
 )
 
 jvm_import(
-    name = "io_grpc-grpc-api-1_73_0_http_import",
-    jar = "@io_grpc-grpc-api-1_73_0_http//file",
-    source_jar = "@io_grpc-grpc-api-1_73_0-sources_http//file",
+    name = "io_grpc-grpc-api-1_86_0_http_import",
+    jar = "@io_grpc-grpc-api-1_86_0_http//file",
+    source_jar = "@io_grpc-grpc-api-1_86_0-sources_http//file",
 )
 
 jvm_import(
@@ -9373,9 +9373,9 @@ jvm_import(
 )
 
 jvm_import(
-    name = "org_codehaus_mojo-animal-sniffer-annotations-1_24_http_import",
-    jar = "@org_codehaus_mojo-animal-sniffer-annotations-1_24_http//file",
-    source_jar = "@org_codehaus_mojo-animal-sniffer-annotations-1_24-sources_http//file",
+    name = "org_codehaus_mojo-animal-sniffer-annotations-1_28_http_import",
+    jar = "@org_codehaus_mojo-animal-sniffer-annotations-1_28_http//file",
+    source_jar = "@org_codehaus_mojo-animal-sniffer-annotations-1_28-sources_http//file",
 )
 
 jvm_import(
@@ -9385,46 +9385,46 @@ jvm_import(
 )
 
 jvm_import(
-    name = "io_grpc-grpc-context-1_73_0_http_import",
-    jar = "@io_grpc-grpc-context-1_73_0_http//file",
-    source_jar = "@io_grpc-grpc-context-1_73_0-sources_http//file",
+    name = "io_grpc-grpc-context-1_86_0_http_import",
+    jar = "@io_grpc-grpc-context-1_86_0_http//file",
+    source_jar = "@io_grpc-grpc-context-1_86_0-sources_http//file",
 )
 
 copy_file(
-    name = "io.grpc/grpc-kotlin-stub-1.4.3.jar_copy",
-    src = "@io_grpc-grpc-kotlin-stub-1_4_3_http//file",
-    out = "io.grpc/grpc-kotlin-stub-1.4.3.jar",
+    name = "io.grpc/grpc-kotlin-stub-1.5.0.jar_copy",
+    src = "@io_grpc-grpc-kotlin-stub-1_5_0_http//file",
+    out = "io.grpc/grpc-kotlin-stub-1.5.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-grpc-grpc-kotlin-stub",
-    jar = "@io_grpc-grpc-kotlin-stub-1_4_3_http//file",
-    source_jar = "@io_grpc-grpc-kotlin-stub-1_4_3-sources_http//file",
+    jar = "@io_grpc-grpc-kotlin-stub-1_5_0_http//file",
+    source_jar = "@io_grpc-grpc-kotlin-stub-1_5_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.grpc/grpc-protobuf-1.73.0.jar_copy",
-    src = "@io_grpc-grpc-protobuf-1_73_0_http//file",
-    out = "io.grpc/grpc-protobuf-1.73.0.jar",
+    name = "io.grpc/grpc-protobuf-1.86.0.jar_copy",
+    src = "@io_grpc-grpc-protobuf-1_86_0_http//file",
+    out = "io.grpc/grpc-protobuf-1.86.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.google.api.grpc/proto-google-common-protos-2.51.0.jar_copy",
-    src = "@com_google_api_grpc-proto-google-common-protos-2_51_0_http//file",
-    out = "com.google.api.grpc/proto-google-common-protos-2.51.0.jar",
+    name = "com.google.api.grpc/proto-google-common-protos-2.64.1.jar_copy",
+    src = "@com_google_api_grpc-proto-google-common-protos-2_64_1_http//file",
+    out = "com.google.api.grpc/proto-google-common-protos-2.64.1.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.grpc/grpc-protobuf-lite-1.73.0.jar_copy",
-    src = "@io_grpc-grpc-protobuf-lite-1_73_0_http//file",
-    out = "io.grpc/grpc-protobuf-lite-1.73.0.jar",
+    name = "io.grpc/grpc-protobuf-lite-1.86.0.jar_copy",
+    src = "@io_grpc-grpc-protobuf-lite-1_86_0_http//file",
+    out = "io.grpc/grpc-protobuf-lite-1.86.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -9434,57 +9434,57 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":io_grpc-grpc-protobuf-1_73_0_http_import",
-        ":com_google_api_grpc-proto-google-common-protos-2_51_0_http_import",
-        ":io_grpc-grpc-protobuf-lite-1_73_0_http_import",
+        ":io_grpc-grpc-protobuf-1_86_0_http_import",
+        ":com_google_api_grpc-proto-google-common-protos-2_64_1_http_import",
+        ":io_grpc-grpc-protobuf-lite-1_86_0_http_import",
     ],
 )
 
 jvm_import(
-    name = "io_grpc-grpc-protobuf-1_73_0_http_import",
-    jar = "@io_grpc-grpc-protobuf-1_73_0_http//file",
-    source_jar = "@io_grpc-grpc-protobuf-1_73_0-sources_http//file",
+    name = "io_grpc-grpc-protobuf-1_86_0_http_import",
+    jar = "@io_grpc-grpc-protobuf-1_86_0_http//file",
+    source_jar = "@io_grpc-grpc-protobuf-1_86_0-sources_http//file",
 )
 
 jvm_import(
-    name = "com_google_api_grpc-proto-google-common-protos-2_51_0_http_import",
-    jar = "@com_google_api_grpc-proto-google-common-protos-2_51_0_http//file",
-    source_jar = "@com_google_api_grpc-proto-google-common-protos-2_51_0-sources_http//file",
+    name = "com_google_api_grpc-proto-google-common-protos-2_64_1_http_import",
+    jar = "@com_google_api_grpc-proto-google-common-protos-2_64_1_http//file",
+    source_jar = "@com_google_api_grpc-proto-google-common-protos-2_64_1-sources_http//file",
 )
 
 jvm_import(
-    name = "io_grpc-grpc-protobuf-lite-1_73_0_http_import",
-    jar = "@io_grpc-grpc-protobuf-lite-1_73_0_http//file",
-    source_jar = "@io_grpc-grpc-protobuf-lite-1_73_0-sources_http//file",
+    name = "io_grpc-grpc-protobuf-lite-1_86_0_http_import",
+    jar = "@io_grpc-grpc-protobuf-lite-1_86_0_http//file",
+    source_jar = "@io_grpc-grpc-protobuf-lite-1_86_0-sources_http//file",
 )
 
 copy_file(
-    name = "io.grpc/grpc-stub-1.73.0.jar_copy",
-    src = "@io_grpc-grpc-stub-1_73_0_http//file",
-    out = "io.grpc/grpc-stub-1.73.0.jar",
+    name = "io.grpc/grpc-stub-1.86.0.jar_copy",
+    src = "@io_grpc-grpc-stub-1_86_0_http//file",
+    out = "io.grpc/grpc-stub-1.86.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-grpc-grpc-stub",
-    jar = "@io_grpc-grpc-stub-1_73_0_http//file",
-    source_jar = "@io_grpc-grpc-stub-1_73_0-sources_http//file",
+    jar = "@io_grpc-grpc-stub-1_86_0_http//file",
+    source_jar = "@io_grpc-grpc-stub-1_86_0-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.grpc/grpc-netty-shaded-1.73.0.jar_copy",
-    src = "@io_grpc-grpc-netty-shaded-1_73_0_http//file",
-    out = "io.grpc/grpc-netty-shaded-1.73.0.jar",
+    name = "io.grpc/grpc-netty-shaded-1.86.0.jar_copy",
+    src = "@io_grpc-grpc-netty-shaded-1_86_0_http//file",
+    out = "io.grpc/grpc-netty-shaded-1.86.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "io.grpc/grpc-util-1.73.0.jar_copy",
-    src = "@io_grpc-grpc-util-1_73_0_http//file",
-    out = "io.grpc/grpc-util-1.73.0.jar",
+    name = "io.grpc/grpc-util-1.86.0.jar_copy",
+    src = "@io_grpc-grpc-util-1_86_0_http//file",
+    out = "io.grpc/grpc-util-1.86.0.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
@@ -9494,21 +9494,21 @@ java_library(
     visibility = ["//visibility:public"],
     exports = [
         # do not sort,
-        ":io_grpc-grpc-netty-shaded-1_73_0_http_import",
-        ":io_grpc-grpc-util-1_73_0_http_import",
+        ":io_grpc-grpc-netty-shaded-1_86_0_http_import",
+        ":io_grpc-grpc-util-1_86_0_http_import",
     ],
 )
 
 jvm_import(
-    name = "io_grpc-grpc-netty-shaded-1_73_0_http_import",
-    jar = "@io_grpc-grpc-netty-shaded-1_73_0_http//file",
-    source_jar = "@io_grpc-grpc-netty-shaded-1_73_0-sources_http//file",
+    name = "io_grpc-grpc-netty-shaded-1_86_0_http_import",
+    jar = "@io_grpc-grpc-netty-shaded-1_86_0_http//file",
+    source_jar = "@io_grpc-grpc-netty-shaded-1_86_0-sources_http//file",
 )
 
 jvm_import(
-    name = "io_grpc-grpc-util-1_73_0_http_import",
-    jar = "@io_grpc-grpc-util-1_73_0_http//file",
-    source_jar = "@io_grpc-grpc-util-1_73_0-sources_http//file",
+    name = "io_grpc-grpc-util-1_86_0_http_import",
+    jar = "@io_grpc-grpc-util-1_86_0_http//file",
+    source_jar = "@io_grpc-grpc-util-1_86_0-sources_http//file",
 )
 
 copy_file(
@@ -14198,47 +14198,47 @@ jvm_import(
 )
 
 copy_file(
-    name = "com.google.protobuf/protobuf-java-util-3.25.5.jar_copy",
-    src = "@com_google_protobuf-protobuf-java-util-3_25_5_http//file",
-    out = "com.google.protobuf/protobuf-java-util-3.25.5.jar",
+    name = "com.google.protobuf/protobuf-java-util-3.25.9.jar_copy",
+    src = "@com_google_protobuf-protobuf-java-util-3_25_9_http//file",
+    out = "com.google.protobuf/protobuf-java-util-3.25.9.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-protobuf-java-util-google-protobuf-java-util",
-    jar = "@com_google_protobuf-protobuf-java-util-3_25_5_http//file",
-    source_jar = "@com_google_protobuf-protobuf-java-util-3_25_5-sources_http//file",
+    jar = "@com_google_protobuf-protobuf-java-util-3_25_9_http//file",
+    source_jar = "@com_google_protobuf-protobuf-java-util-3_25_9-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.google.protobuf/protobuf-kotlin-3.25.5.jar_copy",
-    src = "@com_google_protobuf-protobuf-kotlin-3_25_5_http//file",
-    out = "com.google.protobuf/protobuf-kotlin-3.25.5.jar",
+    name = "com.google.protobuf/protobuf-kotlin-3.25.9.jar_copy",
+    src = "@com_google_protobuf-protobuf-kotlin-3_25_9_http//file",
+    out = "com.google.protobuf/protobuf-kotlin-3.25.9.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-protobuf-kotlin-google-protobuf-kotlin",
-    jar = "@com_google_protobuf-protobuf-kotlin-3_25_5_http//file",
-    source_jar = "@com_google_protobuf-protobuf-kotlin-3_25_5-sources_http//file",
+    jar = "@com_google_protobuf-protobuf-kotlin-3_25_9_http//file",
+    source_jar = "@com_google_protobuf-protobuf-kotlin-3_25_9-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
 copy_file(
-    name = "com.google.protobuf/protobuf-java-3.25.5.jar_copy",
-    src = "@com_google_protobuf-protobuf-java-3_25_5_http//file",
-    out = "com.google.protobuf/protobuf-java-3.25.5.jar",
+    name = "com.google.protobuf/protobuf-java-3.25.9.jar_copy",
+    src = "@com_google_protobuf-protobuf-java-3_25_9_http//file",
+    out = "com.google.protobuf/protobuf-java-3.25.9.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "libraries-protobuf-protobuf",
-    jar = "@com_google_protobuf-protobuf-java-3_25_5_http//file",
-    source_jar = "@com_google_protobuf-protobuf-java-3_25_5-sources_http//file",
+    jar = "@com_google_protobuf-protobuf-java-3_25_9_http//file",
+    source_jar = "@com_google_protobuf-protobuf-java-3_25_9-sources_http//file",
     visibility = ["//visibility:public"],
 )
 

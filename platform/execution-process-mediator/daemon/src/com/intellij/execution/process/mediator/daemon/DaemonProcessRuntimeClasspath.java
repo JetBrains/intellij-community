@@ -12,7 +12,7 @@ import io.grpc.internal.ServerImpl;
 import io.grpc.kotlin.AbstractCoroutineStub;
 import io.grpc.netty.shaded.io.netty.buffer.ByteBufAllocator;
 import io.grpc.netty.shaded.io.netty.channel.EventLoopGroup;
-import io.grpc.netty.shaded.io.netty.handler.codec.protobuf.ProtobufDecoder;
+import io.grpc.netty.shaded.io.netty.handler.codec.ByteToMessageDecoder;
 import io.grpc.netty.shaded.io.netty.resolver.AddressResolverGroup;
 import io.grpc.netty.shaded.io.netty.util.NetUtil;
 import io.grpc.protobuf.ProtoUtils;
@@ -59,7 +59,7 @@ public final class DaemonProcessRuntimeClasspath {
     EventLoopGroup.class, // netty transport
     AddressResolverGroup.class, // netty resolver
     ByteBufAllocator.class, // netty buffer
-    ProtobufDecoder.class, // netty codec
+    ByteToMessageDecoder.class, // netty codec
     PerfMark.class, // perfmark-api
   });
 

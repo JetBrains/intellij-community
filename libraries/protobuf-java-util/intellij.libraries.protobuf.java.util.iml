@@ -9,10 +9,10 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="google.protobuf.java.util" type="repository">
-        <properties maven-id="com.google.protobuf:protobuf-java-util:3.25.5">
+        <properties maven-id="com.google.protobuf:protobuf-java-util:3.25.9">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/com/google/protobuf/protobuf-java-util/3.25.5/protobuf-java-util-3.25.5.jar">
-              <sha256sum>dacc58b2c3d2fa8d4bddc1acb881e78d6cf7c137dd78bc1d67f6aca732436a8d</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/google/protobuf/protobuf-java-util/3.25.9/protobuf-java-util-3.25.9.jar">
+              <sha256sum>805da7926a7615f2e26b66634ed352d50364550052163a50c3759d8ac075dc25</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -25,11 +25,11 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/google/protobuf/protobuf-java-util/3.25.5/protobuf-java-util-3.25.5.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/google/protobuf/protobuf-java-util/3.25.9/protobuf-java-util-3.25.9.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/com/google/protobuf/protobuf-java-util/3.25.5/protobuf-java-util-3.25.5-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/com/google/protobuf/protobuf-java-util/3.25.9/protobuf-java-util-3.25.9-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

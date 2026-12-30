@@ -995,17 +995,17 @@ http_file(
 )
 
 http_file(
-    name = "io_grpc-grpc-inprocess-1_65_1_http",
-    downloaded_file_path = "grpc-inprocess-1.65.1.jar",
-    sha256 = "6e3b197f5668e26fec19a831d2dd1f6d53b6eb9d4d3978b8ffd4ff68f1aae020",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-inprocess/1.65.1/grpc-inprocess-1.65.1.jar",
+    name = "io_grpc-grpc-inprocess-1_86_0_http",
+    downloaded_file_path = "grpc-inprocess-1.86.0.jar",
+    sha256 = "9ee347f13940559831c0b140dd79de5e9e5ee396fec178ce382b4ece357dc928",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-inprocess/1.86.0/grpc-inprocess-1.86.0.jar",
 )
 
 http_file(
-    name = "io_grpc-grpc-inprocess-1_65_1-sources_http",
-    downloaded_file_path = "grpc-inprocess-1.65.1-sources.jar",
-    sha256 = "a3a8212223ff800f249594c1e434ae389438b77959a880ce9213753e076ed122",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-inprocess/1.65.1/grpc-inprocess-1.65.1-sources.jar",
+    name = "io_grpc-grpc-inprocess-1_86_0-sources_http",
+    downloaded_file_path = "grpc-inprocess-1.86.0-sources.jar",
+    sha256 = "ddf5f50e9bda4a3ae66c1ead3f249953a258f43187e31c95e1fae8c8cdf3aeca",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-inprocess/1.86.0/grpc-inprocess-1.86.0-sources.jar",
 )
 
 http_file(
@@ -7442,17 +7442,17 @@ http_file(
 )
 
 http_file(
-    name = "io_grpc-grpc-core-1_73_0_http",
-    downloaded_file_path = "grpc-core-1.73.0.jar",
-    sha256 = "cffb55f1e7268e160647e88da142c09c6175ff72970c64f7cb411d78eb661663",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-core/1.73.0/grpc-core-1.73.0.jar",
+    name = "io_grpc-grpc-core-1_86_0_http",
+    downloaded_file_path = "grpc-core-1.86.0.jar",
+    sha256 = "52ae254adab51964b8b9493bdfdc89355c5459a04e63d3a4b7f964f31b74064f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-core/1.86.0/grpc-core-1.86.0.jar",
 )
 
 http_file(
-    name = "io_grpc-grpc-api-1_73_0_http",
-    downloaded_file_path = "grpc-api-1.73.0.jar",
-    sha256 = "bae13d4e4716a0955d316b5fcb75582504325e5b11ac946b13b64b4fce19bc6e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-api/1.73.0/grpc-api-1.73.0.jar",
+    name = "io_grpc-grpc-api-1_86_0_http",
+    downloaded_file_path = "grpc-api-1.86.0.jar",
+    sha256 = "3e048f3dc30deafb3e0439c6fdcedd52147aa410085d34284200a2f561938817",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-api/1.86.0/grpc-api-1.86.0.jar",
 )
 
 http_file(
@@ -7463,10 +7463,10 @@ http_file(
 )
 
 http_file(
-    name = "org_codehaus_mojo-animal-sniffer-annotations-1_24_http",
-    downloaded_file_path = "animal-sniffer-annotations-1.24.jar",
-    sha256 = "c720e6e5bcbe6b2f48ded75a47bccdb763eede79d14330102e0d352e3d89ed92",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/codehaus/mojo/animal-sniffer-annotations/1.24/animal-sniffer-annotations-1.24.jar",
+    name = "org_codehaus_mojo-animal-sniffer-annotations-1_28_http",
+    downloaded_file_path = "animal-sniffer-annotations-1.28.jar",
+    sha256 = "9f13635596a6f8bd12f5557c3c88e0bb4ab15c314ed1c816f9172dae5897f917",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/codehaus/mojo/animal-sniffer-annotations/1.28/animal-sniffer-annotations-1.28.jar",
 )
 
 http_file(
@@ -7477,24 +7477,24 @@ http_file(
 )
 
 http_file(
-    name = "io_grpc-grpc-context-1_73_0_http",
-    downloaded_file_path = "grpc-context-1.73.0.jar",
-    sha256 = "d8d6911e225b55501692651272ce961ba5be1f76662ceb7f0aa79ecce8f63f25",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-context/1.73.0/grpc-context-1.73.0.jar",
+    name = "io_grpc-grpc-context-1_86_0_http",
+    downloaded_file_path = "grpc-context-1.86.0.jar",
+    sha256 = "449dbd2f312f278cc0f75f46a7621f51de0f56f7fe6808453083f19df9830906",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-context/1.86.0/grpc-context-1.86.0.jar",
 )
 
 http_file(
-    name = "io_grpc-grpc-core-1_73_0-sources_http",
-    downloaded_file_path = "grpc-core-1.73.0-sources.jar",
-    sha256 = "a95a804203868e418a2bcab5620829a57647dbe1ae0d811644a4737782ae72a1",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-core/1.73.0/grpc-core-1.73.0-sources.jar",
+    name = "io_grpc-grpc-core-1_86_0-sources_http",
+    downloaded_file_path = "grpc-core-1.86.0-sources.jar",
+    sha256 = "d6c413bd60fee21cac7606bcc68f66e0cc415f03b56aa1b41af64dc066c441a9",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-core/1.86.0/grpc-core-1.86.0-sources.jar",
 )
 
 http_file(
-    name = "io_grpc-grpc-api-1_73_0-sources_http",
-    downloaded_file_path = "grpc-api-1.73.0-sources.jar",
-    sha256 = "fc7fa4405f7ce2d3c1001c94aba1d9ea9d0dfdb54e9a3738e87666997217649e",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-api/1.73.0/grpc-api-1.73.0-sources.jar",
+    name = "io_grpc-grpc-api-1_86_0-sources_http",
+    downloaded_file_path = "grpc-api-1.86.0-sources.jar",
+    sha256 = "74b8aa4cdb64145816918acb1448ecf0b22b6c1a649ead0999f65b9b8d47f2de",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-api/1.86.0/grpc-api-1.86.0-sources.jar",
 )
 
 http_file(
@@ -7505,10 +7505,10 @@ http_file(
 )
 
 http_file(
-    name = "org_codehaus_mojo-animal-sniffer-annotations-1_24-sources_http",
-    downloaded_file_path = "animal-sniffer-annotations-1.24-sources.jar",
-    sha256 = "4270ce5531ed0f12e4234e08f240ef3b45ee3ceeb16e28d44abc61c12cf522ca",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/codehaus/mojo/animal-sniffer-annotations/1.24/animal-sniffer-annotations-1.24-sources.jar",
+    name = "org_codehaus_mojo-animal-sniffer-annotations-1_28-sources_http",
+    downloaded_file_path = "animal-sniffer-annotations-1.28-sources.jar",
+    sha256 = "35347775e170c548c0b934c9a14f3c9fab04ac98998b4d3fa091ede7a3027142",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/codehaus/mojo/animal-sniffer-annotations/1.28/animal-sniffer-annotations-1.28-sources.jar",
 )
 
 http_file(
@@ -7519,108 +7519,108 @@ http_file(
 )
 
 http_file(
-    name = "io_grpc-grpc-context-1_73_0-sources_http",
-    downloaded_file_path = "grpc-context-1.73.0-sources.jar",
-    sha256 = "dde30e64fb8e9422d865269f9baba7bd377539abe935e93e92a6d43d2d7950b6",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-context/1.73.0/grpc-context-1.73.0-sources.jar",
+    name = "io_grpc-grpc-context-1_86_0-sources_http",
+    downloaded_file_path = "grpc-context-1.86.0-sources.jar",
+    sha256 = "b95f635399c70136e7fe6d3c1bf07fd6a77287599dcbc890592d9c3fb398060d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-context/1.86.0/grpc-context-1.86.0-sources.jar",
 )
 
 http_file(
-    name = "io_grpc-grpc-kotlin-stub-1_4_3_http",
-    downloaded_file_path = "grpc-kotlin-stub-1.4.3.jar",
-    sha256 = "4b5705f8cabd07e82c81dbce36f1554aa9d1740f03e369fd049a71f375dac2f0",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-kotlin-stub/1.4.3/grpc-kotlin-stub-1.4.3.jar",
+    name = "io_grpc-grpc-kotlin-stub-1_5_0_http",
+    downloaded_file_path = "grpc-kotlin-stub-1.5.0.jar",
+    sha256 = "cc482c0e2f6b588ba90c7152d4aeee27cfee4bde1688326327dc74c6284477f0",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-kotlin-stub/1.5.0/grpc-kotlin-stub-1.5.0.jar",
 )
 
 http_file(
-    name = "io_grpc-grpc-kotlin-stub-1_4_3-sources_http",
-    downloaded_file_path = "grpc-kotlin-stub-1.4.3-sources.jar",
-    sha256 = "85ad373dffdab1e8b52aeb2a03adc2a64b3259dc63b4fa5eac221d1522d088f1",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-kotlin-stub/1.4.3/grpc-kotlin-stub-1.4.3-sources.jar",
+    name = "io_grpc-grpc-kotlin-stub-1_5_0-sources_http",
+    downloaded_file_path = "grpc-kotlin-stub-1.5.0-sources.jar",
+    sha256 = "9dc65b16db7467661094ef4ca32c6efa86324dfdbc4cb2a4348b6fb4b8a5b533",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-kotlin-stub/1.5.0/grpc-kotlin-stub-1.5.0-sources.jar",
 )
 
 http_file(
-    name = "io_grpc-grpc-protobuf-1_73_0_http",
-    downloaded_file_path = "grpc-protobuf-1.73.0.jar",
-    sha256 = "5c0ca9e321c02845c47dc6edcef9f22e49015cef7753c54012f5398425163c08",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-protobuf/1.73.0/grpc-protobuf-1.73.0.jar",
+    name = "io_grpc-grpc-protobuf-1_86_0_http",
+    downloaded_file_path = "grpc-protobuf-1.86.0.jar",
+    sha256 = "ae40df2c07a21df6d0a89620fe2e1956bf7054b3778bd67c45d0a32089703d4e",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-protobuf/1.86.0/grpc-protobuf-1.86.0.jar",
 )
 
 http_file(
-    name = "com_google_api_grpc-proto-google-common-protos-2_51_0_http",
-    downloaded_file_path = "proto-google-common-protos-2.51.0.jar",
-    sha256 = "0b27938f3d28ccd6884945d7e4f75f4e26a677bbf3cd39bbcb694f130f782aa9",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/api/grpc/proto-google-common-protos/2.51.0/proto-google-common-protos-2.51.0.jar",
+    name = "com_google_api_grpc-proto-google-common-protos-2_64_1_http",
+    downloaded_file_path = "proto-google-common-protos-2.64.1.jar",
+    sha256 = "beb8107f340dc0bb04bf40d1a61631a21e450c58aad93c160959f0292136d99f",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/api/grpc/proto-google-common-protos/2.64.1/proto-google-common-protos-2.64.1.jar",
 )
 
 http_file(
-    name = "io_grpc-grpc-protobuf-lite-1_73_0_http",
-    downloaded_file_path = "grpc-protobuf-lite-1.73.0.jar",
-    sha256 = "de8ce5309713e72bb57d5ff2dabdb4c173ae4872bd1439b9c3d3f93430b407d9",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-protobuf-lite/1.73.0/grpc-protobuf-lite-1.73.0.jar",
+    name = "io_grpc-grpc-protobuf-lite-1_86_0_http",
+    downloaded_file_path = "grpc-protobuf-lite-1.86.0.jar",
+    sha256 = "cb88d44187f2cdddccf590953b4cc132342fd61e42e48722061b251e61ad033d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-protobuf-lite/1.86.0/grpc-protobuf-lite-1.86.0.jar",
 )
 
 http_file(
-    name = "io_grpc-grpc-protobuf-1_73_0-sources_http",
-    downloaded_file_path = "grpc-protobuf-1.73.0-sources.jar",
-    sha256 = "1e60dc89fd231fe418fccc4a2d5b6d329f6591752bf7923b2152b528dec6e2ed",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-protobuf/1.73.0/grpc-protobuf-1.73.0-sources.jar",
+    name = "io_grpc-grpc-protobuf-1_86_0-sources_http",
+    downloaded_file_path = "grpc-protobuf-1.86.0-sources.jar",
+    sha256 = "5e0102827e38afe9e5f197cde55be12cb6641124c80d3d23811bae562dfcb60b",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-protobuf/1.86.0/grpc-protobuf-1.86.0-sources.jar",
 )
 
 http_file(
-    name = "com_google_api_grpc-proto-google-common-protos-2_51_0-sources_http",
-    downloaded_file_path = "proto-google-common-protos-2.51.0-sources.jar",
-    sha256 = "e58038bd20d37c93583185013eb38de50f6da4a6bf0ace1f8ebb911f14bccea5",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/api/grpc/proto-google-common-protos/2.51.0/proto-google-common-protos-2.51.0-sources.jar",
+    name = "com_google_api_grpc-proto-google-common-protos-2_64_1-sources_http",
+    downloaded_file_path = "proto-google-common-protos-2.64.1-sources.jar",
+    sha256 = "758c42b57470510b1c8f8a9cb127ea0f044f2e97bf85c65ed8868869b99c167a",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/api/grpc/proto-google-common-protos/2.64.1/proto-google-common-protos-2.64.1-sources.jar",
 )
 
 http_file(
-    name = "io_grpc-grpc-protobuf-lite-1_73_0-sources_http",
-    downloaded_file_path = "grpc-protobuf-lite-1.73.0-sources.jar",
-    sha256 = "2d40c25cb46b334120711883cca8f83653a87cdfceae63bbc9dbb334d422c660",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-protobuf-lite/1.73.0/grpc-protobuf-lite-1.73.0-sources.jar",
+    name = "io_grpc-grpc-protobuf-lite-1_86_0-sources_http",
+    downloaded_file_path = "grpc-protobuf-lite-1.86.0-sources.jar",
+    sha256 = "069a77cb756f9661f82932b74f9ece9d2bf23af60eac7429bffd3e5b57f0191b",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-protobuf-lite/1.86.0/grpc-protobuf-lite-1.86.0-sources.jar",
 )
 
 http_file(
-    name = "io_grpc-grpc-stub-1_73_0_http",
-    downloaded_file_path = "grpc-stub-1.73.0.jar",
-    sha256 = "050fe139de47d8937e6b0080e8dff3d0f42df6782f147c10bb298c0e9cd94b2f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-stub/1.73.0/grpc-stub-1.73.0.jar",
+    name = "io_grpc-grpc-stub-1_86_0_http",
+    downloaded_file_path = "grpc-stub-1.86.0.jar",
+    sha256 = "ff4a45fa9bfbedf9f5cda3a2e9834d4da5ed32fc9ed003cc0823d69cd00a65f4",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-stub/1.86.0/grpc-stub-1.86.0.jar",
 )
 
 http_file(
-    name = "io_grpc-grpc-stub-1_73_0-sources_http",
-    downloaded_file_path = "grpc-stub-1.73.0-sources.jar",
-    sha256 = "7c8f954442692aaa5192591d5bfa6caea2de2838b5671ac9c4761aac3c032334",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-stub/1.73.0/grpc-stub-1.73.0-sources.jar",
+    name = "io_grpc-grpc-stub-1_86_0-sources_http",
+    downloaded_file_path = "grpc-stub-1.86.0-sources.jar",
+    sha256 = "916ed530b60c122484a59ec6458732a5b771a3c3d74c31b94305d83a603161f7",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-stub/1.86.0/grpc-stub-1.86.0-sources.jar",
 )
 
 http_file(
-    name = "io_grpc-grpc-netty-shaded-1_73_0_http",
-    downloaded_file_path = "grpc-netty-shaded-1.73.0.jar",
-    sha256 = "8328289ba6b73445e982a1cadf8e651ea65354e288c825a43e7c77f16da8a056",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-netty-shaded/1.73.0/grpc-netty-shaded-1.73.0.jar",
+    name = "io_grpc-grpc-netty-shaded-1_86_0_http",
+    downloaded_file_path = "grpc-netty-shaded-1.86.0.jar",
+    sha256 = "36d7ae19b586edd03e20c5075b043b701fef8946ed7624c7ac5e21e607c447dc",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-netty-shaded/1.86.0/grpc-netty-shaded-1.86.0.jar",
 )
 
 http_file(
-    name = "io_grpc-grpc-util-1_73_0_http",
-    downloaded_file_path = "grpc-util-1.73.0.jar",
-    sha256 = "b7df6cbcc30b7a3219f06483a9a9d320a431beda8a1ace5b16d879f84112373f",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-util/1.73.0/grpc-util-1.73.0.jar",
+    name = "io_grpc-grpc-util-1_86_0_http",
+    downloaded_file_path = "grpc-util-1.86.0.jar",
+    sha256 = "22dc43b43ed5d51e8ae22bfd363c00c8931486026285c50d66ee0531154dedf1",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-util/1.86.0/grpc-util-1.86.0.jar",
 )
 
 http_file(
-    name = "io_grpc-grpc-netty-shaded-1_73_0-sources_http",
-    downloaded_file_path = "grpc-netty-shaded-1.73.0-sources.jar",
-    sha256 = "dde30e64fb8e9422d865269f9baba7bd377539abe935e93e92a6d43d2d7950b6",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-netty-shaded/1.73.0/grpc-netty-shaded-1.73.0-sources.jar",
+    name = "io_grpc-grpc-netty-shaded-1_86_0-sources_http",
+    downloaded_file_path = "grpc-netty-shaded-1.86.0-sources.jar",
+    sha256 = "eebfd23d01ab8204e5ce452370bc01eee29799dd5840f3f42d1f8e3da62b6457",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-netty-shaded/1.86.0/grpc-netty-shaded-1.86.0-sources.jar",
 )
 
 http_file(
-    name = "io_grpc-grpc-util-1_73_0-sources_http",
-    downloaded_file_path = "grpc-util-1.73.0-sources.jar",
-    sha256 = "389d6934884e5cd8a27cd88adf7038bb8e23dede661294e8391b3ca8a389f12d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-util/1.73.0/grpc-util-1.73.0-sources.jar",
+    name = "io_grpc-grpc-util-1_86_0-sources_http",
+    downloaded_file_path = "grpc-util-1.86.0-sources.jar",
+    sha256 = "fda53936c9a0909aeca1bdae00ffe7382d2179eb5af2174974929c5ee23b689d",
+    url = "https://cache-redirector.jetbrains.com/maven-central/io/grpc/grpc-util/1.86.0/grpc-util-1.86.0-sources.jar",
 )
 
 http_file(
@@ -11614,45 +11614,45 @@ http_file(
 )
 
 http_file(
-    name = "com_google_protobuf-protobuf-java-util-3_25_5_http",
-    downloaded_file_path = "protobuf-java-util-3.25.5.jar",
-    sha256 = "dacc58b2c3d2fa8d4bddc1acb881e78d6cf7c137dd78bc1d67f6aca732436a8d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/protobuf/protobuf-java-util/3.25.5/protobuf-java-util-3.25.5.jar",
+    name = "com_google_protobuf-protobuf-java-util-3_25_9_http",
+    downloaded_file_path = "protobuf-java-util-3.25.9.jar",
+    sha256 = "805da7926a7615f2e26b66634ed352d50364550052163a50c3759d8ac075dc25",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/protobuf/protobuf-java-util/3.25.9/protobuf-java-util-3.25.9.jar",
 )
 
 http_file(
-    name = "com_google_protobuf-protobuf-java-util-3_25_5-sources_http",
-    downloaded_file_path = "protobuf-java-util-3.25.5-sources.jar",
-    sha256 = "db5bda981edcda1fd4d60bf4cc7dca9ab144f6b880233fd4d1582fd0065f232c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/protobuf/protobuf-java-util/3.25.5/protobuf-java-util-3.25.5-sources.jar",
+    name = "com_google_protobuf-protobuf-java-util-3_25_9-sources_http",
+    downloaded_file_path = "protobuf-java-util-3.25.9-sources.jar",
+    sha256 = "327059bb1a2bf7c256f9afcb31208eb6886345e6c0bef7eec97c168399f90a63",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/protobuf/protobuf-java-util/3.25.9/protobuf-java-util-3.25.9-sources.jar",
 )
 
 http_file(
-    name = "com_google_protobuf-protobuf-kotlin-3_25_5_http",
-    downloaded_file_path = "protobuf-kotlin-3.25.5.jar",
-    sha256 = "3e47fdf6c1e01878274de4a6015d521a609835e2334545ca7478c6eddc88898d",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/protobuf/protobuf-kotlin/3.25.5/protobuf-kotlin-3.25.5.jar",
+    name = "com_google_protobuf-protobuf-kotlin-3_25_9_http",
+    downloaded_file_path = "protobuf-kotlin-3.25.9.jar",
+    sha256 = "9aa03861e680f8ef853383565606a9a356866ab9ac3c14c163418cbf0c937991",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/protobuf/protobuf-kotlin/3.25.9/protobuf-kotlin-3.25.9.jar",
 )
 
 http_file(
-    name = "com_google_protobuf-protobuf-kotlin-3_25_5-sources_http",
-    downloaded_file_path = "protobuf-kotlin-3.25.5-sources.jar",
-    sha256 = "209c78ddbc5005409a9c7242785eda38433bd58debedd493e5286e4b5ad8cee0",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/protobuf/protobuf-kotlin/3.25.5/protobuf-kotlin-3.25.5-sources.jar",
+    name = "com_google_protobuf-protobuf-kotlin-3_25_9-sources_http",
+    downloaded_file_path = "protobuf-kotlin-3.25.9-sources.jar",
+    sha256 = "7781741d67a7ea4129d5729b489ffe07aff831afd55fc5cdd1bdeb83e0404c3a",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/protobuf/protobuf-kotlin/3.25.9/protobuf-kotlin-3.25.9-sources.jar",
 )
 
 http_file(
-    name = "com_google_protobuf-protobuf-java-3_25_5_http",
-    downloaded_file_path = "protobuf-java-3.25.5.jar",
-    sha256 = "8540247fad9e06baefa8fb45eb313802d019f485f14300e0f9d6b556ed88e753",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/protobuf/protobuf-java/3.25.5/protobuf-java-3.25.5.jar",
+    name = "com_google_protobuf-protobuf-java-3_25_9_http",
+    downloaded_file_path = "protobuf-java-3.25.9.jar",
+    sha256 = "df18b719cd0c5a11e569013216cc9de47a0a954adeede685c0f98ce4c42d4d1a",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/protobuf/protobuf-java/3.25.9/protobuf-java-3.25.9.jar",
 )
 
 http_file(
-    name = "com_google_protobuf-protobuf-java-3_25_5-sources_http",
-    downloaded_file_path = "protobuf-java-3.25.5-sources.jar",
-    sha256 = "d686e802329e42954e72e9b3b148b67eeb4f6f3ed327abc4508b79fda4937c3b",
-    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/protobuf/protobuf-java/3.25.5/protobuf-java-3.25.5-sources.jar",
+    name = "com_google_protobuf-protobuf-java-3_25_9-sources_http",
+    downloaded_file_path = "protobuf-java-3.25.9-sources.jar",
+    sha256 = "67d25ce359ed41330d3179693de74c4f226c20f9c50d3872ed989f1776b1a5b1",
+    url = "https://cache-redirector.jetbrains.com/maven-central/com/google/protobuf/protobuf-java/3.25.9/protobuf-java-3.25.9-sources.jar",
 )
 
 http_file(

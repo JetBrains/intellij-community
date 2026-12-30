@@ -18,7 +18,7 @@
     <dependency>
       <groupId>com.google.protobuf</groupId>
       <artifactId>protobuf-java</artifactId>
-      <version>3.25.5</version>
+      <version>3.25.9</version>
     </dependency>
     <dependency>
       <groupId>commons-cli</groupId>

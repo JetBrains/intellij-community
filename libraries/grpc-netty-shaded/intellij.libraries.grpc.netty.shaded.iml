@@ -10,13 +10,13 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="grpc-netty-shaded" type="repository">
-        <properties maven-id="io.grpc:grpc-netty-shaded:1.73.0">
+        <properties maven-id="io.grpc:grpc-netty-shaded:1.86.0">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/grpc/grpc-netty-shaded/1.73.0/grpc-netty-shaded-1.73.0.jar">
-              <sha256sum>8328289ba6b73445e982a1cadf8e651ea65354e288c825a43e7c77f16da8a056</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/grpc/grpc-netty-shaded/1.86.0/grpc-netty-shaded-1.86.0.jar">
+              <sha256sum>36d7ae19b586edd03e20c5075b043b701fef8946ed7624c7ac5e21e607c447dc</sha256sum>
             </artifact>
-            <artifact url="file://$MAVEN_REPOSITORY$/io/grpc/grpc-util/1.73.0/grpc-util-1.73.0.jar">
-              <sha256sum>b7df6cbcc30b7a3219f06483a9a9d320a431beda8a1ace5b16d879f84112373f</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/io/grpc/grpc-util/1.86.0/grpc-util-1.86.0.jar">
+              <sha256sum>22dc43b43ed5d51e8ae22bfd363c00c8931486026285c50d66ee0531154dedf1</sha256sum>
             </artifact>
           </verification>
           <exclude>
@@ -29,13 +29,13 @@
           </exclude>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/grpc/grpc-netty-shaded/1.73.0/grpc-netty-shaded-1.73.0.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/grpc/grpc-util/1.73.0/grpc-util-1.73.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/grpc/grpc-netty-shaded/1.86.0/grpc-netty-shaded-1.86.0.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/grpc/grpc-util/1.86.0/grpc-util-1.86.0.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/io/grpc/grpc-netty-shaded/1.73.0/grpc-netty-shaded-1.73.0-sources.jar!/" />
-          <root url="jar://$MAVEN_REPOSITORY$/io/grpc/grpc-util/1.73.0/grpc-util-1.73.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/grpc/grpc-netty-shaded/1.86.0/grpc-netty-shaded-1.86.0-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/io/grpc/grpc-util/1.86.0/grpc-util-1.86.0-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
