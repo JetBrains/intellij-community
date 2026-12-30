@@ -52,6 +52,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.io.path.isDirectory
@@ -74,9 +75,20 @@ private val logger = fileLogger()
  */
 internal class LightHost(private val project: Project, scope: CoroutineScope) : PyProjectHost {
   /** The [nodes] at [version], each with its interpreter. A node has one content root, its base dir. */
-  private class State(val version: Long, val nodes: List<PyProjectNode>) {
+  private class State(val version: Long, val baseNodes: List<PyProjectNode>, val marked: Set<Path> = emptySet()) {
+    val nodesByBaseDir: Map<Path, PyProjectNode> = baseNodes.associateBy { it.baseDir }
+    val nodes: List<PyProjectNode> = if (marked.isEmpty()) baseNodes else {
+      val additions = marked.groupBy { path -> ownerOf(path)?.takeUnless { it.baseDir == path }?.key }
+      baseNodes.map { node ->
+        val roots = additions[node.key] ?: return@map node
+        node.copy(sourceRoots = node.sourceRoots + roots)
+      }
+    }
     val nodesByKey: Map<NodeKey, PyProjectNode> = nodes.associateBy { it.key }
-    val nodesByBaseDir: Map<Path, PyProjectNode> = nodes.associateBy { it.baseDir }
+
+    fun ownerOf(path: Path): PyProjectNode? = generateSequence(path) { it.parent }
+      .mapNotNull(nodesByBaseDir::get)
+      .firstOrNull { node -> node.excludedRoots.none(path::startsWith) }
   }
 
   private val state = MutableStateFlow(State(0, listOf(mainNode(emptySet()))))
@@ -87,8 +99,8 @@ internal class LightHost(private val project: Project, scope: CoroutineScope) : 
    */
   private val stateChange = Mutex()
 
-  /** A counter of the changes of [PY_LIGHT_INTERPRETERS]. A collector gets its first value at once, which starts the first load. */
-  private val interpreterChanges = MutableStateFlow(0L)
+  /** A counter of changes to the stored interpreters and roots. A collector gets its first value at once, which starts the first load. */
+  private val settingChanges = MutableStateFlow(0L)
 
   /** Completes after the first load of the stored interpreters. */
   private val firstLoad = CompletableDeferred<Unit>(scope.coroutineContext.job)
@@ -111,10 +123,11 @@ internal class LightHost(private val project: Project, scope: CoroutineScope) : 
   private val settingsLock = Any()
 
   init {
-    PY_LIGHT_INTERPRETERS.addListener(scope.asDisposable()) { _, _ -> interpreterChanges.update { it + 1 } }
+    PY_LIGHT_INTERPRETERS.addListener(scope.asDisposable()) { _, _ -> settingChanges.update { it + 1 } }
+    PY_LIGHT_SOURCE_ROOTS.addListener(scope.asDisposable()) { _, _ -> settingChanges.update { it + 1 } }
     scope.launch {
-      interpreterChanges.collect {
-        loadInterpreters()
+      settingChanges.collect {
+        loadSettings()
         firstLoad.complete(Unit)
       }
     }
@@ -204,7 +217,7 @@ internal class LightHost(private val project: Project, scope: CoroutineScope) : 
       return PyResult.localizedError(PyProjectTomlBundle.message("light.host.interpreter.not.stored", dir))
     }
     // The listener starts a load too, but later. A read after this call must hold the write.
-    loadInterpreters()
+    loadSettings()
     return PyResult.success(Unit)
   }
 
@@ -220,7 +233,7 @@ internal class LightHost(private val project: Project, scope: CoroutineScope) : 
 
     override fun pyProjects(): List<PyProject> = state.nodes.map(::pyProjectOf)
 
-    override fun nodeOf(pyProject: PyProject): PyProjectNode? = state.nodesByBaseDir[pyProject.baseDir]
+    override fun nodeOf(pyProject: PyProject): PyProjectNode? = state.nodesByKey[NodeKey.Dir(pyProject.baseDir)]
 
     override fun pyProjectOf(key: NodeKey): PyProject? = state.nodesByKey[key]?.let(::pyProjectOf)
 
@@ -242,9 +255,7 @@ internal class LightHost(private val project: Project, scope: CoroutineScope) : 
     /** The project with the deepest base dir that holds [file] outside its excluded roots. */
     override fun ownerOf(file: VirtualFile): FileOwner {
       val path = file.toNioPathOrNull() ?: return FileOwner.None
-      val node = generateSequence(path) { it.parent }
-        .mapNotNull(state.nodesByBaseDir::get)
-        .firstOrNull { node -> node.excludedRoots.none(path::startsWith) }
+      val node = state.ownerOf(path)
       return node?.let { FileOwner.Project(pyProjectOf(it)) } ?: FileOwner.None
     }
 
@@ -276,18 +287,62 @@ internal class LightHost(private val project: Project, scope: CoroutineScope) : 
     val main = mainNode(excludedPaths).takeIf { main -> discovered.none { it.root == main.baseDir } }
     val nodes = listOfNotNull(main) + nodesOf(discovered, excludedPaths, mainName = main?.name)
     return stateChange.withLock {
-      val after = State(state.value.version + 1, withStoredInterpreters(nodes))
+      val after = State(state.value.version + 1, withStoredInterpreters(nodes), storedRoots())
       state.value = after
       HostVersion(after.version)
     }
   }
 
-  /** Reads the stored interpreter of each node, and gives a later version when one of them changed. */
-  private suspend fun loadInterpreters() {
+  /** True for a manual root, false for a directory that can be marked, and null otherwise. */
+  fun sourceRootMark(path: Path): Boolean? {
+    val current = state.value
+    val owner = current.ownerOf(path) ?: return null
+    if (path in current.marked) return true
+    if (path == owner.baseDir || path in owner.sourceRoots) return null
+    return false
+  }
+
+  suspend fun setSourceRoot(path: Path, mark: Boolean): PyResult<Unit> {
+    awaitLoaded()
+    val context = SettingsContext.project(project)
+    context.awaitReady()
+    stateChange.withLock {
+      val marked = sourceRootMark(path) ?: return@withLock
+      if (marked == mark) return@withLock
+      val name = directories.nameOf(path) ?: return@withLock
+      val stored = PY_LIGHT_SOURCE_ROOTS[context]
+      try {
+        PY_LIGHT_SOURCE_ROOTS[context] = if (mark) (stored + name).distinct() else stored.filterNot { it == name }
+      }
+      catch (e: IllegalStateException) {
+        rethrowControlFlowException(e)
+        logger.warn("Cannot save the Python source roots", e)
+        return PyResult.localizedError(PyProjectTomlBundle.message("light.host.source.roots.not.stored"))
+      }
+      val current = state.value
+      state.value = State(current.version + 1, current.baseNodes, storedRoots())
+    }
+    return PyResult.success(Unit)
+  }
+
+  private fun storedRoots(): Set<Path> {
+    val base = project.stateStore.projectBasePath
+    return PY_LIGHT_SOURCE_ROOTS[SettingsContext.project(project)].mapNotNullTo(LinkedHashSet()) { name ->
+      try {
+        base.resolve(name).normalize().takeIf { directories.nameOf(it) == name && it != base }
+      }
+      catch (_: InvalidPathException) {
+        null
+      }
+    }
+  }
+
+  private suspend fun loadSettings() {
     stateChange.withLock {
       val current = state.value
-      val nodes = withStoredInterpreters(current.nodes)
-      if (nodes != current.nodes) state.value = State(current.version + 1, nodes)
+      val nodes = withStoredInterpreters(current.baseNodes)
+      val marked = storedRoots()
+      if (nodes != current.baseNodes || marked != current.marked) state.value = State(current.version + 1, nodes, marked)
     }
   }
 

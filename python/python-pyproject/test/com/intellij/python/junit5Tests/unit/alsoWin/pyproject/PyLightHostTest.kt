@@ -1,6 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.junit5Tests.unit.alsoWin.pyproject
 
+import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.impl.SimpleDataContext
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.vfs.LocalFileSystem
@@ -29,6 +33,7 @@ import com.intellij.python.sdk.backend.PyInterpreterLibraryName
 import com.intellij.python.sdk.backend.PyInterpreterOwnerDir
 import com.intellij.python.sdk.common.PyEnvRef
 import com.intellij.python.sdk.common.PyInterpreterRef
+import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKeyAppLevel
 import com.intellij.testFramework.junit5.TestApplication
@@ -48,6 +53,10 @@ import com.jetbrains.python.project.PyProjectSettingsKey
 import com.jetbrains.python.project.findPyProjectForFile
 import com.jetbrains.python.project.isMain
 import com.jetbrains.python.project.pyProjects
+import com.jetbrains.python.project.sourceRoots
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.entry
 import org.assertj.core.api.InstanceOfAssertFactories.type
@@ -83,6 +92,58 @@ internal class PyLightHostTest {
     // A unit test runs no project activity, so nothing starts the first reload of the project settings. The host reads
     // the stored interpreters only when the settings are ready.
     SettingsVault.getInstance().reload(SettingsContext.project(projectFixture.get()))
+  }
+
+  @Test
+  fun `manual roots reach the model and survive discovery without replacing automatic roots`(): Unit = timeoutRunBlocking {
+    val project = projectFixture.get()
+    val base = pathFixture.get()
+    val manual = base.resolve("foo/nested/lib")
+    val auto = base.resolve("foo/nested/src")
+    manual.resolve("main.py").write("")
+    auto.resolve("main.py").write("")
+    rebuildPyProjectModelForTest(project)
+    val host = PyProjectGraphService.getInstance(project).host as LightHost
+    val model = EvoPyProjectModel.getInstance(project)
+    val nested = project.pyProjects.single { it.name == "nested" }
+    val parent = project.pyProjects.single { it.name == "foo" }
+    val root = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(manual)!!
+
+    suspend fun awaitRoot(marked: Boolean) {
+      model.snapshotFlow().first { snapshot ->
+        val node = snapshot.source.graph.projects.single { it.baseDir == nested.baseDir }
+        (manual in node.sourceRoots) == marked && auto in node.sourceRoots
+      }
+      readAction {
+        assertThat(root in nested.sourceRoots()).isEqualTo(marked)
+        assertThat(parent.sourceRoots()).doesNotContain(root)
+      }
+    }
+
+    suspend fun toggle() {
+      val action = requireNotNull(ActionManager.getInstance().getAction("Python.LightSourceRoot"))
+      val context = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project)
+        .add(CommonDataKeys.VIRTUAL_FILE_ARRAY, arrayOf(root)).build()
+      val event = TestActionEvent.createTestEvent(action, context)
+      readAction { action.update(event) }
+      assertThat(event.presentation.isEnabledAndVisible).isTrue()
+      withContext(Dispatchers.EDT) { action.actionPerformed(event) }
+    }
+
+    awaitRoot(false)
+    assertThat(host.sourceRootMark(auto)).isNull()
+    assertThat(host.sourceRootMark(outsidePathFixture.get())).isNull()
+    assertThat(host.sourceRootMark(manual)).isFalse()
+    toggle()
+    awaitRoot(true)
+    val version = host.currentSnapshot.version
+    host.setSourceRoot(manual, true)
+    assertThat(host.currentSnapshot.version).isEqualTo(version)
+    rebuildPyProjectModelForTest(project)
+    assertThat(host.sourceRootMark(manual)).isTrue()
+    toggle()
+    awaitRoot(false)
+    SettingsVault.getInstance().flush(SettingsContext.project(project))
   }
 
   @Test

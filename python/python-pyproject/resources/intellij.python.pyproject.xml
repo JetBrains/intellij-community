@@ -36,6 +36,9 @@
 
   <resource-bundle>messages.PyProjectTomlBundle</resource-bundle>
   <actions>
+    <action id="Python.LightSourceRoot" class="com.intellij.python.pyproject.model.internal.host.light.PyLightSourceRootAction">
+      <add-to-group group-id="MarkRootGroup" anchor="first"/>
+    </action>
     <action id="AddPyProject" class="com.intellij.python.pyproject.model.internal.addPyProject.AddPyProjectAction">
       <add-to-group group-id="NewGroup" anchor="before" relative-to-action="NewPythonPackage"/>
     </action>
