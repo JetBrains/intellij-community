@@ -210,12 +210,10 @@ fn init_test_environment_once() -> Result<TestEnvironmentShared> {
 
     let project_root = env::current_dir().expect("Failed to get project root");
 
-    let bin_name = match () {
-        _ if cfg!(feature = "win_con") => "xplat-launcher-win-con.exe",
-        _ if cfg!(target_os = "windows") => "xplat-launcher.exe",
-        _ => "xplat-launcher",
-    };
-    let launcher_file = env::current_exe()?.parent_or_err()?.parent_or_err()?.join(bin_name);
+    #[cfg(feature = "win_con")]
+    let launcher_file = PathBuf::from(env!("CARGO_BIN_EXE_xplat-launcher-win-con"));
+    #[cfg(not(feature = "win_con"))]
+    let launcher_file = PathBuf::from(env!("CARGO_BIN_EXE_xplat-launcher"));
     if !launcher_file.exists() {
         bail!("Didn't find source launcher to layout, expected path: {:?}", launcher_file);
     }
