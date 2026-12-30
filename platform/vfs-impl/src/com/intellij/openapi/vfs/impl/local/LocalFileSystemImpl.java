@@ -67,7 +67,11 @@ public class LocalFileSystemImpl
   extends LocalFileSystemBase
   implements Disposable, BatchingFileSystem, VirtualFilePointerCapableFileSystem, SymlinksCapableFileSystem
 {
-  private static final int STATUS_UPDATE_PERIOD = 1000;
+  /// How often (ms) the dirty paths are taken from [#myWatcher]
+  //TODO RC: the polling wakes up a thread 10 times per second even if nothing changes on disk. The overhead of idle polls
+  //         could be reduced if FileWatcher notifies about the arrival of new changes: then there is no need to poll while
+  //         there are no changes
+  private static final int FILE_WATCHER_POLLING_PERIOD_MS = 100;
 
   private static final FileAttributes UNC_ROOT_ATTRIBUTES =
     new FileAttributes(true, false, false, false, DEFAULT_LENGTH, DEFAULT_TIMESTAMP, false, FileAttributes.CaseSensitivity.INSENSITIVE);
@@ -118,7 +122,7 @@ public class LocalFileSystemImpl
             LOG.warn("Exception while marking changed files dirty", e);
           }
         },
-        STATUS_UPDATE_PERIOD, STATUS_UPDATE_PERIOD, MILLISECONDS
+        FILE_WATCHER_POLLING_PERIOD_MS, FILE_WATCHER_POLLING_PERIOD_MS, MILLISECONDS
       );
     });
     Disposer.register(ApplicationManager.getApplication(), this);
