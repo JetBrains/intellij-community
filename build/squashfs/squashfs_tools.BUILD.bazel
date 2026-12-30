@@ -1,0 +1,87 @@
+# The BUILD file of the repository `squashfs_tools` (`squashfs.MODULE.bazel`): `mksquashfs` and `unsquashfs` with LZO only.
+# It replaces the `Makefile` of the release.
+
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+_VERSION = "4.7.5"
+
+_DEFINES = [
+    'COMP_DEFAULT=\\"lzo\\"',
+    'COMPRESSORS=\\"lzo\\"',
+    'DECOMPRESSORS=\\"lzo\\"',
+    'DATE=\\"redacted\\"',
+    'YEAR=\\"redacted\\"',
+    'VERSION=\\"{}\\"'.format(_VERSION),
+    "LZO_SUPPORT",
+    "XATTR_DEFAULT",
+    "XATTR_OS_SUPPORT",
+    "XATTR_SUPPORT",
+    "BLOCK_READER_THREADS=4",
+    "MAX_READER_THREADS=1024",
+    "SMALL_READER_THREADS=4",
+    "_FILE_OFFSET_BITS=64",
+    "_GNU_SOURCE",
+    "_LARGEFILE_SOURCE",
+]
+
+# `-O2` is the level of the `Makefile`, also in a build without optimization.
+_COPTS = [
+    "-std=gnu17",
+    "-O2",
+    "-pthread",
+    "-w",
+]
+
+# The sources need POSIX. So Windows skips these targets and the tests that use them.
+_COMPATIBLE_WITH = select({
+    "@platforms//os:windows": ["@platforms//:incompatible"],
+    "//conditions:default": [],
+})
+
+cc_library(
+    name = "common",
+    srcs = glob(
+        [
+            "*.c",
+            "*.h",
+        ],
+        exclude = [
+            "gzip_wrapper.*",
+            "lz4_wrapper.*",
+            "lzma*_wrapper.*",
+            "mksquashfs.c",
+            "unsquash*",
+            "xz_wrapper*",
+            "zstd_wrapper.*",
+        ],
+    ),
+    copts = _COPTS,
+    linkopts = ["-lpthread"],
+    local_defines = _DEFINES,
+    target_compatible_with = _COMPATIBLE_WITH,
+    deps = ["@lzo"],
+)
+
+cc_binary(
+    name = "mksquashfs",
+    srcs = ["mksquashfs.c"] + glob(["*.h"]),
+    copts = _COPTS,
+    local_defines = _DEFINES,
+    target_compatible_with = _COMPATIBLE_WITH,
+    visibility = ["@community//:__subpackages__"],
+    deps = [":common"],
+)
+
+cc_binary(
+    name = "unsquashfs",
+    srcs = glob([
+        "*.h",
+        "unsquash*.c",
+    ]),
+    copts = _COPTS,
+    local_defines = _DEFINES,
+    target_compatible_with = _COMPATIBLE_WITH,
+    visibility = ["@community//:__subpackages__"],
+    deps = [":common"],
+)

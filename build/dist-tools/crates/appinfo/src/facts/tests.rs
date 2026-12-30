@@ -35,7 +35,7 @@ fn read_error(content: &str) -> String {
     }
 }
 
-const NAMES: &str = r#"product="IDEA" fullname="IntelliJ IDEA" script="idea""#;
+const NAMES: &str = r#"product="IDEA" fullname="IntelliJ IDEA" script="idea" motto="The IDE""#;
 const RELEASE: &str = r#"majorReleaseDate="20260915""#;
 
 #[test]
@@ -52,6 +52,7 @@ fn a_plain_eap_product() {
             minor_version_main_part: "3".to_owned(),
             version_suffix: Some("EAP".to_owned()),
             is_eap: true,
+            motto: Some("The IDE".to_owned()),
             svg_icon: Some("/idea_eap.svg".to_owned()),
             company_name: "JetBrains s.r.o.".to_owned(),
             short_company_name: "JetBrains".to_owned(),
@@ -300,6 +301,7 @@ fn a_frontend_takes_the_facts_of_its_host() {
             minor_version_main_part: "4".to_owned(),
             version_suffix: Some("EAP 6 D".to_owned()),
             is_eap: true,
+            motto: Some("M".to_owned()),
             svg_icon: Some("/idea_eap.svg".to_owned()),
             company_name: "JetBrains s.r.o.".to_owned(),
             short_company_name: "JetBrains".to_owned(),

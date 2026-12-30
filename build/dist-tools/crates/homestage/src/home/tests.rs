@@ -1,12 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 use std::fs;
-use std::path::{Path, PathBuf};
 
-use component::layout::{LocalLayout, ResolvedLayout, ResolvedLayoutEntry};
-use testkit::{TempDir, permission_bits, read_text, require_absent, require_error, set_mode, write_file};
+use component::layout::{ResolvedLayout, ResolvedLayoutEntry};
+use testkit::{TempDir, require_error, write_file};
 
-use crate::home::{CopyJob, ExportLinks, Metadata, plan_home, plan_resolved_home};
+use crate::home::{CopyJob, ExportLinks, Metadata, export_home, plan_home, plan_resolved_home};
 use crate::test_support::{directory, link, runfile, write_export};
 
 #[test]
@@ -137,86 +136,70 @@ fn staged_plan_keeps_empty_directories_omitted_by_sandbox_staging() {
     );
 }
 
-/// An export of a distribution target and the layout file of its local launch, as Bazel writes them. The layout states
-/// the three metadata files that the composer writes.
-fn write_dist(directory: &Path, macos: bool) -> (PathBuf, PathBuf) {
-    let prefix = if macos { "Contents" } else { "" };
-    let dist = directory.join("light.dist");
-    let export_home = if macos { dist.join(prefix) } else { dist.clone() };
-    let mut layout: LocalLayout = write_export(&export_home);
-    for (path, text) in [
-        ("core-classpath.txt", "lib/app.jar\n"),
-        ("plugins/plugin-classpath.txt", "classpath"),
-    ] {
-        write_file(export_home.join(path), text);
-        set_mode(export_home.join(path), 0o555);
-        layout.metadata.push(path.to_owned());
-    }
-    let metadata = directory.join("light_launch.metadata");
-    let layout_file = if macos { metadata.join(prefix) } else { metadata }.join("local-layout.json");
-    write_file(&layout_file, serde_json::to_string(&layout).unwrap());
-    (dist, layout_file)
-}
-
-fn stage_home(dist: &Path, layout_file: &Path, out: &Path) -> anyhow::Result<()> {
-    crate::home::stage_home(dist, layout_file, out)
-}
-
-/// The home of an installer has the modes and the links of the layout, and no dev metadata. A macOS export keeps its
-/// `Contents` on each host.
+/// A macOS export holds only `Contents`, and the export of another platform does not.
 #[test]
-fn stage_home_copies_the_export_without_the_dev_metadata() {
-    for macos in [true, false] {
-        let temporary = TempDir::new();
-        let (dist, layout_file) = write_dist(temporary.path(), macos);
-        let out = temporary.path().join("out");
-        stage_home(&dist, &layout_file, &out).unwrap();
-        let home = if macos { out.join("Contents") } else { out.clone() };
-        let mut names: Vec<String> = fs::read_dir(&out)
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-            .collect();
-        names.sort();
-        let expected: &[&str] = if macos { &["Contents"] } else { &["bin", "lib", "plugins"] };
-        assert_eq!(names, expected, "macos={macos}");
-        require_absent(home.join("core-classpath.txt"));
-        require_absent(home.join("fingerprint.txt"));
-        assert_eq!(read_text(home.join("plugins/plugin-classpath.txt")), "classpath");
-        assert_eq!(read_text(home.join("bin/app.jar")), "jar");
-        assert_eq!(fs::read_link(home.join("bin/app.jar")).unwrap(), Path::new("../lib/app.jar"));
-        if cfg!(unix) {
-            let mode = |path: &str| permission_bits(&fs::symlink_metadata(home.join(path)).unwrap());
-            assert_eq!(mode("bin/idea"), 0o755);
-            assert_eq!(mode("lib/app.jar"), 0o644);
-            assert_eq!(mode("plugins/plugin-classpath.txt"), 0o644);
-            assert_eq!(mode("plugins/x/bin/tool"), 0o750);
-            assert_eq!(mode("plugins/x/empty"), 0o700);
-            assert_eq!(permission_bits(&fs::metadata(&home).unwrap()), 0o755);
-        }
-    }
-}
-
-/// A macOS layout needs the export root with only `Contents`, and the layout of another platform an export root
-/// without it. A refused export leaves no output directory.
-#[test]
-fn stage_home_refuses_an_export_of_another_platform_than_the_layout() {
+fn export_home_refuses_an_export_of_another_platform() {
     let temporary = TempDir::new();
-    let (macos_dist, macos_layout) = write_dist(&temporary.path().join("macos"), true);
-    let (linux_dist, linux_layout) = write_dist(&temporary.path().join("linux"), false);
+    let macos = temporary.path().join("macos");
+    write_file(macos.join("Contents/bin/idea"), "");
+    let linux = temporary.path().join("linux");
+    write_file(linux.join("bin/idea"), "");
+    assert_eq!(export_home(&macos, "Contents").unwrap(), macos.join("Contents"));
+    assert_eq!(export_home(&linux, "").unwrap(), linux);
+    require_error(export_home(&linux, "Contents"), "not only Contents");
     require_error(
-        stage_home(&linux_dist, &macos_layout, &temporary.path().join("out1")),
-        "not only Contents",
-    );
-    require_error(
-        stage_home(&macos_dist, &linux_layout, &temporary.path().join("out2")),
+        export_home(&macos, ""),
         "holds only Contents, so it is a macOS export, and the layout is not a macOS layout",
     );
-    require_error(
-        stage_home(&macos_dist.join("Contents"), &macos_layout, &temporary.path().join("out3")),
-        "not only Contents",
-    );
-    for out in ["out1", "out2", "out3"] {
-        require_absent(temporary.path().join(out));
+}
+
+/// Bazel gives each source read-only and a sandbox stages it as a link, so only the plan states a mode.
+/// Windows has neither the modes nor the links of a plan.
+#[cfg(unix)]
+mod on_unix {
+    use std::fs;
+    use std::path::Path;
+
+    use testkit::{TempDir, permission_bits, read_text, set_mode, write_file};
+
+    use crate::home::{ResolvedFileJob, ResolvedHomePlan, copy_resolved_plan};
+
+    #[test]
+    fn copy_resolved_plan_writes_the_modes_and_the_links_of_the_plan() {
+        let temporary = TempDir::new();
+        let source = temporary.path().join("bazel-out/tool");
+        write_file(&source, "tool");
+        set_mode(&source, 0o555);
+        let staged = temporary.path().join("staged");
+        std::os::unix::fs::symlink(&source, &staged).unwrap();
+        let file = |path: &str, mode| ResolvedFileJob {
+            path: path.to_owned(),
+            source: staged.clone(),
+            mode,
+        };
+        let plan = ResolvedHomePlan {
+            directories: vec![
+                ("bin".to_owned(), 0o755),
+                ("bin/locked".to_owned(), 0o555),
+                ("empty".to_owned(), 0o700),
+            ],
+            files: vec![file("bin/locked/tool", 0o755), file("bin/readme file.txt", 0o644)],
+            links: vec![("bin/tool".to_owned(), "locked/tool".to_owned())],
+        };
+        let home = temporary.path().join("home");
+        fs::create_dir(&home).unwrap();
+        copy_resolved_plan(&plan, &home).unwrap();
+
+        let mode = |path: &str| permission_bits(&fs::symlink_metadata(home.join(path)).unwrap());
+        assert_eq!(mode("bin/locked/tool"), 0o755);
+        assert_eq!(mode("bin/readme file.txt"), 0o644);
+        assert_eq!(mode("bin/locked"), 0o555);
+        assert_eq!(mode("empty"), 0o700);
+        assert!(fs::symlink_metadata(home.join("bin/readme file.txt")).unwrap().is_file());
+        assert_eq!(fs::read_link(home.join("bin/tool")).unwrap(), Path::new("locked/tool"));
+        assert_eq!(read_text(home.join("bin/tool")), "tool");
+        // The temporary directory needs the write bit for its removal.
+        set_mode(home.join("bin/locked"), 0o755);
     }
 }
 

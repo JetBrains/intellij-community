@@ -3,7 +3,7 @@
 //! The `.tar.gz` of a Linux installer: the export home below one root directory, with the modes and the links of its local
 //! layout.
 //!
-//! The archive holds the paths that [`stage_home`](homestage::home::stage_home) copies, with the same plan.
+//! The archive holds the paths of [`plan_resolved_home`] or [`plan_home`], with their modes.
 //! [`check_linux_archive`] reads an archive back and compares it with the plan, and it checks the paths that its
 //! `product-info.json` names.
 

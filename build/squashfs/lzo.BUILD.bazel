@@ -1,0 +1,25 @@
+# The BUILD file of the repository `lzo` (`squashfs.MODULE.bazel`): the LZO compression library, for `mksquashfs`.
+
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+cc_library(
+    name = "lzo",
+    srcs = glob(["src/*.c"]),
+    hdrs = glob(["include/lzo/*.h"]),
+    copts = [
+        "-O2",
+        "-w",
+    ],
+    includes = [
+        "include",
+        "src",
+    ],
+    local_defines = ["LZO_CFG_NO_CONFIG_HEADER=1"],
+    # A source includes other sources and `.ch` templates.
+    textual_hdrs = glob([
+        "src/*.c",
+        "src/*.ch",
+        "src/*.h",
+    ]),
+    visibility = ["@squashfs_tools//:__pkg__"],
+)

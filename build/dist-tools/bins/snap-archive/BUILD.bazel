@@ -1,0 +1,24 @@
+load("//build/dist-tools:defs.bzl", "dist_rust_crate")
+load("//build/rust-tools:defs.bzl", "optimized_binary")
+
+dist_rust_crate(
+    name = "snap-archive",
+    closure = True,
+    test_data = [
+        "//platform/platform-resources:src/entry.desktop",
+        "@squashfs_tools//:mksquashfs",
+        "@squashfs_tools//:unsquashfs",
+    ],
+    test_env = {
+        "SNAP_ARCHIVE_DESKTOP_ENTRY": "$(rootpath //platform/platform-resources:src/entry.desktop)",
+        "SNAP_ARCHIVE_MKSQUASHFS": "$(rootpath @squashfs_tools//:mksquashfs)",
+        "SNAP_ARCHIVE_UNSQUASHFS": "$(rootpath @squashfs_tools//:unsquashfs)",
+    },
+)
+
+optimized_binary(
+    name = "snap-archive_opt",
+    binary = ":snap-archive",
+    binary_name = "snap-archive",
+    visibility = ["//visibility:public"],
+)

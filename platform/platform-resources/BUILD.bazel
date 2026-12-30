@@ -5,6 +5,9 @@ load("@rules_jvm//:jvm.bzl", "jvm_library", "resourcegroup")
 # the file the IDE bundles: //idecli:trace_consent_up_to_date in the root workspace compares the two.
 exports_files(["src/localConsents.json"])
 
+# The template of the desktop entry of a snap package.
+exports_files(["src/entry.desktop"])
+
 # The keymap plugins of the published plugins of an installer build hold these files.
 filegroup(
     name = "keymaps",

@@ -32,6 +32,8 @@ pub struct ApplicationInfo {
     pub version_suffix: Option<String>,
     /// `isEAP` (lines 77-79).
     pub is_eap: bool,
+    /// `motto` (line 126): the short description of the product, if it states one.
+    pub motto: Option<String>,
     /// `svgRelativePath` (lines 131-132): the SVG icon of the product, if it states one.
     pub svg_icon: Option<String>,
     /// `companyName` (line 128): the `name` of the company element.
@@ -177,6 +179,7 @@ fn read_facts(content: &str, file: &Path, host: Option<&HostOverride>, pinned_bu
     let edition = attribute(names, "edition", file)?
         .filter(|edition| !edition.is_empty())
         .map(str::to_owned);
+    let motto = attribute(names, "motto", file)?.map(str::to_owned);
 
     // Lines 101-123. The release check of lines 117-119 is left out. A release build takes the date from a system
     // property, and a distribution that Bazel builds sets none, so a product without a date takes the pinned build
@@ -220,6 +223,7 @@ fn read_facts(content: &str, file: &Path, host: Option<&HostOverride>, pinned_bu
         minor_version_main_part,
         version_suffix,
         is_eap,
+        motto,
         svg_icon,
         company_name: company_name.to_owned(),
         short_company_name,

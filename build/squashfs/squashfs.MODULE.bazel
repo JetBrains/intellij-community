@@ -1,0 +1,30 @@
+# The sources of `mksquashfs` and `unsquashfs`, which write and read a snap package (`ide_linux_snap`). `community/MODULE.bazel`
+# includes this file. The module `squashfs-tools` of the Bazel Central Registry has no LZO, the compression of a snap of a
+# desktop application, and it links three compressions that a snap does not use.
+#
+# The tools are under the GPL-2.0 license. They run only in the build, and no product ships them.
+squashfs_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+# LZO 2.10. The downloader config does not allow the site of the author, so the archive is the `python-lzo` source release,
+# which carries the release of LZO. Its `src` and `include` are equal to the release of the author.
+squashfs_archive(
+    name = "lzo",
+    build_file = "//build/squashfs:lzo.BUILD.bazel",
+    sha256 = "d892aa9b4a1a6637e0cba1d3833e457c121caec41ae749e3b2352e5b0ecb9dba",
+    strip_prefix = "python_lzo-1.17/lzo-2.10",
+    type = "tar.gz",
+    url = "https://files.pythonhosted.org/packages/17/1f/ed0823aac77e516e4548d64a43236cf1c76c49dbb2558b01a6eecedf01d4/python_lzo-1.17.tar.gz",
+)
+
+# A new version can change the bytes of a snap. The Snap store unpacks an upload, packs it again with its own `mksquashfs`
+# and compares the two files. So after an update, compare a snap with the one that `snapcraft pack` writes from the same files.
+squashfs_archive(
+    name = "squashfs_tools",
+    build_file = "//build/squashfs:squashfs_tools.BUILD.bazel",
+    # The upstream commit fa910ae, which is not in a release yet: the macOS name of the access time.
+    patch_strip = 2,
+    patches = ["//build/squashfs:macos-access-time.patch"],
+    sha256 = "547b7b7f4d2e44bf91b6fc554664850c69563701deab9fd9cd7e21f694c88ea6",
+    strip_prefix = "squashfs-tools-4.7.5/squashfs-tools",
+    url = "https://github.com/plougher/squashfs-tools/releases/download/4.7.5/squashfs-tools-4.7.5.tar.gz",
+)

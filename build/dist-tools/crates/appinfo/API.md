@@ -65,6 +65,7 @@ pub struct ApplicationInfo { // Clone + Debug + PartialEq + Eq
     pub minor_version_main_part: String,
     pub version_suffix: Option<String>,
     pub is_eap: bool,
+    pub motto: Option<String>,
     pub svg_icon: Option<String>,
     pub company_name: String,
     pub short_company_name: String,

@@ -4,7 +4,8 @@
 //!
 //! Bazel makes every file of an export read-only. The local layout of the local launch states the real mode of each file
 //! and directory, and the target of each link. [`plan_home`] checks the export against the layout, and [`copy_plan`]
-//! writes the copy. The updater stages an IDE home with them, and [`stage_home`] writes the home of an installer.
+//! writes the copy. The updater stages an IDE home with them. [`plan_resolved_home`] plans a home from a resolved layout,
+//! without an export, and [`copy_resolved_plan`] writes its copy for an archive tool that packs a directory.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -13,9 +14,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
 
 use anyhow::{Context as _, Result, anyhow, bail};
-use component::layout::{
-    CORE_CLASSPATH_FILE, FINGERPRINT_FILE, LocalLayout, LocalLayoutFile, ResolvedLayout, ResolvedLayoutEntry, read_layout,
-};
+use component::layout::{CORE_CLASSPATH_FILE, FINGERPRINT_FILE, LocalLayout, LocalLayoutFile, ResolvedLayout, ResolvedLayoutEntry};
 use walkdir::WalkDir;
 
 use crate::join_slash;
@@ -280,32 +279,64 @@ pub fn plan_resolved_home(layout: &ResolvedLayout, metadata: Metadata) -> Result
 
 /// Copies the export home into `home`, which exists, by the plan.
 pub fn copy_plan(export_home: &Path, plan: &HomePlan, home: &Path) -> Result<()> {
-    for (path, _) in &plan.directories {
+    let files: Vec<ResolvedFileJob> = plan
+        .files
+        .iter()
+        .map(|job| ResolvedFileJob {
+            path: job.path.clone(),
+            source: join_slash(export_home, &job.path),
+            mode: job.mode,
+        })
+        .collect();
+    copy_home(&plan.directories, &files, &plan.links, home, |path, _| {
+        join_slash(export_home, path)
+    })
+}
+
+/// Copies the sources of the plan into `home`, which exists, with the modes and the links of the plan.
+pub fn copy_resolved_plan(plan: &ResolvedHomePlan, home: &Path) -> Result<()> {
+    copy_home(&plan.directories, &plan.files, &plan.links, home, |path, target| {
+        let mut resolved = join_slash(home, path);
+        resolved.pop();
+        resolved.join(target)
+    })
+}
+
+/// Writes the directories, the files and the links into `home`. `link_target` gives the path that tells whether a link, by
+/// its path and its target, is a link to a directory.
+fn copy_home(
+    directories: &[(String, u32)],
+    files: &[ResolvedFileJob],
+    links: &[(String, String)],
+    home: &Path,
+    link_target: impl Fn(&str, &str) -> PathBuf,
+) -> Result<()> {
+    for (path, _) in directories {
         let directory = join_slash(home, path);
         fs::create_dir_all(&directory).with_context(|| format!("cannot create {}", directory.display()))?;
     }
-    copy_files_parallel(export_home, &plan.files, home)?;
-    for (path, target) in &plan.links {
+    copy_files_parallel(files, home)?;
+    for (path, target) in links {
         let link = join_slash(home, path);
-        let target_is_directory = fs::metadata(join_slash(export_home, path)).is_ok_and(|metadata| metadata.is_dir());
+        let target_is_directory = fs::metadata(link_target(path, target)).is_ok_and(|metadata| metadata.is_dir());
         fscopy::symlink(Path::new(target), &link, target_is_directory)
             .with_context(|| format!("cannot create the link {}", link.display()))?;
     }
     // The modes of the directories come last and deepest first, so a mode without the write bit does not stop a copy.
-    for (path, mode) in plan.directories.iter().rev() {
+    for (path, mode) in directories.iter().rev() {
         let directory = join_slash(home, path);
         fscopy::set_mode(&directory, *mode).with_context(|| format!("cannot set the mode of {}", directory.display()))?;
     }
     Ok(())
 }
 
-fn copy_files_parallel(export_home: &Path, files: &[CopyJob], home: &Path) -> Result<()> {
+fn copy_files_parallel(files: &[ResolvedFileJob], home: &Path) -> Result<()> {
     let workers = thread::available_parallelism().map_or(4, usize::from).min(files.len());
     if workers <= 1 {
         for job in files {
-            let source = join_slash(export_home, &job.path);
             let destination = join_slash(home, &job.path);
-            fscopy::copy_with_mode(&source, &destination, false, Some(job.mode)).with_context(|| format!("cannot stage {}", job.path))?;
+            fscopy::copy_with_mode(&job.source, &destination, false, Some(job.mode))
+                .with_context(|| format!("cannot stage {}", job.path))?;
         }
         return Ok(());
     }
@@ -322,9 +353,8 @@ fn copy_files_parallel(export_home: &Path, files: &[CopyJob], home: &Path) -> Re
                     let Some(job) = files.get(index) else {
                         break;
                     };
-                    let source = join_slash(export_home, &job.path);
                     let destination = join_slash(home, &job.path);
-                    if let Err(error) = fscopy::copy_with_mode(&source, &destination, false, Some(job.mode))
+                    if let Err(error) = fscopy::copy_with_mode(&job.source, &destination, false, Some(job.mode))
                         .with_context(|| format!("cannot stage {}", job.path))
                     {
                         failed.store(true, Ordering::Relaxed);
@@ -343,25 +373,6 @@ fn copy_files_parallel(export_home: &Path, files: &[CopyJob], home: &Path) -> Re
         result?;
     }
     Ok(())
-}
-
-/// Copies the home of the export root `export` into `out`, which is absent or empty, with the modes and the links of the layout
-/// file `layout_file`, for an installer. `out` gets the content of the export root: `Contents` for macOS, and the home
-/// elsewhere. The copy leaves out the dev metadata, see [`Metadata::LeaveOutDev`].
-///
-/// The layout file decides the home prefix, see [`layout_home_prefix`], and [`export_home`] refuses an export of another
-/// form. No fact of the host decides a path, so the copy writes the home of each target platform on each host.
-pub fn stage_home(export: &Path, layout_file: &Path, out: &Path) -> Result<()> {
-    let prefix = layout_home_prefix(layout_file);
-    let layout = read_layout(layout_file)?;
-    let export_home = export_home(export, prefix)?;
-    let plan = plan_home(&export_home, &layout, Metadata::LeaveOutDev, ExportLinks::Written)?;
-    let home = join_slash(out, prefix);
-    fs::create_dir_all(&home).with_context(|| format!("cannot create {}", home.display()))?;
-    if !prefix.is_empty() {
-        fscopy::set_mode(&home, DIRECTORY_MODE).with_context(|| format!("cannot set the mode of {}", home.display()))?;
-    }
-    copy_plan(&export_home, &plan, &home)
 }
 
 #[cfg(test)]

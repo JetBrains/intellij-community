@@ -402,6 +402,9 @@ crate.from_cargo(
 )
 use_repo(crate, "dt")
 
+# `mksquashfs` and `unsquashfs` of the tool `snap-archive`.
+include("//build/squashfs:squashfs.MODULE.bazel")
+
 # The TLS library of `//build/dist-tools/bins/codesign-client`. The build script of `aws-lc-sys` needs CMake or a C
 # compiler of the host, so Bazel links the `aws-lc` module instead.
 bazel_dep(name = "aws-lc", version = "5.12.0")
