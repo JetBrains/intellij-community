@@ -13,8 +13,6 @@ import com.intellij.openapi.application.impl.ApplicationInfoImpl
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.vfs.limits.FileSizeLimit
-import com.intellij.platform.ide.productMode.IdeProductMode
-import com.intellij.util.indexing.FileBasedIndexExtension
 import org.jetbrains.annotations.ApiStatus.Internal
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -23,18 +21,20 @@ import java.nio.file.attribute.BasicFileAttributes
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.walk
 
-private val fingerprint = lazy { computeIdeFingerprint(debugHelperToken = 0) }
+private val fingerprint = lazy(::computeIdeFingerprint)
 
+/** The fingerprint of this IDE process. It does not change when the IDE loads or unloads a plugin. */
 @Internal
-fun ideFingerprint(debugHelperToken: Int = 0): IdeFingerprint {
-  return if (debugHelperToken == 0) fingerprint.value else computeIdeFingerprint(debugHelperToken = debugHelperToken)
-}
+fun ideFingerprint(): IdeFingerprint = fingerprint.value
 
 /**
  * Fingerprint (=hash) of the current IDE installation.
- * It used to skip the scanning/indexing process altogether if nothing has changed from the previous IDE session.
+ * The editors reuse the saved state of the tabs if nothing has changed from the previous IDE session.
+ * The indexing adds the index versions to it and uses the result to skip the scanning/indexing process altogether,
+ * see `IndexingDependenciesFingerprint`. The index versions are not here, because an index version needs an instance of the index,
+ * and the restore of the tabs waits for this fingerprint.
  *
- * The defining property of the fingerprint is:
+ * The defining property of the fingerprint, together with the index versions, is:
  * 'if (fingerprint is unchanged) AND (files on disk are not changed) => it should be no reason to update indexes'.
  * I.e. fingerprint should include all the reasons to update indexes _other_ than file(s) content change.
  *
@@ -57,14 +57,14 @@ value class IdeFingerprint(private val value: Long) {
 }
 
 @Internal
-private fun computeIdeFingerprint(debugHelperToken: Int): IdeFingerprint {
+private fun computeIdeFingerprint(): IdeFingerprint {
   val startTime = System.currentTimeMillis()
 
   val hasher = Hashing.xxh3_64().hashStream()
 
   val appInfo = ApplicationInfoImpl.getShadowInstance()
   if (AppMode.isRunningFromDevBuild()) {
-    hasher.putBytes(Files.readAllBytes(PathManager.getHomeDir().resolve("fingerprint.txt")))
+    hasher.putByteArray(Files.readAllBytes(PathManager.getHomeDir().resolve("fingerprint.txt")))
   }
   else {
     hasher.putLong(appInfo.buildTime.toEpochSecond())
@@ -86,18 +86,6 @@ private fun computeIdeFingerprint(debugHelperToken: Int): IdeFingerprint {
       }
     }
   }
-
-  //RC: we include IDE/plugins versions AND explicit indexes versions into the fingerprint -- because index.version
-  //    could change without code change, by sys-properties or other env conditions change.
-  //    E.g., sharding: # shards could be changed with system properties and could change automatically if #CPU changed.
-  //MAYBE RC: use com.intellij.util.indexing.FbiSnapshot -- it is an 'index version hash' thing developed for other (but similar) purposes?
-  if (!IdeProductMode.isMonolithLight) { // skip for light standalone as it should have no indexes on startup, see IJPL-256215
-    FileBasedIndexExtension.EXTENSION_POINT_NAME.extensionList.forEach {
-      hasher.putInt(it.version)
-    }
-  }
-
-  hasher.putInt(debugHelperToken)
 
   hasher.putInt(FileSizeLimit.getFingerprint())
 

@@ -3,10 +3,19 @@ package com.intellij.util.indexing.dependencies
 
 import com.intellij.openapi.components.service
 import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.application
+import com.intellij.util.indexing.DataIndexer
+import com.intellij.util.indexing.FileBasedIndex
+import com.intellij.util.indexing.FileBasedIndexExtension
+import com.intellij.util.indexing.FileContent
+import com.intellij.util.indexing.ID
+import com.intellij.util.indexing.ScalarIndexExtension
 import com.intellij.util.indexing.dependencies.IndexingDependenciesFingerprint.Companion.FINGERPRINT_SIZE_IN_BYTES
 import com.intellij.util.indexing.dependencies.IndexingDependenciesFingerprint.Companion.NULL_FINGERPRINT
+import com.intellij.util.io.EnumeratorStringDescriptor
+import com.intellij.util.io.KeyDescriptor
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -51,6 +60,42 @@ class IndexingDependenciesFingerprintTest {
   fun `test not-NULL fingerprint size`() {
     val fingerprintService = application.service<IndexingDependenciesFingerprint>()
     assertEquals(FINGERPRINT_SIZE_IN_BYTES, fingerprintService.getFingerprint().toByteBuffer().remaining())
+  }
+
+  @Test
+  fun `test fingerprint depends on index versions`() {
+    assertEquals(fingerprintWithIndexVersions(1), fingerprintWithIndexVersions(1))
+    assertNotEquals(fingerprintWithIndexVersions(1), fingerprintWithIndexVersions(2))
+  }
+
+  @Test
+  fun `test fingerprint changes when the versions of two indexes change together`() {
+    assertNotEquals(fingerprintWithIndexVersions(1, 2), fingerprintWithIndexVersions(2, 1))
+    // a polynomial hash with the factor 31 gives one value for both
+    assertNotEquals(fingerprintWithIndexVersions(1, 32), fingerprintWithIndexVersions(2, 1))
+  }
+
+  private fun fingerprintWithIndexVersions(vararg versions: Int): IndexingDependenciesFingerprint.FingerprintImpl {
+    val disposable = Disposer.newDisposable(testDisposable)
+    try {
+      ExtensionTestUtil.maskExtensions(pointName = FileBasedIndexExtension.EXTENSION_POINT_NAME,
+                                       newExtensions = versions.map(::VersionedIndex),
+                                       parentDisposable = disposable,
+                                       fireEvents = false)
+      return IndexingDependenciesFingerprint().getFingerprint()
+    }
+    finally {
+      Disposer.dispose(disposable)
+    }
+  }
+
+  private class VersionedIndex(private val version: Int) : ScalarIndexExtension<String>() {
+    override fun getName(): ID<String, Void> = ID.create("indexing.dependencies.fingerprint.test")
+    override fun getVersion(): Int = version
+    override fun getKeyDescriptor(): KeyDescriptor<String> = EnumeratorStringDescriptor.INSTANCE
+    override fun getInputFilter(): FileBasedIndex.InputFilter = FileBasedIndex.InputFilter { false }
+    override fun dependsOnFileContent(): Boolean = false
+    override fun getIndexer(): DataIndexer<String, Void, FileContent> = DataIndexer { emptyMap() }
   }
 
   @Test

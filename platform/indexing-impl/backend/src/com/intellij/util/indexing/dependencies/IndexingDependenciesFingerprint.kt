@@ -1,8 +1,11 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.indexing.dependencies
 
+import com.dynatrace.hash4j.hashing.Hashing
 import com.intellij.openapi.components.Service
 import com.intellij.platform.ide.ideFingerprint
+import com.intellij.platform.ide.productMode.IdeProductMode
+import com.intellij.util.indexing.FileBasedIndexExtension
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 import java.nio.ByteBuffer
@@ -16,6 +19,9 @@ import java.util.concurrent.atomic.AtomicReference
  *
  * In general, indexing depends on:
  * 1. Extensions. They are provided by plugins. No changes in enabled plugins means no changes in enabled extensions.
+ *    [ideFingerprint] covers the plugins and the build of the IDE.
+ * 1. Index versions. An index version can change without a code change, because of system properties or other environment conditions.
+ *    E.g., sharding: the number of shards depends on system properties and on the number of CPUs.
  * 1. Configuration. Extensions in plugin may depend on configuration. In the case of configuration change plugins must
  *    request (full) scanning (e.g. change in project language level). Full rescan counter also contributes to the fingerprint.
  *    It is not clear at the moment if partial rescans should contribute or not.
@@ -59,11 +65,24 @@ class IndexingDependenciesFingerprint {
   private val latestFingerprint = AtomicReference(NULL_FINGERPRINT)
   private var debugHelperToken: Int = 0
 
-  private fun calculateFingerprint(): FingerprintImpl {
-    //println(fingerprintString)
-    //println(hasher.getDebugInfo())
-    return FingerprintImpl(ideFingerprint(debugHelperToken).asLong())
+  // As the IDE fingerprint, the value does not change when the IDE loads or unloads a plugin.
+  // Otherwise, such a plugin would invalidate the indexing stamps of all files.
+  //MAYBE RC: use com.intellij.util.indexing.FbiSnapshot -- it is an 'index version hash' thing developed for other (but similar) purposes?
+  private val processFingerprint: Long by lazy {
+    val hasher = Hashing.xxh3_64().hashStream()
+    hasher.putLong(ideFingerprint().asLong())
+    // light standalone should have no indexes on startup, see IJPL-256215
+    if (!IdeProductMode.isMonolithLight) {
+      val extensions = FileBasedIndexExtension.EXTENSION_POINT_NAME.extensionList
+      for (extension in extensions) {
+        hasher.putInt(extension.version)
+      }
+      hasher.putInt(extensions.size)
+    }
+    hasher.asLong
   }
+
+  private fun calculateFingerprint(): FingerprintImpl = FingerprintImpl(processFingerprint + debugHelperToken)
 
   fun getFingerprint(): FingerprintImpl {
     if (latestFingerprint.get() == NULL_FINGERPRINT) {

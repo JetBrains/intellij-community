@@ -27,6 +27,7 @@ jvm_library(
         # do not sort,
         "@lib//:kotlin-stdlib",
         "//libraries/fastutil",
+        "//libraries/hash4j",
         "//platform/kernel/rpc.backend",
         "//platform/platform-impl/rpc",
         "//platform/refactoring",
