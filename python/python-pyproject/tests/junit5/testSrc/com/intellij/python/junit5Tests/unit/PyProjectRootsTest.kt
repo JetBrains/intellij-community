@@ -3,6 +3,7 @@
 
 package com.intellij.python.junit5Tests.unit
 
+import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.CustomizedDataContext
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.DataSink
@@ -224,6 +225,18 @@ internal class PyProjectRootsTest {
   fun `only the Python project at the base dir of the project is main`() {
     assertThat(mainPyProjectFixture.get().isMain).isTrue()
     assertThat(pyProject.isMain).isFalse()
+  }
+
+  @Test
+  fun `the module of the context takes precedence over the selected file`(): Unit = timeoutRunBlocking {
+    val file = readAction { mainPyProjectFixture.get().contentRoots.single() }
+    val context = CustomizedDataContext.withSnapshot(DataContext.EMPTY_CONTEXT) { sink ->
+      sink[PlatformCoreDataKeys.MODULE] = pyProject.residesOnModule
+      sink[CommonDataKeys.PROJECT] = pyProject.project
+      sink[CommonDataKeys.VIRTUAL_FILE] = file
+    }
+
+    assertThat(readAction { context.getData(PyProjectDataKeys.PY_PROJECT) }).isEqualTo(pyProject)
   }
 
   @Test
