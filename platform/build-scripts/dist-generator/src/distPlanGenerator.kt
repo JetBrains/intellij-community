@@ -743,6 +743,8 @@ internal data class ProductComponentPlan(
    * Only a product with [SplitDistribution.installer] has them.
    */
   @JvmField val licenseEntries: List<String> = emptyList(),
+  /** `ProductProperties.excludedRuntimePaths`: the files of the bundled runtime that no distribution of the product has. */
+  @JvmField val excludedRuntimePaths: List<String> = emptyList(),
   /** The names of the installer artifacts, or `null` for a product without [SplitDistribution.installer]. */
   @JvmField val installerArtifactNames: InstallerArtifactNames? = null,
   /** The ZKM runs of the installers, or `null` for a product without [SplitDistribution.installer] or without ZKM. */
@@ -1976,6 +1978,7 @@ private fun collectComponentPlan(
     else {
       emptyList()
     },
+    excludedRuntimePaths = properties.excludedRuntimePaths,
     installerArtifactNames = installerArtifactNames,
     installerZkm = installerZkm,
     installerPluginZips = if (config.installer && config.updatePlugins != DistUpdatePlugins.NONE) {

@@ -30,8 +30,6 @@ pub(crate) struct ZipArchiveOptions<'a> {
     pub(crate) mtime: u64,
     /// When set, excludes `jbr/**` and replaces `product-info.json` (`Resources/product-info.json` on macOS) with this file.
     pub(crate) without_runtime: Option<&'a Path>,
-    /// Optional runtime paths to exclude (relative to `jbr/` on Windows or `jbr/Contents/Home/` on macOS).
-    pub(crate) excluded_runtime_paths: &'a [String],
     /// Deflate compression level (`0..=9`; `6` is default).
     pub(crate) compression_level: u32,
     /// Output `.zip` archive path.
@@ -190,16 +188,9 @@ fn plan_zip_entries(options: &ZipArchiveOptions<'_>) -> Result<(String, Vec<Plan
         "product-info.json"
     };
 
-    let runtime_exclude_prefix = if is_macos { "jbr/Contents/Home/" } else { "jbr/" };
-    let excluded_runtime: HashSet<String> = options
-        .excluded_runtime_paths
-        .iter()
-        .map(|item| format!("{runtime_exclude_prefix}{}", item.trim_start_matches('/')))
-        .collect();
-
     let mut entries = Vec::with_capacity(planned_files.len() + planned_links.len());
     for (path, file_source, file_mode) in planned_files {
-        if is_skipped_path(&path, options.without_runtime.is_some(), &excluded_runtime) {
+        if is_skipped_path(&path, options.without_runtime.is_some()) {
             continue;
         }
         let source = if let Some(replacement) = options.without_runtime
@@ -223,7 +214,7 @@ fn plan_zip_entries(options: &ZipArchiveOptions<'_>) -> Result<(String, Vec<Plan
     }
     let mut unsupported_links = Vec::new();
     for (path, target) in planned_links {
-        if is_skipped_path(&path, options.without_runtime.is_some(), &excluded_runtime) {
+        if is_skipped_path(&path, options.without_runtime.is_some()) {
             continue;
         }
         if !is_macos {
@@ -272,17 +263,8 @@ fn plan_zip_entries(options: &ZipArchiveOptions<'_>) -> Result<(String, Vec<Plan
     Ok((prefix, entries))
 }
 
-fn is_skipped_path(relative: &str, without_runtime: bool, excluded_runtime: &HashSet<String>) -> bool {
-    if relative.rsplit('/').next() == Some(".DS_Store") {
-        return true;
-    }
-    if without_runtime && (relative == "jbr" || relative.starts_with("jbr/")) {
-        return true;
-    }
-    if excluded_runtime.contains(relative) {
-        return true;
-    }
-    false
+fn is_skipped_path(relative: &str, without_runtime: bool) -> bool {
+    relative.rsplit('/').next() == Some(".DS_Store") || (without_runtime && (relative == "jbr" || relative.starts_with("jbr/")))
 }
 
 #[cfg(test)]

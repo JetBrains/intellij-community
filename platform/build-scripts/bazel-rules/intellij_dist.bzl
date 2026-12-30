@@ -296,9 +296,11 @@ def _place_unpacked_archives(ctx, files, records, destinations, executables):
     file by its path in the root package, so the name is the path below the archive root. When the archive has an
     executable list, a record also states `executableList` and `archivePath`. The collector then refuses an archive file
     that the executable list names and the record does not mark. An archive without a list gets no such check, as a
-    Windows runtime. Returns the executable lists, which are inputs of the collector.
+    Windows runtime. A destination of `unpacked_archive_excludes` gets no file and no record. Returns the executable
+    lists, which are inputs of the collector.
     """
     patterns = ctx.attr.unpacked_archive_executables
+    excludes = {path: True for path in ctx.attr.unpacked_archive_excludes}
     used_patterns = {}
     lists = {}
     for directory, target in ctx.attr.unpacked_archive_executable_lists.items():
@@ -320,12 +322,14 @@ def _place_unpacked_archives(ctx, files, records, destinations, executables):
             if not file.is_source:
                 fail("%s: %s provides the generated file %s; an unpacked archive provides source files" % (ctx.label, target.label, file.path))
             relative_path = directory + "/" + file.owner.name
-            if relative_path in destinations:
-                fail("%s: duplicate destination: %s" % (ctx.label, relative_path))
-            destinations[relative_path] = file
             matched = [pattern for pattern in patterns if _names_destination(pattern, relative_path)]
             for pattern in matched:
                 used_patterns[pattern] = True
+            if relative_path in excludes:
+                continue
+            if relative_path in destinations:
+                fail("%s: duplicate destination: %s" % (ctx.label, relative_path))
+            destinations[relative_path] = file
             executable = bool(matched)
             if executable:
                 executables.append(relative_path)
@@ -342,6 +346,9 @@ def _place_unpacked_archives(ctx, files, records, destinations, executables):
     for pattern in patterns:
         if pattern not in used_patterns:
             fail("%s: unpacked_archive_executables names '%s', which matches no file of unpacked_archives" % (ctx.label, pattern))
+    for path in excludes:
+        if not any([path.startswith(directory + "/") for directory in archive_directories]):
+            fail("%s: unpacked_archive_excludes names '%s', which is below no directory of unpacked_archives" % (ctx.label, path))
     for directory in lists:
         if directory not in archive_directories:
             fail("%s: unpacked_archive_executable_lists names '%s', which is no directory of unpacked_archives" % (ctx.label, directory))
@@ -560,6 +567,10 @@ intellij_packed_jars_component = rule(
         "unpacked_archive_executables": attr.string_list(
             doc = "The destinations of `unpacked_archives` that get the executable bit. A value with a final `/` names " +
                   "a directory, and the files directly in it are executable. Each value must name a file.",
+        ),
+        "unpacked_archive_excludes": attr.string_list(
+            doc = "The destinations of `unpacked_archives` that the component leaves out. A value that names no file of the " +
+                  "archive has no effect, because the archive of another platform can have the file.",
         ),
         "unpacked_archive_executable_lists": attr.string_keyed_label_dict(
             allow_files = True,

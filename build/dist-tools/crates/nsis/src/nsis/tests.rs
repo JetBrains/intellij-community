@@ -462,7 +462,6 @@ cp -f '{}' "$out_dir/$out_file.exe"
             uninstall_feedback_url: None,
             install_dir_name_override: None,
             system_selector_override: None,
-            excluded_runtime_paths: &[],
             log_dir: None,
             out: &out_exe,
             uninstaller_out: Some(&out_uninst),
@@ -725,7 +724,7 @@ fn multi_directory_input_orders_deterministically_and_later_dir_overrides_earlie
     fs::write(dir_b.join("bin/idea64.exe"), b"new").unwrap();
     fs::write(dir_b.join("product-info.json"), br#"{"dataDirectoryName":"IdeaIC2027.1"}"#).unwrap();
 
-    let collected = collect_nsis_files(&NsisInput::Directories(&[dir_a, dir_b.clone()]), &[]).unwrap();
+    let collected = collect_nsis_files(&NsisInput::Directories(&[dir_a, dir_b.clone()])).unwrap();
     let rels: Vec<&str> = collected.files.iter().map(|(rel, _)| rel.as_str()).collect();
     assert_eq!(rels, vec!["README.txt", "bin/idea64.exe", "product-info.json"]);
     assert_eq!(collected.files[1].1, std::path::absolute(dir_b.join("bin/idea64.exe")).unwrap());
@@ -834,7 +833,6 @@ cp -f '{}' "$out_dir/$out_file.exe"
             uninstall_feedback_url: None,
             install_dir_name_override: None,
             system_selector_override: Some("Rider2027.1"),
-            excluded_runtime_paths: &[],
             log_dir: None,
             out: &out_exe,
             uninstaller_out: None,

@@ -54,7 +54,6 @@ fn windows_zip_with_and_without_runtime_is_deterministic_and_validated() {
     write_file(export.join("bin/goland64.exe"), "MZ-launcher-bytes-repeated-repeated-repeated");
     write_file(export.join("bin/goland64.exe.vmoptions"), "-Xmx2g\r\n");
     write_file(export.join("jbr/bin/java.exe"), "MZ-java-bytes");
-    write_file(export.join("jbr/lib/extra.txt"), "exclude-me");
     write_file(export.join("lib/app.jar"), "PK-jar-content");
     write_file(
         export.join("product-info.json"),
@@ -70,7 +69,6 @@ fn windows_zip_with_and_without_runtime_is_deterministic_and_validated() {
             file_entry("bin/goland64.exe", false, None),
             file_entry("bin/goland64.exe.vmoptions", false, None),
             file_entry("jbr/bin/java.exe", false, None),
-            file_entry("jbr/lib/extra.txt", false, None),
             file_entry("lib/app.jar", false, None),
             file_entry("product-info.json", false, None),
         ],
@@ -86,7 +84,6 @@ fn windows_zip_with_and_without_runtime_is_deterministic_and_validated() {
         root: "",
         mtime: PINNED_MTIME,
         without_runtime: None,
-        excluded_runtime_paths: &["lib/extra.txt".to_owned()],
         compression_level: 6,
         out: &out_with_jbr,
     };
@@ -117,7 +114,6 @@ fn windows_zip_with_and_without_runtime_is_deterministic_and_validated() {
         root: "",
         mtime: PINNED_MTIME,
         without_runtime: Some(&pi_no_jbr),
-        excluded_runtime_paths: &[],
         compression_level: 6,
         out: &out_no_jbr,
     };
@@ -181,7 +177,6 @@ fn macos_zip_preserves_app_root_modes_symlinks_and_without_runtime() {
         root: &root,
         mtime: PINNED_MTIME,
         without_runtime: None,
-        excluded_runtime_paths: &[],
         compression_level: 6,
         out: &out,
     };
@@ -263,7 +258,6 @@ fn resolved_layout_zip_matches_windows_and_macos_archives() {
         root: "",
         mtime: PINNED_MTIME,
         without_runtime: None,
-        excluded_runtime_paths: &[],
         compression_level: 6,
         out: &out,
     };
@@ -313,7 +307,6 @@ fn macos_zip_rejects_unexpected_root_entries_in_contents() {
         root: "IntelliJ IDEA.app/Contents",
         mtime: PINNED_MTIME,
         without_runtime: None,
-        excluded_runtime_paths: &[],
         compression_level: 6,
         out: &out,
     };

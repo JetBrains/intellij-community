@@ -410,8 +410,6 @@ def _zip_archive_impl(ctx):
     if ctx.file.without_runtime:
         common_args.append("--without-runtime=" + ctx.file.without_runtime.path)
         direct_inputs.append(ctx.file.without_runtime)
-    for excluded in ctx.attr.excluded_runtime_paths:
-        common_args.append("--exclude-runtime=" + excluded)
 
     ctx.actions.run(
         inputs = depset(direct_inputs, transitive = [dist.resolved_files]),
@@ -453,7 +451,6 @@ launch paths.""",
             mandatory = True,
             providers = [IntellijDistInfo],
         ),
-        "excluded_runtime_paths": attr.string_list(doc = "Runtime paths to exclude relative to `jbr/` or `jbr/Contents/Home/`."),
         "launch_model": attr.label(
             allow_single_file = [".json"],
             doc = "Optional `ProductLaunchModel` JSON file (synthesized by `dist_launch_model`) providing `macBundle.rootDirectoryName`.",
@@ -591,8 +588,6 @@ def _windows_installer_impl(ctx):
     args.add(ctx.file.launch_model, format = "--launch-model=%s")
     if ctx.attr.system_selector:
         args.add(ctx.attr.system_selector, format = "--system-selector=%s")
-    for excluded in ctx.attr.excluded_runtime_paths:
-        args.add(excluded, format = "--exclude-runtime=%s")
     if uninstaller:
         args.add(uninstaller, format = "--uninstaller-out=%s")
     args.add(exe, format = "--out=%s")
@@ -695,7 +690,6 @@ signer certificates against `codesignWindowsCertificate` (`CheckNativeFilesSigna
             mandatory = True,
             providers = [IntellijDistInfo],
         ),
-        "excluded_runtime_paths": attr.string_list(doc = "Runtime paths to exclude relative to `jbr/`."),
         "images": attr.label(
             allow_files = True,
             doc = "Filegroup of Windows installer artwork (`install.ico`, `uninstall.ico`, `logo.bmp`, `headerlogo.bmp`).",

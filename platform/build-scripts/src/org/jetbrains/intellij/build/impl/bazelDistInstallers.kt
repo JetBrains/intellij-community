@@ -204,9 +204,6 @@ fun buildDistributionsFromBazelDist(
   context: BuildContext,
   inputs: BazelDistInstallerInputs = readBazelDistInstallerInputs(),
 ): Unit = block("build distributions from Bazel dist") {
-  check(context.productProperties.excludedRuntimePaths.isEmpty()) {
-    "A Bazel distribution keeps every runtime file, and the product excludes ${context.productProperties.excludedRuntimePaths}"
-  }
   prepareDistributionBuild(context)
 
   val exports = prepareExports(inputs, context)

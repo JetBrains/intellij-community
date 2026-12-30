@@ -396,9 +396,9 @@ abstract class ProductProperties {
   var runtimeDistribution: JetBrainsRuntimeDistribution = JetBrainsRuntimeDistribution.VANILLA
 
   /**
-   * Paths in the bundled runtime, relative to the runtime home, to exclude from the distributions of all operating systems.
+   * Files of the bundled runtime, relative to the runtime home, to exclude from the distributions of all operating systems.
    * An entry that is absent in one OS runtime has no effect there.
-   * The exclusion applies at pack time. The shared runtime extract stays intact.
+   * A Bazel distribution leaves the files out also in a run from the sources. The shared runtime extract stays intact.
    */
   var excludedRuntimePaths: List<String> = emptyList()
 

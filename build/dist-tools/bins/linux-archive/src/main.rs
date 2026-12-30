@@ -35,11 +35,11 @@ const WRITE_USAGE: &str = "usage: linux-archive (--resolved-layout=<file> | --ex
 
 const CHECK_USAGE: &str = "usage: linux-archive check --archive=<file> (--resolved-layout=<file> | --export=<dir> --layout=<file>) --root-directory=<name> --build-number=<file> [--stamp=<file>]";
 
-const ZIP_USAGE: &str = "usage: linux-archive zip (--resolved-layout=<file> | --export=<dir> --layout=<file>) [--root-directory=<name> | --mac-application-info=<file> | --launch-model=<file>] [--build-number=<file>] --mtime=<seconds> [--without-runtime=<product-info>] [--exclude-runtime=<path>]... [--compression-level=<0-9>] --out=<file>";
+const ZIP_USAGE: &str = "usage: linux-archive zip (--resolved-layout=<file> | --export=<dir> --layout=<file>) [--root-directory=<name> | --mac-application-info=<file> | --launch-model=<file>] [--build-number=<file>] --mtime=<seconds> [--without-runtime=<product-info>] [--compression-level=<0-9>] --out=<file>";
 
-const CHECK_ZIP_USAGE: &str = "usage: linux-archive check-zip --archive=<file> (--resolved-layout=<file> | --export=<dir> --layout=<file>) [--root-directory=<name> | --mac-application-info=<file> | --launch-model=<file>] [--build-number=<file>] --mtime=<seconds> [--without-runtime=<product-info>] [--exclude-runtime=<path>]... [--stamp=<file>]";
+const CHECK_ZIP_USAGE: &str = "usage: linux-archive check-zip --archive=<file> (--resolved-layout=<file> | --export=<dir> --layout=<file>) [--root-directory=<name> | --mac-application-info=<file> | --launch-model=<file>] [--build-number=<file>] --mtime=<seconds> [--without-runtime=<product-info>] [--stamp=<file>]";
 
-const NSIS_USAGE: &str = "usage: linux-archive nsis (--resolved-layout=<file> | --export=<dir> --layout=<file>) --nsis-dir=<dir> --nsis-conf-dir=<dir> --image=<file-or-dir>... [--custom-nsi=<file>]... --application-info=<file> --build-number=<file> --mtime=<seconds> --arch=<x64|aarch64> [--launch-model=<file>] [--base-file-name=<name>] [--product-code=<code>] [--associate-ipr] [--file-association=<ext>]... [--full-name=<name>] [--alternative-full-name=<name>] [--uninstall-feedback-url=<url>] [--install-dir-name=<name>] [--system-selector=<name>] [--exclude-runtime=<path>]... [--uninstaller-out=<file>] [--sign-client=<file> --sign-options=<file> --sign-credentials=<file> [--signed-files=<file>] [--uninstaller-signed-files=<file>]] --out=<file>";
+const NSIS_USAGE: &str = "usage: linux-archive nsis (--resolved-layout=<file> | --export=<dir> --layout=<file>) --nsis-dir=<dir> --nsis-conf-dir=<dir> --image=<file-or-dir>... [--custom-nsi=<file>]... --application-info=<file> --build-number=<file> --mtime=<seconds> --arch=<x64|aarch64> [--launch-model=<file>] [--base-file-name=<name>] [--product-code=<code>] [--associate-ipr] [--file-association=<ext>]... [--full-name=<name>] [--alternative-full-name=<name>] [--uninstall-feedback-url=<url>] [--install-dir-name=<name>] [--system-selector=<name>] [--uninstaller-out=<file>] [--sign-client=<file> --sign-options=<file> --sign-credentials=<file> [--signed-files=<file>] [--uninstaller-signed-files=<file>]] --out=<file>";
 
 const CHECK_NSIS_ZIP_USAGE: &str = "usage: linux-archive check-nsis-zip --exe=<file> --zip=<file> [--stamp=<file>]";
 
@@ -189,7 +189,6 @@ fn run_zip(arguments: Vec<OsString>, check_mode: bool) -> Result<()> {
     let build_number_file = options.take("--build-number")?.map(PathBuf::from);
     let mtime_raw = options.require("--mtime").map_err(|error| anyhow!("{error:#}\n{usage}"))?;
     let without_runtime = options.take("--without-runtime")?.map(PathBuf::from);
-    let excluded_runtime_paths = options.take_all("--exclude-runtime")?;
     let compression_level_raw = if check_mode { None } else { options.take("--compression-level")? };
     let stamp = if check_mode {
         match options.take("--stamp")? {
@@ -261,7 +260,6 @@ fn run_zip(arguments: Vec<OsString>, check_mode: bool) -> Result<()> {
         root: &root,
         mtime,
         without_runtime: without_runtime.as_deref(),
-        excluded_runtime_paths: &excluded_runtime_paths,
         compression_level,
         out: &archive_path,
     };
@@ -301,7 +299,6 @@ fn run_nsis(arguments: Vec<OsString>) -> Result<()> {
     let uninstall_feedback_url = options.take("--uninstall-feedback-url")?.filter(|value| !value.is_empty());
     let install_dir_name_override = options.take("--install-dir-name")?.filter(|value| !value.is_empty());
     let system_selector_override = options.take("--system-selector")?.filter(|value| !value.is_empty());
-    let excluded_runtime_paths = options.take_all("--exclude-runtime")?;
     let out = required(&mut options, "--out", NSIS_USAGE)?;
     let uninstaller_out = options.take("--uninstaller-out")?.map(PathBuf::from);
     let sign_client = options.take("--sign-client")?.map(PathBuf::from);
@@ -375,7 +372,6 @@ fn run_nsis(arguments: Vec<OsString>) -> Result<()> {
         uninstall_feedback_url: uninstall_feedback_url.as_deref(),
         install_dir_name_override: install_dir_name_override.as_deref(),
         system_selector_override: system_selector_override.as_deref(),
-        excluded_runtime_paths: &excluded_runtime_paths,
         log_dir: None,
         out: &out,
         uninstaller_out: uninstaller_out.as_deref(),

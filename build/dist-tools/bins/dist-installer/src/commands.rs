@@ -78,7 +78,7 @@ const USAGE: &str = "usage: dist-installer <command> [options]
        (--build-number=<value> | --build-number-file=<file>) --mtime=<seconds> --arch=<x64|aarch64>
        --base-file-name=<name> --product-code=<code> [--associate-ipr] [--file-association=<ext>]...
        [--full-name=<name>] [--alternative-full-name=<name>] [--uninstall-feedback-url=<url>]
-       [--install-dir-name=<name>] [--system-selector=<name>] [--exclude-runtime=<path>]... [--log-dir=<dir>]
+       [--install-dir-name=<name>] [--system-selector=<name>] [--log-dir=<dir>]
        [--uninstaller-out=<file>] [--uninstaller-sign-client=<exe> (--sign-options=<file> | --content-type=<mime>
        [--extension=<k=v>]...) [--sign-credentials=<file>]] --out=<file> [--format=text|json]
                                                   build a Windows NSIS .exe installer with parallel LZMA compression
@@ -314,7 +314,7 @@ const NSIS_USAGE: &str = "usage: dist-installer nsis --dir=<dir>... --nsis-dir=<
     (--build-number=<value> | --build-number-file=<file>) --mtime=<seconds> --arch=<x64|aarch64>
     --base-file-name=<name> --product-code=<code> [--associate-ipr] [--file-association=<ext>]...
     [--full-name=<name>] [--alternative-full-name=<name>] [--uninstall-feedback-url=<url>]
-    [--install-dir-name=<name>] [--system-selector=<name>] [--exclude-runtime=<path>]...
+    [--install-dir-name=<name>] [--system-selector=<name>]
     [--log-dir=<dir>] [--uninstaller-out=<file>]
     [--uninstaller-sign-client=<exe> (--sign-options=<file> | --content-type=<mime> [--extension=<k=v>]...)
       [--sign-credentials=<file>]]
@@ -347,7 +347,6 @@ Builds a Windows NSIS .exe installer from one or more directories using parallel
   --uninstall-feedback-url=<url>   optional: uninstall feedback URL template
   --install-dir-name=<name>        optional: override install directory and shortcut name
   --system-selector=<name>         optional: override PRODUCT_PATHS_SELECTOR (defaults to product-info.json dataDirectoryName)
-  --exclude-runtime=<path>         optional repeatable: runtime path under jbr/ to exclude
   --log-dir=<dir>                  optional: directory to copy generated nsi-conf scripts into
   --uninstaller-out=<file>         optional: destination path for published Uninstall.exe
   --uninstaller-sign-client=<exe>  optional: signing client executable for Uninstall.exe (requires --uninstaller-out)
@@ -1065,9 +1064,6 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
             let uninstall_feedback_url = optional_string(&mut options, "--uninstall-feedback-url", NSIS_USAGE)?;
             let install_dir_name_override = optional_string(&mut options, "--install-dir-name", NSIS_USAGE)?;
             let system_selector_override = optional_string(&mut options, "--system-selector", NSIS_USAGE)?;
-            let excluded_runtime_paths = options
-                .take_all("--exclude-runtime")
-                .map_err(|error| anyhow!("{error:#}\n{NSIS_USAGE}"))?;
             let log_dir = optional_path(&mut options, "--log-dir", NSIS_USAGE)?;
             let out = required(&mut options, "--out", NSIS_USAGE)?;
             let uninstaller_out = optional_path(&mut options, "--uninstaller-out", NSIS_USAGE)?;
@@ -1181,7 +1177,6 @@ fn dispatch_command(command: &str, arguments: Vec<OsString>, output: &mut dyn Wr
                 uninstall_feedback_url,
                 install_dir_name_override,
                 system_selector_override,
-                excluded_runtime_paths,
                 log_dir,
                 out,
                 uninstaller_out,

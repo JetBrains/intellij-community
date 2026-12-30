@@ -593,6 +593,25 @@ _unpacked_archive_component_test = analysistest.make(
     config_settings = {_TRACE_SPANS: False},
 )
 
+def _unpacked_archive_excludes_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    target = analysistest.target_under_test(env)
+    placement = target[DistPlacementInfo]
+    asserts.equals(env, ["runtime/bin/tool", "runtime/lib/sub/data.txt"], sorted(placement.files.keys()))
+    asserts.equals(env, ["runtime/bin/tool"], sorted(placement.executables))
+    records = [
+        json.decode(action.content)
+        for action in analysistest.target_actions(env)
+        if action.mnemonic == "FileWrite" and action.outputs.to_list()[0].basename == target.label.name + ".files.json"
+    ]
+    asserts.equals(env, [sorted(placement.files.keys())], [sorted([record["relativePath"] for record in written]) for written in records])
+    return analysistest.end(env)
+
+_unpacked_archive_excludes_test = analysistest.make(
+    _unpacked_archive_excludes_test_impl,
+    config_settings = {_TRACE_SPANS: False},
+)
+
 def _declaration_test_impl(ctx):
     env = unittest.begin(ctx)
     asserts.equals(env, json.decode(ctx.attr.expected), json.decode(ctx.attr.actual))
@@ -1226,6 +1245,41 @@ def dist_content_test_suite(name):
         )
         tests.append(archive_component + "_test")
         _unpacked_archive_component_test(name = tests[-1], target_under_test = ":" + archive_component, executable_list = bool(lists))
+
+    # The component leaves an excluded file out, also a file that the executable values and the executable list name. A path
+    # that the archive does not have has no effect.
+    excludes_component = name + "_unpacked_archive_excludes_component"
+    intellij_packed_jars_component(
+        name = excludes_component,
+        collector = ":" + fixture,
+        component_name = "platform_assets",
+        platform_prefix = "idea",
+        target_platform = "linux_x64",
+        unpacked_archives = {_UNPACKED_ARCHIVE: "runtime"},
+        unpacked_archive_excludes = ["runtime/lib/helper", "runtime/lib/absent"],
+        unpacked_archive_executables = ["runtime/bin/tool", "runtime/lib/helper"],
+        unpacked_archive_executable_lists = runtime_list,
+        tags = ["manual"],
+    )
+    tests.append(excludes_component + "_test")
+    _unpacked_archive_excludes_test(name = tests[-1], target_under_test = ":" + excludes_component)
+    foreign_exclude = name + "_unpacked_archive_foreign_exclude"
+    intellij_packed_jars_component(
+        name = foreign_exclude,
+        collector = ":" + fixture,
+        component_name = "platform_assets",
+        platform_prefix = "idea",
+        target_platform = "linux_x64",
+        unpacked_archives = {_UNPACKED_ARCHIVE: "runtime"},
+        unpacked_archive_excludes = ["lib/helper"],
+        tags = ["manual"],
+    )
+    tests.append(foreign_exclude + "_test")
+    _expected_failure_test(
+        name = tests[-1],
+        target_under_test = ":" + foreign_exclude,
+        expected_message = "unpacked_archive_excludes names 'lib/helper', which is below no directory of unpacked_archives",
+    )
     for case, files, executables, lists, message in [
         ("duplicate", {"runtime/bin/tool": ":" + build_txt}, [], runtime_list, "duplicate destination: runtime/bin/tool"),
         ("unknown_executable", {}, ["runtime/lib/sub"], runtime_list, "unpacked_archive_executables names 'runtime/lib/sub', which matches no file of unpacked_archives"),

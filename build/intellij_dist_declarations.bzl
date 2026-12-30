@@ -418,6 +418,14 @@ def _runtime_executables(platform):
         return [_RUNTIME_DIRECTORY + "/Contents/Home/bin/", _RUNTIME_DIRECTORY + "/Contents/Home/lib/jspawnhelper"]
     return [_RUNTIME_DIRECTORY + "/bin/", _RUNTIME_DIRECTORY + "/lib/jexec", _RUNTIME_DIRECTORY + "/lib/jspawnhelper"]
 
+def _runtime_excludes(platform, excluded_runtime_paths):
+    """The `unpacked_archive_excludes` value of the bundled runtime of one host platform.
+
+    `excluded_runtime_paths` of a plan is relative to the Java home, as `ProductProperties.excludedRuntimePaths` is.
+    """
+    home = _RUNTIME_DIRECTORY + ("/Contents/Home/" if platform_parts(platform).os == "darwin" else "/")
+    return [home + path for path in excluded_runtime_paths]
+
 def _runtime_executable_lists(platform):
     """The `unpacked_archive_executable_lists` value of the bundled runtime of one host platform.
 
@@ -1047,6 +1055,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
             files = selected(False),
             executable_files = selected(True),
             unpacked_archives = per_platform(lambda platform: {jbr_runtime_repository_label(platform): _RUNTIME_DIRECTORY}),
+            unpacked_archive_excludes = per_platform(lambda platform: _runtime_excludes(platform, getattr(plan, "excluded_runtime_paths", []))),
             unpacked_archive_executables = per_platform(_runtime_executables),
             unpacked_archive_executable_lists = per_platform(_runtime_executable_lists),
             archive_trees = per_platform(lambda platform: archive_trees[platform]),

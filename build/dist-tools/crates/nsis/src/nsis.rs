@@ -133,7 +133,6 @@ pub struct NsisOptions<'a> {
     pub uninstall_feedback_url: Option<&'a str>,
     pub install_dir_name_override: Option<&'a str>,
     pub system_selector_override: Option<&'a str>,
-    pub excluded_runtime_paths: &'a [String],
     pub log_dir: Option<&'a Path>,
     pub out: &'a Path,
     pub uninstaller_out: Option<&'a Path>,
@@ -160,17 +159,12 @@ struct CollectedNsisFiles {
     product_info: Option<PathBuf>,
 }
 
-fn collect_nsis_files(input: &NsisInput<'_>, excluded_runtime_paths: &[String]) -> Result<CollectedNsisFiles> {
-    let excluded_runtime: HashSet<String> = excluded_runtime_paths
-        .iter()
-        .map(|item| format!("jbr/{}", item.trim_start_matches('/')))
-        .collect();
-
+fn collect_nsis_files(input: &NsisInput<'_>) -> Result<CollectedNsisFiles> {
     match input {
         NsisInput::FileList { files, product_info } => {
             let mut collected: Vec<(String, PathBuf)> = Vec::with_capacity(files.len());
             for (rel, source) in *files {
-                if rel.rsplit('/').next() == Some(".DS_Store") || excluded_runtime.contains(rel) {
+                if rel.rsplit('/').next() == Some(".DS_Store") {
                     continue;
                 }
                 let abs_path = std::path::absolute(source).with_context(|| format!("cannot resolve path for {rel}"))?;
@@ -204,7 +198,7 @@ fn collect_nsis_files(input: &NsisInput<'_>, excluded_runtime_paths: &[String]) 
                         .strip_prefix(dir)
                         .with_context(|| format!("cannot relativize {}", path.display()))?;
                     let rel_slash = relative_slash(relative)?;
-                    if rel_slash.rsplit('/').next() == Some(".DS_Store") || excluded_runtime.contains(&rel_slash) {
+                    if rel_slash.rsplit('/').next() == Some(".DS_Store") {
                         continue;
                     }
                     let abs_path = std::path::absolute(path).with_context(|| format!("cannot resolve path for {}", path.display()))?;
@@ -234,7 +228,7 @@ fn build_nsis_installer_with_self_exe(options: &NsisOptions<'_>, self_exe: &Path
     let CollectedNsisFiles {
         files,
         product_info: product_info_path,
-    } = collect_nsis_files(&options.input, options.excluded_runtime_paths)?;
+    } = collect_nsis_files(&options.input)?;
 
     let system_selector = match options.system_selector_override {
         Some(value) if !value.is_empty() => value.to_owned(),

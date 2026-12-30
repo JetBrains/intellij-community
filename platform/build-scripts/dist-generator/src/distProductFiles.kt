@@ -135,6 +135,7 @@ private fun planFacts(product: ProductComponentPlan, model: JsonObject): Starlar
     fields.add("application_info_module" to starlarkText(product.applicationInfoModule))
   }
   fields.add("third_party_license_entries" to namesOrNull(product.licenseEntries))
+  fields.add("excluded_runtime_paths" to namesOrNull(product.excludedRuntimePaths))
   fields.add("installer_artifacts" to product.installerArtifactNames?.let { names ->
     starlarkStruct(
       "doc_authoring_assets" to if (names.docAuthoringAssets) starlarkBoolean(true) else null,
