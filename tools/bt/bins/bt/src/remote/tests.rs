@@ -306,3 +306,18 @@ fn an_affected_run_names_the_merge_base_of_the_client_to_the_host() {
     ));
     assert_eq!(refused.exit, exit::USAGE, "{}", refused.message);
 }
+
+/// A `--changed` run names the merge base of this checkout to the host, as an `--affected` run does.
+#[test]
+fn a_changed_run_names_the_merge_base_of_the_client_to_the_host() {
+    let fake = checkout();
+    fake.set_changed("master", HEAD, &[]);
+    let link = link_ending(0, "PASS  1 test\n", &[]);
+    outcome(&["--host", "studio", "--changed"], &fake, &link);
+    let commands: Vec<Vec<String>> = link.runs().into_iter().map(|run| run.command).collect();
+    assert_eq!(
+        commands,
+        [vec!["./community/tools/bt.cmd", "--changed", "--base", HEAD]]
+            .map(|command| command.into_iter().map(str::to_owned).collect::<Vec<_>>())
+    );
+}

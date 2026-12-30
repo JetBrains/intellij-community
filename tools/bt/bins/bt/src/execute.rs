@@ -19,6 +19,7 @@ use crate::remote::{Host, HostLink, run_on_host};
 use crate::shards::execute_shards;
 use bt_core::affected_targets::{DEFAULT_BASE, Scope, Selection, TargetScope, read_change, select};
 use bt_core::bep::{BepSummary, parse_bep};
+use bt_core::changed_tests::{self, ChangedTests, changed_tests};
 use bt_core::evidence::{keep_bazel_output, keep_digest, keep_failed_evidence};
 use bt_core::lanes::{
     BEP_FLAG, LaneSpec, RunPlan, TestOutput, bazel_command, bep_override, build_bazel_args, default_local_test_jobs, own_package_tags,
@@ -105,6 +106,35 @@ pub(crate) struct JsonPayload {
     /// The selection of an `--affected` run. Absent for every other run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) affected: Option<AffectedPayload>,
+    /// The selection of a `--changed` run. Absent for every other run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) changed: Option<ChangedPayload>,
+}
+
+/// The selection of a `--changed` run in the `--json` payload.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ChangedPayload {
+    /// The revision that the run compared with: `--base`, or `master`.
+    pub(crate) base: String,
+    pub(crate) merge_base: String,
+    pub(crate) changed_paths: usize,
+    /// The FQN of each test class that reaches the change.
+    pub(crate) classes: Vec<String>,
+    /// Why the list of accio is not complete, when it is not.
+    pub(crate) partial: Option<String>,
+}
+
+impl ChangedPayload {
+    fn of(changed: &ChangedTests) -> Self {
+        Self {
+            base: changed.change.base.clone(),
+            merge_base: changed.change.merge_base.clone(),
+            changed_paths: changed.change.paths.len(),
+            classes: changed.classes.clone(),
+            partial: changed.partial.clone(),
+        }
+    }
 }
 
 /// The selection of an `--affected` run in the `--json` payload.
@@ -169,6 +199,7 @@ pub(crate) fn to_json(result: &RunResult) -> JsonPayload {
         shard_advice: Vec::new(),
         degraded: result.degraded,
         affected: None,
+        changed: None,
     }
 }
 
@@ -190,6 +221,7 @@ pub(crate) fn infra_payload(message: &str) -> JsonPayload {
         shard_advice: Vec::new(),
         degraded: false,
         affected: None,
+        changed: None,
     }
 }
 
@@ -244,7 +276,7 @@ where
         Invocation::Run(args) => match &args.shared.host {
             Some(alias) => {
                 let host = Host { alias };
-                if args.selectors.is_empty() && args.module.is_none() && args.lane.is_none() {
+                if args.selectors.is_empty() && args.module.is_none() && args.lane.is_none() && !args.changed {
                     return Err(fail_usage("Pass a selector, --module or --lane; see --help"));
                 }
                 let argv = with_affected_base(&args, argv, runtime)?;
@@ -255,19 +287,19 @@ where
     }
 }
 
-/// The command line of an `--affected` run for a host, with `--base <merge base>` of this checkout in place of the
-/// `--base` of the caller. A revision such as `master` or `HEAD` names another commit in a host slot, while the merge
+/// The command line of an `--affected` or a `--changed` run for a host, with `--base <merge base>` of this checkout in
+/// place of the `--base` of the caller. A revision such as `master` or `HEAD` names another commit in a host slot, while the merge
 /// base is an ancestor of HEAD, so the host has it. The flag goes before `--`, whose arguments are bazel's.
 fn with_affected_base(args: &Args, argv: Vec<OsString>, runtime: &dyn Runtime) -> Result<Vec<OsString>, Refusal> {
-    if !args.affected {
-        return Ok(argv);
-    }
+    let flag = match (args.affected, args.changed) {
+        (true, _) => "--affected",
+        (false, true) => changed_tests::FLAG,
+        (false, false) => return Ok(argv),
+    };
     let base = args.base.as_deref().unwrap_or(DEFAULT_BASE);
-    let merge_base = runtime.merge_base(base).map_err(|error| {
-        fail_usage(format!(
-            "--affected finds no merge base of HEAD and {base}: {error}. Pass --base <rev>"
-        ))
-    })?;
+    let merge_base = runtime
+        .merge_base(base)
+        .map_err(|error| fail_usage(format!("{flag} finds no merge base of HEAD and {base}: {error}. Pass --base <rev>")))?;
     let at = argv.iter().position(|arg| arg == "--").unwrap_or(argv.len());
     let mut forwarded = Vec::with_capacity(argv.len() + 2);
     let mut flags = argv[..at].iter();
@@ -285,9 +317,28 @@ fn with_affected_base(args: &Args, argv: Vec<OsString>, runtime: &dyn Runtime) -
 
 /// Runs one parsed invocation.
 pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) -> Result<Outcome, Refusal> {
-    let selectors: Vec<Selector> = match &args.module {
-        Some(module) => vec![Selector::new(SelectorKind::Module, module)],
-        None => args.selectors.iter().map(|raw| Selector::classify(raw)).collect::<Result<_, _>>()?,
+    if args.base.is_some() && !args.affected && !args.changed {
+        return Err(fail_usage("--base needs --affected or --changed"));
+    }
+    let inputs = ResolutionInputs::new(runtime, areas);
+    // The classes of `--changed` are the selectors of the run, as `bt <fqn> <fqn>...` would take them.
+    let changed = args
+        .changed
+        .then(|| changed_tests(runtime, args.base.as_deref(), &inputs))
+        .transpose()?;
+    if let Some(changed) = &changed
+        && changed.classes.is_empty()
+    {
+        return Ok(nothing_changed(args, changed));
+    }
+    let selectors: Vec<Selector> = match (&args.module, &changed) {
+        (Some(module), _) => vec![Selector::new(SelectorKind::Module, module)],
+        (None, Some(changed)) => changed
+            .classes
+            .iter()
+            .map(|fqn| Selector::classify(fqn))
+            .collect::<Result<_, _>>()?,
+        (None, None) => args.selectors.iter().map(|raw| Selector::classify(raw)).collect::<Result<_, _>>()?,
     };
     let lane_name = args.lane.as_deref();
     match (selectors.is_empty(), lane_name) {
@@ -319,7 +370,6 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         ),
         None => None,
     };
-    let inputs = ResolutionInputs::new(runtime, areas);
     // The runner reads the value at the start of the test JVM, after the build. So bt reads its form first.
     let filter_form = args.filter.as_deref().map(|raw| canonical_filter(raw, &inputs)).transpose()?;
     let explicit_filter = filter_form.as_ref().map(|form| form.value.as_str());
@@ -435,9 +485,14 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         }
     };
     resolution.notes.extend(filter_form.as_ref().and_then(|form| form.note.clone()));
+    if let Some(changed) = &changed {
+        resolution.notes.push(changed.summary());
+        resolution.notes.extend(unresolved_note(changed));
+        resolution.notes.extend(changed.partial.as_deref().map(partial_note));
+    }
 
     let affected = if args.affected {
-        let change = read_change(runtime, args.base.as_deref())?;
+        let change = read_change(runtime, args.base.as_deref(), "--affected")?;
         let heartbeat = |elapsed: u64| {
             runtime.write_error(&format!(
                 "  … the query of --affected still runs, {} elapsed",
@@ -674,6 +729,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         payload.class_time_budget_violations = class_time_budget_violations.clone();
         payload.shard_advice = shard_advice.clone();
         payload.affected = affected.as_ref().map(AffectedPayload::of);
+        payload.changed = changed.as_ref().map(ChangedPayload::of);
         payload
     });
     let text = render_digest(
@@ -927,6 +983,56 @@ fn affected_text(selection: &Selection, is_lane: bool) -> String {
     let mut text = lines.join("\n");
     text.push('\n');
     text
+}
+
+/// The note of a `--changed` run with a JVM test file whose class `accio symbol` does not name.
+fn unresolved_note(changed: &ChangedTests) -> Option<String> {
+    (!changed.unresolved.is_empty()).then(|| {
+        format!(
+            "accio names no class for {} test file(s), which --changed does not run: {}",
+            changed.unresolved.len(),
+            changed.unresolved.join(", ")
+        )
+    })
+}
+
+/// The note of a `--changed` run whose list of accio is not complete.
+fn partial_note(reason: &str) -> String {
+    format!(
+        "the list of accio is partial, so a test outside it can reach the change too; the gate before a commit is --affected. accio: {reason}"
+    )
+}
+
+/// The answer of a `--changed` run that reaches no test class. Nothing ran a test, so the run records no tree.
+fn nothing_changed(args: &Args, changed: &ChangedTests) -> Outcome {
+    let mut lines = vec![format!(
+        "NOTHING CHANGED  no test class reaches the {} changed path(s) since {} ({}), so no test ran.",
+        changed.change.paths.len(),
+        changed.change.short_merge_base(),
+        changed.change.base
+    )];
+    if !changed.other.is_empty() {
+        lines.push(format!(
+            "note   {} test file(s) of another framework reach the change, which --changed does not run: {}",
+            changed.other.len(),
+            changed.other.join(", ")
+        ));
+    }
+    lines.extend(unresolved_note(changed).map(|note| format!("note   {note}")));
+    lines.extend(changed.partial.as_deref().map(|reason| format!("note   {}", partial_note(reason))));
+    let json = args.shared.json.then(|| {
+        let mut payload = infra_payload("");
+        payload.status = RunStatus::Pass;
+        payload.exit_code = exit::GREEN;
+        payload.errors = Vec::new();
+        payload.changed = Some(ChangedPayload::of(changed));
+        payload
+    });
+    Outcome {
+        exit_code: exit::GREEN,
+        text: lines.join("\n"),
+        json,
+    }
 }
 
 /// The answer of an `--affected` run that selects no test target. Nothing ran a test, so the run records no tree.

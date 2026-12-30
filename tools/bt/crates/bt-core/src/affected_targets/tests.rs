@@ -16,7 +16,7 @@ fn fast() -> &'static LaneSpec {
 /// The selection of the fast lane for `paths` changed since [`MERGE_BASE`].
 fn select_fast(fake: &FakeRuntime, paths: &[&str]) -> Selection {
     fake.set_changed(DEFAULT_BASE, MERGE_BASE, paths);
-    let change = read_change(fake, None).expect("the change reads");
+    let change = read_change(fake, None, "--affected").expect("the change reads");
     let lane = fast();
     let scope = TargetScope {
         universe: &lane.targets,
@@ -92,7 +92,7 @@ fn arbitrary_patterns_work_without_a_lane_table() {
     let fake = affected_tree();
     answer_affected_query(&fake, 0, "", &[AFFECTED_TEST]);
     fake.set_changed(DEFAULT_BASE, MERGE_BASE, &[AFFECTED_LEAF]);
-    let change = read_change(&fake, None).expect("the change reads");
+    let change = read_change(&fake, None, "--affected").expect("the change reads");
     let universe = vec!["//plugins/sample/frontend/...".to_owned()];
     let flags = vec!["--test_tag_filters=-sample-integration-ui".to_owned()];
     let scope = TargetScope {
@@ -344,7 +344,7 @@ fn a_failed_query_is_an_infrastructure_refusal() {
     let fake = affected_tree();
     answer_affected_query(&fake, 2, "ERROR: Unrecognized option: --bad_flag", &[]);
     fake.set_changed(DEFAULT_BASE, MERGE_BASE, &[AFFECTED_LEAF]);
-    let change = read_change(&fake, None).expect("the change reads");
+    let change = read_change(&fake, None, "--affected").expect("the change reads");
     let lane = fast();
     let scope = TargetScope {
         universe: &lane.targets,
@@ -364,10 +364,10 @@ fn a_host_slot_needs_the_base_of_the_client() {
     let fake = affected_tree();
     fake.set_changed(DEFAULT_BASE, MERGE_BASE, &[AFFECTED_LEAF]);
     fake.state().host_slot = true;
-    let refused = refusal(read_change(&fake, None));
+    let refused = refusal(read_change(&fake, None, "--affected"));
     assert_eq!(refused.exit, crate::exit::USAGE);
     assert!(refused.message.contains("--base"), "{}", refused.message);
-    let change = read_change(&fake, Some(MERGE_BASE)).expect("a named base reads");
+    let change = read_change(&fake, Some(MERGE_BASE), "--affected").expect("a named base reads");
     assert_eq!(change.base, MERGE_BASE);
     assert_eq!(change.merge_base, MERGE_BASE);
 }
@@ -375,7 +375,7 @@ fn a_host_slot_needs_the_base_of_the_client() {
 #[test]
 fn a_base_without_a_merge_base_is_refused() {
     let fake = affected_tree();
-    let refused = refusal(read_change(&fake, Some("no-such-branch")));
+    let refused = refusal(read_change(&fake, Some("no-such-branch"), "--affected"));
     assert_eq!(refused.exit, crate::exit::USAGE);
     assert!(
         refused.message.contains("no merge base of HEAD and no-such-branch"),

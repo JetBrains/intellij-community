@@ -73,6 +73,7 @@ fn payload() -> JsonPayload {
         shard_advice: Vec::new(),
         degraded: false,
         affected: None,
+        changed: None,
     }
 }
 

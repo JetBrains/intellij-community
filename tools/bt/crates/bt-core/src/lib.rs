@@ -24,6 +24,7 @@ pub mod accio;
 pub mod affected_targets;
 pub mod areas;
 pub mod bep;
+pub mod changed_tests;
 pub mod class_time_budget;
 pub mod details;
 pub mod evidence;

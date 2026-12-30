@@ -271,6 +271,7 @@ fn usage_text_names_the_selectors_the_flags_and_the_exit_codes_in_one_screen() {
         "ClassName#method",
         "--runs <N>",
         "--affected",
+        "--changed",
         "bt lanes",
         "Exit codes: 0 green, 2 usage, 3 tests failed, 4 zero tests executed",
         "community/tools/bt/README.md",

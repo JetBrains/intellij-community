@@ -9,6 +9,7 @@ use bt_core::fake::{
 use bt_core::runtime::SpawnResult;
 
 mod affected;
+mod changed;
 mod invocation;
 mod modules;
 mod rerun;
