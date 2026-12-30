@@ -946,6 +946,10 @@ fn the_genui_server_lists_its_tools_and_serves_its_page() {
     let initialized = server.request(1, "initialize", &json!({ "protocolVersion": "2025-11-25" }));
     assert_eq!(initialized["protocolVersion"], "2025-11-25");
     assert_eq!(initialized["serverInfo"], json!({ "name": "genui-fixture", "version": "1" }));
+    assert_eq!(initialized["capabilities"], json!({ "tools": {}, "resources": {} }));
+    let offer = json!({ "experimental": { "x-air-app": { "version": "1.2.0" } } });
+    let initialized = server.request(5, "initialize", &json!({ "protocolVersion": "2025-11-25", "capabilities": offer }));
+    assert_eq!(initialized["capabilities"]["experimental"], offer["experimental"]);
     // The server answers neither a notification nor a line that is no JSON object.
     server.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
     server.send(&json!([]));

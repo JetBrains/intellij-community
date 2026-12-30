@@ -17,6 +17,9 @@
 //! | `slow` | a plain answer after the delay `ms`, while the server answers other calls |
 //! | `die` | a plain answer, and the next `tools/call` ends the process with no answer |
 //!
+//! Air offers the vocabulary [VOCABULARY] to an app of the user only, and such an app must speak it to serve a view. So the
+//! answer to `initialize` takes the offered version, and without an offer the server is a plain MCP server.
+//!
 //! `testdata/genui-server.json` holds the names that a scenario reads, and a Kotlin test compares it with the names of
 //! the scenarios.
 
@@ -68,6 +71,9 @@ const SLOW_BUTTON_MS: u64 = 4_000;
 const SLOW_DEFAULT_MS: u64 = 1_000;
 /// The ids of the table rows, in order.
 const ROW_IDS: [&str; 3] = ["r1", "r2", "r3"];
+
+/// The vocabulary of an app with IDE views, an experimental capability of MCP.
+const VOCABULARY: &str = "x-air-app";
 
 const METHOD_NOT_FOUND: i32 = -32601;
 const INVALID_PARAMS: i32 = -32602;
@@ -128,7 +134,7 @@ impl Server {
                 id,
                 &json!({
                     "protocolVersion": params["protocolVersion"],
-                    "capabilities": { "tools": {}, "resources": {} },
+                    "capabilities": capabilities(&params["capabilities"]["experimental"][VOCABULARY]["version"]),
                     "serverInfo": { "name": "genui-fixture", "version": "1" },
                     "instructions": "The app of the genui-host lane.",
                 }),
@@ -380,6 +386,15 @@ fn data_model_update(path: &str, value: &Value) -> Value {
 /// The A2UI action that calls the client function `appTool` with `args`. A call of 1.0 has no `returnType`.
 fn app_tool(args: &Value) -> Value {
     json!({ "functionCall": { "@call": "appTool", "args": args } })
+}
+
+/// The capabilities of the server for a client that offers `version` of [VOCABULARY], or null.
+fn capabilities(version: &Value) -> Value {
+    let mut capabilities = json!({ "tools": {}, "resources": {} });
+    if version.is_string() {
+        capabilities["experimental"] = json!({ VOCABULARY: { "version": version } });
+    }
+    capabilities
 }
 
 fn tools() -> Value {
