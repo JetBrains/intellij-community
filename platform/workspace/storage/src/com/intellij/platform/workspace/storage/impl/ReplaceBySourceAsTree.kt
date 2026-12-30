@@ -12,8 +12,13 @@ import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityWithSymbolicId
 import com.intellij.util.containers.CollectionFactory
 import com.intellij.util.containers.HashingStrategy
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet
+import it.unimi.dsi.fastutil.ints.IntSet
+import it.unimi.dsi.fastutil.ints.IntSets
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet
 import org.jetbrains.annotations.TestOnly
 import java.util.Random
 
@@ -74,6 +79,8 @@ internal class ReplaceBySourceAsTree {
   private lateinit var targetStorage: MutableEntityStorageImpl
   private lateinit var replaceWithStorage: AbstractEntityStorage
   private lateinit var entitySourceFilter: (EntitySource) -> Boolean
+  private lateinit var targetChildClassesWithNullableParent: IntSet
+  private lateinit var replaceWithParentClassesWithNullableParent: IntSet
 
   internal val replaceOperations = ArrayList<RelabelElement>()
   internal val removeOperations = ArrayList<RemoveElement>()
@@ -105,6 +112,8 @@ internal class ReplaceBySourceAsTree {
     this.targetStorage = targetStorage
     this.replaceWithStorage = replaceWithStorage
     this.entitySourceFilter = entityFilter
+    this.targetChildClassesWithNullableParent = collectClassesWithNullableParents(targetStorage) { it.childClass }
+    this.replaceWithParentClassesWithNullableParent = collectClassesWithNullableParents(replaceWithStorage) { it.parentClass }
 
     // Process entities from the target storage
     val targetEntitiesToReplace = targetStorage.entitiesBySource(entityFilter).toList()
@@ -745,7 +754,7 @@ internal class ReplaceBySourceAsTree {
         // The one child is selected that is presented in most amount of parents. So, the "associated" child and our target child have
         //   the most common parents.
 
-        val replaceWithParentsCounter = HashMap<EntityId, Int>() // replaceWith child id to amount of parents where it's presented
+        val replaceWithParentsCounter = Long2IntOpenHashMap() // replaceWith child id to amount of parents where it's presented
 
         val parentAssociationsWithChildren = targetEntityTrack
           .parents.associateWith { findSameEntity(it) } // Find a parent in replaceWith storage to each of our parents
@@ -765,7 +774,7 @@ internal class ReplaceBySourceAsTree {
 
             // For every child count in what amount of parents it's presented
             replaceWithChildrenOptions.forEach { replaceWithChildOption ->
-              replaceWithParentsCounter[replaceWithChildOption] = (replaceWithParentsCounter[replaceWithChildOption] ?: 0) + 1
+              replaceWithParentsCounter.addTo(replaceWithChildOption, 1)
             }
             Triple(targetParent, replaceWithChildrenOptions, mutableListOfEqualEntities)
           }
@@ -825,11 +834,53 @@ internal class ReplaceBySourceAsTree {
     linkExtensionChildren(ParentsRef.TargetRef(targetEntityId), replaceWithEntityId)
   }
 
+  /**
+   * Iterate over all connections to precompute nullable parents. Otherwise, we will have to iterate over all connections for each entity in
+   * [preserveUnmatchedNullableParents] -> [AbstractRefsTable.getParentRefsOfChild] or [linkExtensionChildren] -> [AbstractRefsTable.getChildrenByParent]
+   */
+  private fun collectClassesWithNullableParents(storage: AbstractEntityStorage, getClass: (ConnectionId) -> Int): IntSet {
+    val result = IntOpenHashSet()
+    for (connectionId in storage.refs.oneToManyContainer.keys) {
+      if (connectionId.isParentNullable) {
+        result.add(getClass(connectionId))
+      }
+    }
+    for (connectionId in storage.refs.oneToOneContainer.keys) {
+      if (connectionId.isParentNullable) {
+        result.add(getClass(connectionId))
+      }
+    }
+    val abstractClasses: MutableSet<Class<out WorkspaceEntity>> = CollectionFactory.createSmallMemoryFootprintSet()
+    for (connectionId in storage.refs.oneToAbstractManyContainer.keys) {
+      if (connectionId.isParentNullable) {
+        abstractClasses.add(getClass(connectionId).findWorkspaceEntity())
+      }
+    }
+    for (connectionId in storage.refs.abstractOneToOneContainer.keys) {
+      if (connectionId.isParentNullable) {
+        abstractClasses.add(getClass(connectionId).findWorkspaceEntity())
+      }
+    }
+    if (abstractClasses.isNotEmpty()) {
+      val entityFamilies = storage.entitiesByType.entityFamilies
+      for (classId in entityFamilies.indices) {
+        if (entityFamilies[classId] == null) continue
+        val entityClass = classId.findWorkspaceEntity()
+        if (abstractClasses.any { it.isAssignableFrom(entityClass) }) {
+          result.add(classId)
+        }
+      }
+    }
+    if (result.isEmpty()) return IntSets.emptySet()
+    return result
+  }
+
   private fun preserveUnmatchedNullableParents(
     targetEntityId: EntityId,
     replaceWithEntityId: EntityId,
     parents: Set<ParentsRef>?,
   ): Set<ParentsRef>? {
+    if (!targetChildClassesWithNullableParent.contains(targetEntityId.clazz)) return parents
     val targetParentRefs = targetStorage.refs.getParentRefsOfChild(targetEntityId.asChild())
     if (targetParentRefs.isEmpty()) return parents
 
@@ -864,10 +915,11 @@ internal class ReplaceBySourceAsTree {
   }
 
   private fun linkExtensionChildren(parentRef: ParentsRef, replaceWithParentId: EntityId) {
+    if (!replaceWithParentClassesWithNullableParent.contains(replaceWithParentId.clazz)) return
     for ([connectionId, childEntityIds] in replaceWithStorage.refs.getChildrenRefsOfParentBy(replaceWithParentId.asParent())) {
       if (!connectionId.isParentNullable) continue
 
-      val claimedTargetChildIds = HashSet<EntityId>()
+      val claimedTargetChildIds = LongOpenHashSet()
       for (childEntityId in childEntityIds) {
         val replaceWithChildData = replaceWithStorage.entityDataByIdOrDie(childEntityId.id)
 
@@ -999,8 +1051,8 @@ internal class ReplaceBySourceAsTree {
     return removeAt(index)
   }
 
-  private val targetChildrenEntityDataCache = HashMap<EntityId, Map<ConnectionId, ImmutableWorkspaceEntityDataCollection>>()
-  private val replaceWithChildrenEntityDataCache = HashMap<EntityId, Map<ConnectionId, ImmutableWorkspaceEntityDataCollection>>()
+  private val targetChildrenEntityDataCache = Long2ObjectOpenHashMap<Map<ConnectionId, ImmutableWorkspaceEntityDataCollection>>()
+  private val replaceWithChildrenEntityDataCache = Long2ObjectOpenHashMap<Map<ConnectionId, ImmutableWorkspaceEntityDataCollection>>()
 
   private fun childrenInReplaceWith(entityId: EntityId?, childClazz: Int): WorkspaceEntityDataCustomCollection {
     return childrenInStorage(entityId, childClazz, replaceWithStorage, replaceWithChildrenEntityDataCache)
@@ -1010,7 +1062,7 @@ internal class ReplaceBySourceAsTree {
     return childrenInStorage(entityId, childClazz, targetStorage, targetChildrenEntityDataCache)
   }
 
-  private val replaceWithChildrenEntityIdCache = HashMap<EntityId, Map<ConnectionId, List<ChildEntityId>>>()
+  private val replaceWithChildrenEntityIdCache = Long2ObjectOpenHashMap<Map<ConnectionId, List<ChildEntityId>>>()
 
   private fun childrenInReplaceForOrdering(entityId: EntityId, childClazz: Int): List<ChildEntityId> {
     return childrenInStorageForOrdering(entityId, childClazz, replaceWithStorage, replaceWithChildrenEntityIdCache)
@@ -1032,8 +1084,9 @@ internal class ReplaceBySourceAsTree {
     }
 
     private fun childrenInStorageForOrdering(entityId: EntityId, childrenClass: Int, storage: AbstractEntityStorage,
-                                             childrenCache: HashMap<EntityId, Map<ConnectionId, List<ChildEntityId>>>): List<ChildEntityId> {
-      val targetChildren = childrenCache.getOrPut(entityId) { storage.refs.getChildrenRefsOfParentBy(entityId.asParent()) }
+                                             childrenCache: Long2ObjectOpenHashMap<Map<ConnectionId, List<ChildEntityId>>>): List<ChildEntityId> {
+      val targetChildren =
+        childrenCache.get(entityId) ?: storage.refs.getChildrenRefsOfParentBy(entityId.asParent()).also { childrenCache.put(entityId, it) }
 
       val targetFoundChildren = targetChildren.filterKeys {
         sameClass(it.childClass, childrenClass, it.connectionType)
@@ -1045,20 +1098,19 @@ internal class ReplaceBySourceAsTree {
     }
 
     private fun childrenInStorage(entityId: EntityId?, childrenClass: Int, storage: AbstractEntityStorage,
-                                  childrenCache: HashMap<EntityId, Map<ConnectionId, ImmutableWorkspaceEntityDataCollection>>): WorkspaceEntityDataCustomCollection {
+                                  childrenCache: Long2ObjectOpenHashMap<Map<ConnectionId, ImmutableWorkspaceEntityDataCollection>>): WorkspaceEntityDataCustomCollection {
       if (entityId == null) return mutableMapOf()
 
-      val targetChildren = childrenCache.getOrPut(entityId) {
-        storage.refs.getChildrenRefsOfParentBy(entityId.asParent()).mapValues { mapEntry ->
-          val entityDataCollection = CollectionFactory.createCustomHashingStrategyMap<WorkspaceEntityData<*>, MutableList<WorkspaceEntityData<*>>>(
-            hashingStrategy)
+      val targetChildren =
+        childrenCache.get(entityId) ?: storage.refs.getChildrenRefsOfParentBy(entityId.asParent()).mapValues { mapEntry ->
+          val entityDataCollection =
+            CollectionFactory.createCustomHashingStrategyMap<WorkspaceEntityData<*>, MutableList<WorkspaceEntityData<*>>>(hashingStrategy)
           mapEntry.value.forEach { childEntityId ->
             val entityData = storage.entityDataByIdOrDie(childEntityId.id)
             entityDataCollection.getOrPut(entityData) { mutableListOf() }.apply { add(entityData) }
           }
           entityDataCollection
-        }
-      }
+        }.also { childrenCache.put(entityId, it) }
 
       val targetFoundChildren = targetChildren.filterKeys {
         sameClass(it.childClass, childrenClass, it.connectionType)

@@ -30,9 +30,6 @@ import it.unimi.dsi.fastutil.ints.IntIntBiConsumer
 import org.jetbrains.annotations.ApiStatus
 import java.util.function.IntConsumer
 import java.util.function.IntFunction
-import kotlin.collections.containsValue
-import kotlin.collections.filterKeys
-import kotlin.text.get
 
 
 internal val ConnectionId.isOneToOne: Boolean
@@ -474,38 +471,40 @@ internal sealed class AbstractRefsTable {
 
     val res = HashMap<ConnectionId, ParentEntityId>()
 
-    val filteredOneToMany = oneToManyContainer.filterKeys { it.childClass == childClassId }
-    for ((connectionId, bimap) in filteredOneToMany) {
-      if (!bimap.containsKey(childArrayId)) continue
-      val value = bimap.get(childArrayId)
-      val existingValue = res.putIfAbsent(connectionId, createEntityId(value, connectionId.parentClass).asParent())
-      if (existingValue != null) thisLogger().error("This parent already exists")
+    oneToManyContainer.forEach { [connectionId, bimap] ->
+      if (connectionId.childClass == childClassId && bimap.containsKey(childArrayId)) {
+        val value = bimap.get(childArrayId)
+        val existingValue = res.putIfAbsent(connectionId, createEntityId(value, connectionId.parentClass).asParent())
+        if (existingValue != null) thisLogger().error("This parent already exists")
+      }
     }
 
-    val filteredOneToOne = oneToOneContainer.filterKeys { it.childClass == childClassId }
-    for ((connectionId, bimap) in filteredOneToOne) {
-      if (!bimap.containsKey(childArrayId)) continue
-      val value = bimap.get(childArrayId)
-      val existingValue = res.putIfAbsent(connectionId, createEntityId(value, connectionId.parentClass).asParent())
-      if (existingValue != null) thisLogger().error("This parent already exists")
+    oneToOneContainer.forEach { [connectionId, bimap] ->
+      if (connectionId.childClass == childClassId && bimap.containsKey(childArrayId)) {
+        val value = bimap.get(childArrayId)
+        val existingValue = res.putIfAbsent(connectionId, createEntityId(value, connectionId.parentClass).asParent())
+        if (existingValue != null) thisLogger().error("This parent already exists")
+      }
     }
 
-    val filteredOneToAbstractMany = oneToAbstractManyContainer
-      .filterKeys { it.childClass.findWorkspaceEntity().isAssignableFrom(childClass) }
-    for ((connectionId, bimap) in filteredOneToAbstractMany) {
-      if (!bimap.containsKey(childId)) continue
-      val value = bimap[childId] ?: continue
-      val existingValue = res.putIfAbsent(connectionId, value)
-      if (existingValue != null) thisLogger().error("This parent already exists")
+    oneToAbstractManyContainer.forEach { [connectionId, bimap] ->
+      if (connectionId.childClass.findWorkspaceEntity().isAssignableFrom(childClass) && bimap.containsKey(childId)) {
+        val value = bimap[childId]
+        if (value != null) {
+          val existingValue = res.putIfAbsent(connectionId, value)
+          if (existingValue != null) thisLogger().error("This parent already exists")
+        }
+      }
     }
 
-    val filteredAbstractOneToOne = abstractOneToOneContainer
-      .filterKeys { it.childClass.findWorkspaceEntity().isAssignableFrom(childClass) }
-    for ((connectionId, bimap) in filteredAbstractOneToOne) {
-      if (!bimap.containsKey(childId)) continue
-      val value = bimap[childId] ?: continue
-      val existingValue = res.putIfAbsent(connectionId, value)
-      if (existingValue != null) thisLogger().error("This parent already exists")
+    abstractOneToOneContainer.forEach { [connectionId, bimap] ->
+      if (connectionId.childClass.findWorkspaceEntity().isAssignableFrom(childClass) && bimap.containsKey(childId)) {
+        val value = bimap[childId]
+        if (value != null) {
+          val existingValue = res.putIfAbsent(connectionId, value)
+          if (existingValue != null) thisLogger().error("This parent already exists")
+        }
+      }
     }
 
     return res
@@ -543,16 +542,23 @@ internal sealed class AbstractRefsTable {
 
     val res = arrayListOf<ConnectionId>()
 
-    val filteredOneToMany = oneToManyContainer.filterKeys { it.parentClass == parentClassId }.keys
-    res.addAll(filteredOneToMany)
-    val filteredOneToOne = oneToOneContainer.filterKeys { it.parentClass == parentClassId }.keys
-    res.addAll(filteredOneToOne)
-    val filteredOneToAbstractMany = oneToAbstractManyContainer
-      .filterKeys { it.parentClass.findWorkspaceEntity().isAssignableFrom(parentClass) }.keys
-    res.addAll(filteredOneToAbstractMany)
-    val filteredAbstractOneToOne = abstractOneToOneContainer
-      .filterKeys { it.parentClass.findWorkspaceEntity().isAssignableFrom(parentClass) }.keys
-    res.addAll(filteredAbstractOneToOne)
+    for (connectionId in oneToManyContainer.keys) {
+      if (connectionId.parentClass == parentClassId)
+        res.add(connectionId)
+    }
+    for (connectionId in oneToOneContainer.keys) {
+      if (connectionId.parentClass == parentClassId)
+        res.add(connectionId)
+    }
+    for (connectionId in oneToAbstractManyContainer.keys) {
+      if (connectionId.parentClass.findWorkspaceEntity().isAssignableFrom(parentClass))
+        res.add(connectionId)
+    }
+    for (connectionId in abstractOneToOneContainer.keys) {
+      if (connectionId.parentClass.findWorkspaceEntity().isAssignableFrom(parentClass))
+        res.add(connectionId)
+    }
+
     return res
   }
 
@@ -563,41 +569,45 @@ internal sealed class AbstractRefsTable {
 
     val res = HashMap<ConnectionId, List<ChildEntityId>>()
 
-    val filteredOneToMany = oneToManyContainer.filterKeys { it.parentClass == parentClassId }
-    for ((connectionId, bimap) in filteredOneToMany) {
-      val keys = bimap.getKeys(parentArrayId)
-      if (!keys.isEmpty()) {
-        val children = keys.map { createEntityId(it, connectionId.childClass) }.mapTo(ArrayList()) { it.asChild() }
-        val existingValue = res.putIfAbsent(connectionId, children)
-        if (existingValue != null) thisLogger().error("These children already exist")
+    oneToManyContainer.forEach { [connectionId, bimap] ->
+      if (connectionId.parentClass == parentClassId) {
+        val keys = bimap.getKeys(parentArrayId)
+        if (!keys.isEmpty()) {
+          val children = keys.map { createEntityId(it, connectionId.childClass) }.mapTo(ArrayList()) { it.asChild() }
+          val existingValue = res.putIfAbsent(connectionId, children)
+          if (existingValue != null) thisLogger().error("These children already exist")
+        }
       }
     }
 
-    val filteredOneToOne = oneToOneContainer.filterKeys { it.parentClass == parentClassId }
-    for ((connectionId, bimap) in filteredOneToOne) {
-      if (!bimap.containsValue(parentArrayId)) continue
-      val key = bimap.getKey(parentArrayId)
-      val existingValue = res.putIfAbsent(connectionId, listOf(createEntityId(key, connectionId.childClass).asChild()))
-      if (existingValue != null) thisLogger().error("These children already exist")
-    }
-
-    val filteredOneToAbstractMany = oneToAbstractManyContainer
-      .filterKeys { it.parentClass.findWorkspaceEntity().isAssignableFrom(parentClass) }
-    for ((connectionId, bimap) in filteredOneToAbstractMany) {
-      val keys = bimap.getKeysByValue(parentId) ?: continue
-      if (keys.isNotEmpty()) {
-        val existingValue = res.putIfAbsent(connectionId, keys.map { it })
-        if (existingValue != null) thisLogger().error("These children already exist")
+    oneToOneContainer.forEach { [connectionId, bimap] ->
+      if (connectionId.parentClass == parentClassId) {
+        if (bimap.containsValue(parentArrayId)) {
+          val key = bimap.getKey(parentArrayId)
+          val existingValue = res.putIfAbsent(connectionId, listOf(createEntityId(key, connectionId.childClass).asChild()))
+          if (existingValue != null) thisLogger().error("These children already exist")
+        }
       }
     }
 
-    val filteredAbstractOneToOne = abstractOneToOneContainer
-      .filterKeys { it.parentClass.findWorkspaceEntity().isAssignableFrom(parentClass) }
-    for ((connectionId, bimap) in filteredAbstractOneToOne) {
-      val key = bimap.inverse()[parentId]
-      if (key == null) continue
-      val existingValue = res.putIfAbsent(connectionId, listOf(key))
-      if (existingValue != null) thisLogger().error("These children already exist")
+    oneToAbstractManyContainer.forEach { [connectionId, bimap] ->
+      if (connectionId.parentClass.findWorkspaceEntity().isAssignableFrom(parentClass)) {
+        val keys = bimap.getKeysByValue(parentId)
+        if (!keys.isNullOrEmpty()) {
+          val existingValue = res.putIfAbsent(connectionId, keys.map { it })
+          if (existingValue != null) thisLogger().error("These children already exist")
+        }
+      }
+    }
+
+    abstractOneToOneContainer.forEach { [connectionId, bimap] ->
+      if (connectionId.parentClass.findWorkspaceEntity().isAssignableFrom(parentClass)) {
+        val key = bimap.inverse()[parentId]
+        if (key != null) {
+          val existingValue = res.putIfAbsent(connectionId, listOf(key))
+          if (existingValue != null) thisLogger().error("These children already exist")
+        }
+      }
     }
 
     return res
