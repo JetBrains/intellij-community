@@ -24,15 +24,19 @@ import com.intellij.ui.DrawUtil.isSimplifiedUI
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.CoroutineContext
@@ -42,6 +46,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 //   caretMoved() |> state.updateAndGet { retarget } |> ensureLoop()
 //                                                        v
@@ -53,6 +58,7 @@ import kotlin.time.Duration.Companion.milliseconds
 //   A settled move has no motion left. It skips the loop:
 //   caretMoved() |> state.updateAndGet { retarget } |> advanceNow(tick) |> advanceStep(prefetching = false)
 //                                                                       |> propagateStep() |> repaintCarets()
+@OptIn(ExperimentalCoroutinesApi::class)
 internal class EditorCaretMutator internal constructor(
   private val editor: EditorImpl,
 ) : Disposable {
@@ -228,19 +234,25 @@ internal class EditorCaretMutator internal constructor(
   private suspend fun loop() {
     var isRunning = true
     try {
-      while (currentCoroutineContext().isActive) {
-        val step = advanceStep(prefetching = true, stopWhenIdle = true) {
-          loopTick()
+      coroutineScope {
+        val versions = Channel<Long>(Channel.CONFLATED)
+        val forwarder = launch {
+          state.collect { versions.trySend(it.version()) }
         }
-        isRunning = !step.isIdle
-        if (!isRunning) {
-          break
-        }
-        // Wake up when the next frame is due, or as soon as somebody else changes the state.
-        withTimeoutOrNull(step.nextDelay) {
-          state.first {
-            it.version() != step.version
+        try {
+          while (currentCoroutineContext().isActive) {
+            val step = advanceStep(prefetching = true, stopWhenIdle = true) {
+              loopTick()
+            }
+            isRunning = !step.isIdle
+            if (!isRunning) {
+              break
+            }
+            awaitFrame(versions, step)
           }
+        }
+        finally {
+          forwarder.cancel()
         }
       }
     }
@@ -250,6 +262,25 @@ internal class EditorCaretMutator internal constructor(
           it.withRunning(false)
         }
       }
+    }
+  }
+
+  /**
+   * Wakes up when the next frame is due, or as soon as somebody else changes the state. A select, because a timeout
+   * that elapses once per frame has to resume without an exception.
+   */
+  private suspend fun awaitFrame(versions: ReceiveChannel<Long>, step: CaretStep) {
+    val start = TimeSource.Monotonic.markNow()
+    var remaining = step.nextDelay
+    while (remaining > Duration.ZERO) {
+      val changed = select {
+        versions.onReceive { it != step.version }
+        onTimeout(remaining) { false }
+      }
+      if (changed) {
+        return
+      }
+      remaining = step.nextDelay - start.elapsedNow()
     }
   }
 
