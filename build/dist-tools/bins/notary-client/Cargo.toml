@@ -1,0 +1,25 @@
+[package]
+name = "notary-client"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+# Here and not in the workspace manifest: that file is a part of the identity of each distribution tool, so a change of
+# it reruns every action of every tool. The features are the ones that `rustls` enables.
+aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys"] }
+base64.workspace = true
+cli.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ureq.workspace = true
+
+[dev-dependencies]
+testkit.workspace = true
+
+[lints]
+workspace = true

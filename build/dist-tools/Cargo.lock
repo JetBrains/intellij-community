@@ -26,6 +26,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "archive-signer"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "cli",
+ "codesign",
+ "flate2",
+ "testkit",
+]
+
+[[package]]
 name = "archive-tree"
 version = "0.1.0"
 dependencies = [
@@ -1037,6 +1049,21 @@ dependencies = [
  "cfg-if",
  "cfg_aliases",
  "libc",
+]
+
+[[package]]
+name = "notary-client"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "aws-lc-rs",
+ "base64",
+ "cli",
+ "rustls",
+ "serde",
+ "serde_json",
+ "testkit",
+ "ureq",
 ]
 
 [[package]]

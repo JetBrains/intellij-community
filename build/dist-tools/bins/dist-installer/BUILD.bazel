@@ -18,7 +18,9 @@ filegroup(
     srcs = DIST_TOOLS_PLATFORMS.keys() + [
         "//build/dist-tools/bins/%s:%s" % (tool, directory)
         for tool in [
+            "archive-signer",
             "codesign-client",
+            "notary-client",
             "sbom",
         ]
         for directory in DIST_TOOLS_PLATFORMS

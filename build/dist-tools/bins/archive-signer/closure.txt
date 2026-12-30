@@ -1,0 +1,6 @@
+anyhow
+base64
+cli
+codesign
+flate2
+zlib_rs

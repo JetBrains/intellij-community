@@ -1,0 +1,8 @@
+load("//build/dist-tools:defs.bzl", "dist_rust_crate", "dist_tools_archive_binaries")
+
+dist_rust_crate(
+    name = "archive-signer",
+    closure = True,
+)
+
+dist_tools_archive_binaries(name = "archive-signer")
