@@ -105,7 +105,7 @@ private fun workspaceRootOf(project: Project, module: Module?): EvoPyProject? {
 fun findRunConfigurationPyProject(project: Project, workingDirectory: String?): PyProject? {
   if (PyProjectGraphService.getInstance(project).host is ModuleHost) return null
   val pyProjects = project.pyProjects
-  val directory = workingDirectory?.takeIf { it.isNotBlank() }?.toNioPathOrNull()
+  val directory = workingDirectory?.takeIf { it.isNotBlank() }?.toNioPathOrNull()?.normalize()
   return pyProjects.filter { directory?.startsWith(it.baseDir) == true }.maxByOrNull { it.baseDir.nameCount }
          ?: pyProjects.firstOrNull { it.isMain }
 }

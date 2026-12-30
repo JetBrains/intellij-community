@@ -13,6 +13,7 @@ import com.intellij.python.pyproject.model.api.autoConfigureSdkExistingOnly
 import com.intellij.python.pyproject.model.api.isPyProjectTomlBased
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.python.pyproject.model.evolution.StoredInterpreterReference
+import com.intellij.python.pyproject.model.evolution.findRunConfigurationPyProject
 import com.intellij.python.pyproject.model.evolution.keyOf
 import com.intellij.python.pyproject.model.evolution.storedInterpreterKey
 import com.intellij.python.pyproject.model.internal.SuggestedSdk
@@ -96,6 +97,19 @@ internal class PyLightHostTest {
     assertThat(project.pyProjects.map { it.platformModule }).describedAs("a light project has no module").containsOnlyNulls()
     assertThat(project.pyProjects).allMatch { it.isValid }
     assertThat(ModuleManager.getInstance(project).modules.toSet()).describedAs("the light host writes no module").isEqualTo(modulesBefore)
+  }
+
+  @Test
+  fun `a run configuration follows parent segments in the working directory`(): Unit = timeoutRunBlocking {
+    val project = projectFixture.get()
+    rebuildPyProjectModelForTest(project)
+    val foo = pathFixture.get().resolve("foo")
+
+    fun owner(path: String) = findRunConfigurationPyProject(project, foo.resolve(path).toString())?.baseDir
+
+    assertThat(owner("nested/../missing")).isEqualTo(foo)
+    assertThat(owner("./nested/missing")).isEqualTo(foo.resolve("nested"))
+    assertThat(owner("nested/../../..")).isEqualTo(pathFixture.get())
   }
 
   @Test
