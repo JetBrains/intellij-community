@@ -3,7 +3,7 @@
 use std::env;
 use std::fs::File;
 use std::io::Write;
-use std::time::{Instant, SystemTime};
+use std::time::Instant;
 
 pub struct Logger {
     start: Instant,
@@ -18,7 +18,7 @@ impl Logger {
         } else {
             Box::new(std::io::stdout())
         };
-        let _ = writeln!(log, "============= {}", chrono::DateTime::from(SystemTime::now()));
+        let _ = writeln!(log, "============= {}", jiff::Timestamp::now());
         Logger { start, log }
     }
 
