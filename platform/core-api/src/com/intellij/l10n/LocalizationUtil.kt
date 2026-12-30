@@ -24,6 +24,9 @@ object LocalizationUtil {
   @Internal
   val defaultLocale: Locale = Locale.ENGLISH
 
+  @Volatile
+  private var lastParsedLocale: Pair<String, Locale>? = null
+
   @JvmOverloads
   fun getLocale(ignoreRestartRequired: Boolean = false): Locale {
     val localizationStateService = LocalizationStateService.getInstance()
@@ -37,11 +40,21 @@ object LocalizationUtil {
       localizationStateService.selectedLocale
     }
     
-    val locale = Locale.forLanguageTag(languageTag)
+    val locale = parseLocale(languageTag)
     if (locale.language != defaultLocale.language && findLanguageBundle(locale) == null) {
       return defaultLocale
     }
 
+    return locale
+  }
+
+  private fun parseLocale(languageTag: String): Locale {
+    val cached = lastParsedLocale
+    if (cached != null && cached.first == languageTag) {
+      return cached.second
+    }
+    val locale = Locale.forLanguageTag(languageTag)
+    lastParsedLocale = languageTag to locale
     return locale
   }
 
