@@ -494,6 +494,9 @@ pub struct RunPlan {
     /// The local test job limit to pass to Bazel for a multi-target run, or `None` when the run leaves the limit to
     /// Bazel. Ignored when `extra` or `passthrough` already sets `--local_test_jobs` or `--config=ci`.
     pub local_test_jobs: Option<usize>,
+    /// The runs of each test of `--runs N`, for a flaky test: `--runs_per_test=N` without the test cache. `None` and
+    /// `Some(1)` run each test once.
+    pub runs: Option<u32>,
 }
 
 pub const BEP_FLAG: &str = "--build_event_json_file";
@@ -616,8 +619,12 @@ pub fn build_bazel_args(plan: &RunPlan) -> Vec<String> {
     if let Some(filter) = resolution.filter.as_ref().or(resolution.include_package.as_ref()) {
         args.push(format!("--test_filter={filter}"));
     }
-    if plan.no_cache {
+    // A repeated run reads no cached result: a cached shard holds one run, and it would hide the flake.
+    if plan.no_cache || plan.runs.is_some_and(|runs| runs > 1) {
         args.push("--cache_test_results=no".to_owned());
+    }
+    if let Some(runs) = plan.runs.filter(|runs| *runs > 1) {
+        args.push(format!("--runs_per_test={runs}"));
     }
     // One failing target must not hide the rest when the run covers many.
     if resolution.multi_target {

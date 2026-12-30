@@ -288,6 +288,9 @@ pub(crate) struct Args {
     pub(crate) shards: Option<u32>,
     #[arg(long, default_value_t = 3, allow_hyphen_values = true, value_parser = count_parser(100))]
     pub(crate) max_failures: u32,
+    /// Runs each test this many times without the test cache, for a flaky test, and counts the failed runs of each.
+    #[arg(long, value_name = "N", allow_hyphen_values = true, value_parser = count_parser(1000))]
+    pub(crate) runs: Option<u32>,
     #[arg(
         long = "test-env",
         alias = "test_env",

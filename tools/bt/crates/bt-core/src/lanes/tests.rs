@@ -495,3 +495,27 @@ fn several_classes_of_one_target_run_through_the_class_list_of_the_runner() {
     assert_eq!(two.filter_text(), Some("a.B;a.C#m".to_owned()));
     assert_eq!((two.filter, two.classes), (None, vec!["a.B".to_owned(), "a.C#m".to_owned()]));
 }
+
+/// `--runs N` repeats each test N times without the test cache. One run adds nothing.
+#[test]
+fn a_repeated_run_passes_runs_per_test_without_the_test_cache() {
+    let plan = RunPlan {
+        resolution: Resolution {
+            labels: vec!["//p:t".to_owned()],
+            ..Resolution::default()
+        },
+        bep_path: "/tmp/bep.json".to_owned(),
+        runs: Some(12),
+        ..RunPlan::default()
+    };
+    let args = build_bazel_args(&plan);
+    assert!(args.contains(&"--runs_per_test=12".to_owned()), "{args:?}");
+    assert_eq!(args.iter().filter(|arg| *arg == "--cache_test_results=no").count(), 1, "{args:?}");
+    let once = build_bazel_args(&RunPlan { runs: Some(1), ..plan });
+    assert!(
+        !once
+            .iter()
+            .any(|arg| arg.starts_with("--runs_per_test") || arg == "--cache_test_results=no"),
+        "{once:?}"
+    );
+}

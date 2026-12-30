@@ -378,3 +378,63 @@ fn multi_target_runs_inject_adaptive_local_test_jobs_outside_ci() {
     assert_eq!(single_outcome.exit_code, exit::GREEN, "{}", single_outcome.text);
     assert!(!single_outcome.text.contains("--local_test_jobs"), "{}", single_outcome.text);
 }
+
+/// `--runs N` repeats a class in one JVM without the test cache, and the digest counts the failed runs of each test:
+/// a test that also passed makes the run FLAKY, with the exit code of a failed run.
+#[test]
+fn a_repeated_run_reports_the_failed_runs_of_each_test_and_is_flaky_when_a_run_passed() {
+    let fake = fake_sample_tree();
+    let green = suite_xml(&suite(FAILED_CLASS, vec![case("stable"), case("shaky")]));
+    let red = suite_xml(&suite(
+        FAILED_CLASS,
+        vec![
+            case("stable"),
+            failing("shaky", "E", "boom", "\tat com.intellij.sample.X.y(X.kt:1)"),
+        ],
+    ));
+    fake.put_absolute("/exec/testlogs/r1/test.xml", &green);
+    fake.put_absolute("/exec/testlogs/r2/test.xml", &red);
+    fake.put_absolute("/exec/testlogs/r3/test.xml", &red);
+    let event = |run: i64, status: &'static str, xml: &'static str| {
+        test_result_event(&AttemptSpec {
+            run,
+            status,
+            xml,
+            ..attempt(CORE_LABEL)
+        })
+    };
+    fake.put_absolute(
+        BEP_PATH,
+        &bep_lines(&[
+            event(1, "PASSED", "/exec/testlogs/r1/test.xml"),
+            event(2, "FAILED", "/exec/testlogs/r2/test.xml"),
+            event(3, "FAILED", "/exec/testlogs/r3/test.xml"),
+        ]),
+    );
+    spawn_answers(&fake, 3, "");
+    let outcome = run(&["AgentThreadIdentityTest", "--runs", "3"], &fake);
+    let command = single_test_command(&fake);
+    assert_mentions(
+        &command,
+        &["--runs_per_test=3", "--cache_test_results=no", "--test_sharding_strategy=disabled"],
+    );
+    assert_eq!(outcome.exit_code, exit::TEST_FAILED, "{}", outcome.text);
+    assert_mentions(
+        &outcome.text,
+        &[
+            "FLAKY  1 of 2 tests  3 runs  ",
+            "1) AgentThreadIdentityTest#shaky  failed 2/3",
+            "rerun  ",
+        ],
+    );
+    assert_eq!(
+        outcome
+            .text
+            .lines()
+            .filter(|line| line.starts_with("1) ") || line.starts_with("2) "))
+            .count(),
+        1,
+        "one entry a test:\n{}",
+        outcome.text
+    );
+}

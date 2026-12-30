@@ -97,6 +97,7 @@ pub(crate) fn execute_shards(args: &ShardsArgs, runtime: &dyn Runtime, areas: &A
         },
         bep_path,
         owns_bep_file: true,
+        runs: None,
         // Each shard runs under the load of this run, so the shares of the classes of a target compare.
         no_cache: true,
         ..RunPlan::default()

@@ -927,3 +927,49 @@ fn the_results_of_several_runs_merge_to_the_worst_status() {
     let all_green = RunResult::merge(vec![run(RunStatus::Pass, "//a:t", 0), run(RunStatus::Pass, "//b:t", 0)]);
     assert_eq!((all_green.status, all_green.exit_code), (RunStatus::Pass, exit::GREEN));
 }
+
+/// Three runs of one target: a test that failed in two of them is one failure with its count, a test that failed in
+/// every run keeps the run FAIL, and the counts of the target are the counts of one run.
+#[test]
+fn the_runs_of_a_repeated_test_fold_to_one_failure_a_test_with_its_count() {
+    let fake = FakeRuntime::new([]);
+    let green = suite_xml(&suite("com.A", vec![case("stable"), case("shaky")]));
+    let one_red = suite_xml(&suite("com.A", vec![case("stable"), failing("shaky", "E", "boom", "")]));
+    fake.put_absolute("/exec/r1/test.xml", &green);
+    fake.put_absolute("/exec/r2/test.xml", &one_red);
+    fake.put_absolute("/exec/r3/test.xml", &one_red);
+    let run = |run: i64, status: &'static str, xml: &'static str| AttemptSpec {
+        status,
+        run,
+        ..at("//p:t", xml)
+    };
+    let bep = bep_of(
+        &fake,
+        &[
+            test_result_event(&run(1, "PASSED", "/exec/r1/test.xml")),
+            test_result_event(&run(2, "FAILED", "/exec/r2/test.xml")),
+            test_result_event(&run(3, "FAILED", "/exec/r3/test.xml")),
+        ],
+    );
+    let mut result = collect_results(&fake, &bep, 9_000, 3, "");
+    assert_eq!((result.failures.len(), result.targets[0].tests), (2, 6));
+
+    let repeats = fold_runs(&mut result, 3);
+    assert_eq!(repeats.len(), 1);
+    assert_eq!(
+        (repeats[0].failed, repeats[0].runs, repeats[0].failure.case.name.as_str()),
+        (2, 3, "shaky")
+    );
+    assert_eq!((result.status, result.exit_code), (RunStatus::Flaky, exit::TEST_FAILED));
+    assert_eq!(result.failures.len(), 1);
+    assert_eq!(
+        (result.targets[0].tests, result.targets[0].failed, result.targets[0].skipped),
+        (2, 1, 0)
+    );
+
+    // A test that failed in every run is a plain failure.
+    fake.put_absolute("/exec/r1/test.xml", &one_red);
+    let mut always = collect_results(&fake, &bep, 9_000, 3, "");
+    let repeats = fold_runs(&mut always, 3);
+    assert_eq!((repeats[0].failed, always.status), (3, RunStatus::Fail));
+}

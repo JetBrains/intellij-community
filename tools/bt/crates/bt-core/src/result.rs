@@ -18,6 +18,8 @@ use crate::runtime::Runtime;
 pub enum RunStatus {
     Pass,
     Fail,
+    /// A `--runs N` run in which each failed test also passed in another run. Its exit code is the one of [`Self::Fail`].
+    Flaky,
     NoTests,
     BuildFailed,
     Infra,
@@ -85,6 +87,52 @@ pub struct Failure {
     pub case: TestCase,
 }
 
+/// One test over the runs of `--runs N`: its last failure, and in how many of the runs it failed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RepeatedFailure {
+    pub failure: Failure,
+    pub failed: u32,
+    pub runs: u32,
+}
+
+/// Folds the `--runs_per_test=N` runs of a result into one answer a test: one failure a test with the count of the
+/// runs it failed in, the counts of each target as one run gives them, and the status `FLAKY` when every failed test
+/// also passed in another run. The failures of the result become one a test, in the order of the first failure of
+/// each, and the answer lists them in the same order.
+///
+/// Bazel reports each run as its own attempt, so [`collect_results`] counts the tests of a target N times and lists a
+/// test that failed in k runs k times. The runs of one target do not all report a test when a run stopped early, so
+/// the count of a run is the count over the runs divided by N, rounded up.
+pub fn fold_runs(result: &mut RunResult, runs: u32) -> Vec<RepeatedFailure> {
+    let runs = runs.max(1);
+    let mut repeats: Vec<RepeatedFailure> = Vec::new();
+    for failure in result.failures.drain(..) {
+        let same = |known: &RepeatedFailure| {
+            known.failure.label == failure.label
+                && known.failure.case.class_name == failure.case.class_name
+                && known.failure.case.name == failure.case.name
+        };
+        match repeats.iter_mut().find(|known| same(known)) {
+            Some(known) => {
+                known.failed = known.failed.saturating_add(1).min(runs);
+                known.failure = failure;
+            }
+            None => repeats.push(RepeatedFailure { failure, failed: 1, runs }),
+        }
+    }
+    result.failures = repeats.iter().map(|repeat| repeat.failure.clone()).collect();
+    for target in &mut result.targets {
+        target.tests = target.tests.div_ceil(runs);
+        target.skipped = target.skipped.div_ceil(runs);
+        target.failed = u32::try_from(repeats.iter().filter(|repeat| repeat.failure.label == target.label).count()).unwrap_or(u32::MAX);
+    }
+    if result.status == RunStatus::Fail && !repeats.is_empty() && repeats.iter().all(|repeat| repeat.failed < runs) {
+        result.status = RunStatus::Flaky;
+        result.exit_code = RunStatus::Flaky.exit_code();
+    }
+    repeats
+}
+
 /// One target or shard that passed only on a retry.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FlakyRun {
@@ -125,9 +173,10 @@ impl RunStatus {
         match self {
             Self::Pass => 0,
             Self::NoTests => 1,
-            Self::Fail => 2,
-            Self::BuildFailed => 3,
-            Self::Infra => 4,
+            Self::Flaky => 2,
+            Self::Fail => 3,
+            Self::BuildFailed => 4,
+            Self::Infra => 5,
         }
     }
 
@@ -136,7 +185,7 @@ impl RunStatus {
         match self {
             Self::Pass => exit::GREEN,
             Self::NoTests => exit::NO_TESTS,
-            Self::Fail => exit::TEST_FAILED,
+            Self::Fail | Self::Flaky => exit::TEST_FAILED,
             Self::BuildFailed => exit::BUILD_FAILED,
             Self::Infra => exit::INFRA,
         }

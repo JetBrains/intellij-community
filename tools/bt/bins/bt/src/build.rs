@@ -154,7 +154,7 @@ pub(crate) fn render_build(result: &RunResult, patterns: &[String], ignored: &[I
                 out.push("cause   the patterns name no target, so bazel built nothing".to_owned());
             }
         }
-        RunStatus::Fail | RunStatus::Infra => {
+        RunStatus::Fail | RunStatus::Flaky | RunStatus::Infra => {
             out.push(format!(
                 "INFRA  the bazel build did not finish, and the tail of its output is above  {patterns}  {duration}"
             ));

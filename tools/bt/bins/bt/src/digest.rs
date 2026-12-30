@@ -3,7 +3,7 @@
 
 use bt_junit::TestCase;
 
-use bt_core::result::{RunResult, RunStatus, ShardTimeout, TargetResult, filter_matched_no_class, totals_of};
+use bt_core::result::{RepeatedFailure, RunResult, RunStatus, ShardTimeout, TargetResult, filter_matched_no_class, totals_of};
 use bt_core::selector::{apparent_label, is_method_name, is_target_pattern};
 use bt_core::shard_advice::ShardAdvice;
 
@@ -302,7 +302,7 @@ pub(crate) fn format_duration(milliseconds: u64) -> String {
 }
 
 /// How much of a failure list to render.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RenderOptions {
     pub(crate) max_failures: usize,
     /// The command that reproduces the first failure; `None` for a run with nothing to rerun.
@@ -325,6 +325,10 @@ pub(crate) struct RenderOptions {
     pub(crate) time: Option<RunTime>,
     /// The repo-relative file that keeps the output of bazel of a run whose build failed.
     pub(crate) bazel_log: Option<String>,
+    /// The runs of each test of a `--runs N` run, for N above 1.
+    pub(crate) runs: Option<u32>,
+    /// The failed runs of each failure of such a run, in the order of `failures`.
+    pub(crate) repeats: Vec<RepeatedFailure>,
 }
 
 /// How many targets that did not build the digest names one by one.
@@ -393,6 +397,8 @@ impl Default for RenderOptions {
             shard_advice: Vec::new(),
             time: None,
             bazel_log: None,
+            runs: None,
+            repeats: Vec::new(),
         }
     }
 }
@@ -526,14 +532,16 @@ pub(crate) fn render_digest(result: &RunResult, options: &RenderOptions) -> Stri
                 ));
             }
         }
-        RunStatus::Fail => {
+        RunStatus::Fail | RunStatus::Flaky => {
             let timeouts = if result.timeouts.is_empty() {
                 String::new()
             } else {
                 format!(", {}", plural(result.timeouts.len() as u64, "shard timeout"))
             };
+            let runs = options.runs.map_or_else(String::new, |runs| format!("  {runs} runs"));
+            let word = if result.status == RunStatus::Flaky { "FLAKY" } else { "FAIL" };
             out.push(format!(
-                "FAIL  {} of {}{timeouts}{scope}  {duration}{single}",
+                "{word}  {} of {}{timeouts}{runs}{scope}  {duration}{single}",
                 sum.failed,
                 plural(sum.tests, "test")
             ));
@@ -544,7 +552,12 @@ pub(crate) fn render_digest(result: &RunResult, options: &RenderOptions) -> Stri
             }
             let shown = result.failures.len().min(options.max_failures);
             for (position, failure) in result.failures[..shown].iter().enumerate() {
-                out.extend(render_failure(position + 1, &failure.case));
+                let mut lines = render_failure(position + 1, &failure.case);
+                // A repeated run says how often the test failed, on the line of its name.
+                if let Some(repeat) = options.repeats.get(position) {
+                    lines[0].push_str(&format!("  failed {}/{}", repeat.failed, repeat.runs));
+                }
+                out.extend(lines);
                 out.push(String::new());
             }
             let rest = &result.failures[shown..];
@@ -682,7 +695,7 @@ pub(crate) fn render_digest(result: &RunResult, options: &RenderOptions) -> Stri
         ));
     }
     if let Some(hint) = &options.rerun_hint
-        && result.status == RunStatus::Fail
+        && matches!(result.status, RunStatus::Fail | RunStatus::Flaky)
     {
         out.push(format!("rerun  {hint}"));
     }

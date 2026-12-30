@@ -26,7 +26,7 @@ use bt_core::lanes::{
 };
 use bt_core::modules::{bt_wrapper, resolve_module};
 use bt_core::os_runtime::command_line;
-use bt_core::result::{Failure, FlakyRun, RunResult, RunStatus, ShardTimeout, TargetResult, collect_results};
+use bt_core::result::{Failure, FlakyRun, RunResult, RunStatus, ShardTimeout, TargetResult, collect_results, fold_runs};
 use bt_core::runtime::{Runtime, SpawnResult, repo_file};
 use bt_core::selector::{
     Resolution, Selector, SelectorKind, apparent_label, as_filter_or_package, canonical_filter, filter_class, no_tests_hint,
@@ -466,7 +466,9 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     let unsharded = args.unsharded || args.shards.is_some() || lane_spec.is_some_and(|spec| spec.unsharded);
     let effective_output = effective_test_output(args.test_output, &args.passthrough);
     let stream_output = args.shared.verbose || effective_output.is_some_and(TestOutput::is_streaming);
-    let class_time_budget_config = if resolution.multi_target {
+    // A repeated run times each class N times, so no time of it compares with a budget or a shard count.
+    let repeated = args.runs.is_some_and(|runs| runs > 1);
+    let class_time_budget_config = if resolution.multi_target && !repeated {
         lane_spec.and_then(|spec| spec.class_time_budget.as_ref())
     } else {
         None
@@ -504,6 +506,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         passthrough: args.passthrough.clone(),
         target_pattern_file,
         local_test_jobs,
+        runs: args.runs,
     };
     let all_classes = runs_all_classes(&plan);
     let class_time_budget = class_time_budget_config.filter(|_| all_classes);
@@ -530,6 +533,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         passthrough: args.passthrough.clone(),
         target_pattern_file: None,
         local_test_jobs: None,
+        runs: args.runs,
     };
 
     let is_lane = lane.is_some();
@@ -591,6 +595,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     // with a strategy of the caller or `--test_output=streamed`, does not give each target the shards of its
     // `shard_count`.
     let shard_advice = if all_classes
+        && !repeated
         && !plan.unsharded
         && effective_output != Some(TestOutput::Streamed)
         && !names_a_sharding_strategy(&plan.passthrough)
@@ -634,6 +639,10 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         RunResult::merge(results)
     };
     drop(bep_files);
+    let repeats = args
+        .runs
+        .filter(|runs| *runs > 1)
+        .map_or_else(Vec::new, |runs| fold_runs(&mut result, runs));
     if args.enforce_time_budget && !class_time_budget_violations.is_empty() && result.status == RunStatus::Pass {
         result.status = RunStatus::Fail;
         result.exit_code = exit::TEST_FAILED;
@@ -675,6 +684,8 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
             shard_advice,
             time: Some(time),
             bazel_log,
+            runs: args.runs.filter(|runs| *runs > 1),
+            repeats,
         },
     );
     Ok(Outcome {
