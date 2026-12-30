@@ -600,7 +600,8 @@ pub(crate) fn render_digest(result: &RunResult, options: &RenderOptions) -> Stri
             } else {
                 String::new()
             };
-            out.push(format!("NO TESTS  0 executed{skipped}{single}"));
+            // Several runs: the tests of the other runs ran, and one run of the set executed none.
+            out.push(format!("NO TESTS  {} executed{skipped}{single}", sum.tests));
             // The cause matters more than the count here: these look identical from the outside and need different
             // fixes.
             out.push(

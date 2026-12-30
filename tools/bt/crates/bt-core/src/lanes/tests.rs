@@ -446,3 +446,52 @@ fn multi_target_runs_cap_local_test_jobs_unless_overridden_or_ci() {
         "{ci_args:?}"
     );
 }
+
+/// Several classes of one target go to the runner through `JB_TEST_FILTER`, in its `class:method` form, with no
+/// `--test_filter` and in one shard.
+#[test]
+fn several_classes_of_one_target_run_through_the_class_list_of_the_runner() {
+    let plan = RunPlan {
+        resolution: Resolution {
+            labels: vec!["//p:t".to_owned()],
+            classes: vec!["a.B".to_owned(), "a.C#method".to_owned()],
+            ..Resolution::default()
+        },
+        bep_path: "/tmp/bep.json".to_owned(),
+        ..RunPlan::default()
+    };
+    let args = build_bazel_args(&plan);
+    assert!(args.contains(&"--test_env=JB_TEST_FILTER=a.B;a.C:method".to_owned()), "{args:?}");
+    assert!(args.contains(&"--test_sharding_strategy=disabled".to_owned()), "{args:?}");
+    assert!(!args.iter().any(|arg| arg.starts_with("--test_filter")), "{args:?}");
+    assert_eq!(class_list_env(&["x.Y".to_owned()]), "JB_TEST_FILTER=x.Y");
+
+    let one = Resolution::classes_of_one_target(vec![
+        Resolution {
+            labels: vec!["//p:t".to_owned()],
+            filter: Some("a.B".to_owned()),
+            notes: vec!["first".to_owned()],
+            ..Resolution::default()
+        },
+        Resolution {
+            labels: vec!["//p:t".to_owned()],
+            filter: Some("a.B".to_owned()),
+            ..Resolution::default()
+        },
+    ]);
+    assert_eq!((one.filter.as_deref(), one.classes.len(), one.notes.len()), (Some("a.B"), 0, 1));
+    let two = Resolution::classes_of_one_target(vec![
+        Resolution {
+            labels: vec!["//p:t".to_owned()],
+            filter: Some("a.B".to_owned()),
+            ..Resolution::default()
+        },
+        Resolution {
+            labels: vec!["//p:t".to_owned()],
+            filter: Some("a.C#m".to_owned()),
+            ..Resolution::default()
+        },
+    ]);
+    assert_eq!(two.filter_text(), Some("a.B;a.C#m".to_owned()));
+    assert_eq!((two.filter, two.classes), (None, vec!["a.B".to_owned(), "a.C#m".to_owned()]));
+}

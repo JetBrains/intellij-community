@@ -504,9 +504,8 @@ fn help_or_refusal(error: &clap::Error, help: String) -> Result<Invocation, Refu
 /// everything after `--` goes to bazel. The similar flags of clap stay, without a `tip:`, because they name the fix of
 /// a typo such as `--nocache`.
 ///
-/// A second class name is a second selector, and a second `--filter` is a second filter. bt takes one of each, so the
-/// message tells to run each class in its own call, or to give the package of the classes. A class name beside
-/// `--module` gets the `--filter` form.
+/// A second `--filter` is a second filter. bt takes one, so the message tells to pass the classes as selectors, or to
+/// give the package of the classes. A class name beside `--module` gets the `--filter` form.
 fn usage_message(error: &clap::Error) -> String {
     let rendered = error.render().to_string();
     let message = rendered.split("\n\nUsage:").next().unwrap_or(&rendered);
@@ -551,8 +550,8 @@ fn usage_message(error: &clap::Error) -> String {
                     .all(|name| name.starts_with("--filter") || name.starts_with("--test_filter")) =>
         {
             format!(
-                "{message}\n--filter takes one class, one Class#method or one package. Run each class in its own call, or \
-                 give the package of the classes: --filter <package>"
+                "{message}\n--filter takes one class, one Class#method or one package. Pass several classes as selectors, \
+                 bt <Class> <Class>..., or give the package of the classes: --filter <package>"
             )
         }
         _ => message,

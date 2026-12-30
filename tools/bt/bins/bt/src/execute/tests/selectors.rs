@@ -16,7 +16,7 @@ fn every_lane_dry_runs_to_a_concrete_target() {
 /// value they name, since clap words those.
 #[test]
 fn the_invocation_modes_are_refused_when_they_conflict() {
-    let cases: [(&[&str], &str); 9] = [
+    let cases: [(&[&str], &str); 8] = [
         (&["FooTest", "--lane", "fast"], "mutually exclusive"),
         (&["--lane", "nope"], "Unknown lane: nope"),
         // The same rule raw bazel has: a wildcard pattern and a test filter cannot be combined.
@@ -30,7 +30,6 @@ fn the_invocation_modes_are_refused_when_they_conflict() {
             "only valid with an explicit label",
         ),
         (&["//plugins/sample/...", "--filter", "a.b.C"], "only valid with an explicit label"),
-        (&["FooTest", "BarTest"], "BarTest"),
         (&["FooTest", "--shards", "six"], "six"),
         (&["--lane", "fast", "--lane", "ui"], "--lane"),
     ];
@@ -205,11 +204,8 @@ fn multiple_patterns_or_dirs_get_keep_going_and_wildcard_guards() {
 }
 
 #[test]
-fn multiple_selectors_refuse_class_names_and_filters() {
-    let cases: [(&[&str], &str); 6] = [
-        (&["FooTest", "BarTest"], "BarTest"),
-        (&["//a:a_test", "FooTest"], "FooTest"),
-        (&["a.b.FooTest", "//a:a_test"], "a.b.FooTest"),
+fn multiple_selectors_refuse_a_filter() {
+    let cases: [(&[&str], &str); 3] = [
         (&["//a:a_test", "//b:b_test", "--filter", "a.b.C"], "multiple selectors"),
         (&["//a:a_test", "//b:b_test", "--test_filter", "contract"], "multiple selectors"),
         (&["//a:a_test", "//b:b_test", "--", "--test_filter=contract"], "multiple selectors"),
@@ -225,6 +221,108 @@ fn multiple_selectors_refuse_class_names_and_filters() {
         );
         assert!(fake.spawned().is_empty(), "{argv:?} spawned before refusing");
     }
+}
+
+/// Two classes of one target run in one JVM: the runner takes the list through `JB_TEST_FILTER`, with no
+/// `--test_filter` and no sharding. A `#method` becomes `class:method`, the form of the runner.
+#[test]
+fn several_classes_of_one_target_run_once_through_the_class_list_of_the_runner() {
+    let text = dry_run(&["AgentThreadIdentityTest", "AgentThreadCliTest#works", "AgentThreadIdentityTest"]);
+    assert_mentions(
+        &text,
+        &[
+            "label   //plugins/sample/shared/core:ai-agent-core-tests_test",
+            "filter  com.intellij.sample.shared.core.AgentThreadIdentityTest;com.intellij.sample.shared.core.AgentThreadCliTest#works",
+            "--test_sharding_strategy=disabled",
+            "--test_env=JB_TEST_FILTER=com.intellij.sample.shared.core.AgentThreadIdentityTest;com.intellij.sample.shared.core.AgentThreadCliTest:works",
+        ],
+    );
+    assert!(!text.contains("--test_filter"), "{text}");
+    assert_eq!(text.matches("argv    ").count(), 1, "one bazel command:\n{text}");
+}
+
+/// Classes of two targets run as two bazel commands, because one `--test_filter` is global to a command. A label
+/// beside them runs first, with its own command, and the classes keep no wildcard guards.
+#[test]
+fn classes_of_several_targets_run_as_one_command_each_after_the_labels() {
+    let text = dry_run(&[
+        "AgentThreadIdentityTest",
+        "//a:a_test",
+        "com.intellij.sample.backend.vcs.context.AgentPromptChangesTreeContextContributorTest",
+        "AgentThreadCliTest",
+    ]);
+    let argv: Vec<&str> = text.lines().filter(|line| line.starts_with("argv    ")).collect();
+    assert_eq!(argv.len(), 3, "{text}");
+    assert!(argv[0].contains(" //a:a_test") && !argv[0].contains("--test_filter"), "{}", argv[0]);
+    assert!(
+        argv[1].contains(
+            "--test_env=JB_TEST_FILTER=com.intellij.sample.shared.core.AgentThreadIdentityTest;com.intellij.sample.shared.core.AgentThreadCliTest"
+        ) && argv[1].contains("//plugins/sample/shared/core:ai-agent-core-tests_test"),
+        "{}",
+        argv[1]
+    );
+    assert!(
+        argv[2].contains("--test_filter=com.intellij.sample.backend.vcs.context.AgentPromptChangesTreeContextContributorTest")
+            && argv[2].contains("//plugins/sample/backend/vcs:sample-backend-vcs-tests_test"),
+        "{}",
+        argv[2]
+    );
+    assert!(!text.contains("--build_tests_only"), "{text}");
+}
+
+/// The runs of several targets give one digest: the worst status, and the counts of every run.
+#[test]
+fn the_runs_of_several_targets_answer_one_digest() {
+    let fake = fake_sample_tree();
+    let vcs_label = "//plugins/sample/backend/vcs:sample-backend-vcs-tests_test";
+    fake.put_absolute(XML_PATH, &suite_xml(&suite(FAILED_CLASS, vec![case("passes")])));
+    fake.put_absolute(
+        BEP_PATH,
+        &bep_lines(&[test_result_event(&AttemptSpec {
+            status: "PASSED",
+            xml: XML_PATH,
+            ..attempt(CORE_LABEL)
+        })]),
+    );
+    let vcs_xml = "/exec/testlogs/v/t/test.xml";
+    fake.put_absolute(
+        vcs_xml,
+        &suite_xml(&suite(
+            "com.intellij.sample.backend.vcs.context.AgentPromptChangesTreeContextContributorTest",
+            vec![failing("fails", "E", "boom", "\tat com.intellij.sample.X.y(X.kt:1)")],
+        )),
+    );
+    fake.put_absolute(
+        "/tmp/bt-test-bep-2.json",
+        &bep_lines(&[test_result_event(&AttemptSpec {
+            status: "FAILED",
+            xml: vcs_xml,
+            ..attempt(vcs_label)
+        })]),
+    );
+    fake.state().spawn_results = [(0, ""), (3, "")]
+        .into_iter()
+        .map(|(exit_code, output)| SpawnResult {
+            exit_code,
+            output: output.to_owned(),
+        })
+        .collect();
+    let outcome = run(
+        &[
+            "AgentThreadIdentityTest",
+            "com.intellij.sample.backend.vcs.context.AgentPromptChangesTreeContextContributorTest",
+        ],
+        &fake,
+    );
+    assert_eq!(test_commands(&fake).len(), 2, "{:?}", fake.spawned());
+    assert_eq!(outcome.exit_code, exit::TEST_FAILED, "{}", outcome.text);
+    assert_mentions(
+        &outcome.text,
+        &[
+            "FAIL  1 of 2 tests  2 targets",
+            "1) AgentPromptChangesTreeContextContributorTest#fails",
+        ],
+    );
 }
 
 #[test]

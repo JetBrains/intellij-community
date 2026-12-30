@@ -321,6 +321,9 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
 
     let mut lane: Option<(&Area, &LaneSpec)> = None;
     let mut extra: Vec<String> = Vec::new();
+    // The classes of each further target of a run of several classes. Each runs after the first bazel run, and the
+    // digest is one for all of them.
+    let mut class_runs: Vec<Resolution> = Vec::new();
     let mut resolution = match selectors.as_slice() {
         [] => {
             // Checked above: a run without a selector names a lane an area declares.
@@ -376,40 +379,53 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
             resolution
         }
         many => {
-            let class_names: Vec<&str> = many
-                .iter()
-                .filter(|selector| matches!(selector.kind, SelectorKind::SimpleName | SelectorKind::Fqn))
-                .map(|selector| selector.name.as_str())
-                .collect();
-            if !class_names.is_empty() {
-                return Err(fail_usage(format!(
-                    "Multiple selectors accept only labels, target patterns or directories, not class selector(s): {}\n\
-                     Run each class in its own call, or give the package of the classes: --module <module> --filter <package>",
-                    class_names.join(", ")
-                )));
-            }
             if explicit_filter.is_some() || test_filter_override(&args.passthrough).is_some() {
                 return Err(fail_usage("--filter (or --test_filter) cannot be combined with multiple selectors"));
             }
+            let class_names: Vec<&str> = many
+                .iter()
+                .filter(|selector| is_class_selector(selector))
+                .map(|selector| selector.name.as_str())
+                .collect();
+            inputs.prefetch_symbols(&class_names);
             let mut labels = Vec::new();
+            let mut has_wildcard = false;
+            // The classes by the target that runs them, in the order of the selectors.
+            let mut class_groups: Vec<(String, Vec<Resolution>)> = Vec::new();
             for selector in many {
                 let resolved = resolve_selector(runtime, selector, &inputs)?;
+                if is_class_selector(selector) {
+                    let label = resolved.labels.first().cloned().unwrap_or_default();
+                    match class_groups.iter_mut().find(|(known, _)| *known == label) {
+                        Some((_, group)) => group.push(resolved),
+                        None => class_groups.push((label, vec![resolved])),
+                    }
+                    continue;
+                }
+                has_wildcard |= matches!(selector.kind, SelectorKind::Pattern | SelectorKind::Dir);
                 for label in resolved.labels {
                     if !labels.contains(&label) {
                         labels.push(label);
                     }
                 }
             }
-            let has_wildcard = many
-                .iter()
-                .any(|selector| matches!(selector.kind, SelectorKind::Pattern | SelectorKind::Dir));
-            if has_wildcard {
-                extra = wildcard_guards(areas, &labels);
-            }
-            Resolution {
-                labels,
-                multi_target: true,
-                ..Resolution::default()
+            let mut groups = class_groups.into_iter().map(|(_, group)| Resolution::classes_of_one_target(group));
+            if labels.is_empty() {
+                let first = groups
+                    .next()
+                    .ok_or_else(|| fail_usage("Pass a selector, --module or --lane; see --help"))?;
+                class_runs.extend(groups);
+                first
+            } else {
+                if has_wildcard {
+                    extra = wildcard_guards(areas, &labels);
+                }
+                class_runs.extend(groups);
+                Resolution {
+                    labels,
+                    multi_target: true,
+                    ..Resolution::default()
+                }
             }
         }
     };
@@ -463,7 +479,8 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         runtime,
         path: PathBuf::from(&bep_path),
     });
-    let method_filtered = resolution.filter.as_deref().is_some_and(|filter| filter.contains('#'));
+    let method_filtered = resolution.filter.as_deref().is_some_and(|filter| filter.contains('#'))
+        || resolution.classes.iter().any(|class| class.contains('#'));
     let no_tests_hint = no_tests_hint(explicit_filter);
     let target_pattern_file = affected
         .as_ref()
@@ -500,6 +517,21 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
             .map_err(|error| bt_core::fail_infra(format!("cannot write the labels of --affected to {file}: {error}")))?;
     }
 
+    // The plan of the classes of one further target: the flags of the run, no guards of a pattern, one shard.
+    let class_run_plan = |resolution: Resolution, bep_path: String| RunPlan {
+        resolution,
+        extra: Vec::new(),
+        unsharded: true,
+        bep_path,
+        owns_bep_file: true,
+        no_cache: args.no_cache,
+        test_output: args.test_output,
+        test_env: args.test_env.clone(),
+        passthrough: args.passthrough.clone(),
+        target_pattern_file: None,
+        local_test_jobs: None,
+    };
+
     let is_lane = lane.is_some();
     if args.shared.dry_run {
         let mut text = affected
@@ -509,6 +541,12 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         if !nothing {
             text.push_str(&dry_run_text(&plan.resolution, &command));
         }
+        for resolution in class_runs {
+            let plan = class_run_plan(resolution, plan.bep_path.clone());
+            let command = bazel_command(runtime.repo_root(), runtime.platform(), &build_bazel_args(&plan));
+            text.push('\n');
+            text.push_str(&dry_run_text(&plan.resolution, &command));
+        }
         return Ok(Outcome {
             exit_code: exit::GREEN,
             text: text.trim_end().to_owned(),
@@ -516,7 +554,12 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         });
     }
 
-    for note in &plan.resolution.notes {
+    for note in plan
+        .resolution
+        .notes
+        .iter()
+        .chain(class_runs.iter().flat_map(|run| run.notes.iter()))
+    {
         runtime.write_error(&format!("note: {note}"));
     }
     if let Some(selection) = &affected {
@@ -528,10 +571,10 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
 
     let class_time_budget_baseline = class_time_budget.map(|budget| budget.load_baseline(runtime)).transpose()?;
 
-    let BazelRun { spawned, bep, mut result } = run_bazel(runtime, &command, &bazel_args, &plan.bep_path, stream_output);
+    let BazelRun { spawned, bep, result } = run_bazel(runtime, &command, &bazel_args, &plan.bep_path, stream_output);
 
     // Before anything else reads the run: the next run of a failed target overwrites its logs.
-    let kept_run = keep_failed_evidence(runtime, &bep);
+    let mut kept_run = keep_failed_evidence(runtime, &bep);
 
     // Only the times of this run count. A failed or a cached target has no timing.
     let class_time_budget_violations: Vec<String> =
@@ -544,11 +587,6 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         } else {
             Vec::new()
         };
-    if args.enforce_time_budget && !class_time_budget_violations.is_empty() && result.status == RunStatus::Pass {
-        result.status = RunStatus::Fail;
-        result.exit_code = exit::TEST_FAILED;
-    }
-
     // A filtered run times only some classes of a target, so its times want too few shards. An unsharded run, also one
     // with a strategy of the caller or `--test_output=streamed`, does not give each target the shards of its
     // `shard_count`.
@@ -562,21 +600,60 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         Vec::new()
     };
 
+    // The classes of each further target run after the first run, because one `--test_filter` is global to a bazel
+    // command. Each run keeps its own BEP file and its evidence, and one result holds them all.
+    let mut bazel_output = spawned.output;
+    let mut analysis_ms = bep.analysis_ms;
+    let mut results = vec![result];
+    // Each further BEP file goes away with the invocation, as the first one does.
+    let mut bep_files: Vec<TempFile<'_>> = Vec::new();
+    for (index, resolution) in class_runs.into_iter().enumerate() {
+        let bep_path = runtime
+            .temp_file(&format!("bt-test-bep-{}", index + 2))
+            .to_string_lossy()
+            .into_owned();
+        bep_files.push(TempFile {
+            runtime,
+            path: PathBuf::from(&bep_path),
+        });
+        let plan = class_run_plan(resolution, bep_path);
+        let bazel_args = build_bazel_args(&plan);
+        let command = bazel_command(runtime.repo_root(), runtime.platform(), &bazel_args);
+        let run = run_bazel(runtime, &command, &bazel_args, &plan.bep_path, stream_output);
+        let kept = keep_failed_evidence(runtime, &run.bep);
+        if kept_run.is_none() {
+            kept_run = kept;
+        }
+        bazel_output.push_str(&run.spawned.output);
+        analysis_ms += run.bep.analysis_ms;
+        results.push(run.result);
+    }
+    let mut result = if results.len() == 1 {
+        results.remove(0)
+    } else {
+        RunResult::merge(results)
+    };
+    drop(bep_files);
+    if args.enforce_time_budget && !class_time_budget_violations.is_empty() && result.status == RunStatus::Pass {
+        result.status = RunStatus::Fail;
+        result.exit_code = exit::TEST_FAILED;
+    }
+
     // The words of bazel are the only evidence when bt reads nothing structural from the run: an INFRA run, and a
     // failed build without a build error. Streaming mode already wrote every line live to stderr.
     if !stream_output && (result.status == RunStatus::Infra || (result.status == RunStatus::BuildFailed && result.build_errors.is_empty()))
     {
-        runtime.write_error(&tail_lines(&spawned.output, DIGEST_TAIL_LINES));
+        runtime.write_error(&tail_lines(&bazel_output, DIGEST_TAIL_LINES));
     }
     let time = RunTime {
         self_build_ms: runtime.self_build_ms(),
         bazel_ms: result.duration_ms,
-        analysis_ms: bep.analysis_ms,
+        analysis_ms,
     };
 
-    let rerun_hint = result.failures.first().map(|failure| rerun_command(bt_wrapper(runtime), failure));
+    let rerun_hint = rerun_hint(bt_wrapper(runtime), &result.failures);
     let bazel_log = (result.status == RunStatus::BuildFailed)
-        .then(|| keep_bazel_output(runtime, kept_run.as_deref(), &spawned.output))
+        .then(|| keep_bazel_output(runtime, kept_run.as_deref(), &bazel_output))
         .flatten();
     let json = args.shared.json.then(|| {
         let mut payload = to_json(&result);
@@ -607,9 +684,9 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     })
 }
 
-/// The test filter of a run as one value: a class or a method, or a package.
-fn filter_text(resolution: &Resolution) -> Option<String> {
-    resolution.filter.clone().or_else(|| resolution.include_package.clone())
+/// Whether a selector names a class, which accio resolves to its target and its filter.
+const fn is_class_selector(selector: &Selector) -> bool {
+    matches!(selector.kind, SelectorKind::SimpleName | SelectorKind::Fqn)
 }
 
 /// One bazel spawn, and what it produced.
@@ -687,10 +764,45 @@ fn names_a_sharding_strategy(passthrough: &[String]) -> bool {
 fn runs_all_classes(plan: &RunPlan) -> bool {
     let resolution = &plan.resolution;
     resolution.filter.is_none()
+        && resolution.classes.is_empty()
         && resolution.include_package.is_none()
         && test_filter_override(&plan.passthrough).is_none()
         && !plan.test_env.iter().any(|name| name.starts_with("JB_TEST_JUNIT5_FILTERS"))
         && !plan.passthrough.iter().any(|argument| argument.contains("JB_TEST_JUNIT5_FILTERS"))
+}
+
+/// How many classes the rerun hint of several failures names.
+const RERUN_CLASSES: usize = 8;
+
+/// The command that reruns the failures of a run, or `None` without a failure.
+///
+/// One failure, or failures that name no JVM class a selector can spell, rerun through the target and the filter of
+/// the first failure ([`rerun_command`]), which needs no accio. Failures of several JVM classes rerun as one call with
+/// the class of each, as `a.B#method` or `a.B`, so the hint is one command for the whole red set.
+pub(crate) fn rerun_hint(wrapper: &str, failures: &[Failure]) -> Option<String> {
+    let first = failures.first()?;
+    let mut classes: Vec<String> = Vec::new();
+    for failure in failures {
+        let Some(filter) = rerun_filter(&failure.case) else {
+            return Some(rerun_command(wrapper, first));
+        };
+        let is_fqn = Selector::classify(&filter).is_ok_and(|selector| selector.kind == SelectorKind::Fqn);
+        if !is_fqn {
+            return Some(rerun_command(wrapper, first));
+        }
+        if !classes.contains(&filter) {
+            classes.push(filter);
+        }
+    }
+    if classes.len() < 2 {
+        return Some(rerun_command(wrapper, first));
+    }
+    let mut words = vec![wrapper.to_owned()];
+    words.extend(classes.iter().take(RERUN_CLASSES).map(|class| posix_shell_quote(class)));
+    if classes.len() > RERUN_CLASSES {
+        words.push(format!("… (+{} more classes)", classes.len() - RERUN_CLASSES));
+    }
+    Some(words.join(" "))
 }
 
 /// The command that reruns one failure: the target that ran it, and the filter of the case in that target.
@@ -732,7 +844,7 @@ fn dry_run_text(resolution: &Resolution, command: &[OsString]) -> String {
         0 | 1 => String::new(),
         count => format!(" (+{} more)", count - 1),
     };
-    let filter = filter_text(resolution).unwrap_or_else(|| "(none)".to_owned());
+    let filter = resolution.filter_text().unwrap_or_else(|| "(none)".to_owned());
     let mut lines = vec![format!("label   {first}{suffix}"), format!("filter  {filter}")];
     lines.extend(resolution.notes.iter().map(|note| format!("note    {note}")));
     lines.push(format!("argv    {}", command_line(command)));

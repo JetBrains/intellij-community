@@ -135,3 +135,46 @@ fn every_rerun_hint_runs_as_it_stands() {
         assert!(fake.spawned().is_empty(), "{name:?}: {:?}", fake.spawned());
     }
 }
+
+/// Failures of two classes rerun as one call that names each class, so the hint is one command for the red set. A
+/// method survives as `a.B#method`; a nested class reruns through its outer class.
+#[test]
+fn a_rerun_hint_of_several_classes_names_each_class_once() {
+    let wrapper = "./community/tools/bt.cmd";
+    let failed_case = |class_name: &str, name: &str, suite_name: &str| bt_junit::TestCase {
+        class_name: class_name.to_owned(),
+        name: name.to_owned(),
+        suite_name: suite_name.to_owned(),
+        outcome: bt_junit::Outcome::Failed,
+        failure: None,
+        time_seconds: 0.0,
+    };
+    let failure = |class_name: &str, name: &str| Failure {
+        label: CORE_LABEL.to_owned(),
+        case: failed_case(class_name, name, class_name),
+    };
+    let failures = [
+        failure("com.intellij.sample.shared.core.AgentThreadIdentityTest", "broken"),
+        failure("com.intellij.sample.shared.core.AgentThreadCliTest$Nested", "inner"),
+        failure("com.intellij.sample.shared.core.AgentThreadIdentityTest", "broken"),
+    ];
+    let hint = rerun_hint(wrapper, &failures).expect("failures give a hint");
+    assert_eq!(
+        hint,
+        format!(
+            "{wrapper} 'com.intellij.sample.shared.core.AgentThreadIdentityTest#broken' 'com.intellij.sample.shared.core.AgentThreadCliTest'"
+        )
+    );
+    // One class keeps the form of the target and the filter, which needs no accio.
+    assert_eq!(rerun_hint(wrapper, &failures[..1]), Some(rerun_command(wrapper, &failures[0])));
+    // A libtest failure beside a class keeps that form too: a module path is no class selector.
+    let rust = Failure {
+        label: "//plugins/sample/native:native_test".to_owned(),
+        case: failed_case("proto::tests", "roundtrip", "//plugins/sample/native:native_test"),
+    };
+    assert_eq!(
+        rerun_hint(wrapper, &[failures[0].clone(), rust]),
+        Some(rerun_command(wrapper, &failures[0]))
+    );
+    assert_eq!(rerun_hint(wrapper, &[]), None);
+}

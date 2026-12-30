@@ -219,7 +219,7 @@ fn a_second_filter_names_one_call_for_each_class() {
     assert!(
         failure
             .message
-            .contains("Run each class in its own call, or give the package of the classes: --filter <package>"),
+            .contains("Pass several classes as selectors, bt <Class> <Class>..., or give the package of the classes: --filter <package>"),
         "{}",
         failure.message
     );

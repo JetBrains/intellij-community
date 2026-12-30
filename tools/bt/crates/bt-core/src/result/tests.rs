@@ -883,3 +883,47 @@ fn a_nested_class_counts_once_in_the_class_seconds_of_a_shard() {
     ]));
     assert_eq!((result.targets[0].fixed_ms, result.targets[0].test_ms), (Some(6_000), Some(24_000)));
 }
+
+/// The result of several runs is the worst status with its exit code, the durations summed, and the targets and the
+/// failures of every run in the order of the runs.
+#[test]
+fn the_results_of_several_runs_merge_to_the_worst_status() {
+    let run = |status: RunStatus, label: &str, failed: u32| RunResult {
+        status,
+        exit_code: status.exit_code(),
+        duration_ms: 1_000,
+        targets: vec![TargetResult {
+            label: label.to_owned(),
+            tests: 3,
+            failed,
+            ..TargetResult::default()
+        }],
+        failures: Vec::new(),
+        flaky: Vec::new(),
+        build_errors: Vec::new(),
+        degraded: false,
+        timings: Vec::new(),
+        lower_bounds: Vec::new(),
+        timeouts: Vec::new(),
+        class_reports: Vec::new(),
+    };
+    let merged = RunResult::merge(vec![
+        run(RunStatus::Pass, "//a:t", 0),
+        run(RunStatus::Fail, "//b:t", 1),
+        run(RunStatus::NoTests, "//c:t", 0),
+    ]);
+    assert_eq!(
+        (merged.status, merged.exit_code, merged.duration_ms),
+        (RunStatus::Fail, exit::TEST_FAILED, 3_000)
+    );
+    let labels: Vec<&str> = merged.targets.iter().map(|target| target.label.as_str()).collect();
+    assert_eq!(labels, ["//a:t", "//b:t", "//c:t"]);
+
+    let one_build_failure = RunResult::merge(vec![run(RunStatus::Fail, "//a:t", 1), run(RunStatus::BuildFailed, "//b:t", 0)]);
+    assert_eq!(
+        (one_build_failure.status, one_build_failure.exit_code),
+        (RunStatus::BuildFailed, exit::BUILD_FAILED)
+    );
+    let all_green = RunResult::merge(vec![run(RunStatus::Pass, "//a:t", 0), run(RunStatus::Pass, "//b:t", 0)]);
+    assert_eq!((all_green.status, all_green.exit_code), (RunStatus::Pass, exit::GREEN));
+}

@@ -190,6 +190,9 @@ pub struct Resolution {
     pub labels: Vec<String>,
     /// A `--test_filter` value: a class FQN, optionally `#method`.
     pub filter: Option<String>,
+    /// The classes of a run of several classes in one target, each a class FQN, optionally `#method`. The runner reads
+    /// them through `JB_TEST_FILTER`, see [`crate::lanes::class_list_env`]. Empty for every other run.
+    pub classes: Vec<String>,
     /// A package. It goes through `--test_filter` too, and unlike [`Resolution::filter`] it keeps the shards of the
     /// target. The runner reads a value whose last part starts with a lower-case letter as a package.
     pub include_package: Option<String>,
@@ -198,6 +201,40 @@ pub struct Resolution {
     /// What the caller must know about the resolution, such as the outer class that the filter of a nested class
     /// names. Each note is one line.
     pub notes: Vec<String>,
+}
+
+impl Resolution {
+    /// The resolution of several classes of one target: the first label, the filters of the classes in their order
+    /// without a repeat, and the notes of each. One class keeps its filter, so the run stays the run of one class.
+    pub fn classes_of_one_target(resolutions: Vec<Self>) -> Self {
+        let mut merged = Self::default();
+        let mut filters: Vec<String> = Vec::new();
+        for resolution in resolutions {
+            if merged.labels.is_empty() {
+                merged.labels = resolution.labels;
+            }
+            if let Some(filter) = resolution.filter
+                && !filters.contains(&filter)
+            {
+                filters.push(filter);
+            }
+            merged.notes.extend(resolution.notes);
+        }
+        if filters.len() == 1 {
+            merged.filter = filters.pop();
+        } else {
+            merged.classes = filters;
+        }
+        merged
+    }
+
+    /// The test filter of the run as one text: a class or a method, a package, or the classes joined by `;`.
+    pub fn filter_text(&self) -> Option<String> {
+        if !self.classes.is_empty() {
+            return Some(self.classes.join(";"));
+        }
+        self.filter.clone().or_else(|| self.include_package.clone())
+    }
 }
 
 /// Splits an explicit `--filter` value into the field that can express it: `(filter, include_package)`.
@@ -295,8 +332,8 @@ pub fn canonical_filter(raw: &str, inputs: &ResolutionInputs<'_>) -> Result<Filt
         fail_usage(format!(
             "Cannot interpret --filter {raw}\n\
              --filter takes a class, an FQN Class#method, a package or a libtest path module::test. It takes no \
-             wildcard, no regex and no list. Run \
-             each class in its own call, or pass the package of the classes"
+             wildcard, no regex and no list. Pass several classes as selectors, bt <Class> <Class>..., or pass the \
+             package of the classes"
         ))
     };
     if !regex!(r"^(?:[A-Za-z_][A-Za-z0-9_]*\.)*[A-Z][A-Za-z0-9_$]*$").is_match(class) {

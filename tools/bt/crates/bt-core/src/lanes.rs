@@ -502,6 +502,17 @@ pub const LOCAL_TEST_JOBS_FLAG: &str = "--local_test_jobs";
 pub const TEST_FILTER_FLAG: &str = "--test_filter";
 pub const TEST_OUTPUT_FLAG: &str = "--test_output";
 
+/// The variable through which the JUnit runner takes several classes: `JB_TEST_FILTER`, a `;`-separated list of
+/// `class` and `class:method`. `BazelTestRun.addSelectorsFromJbEnv` of `community/platform/testFramework/bootstrap`
+/// reads it before `--test_filter`.
+pub const CLASS_LIST_ENV: &str = "JB_TEST_FILTER";
+
+/// The `--test_env` value of several classes: each `a.B#method` of bt becomes `a.B:method` of the runner.
+pub fn class_list_env(classes: &[String]) -> String {
+    let list: Vec<String> = classes.iter().map(|class| class.replacen('#', ":", 1)).collect();
+    format!("{CLASS_LIST_ENV}={}", list.join(";"))
+}
+
 /// The default `--local_test_jobs` limit for a multi-target run on a host with `host_cpus` logical CPUs.
 ///
 /// Bazel defaults to `HOST_CPUS*2`, which launches twice as many concurrent test JVMs as the host has cores and
@@ -596,7 +607,8 @@ pub fn build_bazel_args(plan: &RunPlan) -> Vec<String> {
 
     // A filter pins one class or one method, and the runner never splits a class across JVMs. `disabled` runs it in one
     // JVM, also for a target that declares its own `shard_count`.
-    if resolution.filter.is_some() || plan.unsharded || test_filter_override(&plan.passthrough).is_some() {
+    if resolution.filter.is_some() || !resolution.classes.is_empty() || plan.unsharded || test_filter_override(&plan.passthrough).is_some()
+    {
         args.push("--test_sharding_strategy=disabled".to_owned());
     }
     // A package goes through `--test_filter` too, and it keeps the shards of the target. The runner applies the value
@@ -620,6 +632,11 @@ pub fn build_bazel_args(plan: &RunPlan) -> Vec<String> {
         }
     }
     args.extend(plan.extra.iter().cloned());
+    // Several classes of one target run in one JVM through the list variable of the runner, which it reads before
+    // `--test_filter`.
+    if !resolution.classes.is_empty() {
+        args.push(format!("--test_env={}", class_list_env(&resolution.classes)));
+    }
     args.extend(plan.test_env.iter().map(|name| format!("--test_env={name}")));
     match &plan.target_pattern_file {
         Some(file) => args.push(format!("--target_pattern_file={file}")),

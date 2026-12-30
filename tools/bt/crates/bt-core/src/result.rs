@@ -119,6 +119,75 @@ pub struct RunResult {
     pub class_reports: Vec<ClassReport>,
 }
 
+impl RunStatus {
+    /// How bad the status is: the status of several runs is the worst one.
+    const fn severity(self) -> u8 {
+        match self {
+            Self::Pass => 0,
+            Self::NoTests => 1,
+            Self::Fail => 2,
+            Self::BuildFailed => 3,
+            Self::Infra => 4,
+        }
+    }
+
+    /// The exit code of a run with this status.
+    pub const fn exit_code(self) -> u8 {
+        match self {
+            Self::Pass => exit::GREEN,
+            Self::NoTests => exit::NO_TESTS,
+            Self::Fail => exit::TEST_FAILED,
+            Self::BuildFailed => exit::BUILD_FAILED,
+            Self::Infra => exit::INFRA,
+        }
+    }
+}
+
+impl RunResult {
+    /// One result of several bazel runs, such as the runs of the classes of several targets: the worst status, the
+    /// durations summed, and the lists joined in the order of the runs.
+    pub fn merge(results: Vec<Self>) -> Self {
+        let mut merged = Self::empty();
+        let mut status = RunStatus::Pass;
+        for result in results {
+            if result.status.severity() > status.severity() {
+                status = result.status;
+            }
+            merged.duration_ms += result.duration_ms;
+            merged.targets.extend(result.targets);
+            merged.failures.extend(result.failures);
+            merged.flaky.extend(result.flaky);
+            merged.build_errors.extend(result.build_errors);
+            merged.degraded |= result.degraded;
+            merged.timings.extend(result.timings);
+            merged.lower_bounds.extend(result.lower_bounds);
+            merged.timeouts.extend(result.timeouts);
+            merged.class_reports.extend(result.class_reports);
+        }
+        merged.status = status;
+        merged.exit_code = status.exit_code();
+        merged
+    }
+
+    /// A green result of nothing.
+    const fn empty() -> Self {
+        Self {
+            status: RunStatus::Pass,
+            exit_code: exit::GREEN,
+            duration_ms: 0,
+            targets: Vec::new(),
+            failures: Vec::new(),
+            flaky: Vec::new(),
+            build_errors: Vec::new(),
+            degraded: false,
+            timings: Vec::new(),
+            lower_bounds: Vec::new(),
+            timeouts: Vec::new(),
+            class_reports: Vec::new(),
+        }
+    }
+}
+
 /// The class seconds of one target over the reports of all its shards, and what makes them incomplete.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ClassReport {
