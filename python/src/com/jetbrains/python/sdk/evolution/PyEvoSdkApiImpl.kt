@@ -145,6 +145,8 @@ import com.jetbrains.python.sdk.evolution.PyEvoSdkApiImpl.slowLoadThreshold
 import com.jetbrains.python.sdk.isSdkConfigurationInProgress
 import com.jetbrains.python.sdk.updateInterpreterFacts
 import com.jetbrains.python.sdk.withSdkConfigurationLock
+import com.jetbrains.python.venv.sdk.configuration.PyVenvSdkConfiguration
+import com.jetbrains.python.venv.sdk.configuration.requirementsShortcuts
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.NonNls
 import java.nio.file.Path
@@ -644,17 +646,20 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
    * again, see [ModuleSdkState.Unavailable]. No configurator chooses another interpreter for it. Any other root gets the
    * option of each configurator, from the cache unless [fresh].
    */
-  private suspend fun setupOptionsOf(workspace: EvoWorkspace, fresh: Boolean): List<CreateSdkInfoWithTool> {
+  private suspend fun setupOptionsOf(workspace: EvoWorkspace, fresh: Boolean): Map<String, CreateSdkInfoWithTool> {
     if (workspace.root.entryKey == null) {
-      return if (fresh) PyProjectSdkConfigurationExtension.findAllSorted(workspace.pyProject)
-      else PyProjectSdkConfigurationExtension.findAllSortedCached(workspace.pyProject).options
+      val options = if (fresh) PyProjectSdkConfigurationExtension.findAllSorted(workspace.pyProject)
+                    else PyProjectSdkConfigurationExtension.findAllSortedCached(workspace.pyProject).options
+      val byId = options.associateBy { it.configurator.javaClass.name }
+      if (options.none { it.configurator is PyVenvSdkConfiguration && it.createSdkInfo is CreateInterpreterInfo.WillCreateEnv }) return byId
+      return requirementsShortcuts(workspace.pyProject) + byId
     }
     return when (val state = workspace.pyProject.getModuleSdkState(fresh = fresh)) {
       is ModuleSdkState.Unavailable -> when (val instruction = state.sdkConfigInstruction) {
-        is SdkForModuleConfigInstruction.CreateSdkInfoWrapper -> listOf(instruction.createSdkInfoWithTool)
-        is SdkForModuleConfigInstruction.SameAs, null -> emptyList()
+        is SdkForModuleConfigInstruction.CreateSdkInfoWrapper -> instruction.createSdkInfoWithTool.let { mapOf(it.configurator.javaClass.name to it) }
+        is SdkForModuleConfigInstruction.SameAs, null -> emptyMap()
       }
-      is ModuleSdkState.HasSdk, is ModuleSdkState.NoSdk -> emptyList()
+      is ModuleSdkState.HasSdk, is ModuleSdkState.NoSdk -> emptyMap()
     }
   }
 
@@ -703,8 +708,8 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     // (EvoRowAction.Autoconfigure(configurator) → autoconfigureInterpreter).
     // The cached probe: the widget re-reads this whenever the project model ticks, and each configurator answers by
     // running its tool — one project open used to mean several `poetry check --lock` runs.
-    return setupOptionsOf(workspace, fresh = false).distinctBy { it.createSdkInfo.intentionName }
-      .mapIndexed { index, option ->
+    return setupOptionsOf(workspace, fresh = false).entries.distinctBy { it.value.createSdkInfo.intentionName }
+      .mapIndexed { index, (id, option) ->
         val info = option.createSdkInfo
         if (info is CreateInterpreterInfo.BrokenTool) EvoLeafDto(
           title = info.intentionName,
@@ -718,7 +723,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
           // Rank by position, best-first (as the old Autoconfigure node did): only the top option gets a full star.
           icon = AUTOCONFIG_RATING_ICONS.getOrElse(index) { AllIcons.Ide.Rating1 }.rpcId(),
           kind = EvoLeafKind.SELECT_ENV,
-          action = EvoRowAction.Autoconfigure(option.configuratorId),
+          action = EvoRowAction.Autoconfigure(id),
         )
       }
   }
@@ -1108,7 +1113,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
         LOG.info("Evo: '$configuratorId' for '${pyProject.name}' did nothing, because '${it.ref}' was configured meanwhile")
         return@withSdkConfigurationLock EvoSelectResultDto.Ok
       }
-      val option = setupOptionsOf(workspace, fresh = true).firstOrNull { it.configuratorId == configuratorId }
+      val option = setupOptionsOf(workspace, fresh = true)[configuratorId]
                    ?: return@withSdkConfigurationLock optionGoneError(configuratorId, pyProject)
       when (val info = option.createSdkInfo) {
         is CreateInterpreterInfo.ExistingEnv, is CreateInterpreterInfo.WillCreateEnv -> {
@@ -1129,7 +1134,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
           PyProjectSdkConfigurationExtension.invalidateCached(workspace.pyProject)
           // An unavailable entry has one option, whose configurator can differ from the one of the installation row.
           val options = setupOptionsOf(workspace, fresh = true)
-          (options.firstOrNull { it.configuratorId == configuratorId } ?: options.singleOrNull()?.takeIf { workspace.root.entryKey != null })?.let {
+          (options[configuratorId] ?: options.values.singleOrNull()?.takeIf { workspace.root.entryKey != null })?.let {
             workspace.applyAutoconfigOption(it)
               .getOr { failure -> return@withSdkConfigurationLock failure.error.toSelectError(workspace.project) }
           }
@@ -1526,6 +1531,3 @@ private val EvoTarget.toolsEnabled: Boolean
 /** Owns the project-level parent scope for the widget's per-tree root coroutines, so they are never unparented. */
 @Service(Service.Level.PROJECT)
 private class EvoWidgetTraceScope(val scope: CoroutineScope)
-
-/** The id that a "Shortcuts" row names its option by, see [EvoRowAction.Autoconfigure.configurator]. */
-private val CreateSdkInfoWithTool.configuratorId: @NonNls String get() = configurator.javaClass.name
