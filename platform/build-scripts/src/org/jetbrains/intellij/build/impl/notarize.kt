@@ -1,77 +1,95 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.impl
 
-import com.jetbrains.notary.NotaryClientV2
-import com.jetbrains.notary.auth.AppStoreConnectAPIKey
-import com.jetbrains.notary.extensions.StatusPollingConfiguration
-import com.jetbrains.notary.extensions.notarize
-import com.jetbrains.notary.models.SubmissionResponse
-import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions.Companion.MAC_NOTARIZE_STEP
+import org.jetbrains.intellij.build.NativeBinaryDownloader
 import org.jetbrains.intellij.build.executeStep
+import org.jetbrains.intellij.build.io.runProcess
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import kotlin.io.path.name
-import kotlin.io.path.nameWithoutExtension
-import kotlin.io.path.writeText
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
 
-private val issuerId = System.getenv("APPLE_ISSUER_ID") ?: ""
-private val keyId = System.getenv("APPLE_KEY_ID") ?: ""
-private val privateKey = System.getenv("APPLE_PRIVATE_KEY") ?: ""
-private val json = Json { prettyPrint = true }
+/** The signing client retries a transient failure and waits up to 30 minutes for the service at each attempt. */
+private val SIGN_TIMEOUT = 4.hours
 
-private fun useNotaryRestApi() = keyId.isNotBlank() && privateKey.isNotBlank() && issuerId.isNotBlank()
+/** `notary-client` waits up to five hours for Apple, after the upload. */
+private val NOTARIZE_TIMEOUT = 6.hours
 
 /** The artifact with the log of Apple about [sitFile]. The function creates its directory. */
 internal fun getNotarizationLogFile(sitFile: Path, context: BuildContext): Path {
   return Files.createDirectories(context.paths.artifactDir.resolve("macos-logs")).resolve("notarize-${sitFile.name}.log")
 }
 
+/** Notarizes [sitFile] with the tool that `ide_mac_sit` of `community/build/ide_mac_archive_rules.bzl` runs in Bazel. */
 internal fun notarize(sitFile: Path, context: BuildContext) {
   context.executeStep(spanBuilder("Notarizing .sit via Notary REST API").setAttribute("sitFile", "$sitFile"), MAC_NOTARIZE_STEP) {
-    require(useNotaryRestApi()) {
-      "Blank/missing environment variables APPLE_KEY_ID or APPLE_PRIVATE_KEY or APPLE_ISSUER_ID"
-    }
-    val credentials = AppStoreConnectAPIKey(
-      issuerId = issuerId,
-      keyId = keyId,
-      privateKey = privateKey,
-    )
-    val notaryApiClient = NotaryClientV2(credentials)
-    val statusPollingConfiguration = StatusPollingConfiguration(
-      timeout = 5.hours,
-      pollingPeriod = 1.minutes,
-      ignoreServerError = true,
-      ignoreTimeoutExceptions = true,
-    )
-    // only .zip or .dmg files can be notarized
-    val zipFile = Files.move(sitFile, sitFile.resolveSibling(sitFile.nameWithoutExtension + ".zip"), StandardCopyOption.REPLACE_EXISTING)
-    // the notary client is a coroutine API, so the wait of up to five hours enters coroutines here and nowhere else
-    val result = runBlocking {
-      notaryApiClient.notarize(zipFile, statusPollingConfiguration)
-    }
-    Files.move(zipFile, sitFile)
-    val logs = json.encodeToString(result.logs)
-    context.messages.info("Notarization logs:\n$logs")
     val logFile = getNotarizationLogFile(sitFile, context)
-    logFile.writeText(logs)
-    when (result.status) {
-      SubmissionResponse.Status.ACCEPTED -> {
-        context.messages.info("Notarization of $sitFile successful")
-      }
-      SubmissionResponse.Status.IN_PROGRESS, null -> {
-        context.messages.logErrorAndThrow("Notarization of $sitFile timed out")
-      }
-      SubmissionResponse.Status.INVALID, SubmissionResponse.Status.REJECTED -> {
-        context.messages.logErrorAndThrow("Notarization of $sitFile failed, see logs above")
+    try {
+      notarizeWithNotaryClient(
+        tool = NativeBinaryDownloader.getDistTool(context, "notary-client"),
+        file = sitFile,
+        logFile = logFile,
+        credentials = formatNotaryCredentials(System::getenv),
+      )
+    }
+    finally {
+      // the tool writes the log of a refused archive too
+      if (Files.exists(logFile)) {
+        context.messages.info("Notarization logs:\n${Files.readString(logFile)}")
+        context.notifyArtifactBuilt(logFile)
       }
     }
-    context.notifyArtifactBuilt(logFile)
+  }
+}
+
+internal fun notarizeWithNotaryClient(tool: Path, file: Path, logFile: Path, credentials: String) {
+  withCredentialsFile(credentials) { credentialsFile ->
+    runProcess(args = listOf("$tool", "--credentials=$credentialsFile", "--log=$logFile", "$file"), timeout = NOTARIZE_TIMEOUT)
+  }
+}
+
+/** The credentials file of `notary-client`: one line for each environment variable. The private key can have line breaks. */
+internal fun formatNotaryCredentials(getenv: (String) -> String?): String {
+  return listOf("APPLE_ISSUER_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY").joinToString(separator = "") { name ->
+    val value = getenv(name)?.lines()?.joinToString(separator = "") { it.trim() }
+    require(!value.isNullOrEmpty()) { "The environment variable $name is not set, and the notarization needs it" }
+    "$name=$value\n"
+  }
+}
+
+/**
+ * Signs the macOS [archive] with the published `archive-signer` [tool] and writes the signed archive to [out].
+ * [options] are the ones of [macSigningOptions]. [client] is `codesign-client`, and [credentials] is its credentials file.
+ */
+@ApiStatus.Internal
+fun signMacArchiveWithArchiveSigner(tool: Path, client: Path, credentials: Path, archive: Path, out: Path, options: Map<String, String>) {
+  val arguments = mutableListOf("$tool", "--client=$client", "--credentials=$credentials")
+  for ((name, value) in options) {
+    arguments.add(when (name) {
+      "contentType" -> "--content-type=$value"
+      "mac_codesign_entitlements" -> "--file-extension=$name=$value"
+      else -> "--extension=$name=$value"
+    })
+  }
+  arguments.add("--out=$out")
+  arguments.add("$archive")
+  runProcess(args = arguments, timeout = SIGN_TIMEOUT)
+}
+
+/** Runs [task] with a file that holds [content] and that only the current user can read, and deletes the file. */
+@ApiStatus.Internal
+fun <T> withCredentialsFile(content: String, task: (Path) -> T): T {
+  // on POSIX, the JDK gives a temporary file the mode rw-------
+  val file = Files.createTempFile("credentials-", "")
+  try {
+    Files.writeString(file, content)
+    return task(file)
+  }
+  finally {
+    Files.deleteIfExists(file)
   }
 }

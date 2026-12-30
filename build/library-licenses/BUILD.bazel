@@ -3939,7 +3939,6 @@ library_license(
         "org.jetbrains.patronus:codeowners-lib-serialization",
         "org.jetbrains.teamcity:serviceMessages",
         "org.jetbrains.terminal:*",
-        "org.jetbrains:apple-notary-api-kotlin-client",
     ],
 )
 

@@ -700,10 +700,13 @@ class MacDistributionBuilder(
     require(Files.isRegularFile(macZip))
 
     val sitFile = getSitFile(suffix)
-    Files.move(macZip, sitFile, StandardCopyOption.REPLACE_EXISTING)
-
     if (context.isMacCodeSignEnabled && !context.isLanguageServer) {
-      context.proprietaryBuildTools.signTool.signFiles(listOf(sitFile), context, macSigningOptions("application/x-mac-app-zip", context))
+      val options = macSigningOptions("application/x-mac-app-zip", context)
+      context.proprietaryBuildTools.signTool.signMacArchive(archive = macZip, out = sitFile, options = options, context = context)
+      Files.delete(macZip)
+    }
+    else {
+      Files.move(macZip, sitFile, StandardCopyOption.REPLACE_EXISTING)
     }
 
     if (isNotarizationEnabled) {

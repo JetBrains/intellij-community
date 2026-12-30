@@ -2,7 +2,9 @@
 package org.jetbrains.intellij.build
 
 import kotlinx.collections.immutable.PersistentMap
+import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 
 /**
  * Implement this interface and pass the implementation to [ProprietaryBuildTools] constructor to sign the product's files.
@@ -36,6 +38,14 @@ interface SignTool {
    */
   fun signNativeJar(library: Path, out: Path, context: BuildContext) {
     throw UnsupportedOperationException("${this::class.java.name} does not support signNativeJar")
+  }
+
+  /**
+   * Signs the application inside the macOS [archive] and writes the signed archive to [out]. [options] are the options of the signing service.
+   */
+  fun signMacArchive(archive: Path, out: Path, options: PersistentMap<String, String>, context: BuildContext) {
+    Files.copy(archive, out, StandardCopyOption.REPLACE_EXISTING)
+    signFiles(files = listOf(out), context = context, options = options)
   }
 
   /**
