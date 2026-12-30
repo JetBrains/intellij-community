@@ -76,13 +76,26 @@ const HEAVY_TEST_XML: &str = concat!(
 );
 
 /// A target whose class times of the run want more shards than it ran gets a line of the digest and an entry of the
-/// payload. bt changes no count and writes no file of its own for it.
+/// payload with `--advice`, and in CI. bt changes no count and writes no file of its own for it. A run without the
+/// flag outside CI shows no advice: the maintainer of a lane acts on it, not the agent in its edit loop.
 #[test]
 fn a_run_names_the_shard_count_that_the_class_times_want() {
     let fake = fake_sample_tree();
     one_attempt(&fake, "PASSED", HEAVY_TEST_XML);
+    let quiet = run(&["--lane", "fast", "--json"], &fake);
+    assert!(!quiet.text.contains("shards "), "{}", quiet.text);
+    assert_eq!(quiet.json.expect("--json builds a payload").shard_advice, Vec::<ShardAdvice>::new());
+
+    let fake = fake_sample_tree();
+    one_attempt(&fake, "PASSED", HEAVY_TEST_XML);
+    fake.state().is_ci = true;
+    let in_ci = run(&["--lane", "fast"], &fake);
+    assert!(in_ci.text.contains("shards "), "{}", in_ci.text);
+
+    let fake = fake_sample_tree();
+    one_attempt(&fake, "PASSED", HEAVY_TEST_XML);
     let files_before: Vec<String> = fake.state().files.keys().cloned().collect();
-    let outcome = run(&["--lane", "fast", "--json"], &fake);
+    let outcome = run(&["--lane", "fast", "--json", "--advice"], &fake);
 
     assert_eq!(outcome.exit_code, exit::GREEN, "{}", outcome.text);
     assert_mentions(
@@ -130,7 +143,7 @@ fn a_shard_timeout_names_a_higher_shard_count_while_a_shard_can_help() {
         let fake = fake_sample_tree();
         one_attempt(&fake, "TIMEOUT", xml);
         spawn_answers(&fake, 3, "");
-        let outcome = run(&[CORE_LABEL], &fake);
+        let outcome = run(&[CORE_LABEL, "--advice"], &fake);
 
         assert_eq!(outcome.exit_code, exit::TEST_FAILED, "{}", outcome.text);
         assert_mentions(&outcome.text, &[&format!("shards {CORE_LABEL} {fix}")]);
@@ -152,7 +165,9 @@ fn a_filtered_or_an_unsharded_run_gives_no_shard_advice() {
     ] {
         let fake = fake_sample_tree();
         one_attempt(&fake, "PASSED", HEAVY_TEST_XML);
-        let outcome = run(argv, &fake);
+        let mut argv = argv.to_vec();
+        argv.insert(1, "--advice");
+        let outcome = run(&argv, &fake);
 
         assert_eq!(outcome.exit_code, exit::GREEN, "{argv:?}: {}", outcome.text);
         assert!(!outcome.text.contains("shard_count"), "{argv:?}: {}", outcome.text);
@@ -205,14 +220,29 @@ fn only_a_run_of_all_classes_records_the_class_times() {
 fn a_full_lane_reports_a_class_over_budget_as_advisory_by_default_and_fails_when_enforced() {
     let violation = "com.sample.NewTest in //plugins/sample/shared/core:ai-agent-core-tests_test: 31.0s > 30s";
 
-    // Default (without `--enforce-time-budget`): green exit 0, advisory digest line, populated JSON list.
+    // Without a flag: green exit 0, and no line of the digest; the payload keeps the list.
     let fake = class_time_budget_tree("");
     one_attempt(
         &fake,
         "PASSED",
         r#"<testsuites><testsuite name="com.sample.NewTest" tests="1" time="31.0"/></testsuites>"#,
     );
-    let advisory = run(&["--lane", "fast", "--json"], &fake);
+    let quiet = run(&["--lane", "fast", "--json"], &fake);
+    assert_eq!(quiet.exit_code, exit::GREEN, "{}", quiet.text);
+    assert!(!quiet.text.contains("class-time budget"), "{}", quiet.text);
+    assert_eq!(
+        quiet.json.expect("--json builds a payload").class_time_budget_violations,
+        [violation]
+    );
+
+    // `--advice` (without `--enforce-time-budget`): green exit 0, advisory digest line, populated JSON list.
+    let fake = class_time_budget_tree("");
+    one_attempt(
+        &fake,
+        "PASSED",
+        r#"<testsuites><testsuite name="com.sample.NewTest" tests="1" time="31.0"/></testsuites>"#,
+    );
+    let advisory = run(&["--lane", "fast", "--json", "--advice"], &fake);
     assert_eq!(advisory.exit_code, exit::GREEN, "{}", advisory.text);
     assert!(
         advisory.text.contains(&format!("class-time budget (advisory)  {violation}")),

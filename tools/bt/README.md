@@ -11,7 +11,7 @@ Run a test target from the ultimate root. From `community/`, drop the `@communit
 
 | Crate | Content | Bazel test target |
 |---|---|---|
-| `crates/bt-core` | The areas of `bt.json` and their lane tables, selector resolution through accio, the selection of `--affected`, the bazel command line, the shard advice, BEP and `test.xml` reading, and the exit codes of `bt`. `fake` is the in-memory runtime the tests share. | `@community//tools/bt/crates/bt-core:bt-core_test` |
+| `crates/bt-core` | The areas of `bt.json` and their lane tables, selector resolution through accio, the selection of `--affected` and `--changed`, the bazel command line, the shard advice, BEP and `test.xml` reading, and the exit codes of `bt`. `fake` is the in-memory runtime the tests share. | `@community//tools/bt/crates/bt-core:bt-core_test` |
 | `crates/bt-junit` | The JUnit XML reader: a scanner that keeps the cases of a truncated `test.xml`, and the simple-name class pattern. | `@community//tools/bt/crates/bt-junit:bt-junit_test` |
 | `crates/refusal` | The refusal of a person- or agent-facing CLI: a stable code, a message, the exit code, and the details as JSON text. It has no dependency, and each tool keeps its own exit codes. | `@community//tools/bt/crates/refusal:refusal_test` |
 | `bins/bt` | The binary: the command line and the help, one invocation end to end, the text digest, the `--json` payload, and the process boundary. | `@community//tools/bt/bins/bt:bt_test` |
@@ -36,24 +36,53 @@ core declares the Windows targets. `:test-metadata` is the step that `BazelTest`
 tests with `bazel run`, from both roots. `:bt-windows-x86_64` and `:bt-windows-arm64` are compile checks you build by hand
 (`manual`), and `:clippy-windows-x86_64` and `:clippy-windows-arm64` lint the `cfg(windows)` code from a Unix host.
 
-## Selectors, flags and output
+## Selectors
 
-`bt` accepts one selector (a bare class name, `ClassName#method`, FQN, directory, label, or pattern) or several labels,
-target patterns, or directories in one run (`bt //a:test //b:test`, `bt //a/... //b/...`, `bt dir1 dir2`). Multi-target
-runs pass `-k` and take no filter. `wildcard_guards` applies only when at least one selector is a pattern or directory,
-so explicit labels keep their tags.
+A selector is a class name, `ClassName#method`, an FQN, a directory, a label or a pattern. One call takes several:
+`bt FooTest BarTest`, `bt //a:test //b:test`, `bt //a/... //b/...`, `bt dir1 dir2`, or a mix. The classes of one test
+target run in one JVM: bt passes them to the runner as `JB_TEST_FILTER`, `;`-separated, and disables the sharding of
+the target. The classes of another target run in a `bazel test` of their own after the first, and one digest holds
+every run. A run of several labels, patterns or directories passes `-k` and takes no filter. `wildcard_guards` applies
+only when at least one selector is a pattern or a directory, so an explicit label keeps its tags.
+
+`--runs <N>` runs each test N times, without the test cache (`--cache_test_results=no --runs_per_test=N`). The digest
+has one failure per test with `failed k/N`, and the verdict is `FLAKY` with exit 3 when every failed test also passed.
+A repeated run gives no shard advice and no class-time budget.
 
 `bt` accepts native Bazel flag spellings directly: `--nocache_test_results` (alias of `--no-cache`), `--test_env` (alias
 of `--test-env`), `--test_filter` (alias of `--filter`), `--test_output <mode>` (`summary`, `errors`, `all`, or
 `streamed`), and `--unsharded` (preferred alias of `--shards 1`). Passthrough `-- --test_filter=...` also disables
 sharding and suppresses `shard_advice`. Explicit `--test_output` (direct or passthrough) is forwarded without override.
 
-With `--verbose` or `--test_output=all|streamed` (direct or passthrough), `bt` streams Bazel output line by line to
-stderr without the 256 KiB buffer cap. Quiet mode keeps buffered output and 30 s heartbeats.
+## Output
 
-When a lane configures `classTimeBudget`, violations appear in the digest as advisory (`class-time budget (advisory)`)
-and in `--json` without failing exit 0. Pass `--enforce-time-budget` to fail with exit 3 when a class exceeds its
-budget.
+The digest is for an agent that reads it whole: it stays within 40 lines and 4 KB. A longer digest keeps its first
+lines, the verdict and the first failures, and its last block, the log, the kept run and the rerun; a `more` line
+names `digest.txt` of the run directory under `out/bt-runs`, which holds the whole text. `--verbose`, `--json` and a
+streamed run (`--test_output=all|streamed`) keep the whole digest. `--help` is one screen; `bt lanes` describes the
+lanes of each area.
+
+The stderr carries only what a reader acts on. The `> bazel …` echo comes with `--verbose` and `--dry-run`. The
+`still running` heartbeat, every 30 s, comes when the stderr is a terminal, or with `BT_HEARTBEAT=1`. With `--verbose`
+or `--test_output=all|streamed`, bt streams the output of bazel line by line to stderr without the 256 KiB buffer cap.
+Of the lines of `brd-host` in a `--host` run, bt forwards a wait, a refusal, an error and the last lines of a failed
+command.
+
+The digest of a test run ends with a `time` line when a part took 10 s or more: the build of bt by `bt.cmd`
+(`BT_SELF_BUILD_MS`, from the build metrics of its `bazel build`, absent when the cache of the wrapper had the binary),
+and the bazel commands with the analysis phase that bazel reports. A part of 10 s or more gets a `note` line with its
+cause and what to do. A short run has its duration on the first line.
+
+A test run whose build failed counts the tests that ran, names each target that did not build, and keeps the output
+of bazel in `bazel-output.log` of a run directory under `out/bt-runs`, which a `bazel` line names. A build error
+without a located diagnostic, such as a crash of the compiler, is the `ERROR:` line of the failed action: the BUILD
+file, the kind of the action and its target, the exit code, and the first message of the action.
+
+The advice of a run is for the maintainer of a lane: the `shards` lines of the targets that want more shards, and the
+`class-time budget (advisory)` line of a lane with a `classTimeBudget`. A run shows them with `--advice`, and in CI
+(`TEAMCITY_VERSION` or `CI`). The `--json` payload lists the class-time budget violations in every run, and the shard
+advice with `--advice`. Pass `--enforce-time-budget` to fail with exit 3 when a class exceeds its budget. The rules of
+the shards and `bt shards --write` are in [docs/shards.md](docs/shards.md).
 
 ## CI
 
@@ -71,7 +100,7 @@ two steps:
 `crates/bt-core/src/areas.rs` and `crates/bt-core/src/lanes.rs` give the two shapes. `--lane` reads the lane tables, and
 a module inside an area runs without the migrated list. A checkout without `bt.json` has no area: a label, a pattern, a
 directory, a class and a module resolve. A product joins bt through `bt.json` alone, and bt holds no name of an area.
-`bt --help` lists the lanes of each area that `bt.json` names.
+`bt --help` names the lanes of each area that `bt.json` names, and `bt lanes` describes them.
 
 ## Affected runs
 
@@ -128,6 +157,25 @@ A revision such as `master` or `HEAD` names another commit in a host slot of `br
 `--base`. `bt --host` gives the host `--base <merge base>`, the merge base of HEAD and the base of the caller in this
 checkout. It is an ancestor of HEAD, so the host has it.
 
+## Changed runs
+
+`--changed [--base <rev>]` runs the test classes that reach the change, for the edit loop. `--affected` is the gate
+before a commit: it runs each test target that reads a changed path, whole, by a bazel query. `--changed` asks
+`accio tests --changed --base <merge base>` which tests call a changed declaration, and runs those classes alone, in
+the test target of each, as `bt <fqn> <fqn>...` does. `crates/bt-core/src/changed_tests.rs` holds the rules. The
+change and the merge base are the ones of `--affected`.
+
+accio names each test by its file and its declaration, without the FQN. One `accio symbol` call for the class names
+gives the FQN of the class of each file, and the FQN resolves as a class selector does, so a class that several test
+targets of one module run goes to the main one. A test of another framework, such as a Rust test of a crate, is
+counted in the `note` line and not run. The answer of accio is structural and can be partial: a change outside a
+declaration is not analysed, and a walk stops at its depth. A partial answer is one `note` line with the first clauses
+of the reason of accio. A change that no test class reaches is `NOTHING CHANGED` with exit 0. `--dry-run` prints the
+classes of each target and the commands. The `--json` payload has `changed`: the base, the merge base, the count of
+the changed paths, the classes, and the reason of a partial list. `--changed` stands alone: a selector, `--lane`,
+`--module`, `--filter` and `--affected` beside it are refused. On a host, `bt --host` gives `--base <merge base>` as it
+does for `--affected`.
+
 ## Classes
 
 A class name or an FQN resolves in the whole repository, through the pinned accio of the checkout:
@@ -150,80 +198,6 @@ names the last lines of the stderr and of the stdout of accio, because accio wri
 
 A package is no selector, and neither is a JPS module name: both are dotted lower-case words. Run a package with
 `--module <module> --filter <package>`.
-
-## Shards
-
-A test target runs in the shards of the `shard_count` of its `BUILD.bazel`, and a target without it runs in one shard.
-bt runs one `bazel test` and passes no `--test_sharding_strategy`, so Bazel takes `explicit`. A class or a method
-filter runs its target in one JVM (`--test_sharding_strategy=disabled`), also when the target declares a
-`shard_count`. `--shards 1` and a lane that names one shard do the same. bt refuses `--shards` with a higher count, and
-a lane table that names one. A `--test_sharding_strategy` after `--` wins over bt. With `forced=N` Bazel also shards
-each Rust clippy target, whose runner does not report sharding, and fails it.
-
-The JUnit runner never splits a top-level class. After a run without a test filter, a `shards` line of the digest names
-each target whose class times of the run want more shards than it ran. A target wants one shard per 90 s, or per the
-seconds of its heaviest top-level class when that class takes more, at most 8. The line names the shards and the
-seconds of the run, and the `shard_count` to set in the `BUILD.bazel`. A target that passed gets the line only when
-its seconds exceed 1.5 times 90 s per shard, so a target near the edge, or a loaded host, gives no line in each run.
-The advice never names a lower count. bt changes no file for it. The `--json` payload lists the same targets in
-`shardAdvice`. A run with a test filter gives no advice, because it times only some classes. An unsharded run, also
-one with a `--test_sharding_strategy` after `--`, gives none either. `crates/bt-core/src/shard_advice.rs` gives the
-rule.
-
-A target whose shards are uneven gets another `shards` line. Its slowest shard takes more than 1.5 times an even
-shard, which is its class seconds over its shards, or its heaviest top-level class when that class takes more. The line
-names `bt shards --write <label>`. A target that wants more shards, or that has a shard timeout, gets only that line.
-
-`bt shards --write <pattern>...` runs the test targets that the patterns name, as a bt run without a filter and
-without the test cache (`--cache_test_results=no`), and records the shares of their heavy test classes. A pattern is a
-label, `//pkg:all` or `//pkg/...`. Each shard runs again under one load, because a cached shard holds the times of
-another run under another load. So a write costs the whole test time of its targets. The command reads only the
-reports of its own run, so the shares belong to the tree of the checkout. It takes no `--filter`, no `--shards` and no
-`--host`: each would give other shares, or put the files on another machine.
-
-Each target of the run gets one line, in the order of the labels. A target that ran in more than one shard gets the
-file `<target name>.class-weights.tsv` beside its `BUILD.bazel`, of the main repository or of `@community`. Its first
-line names the label and the command, then one row per heavy top-level class follows, `<percent><TAB><binary class
-name>`, sorted by the name. The percent has two decimals: the seconds of the class over the seconds of all classes of
-the target in the run, rounded down, so the rows of a run sum to at most 100 percent. The entry and the leave of a row
-compare the exact share. The file holds shares and no seconds, because the seconds of a class scale with the load of the
-machine, by a factor of 6 between an idle host and a loaded lane. A nested class counts in its top-level class. A
-class without a row gets its weight from the test plan, the rest of the 100 percent shared evenly, so the rows sum to
-at most 100 percent.
-
-A target whose classes took no time gets a `skip` line, and for a pattern one line counts the targets of one shard. A
-target gets a `refuse` line when fewer shards reported than the `shard_<k>_of_<n>` of its report paths names, when a
-shard came from the cache, when a shard wrote no report of the runner or timed out, when a class ran in two shards,
-when it did not build, when its file on the disk is no valid table, and when the write fails. A failed test does not
-stop the file, because its shard wrote its report, and the line says so. The command goes on after a refusal. Its exit
-code is the code of the run, and at least 3 when a target was refused. A run that bazel ended without a verdict, such
-as after an interrupt, refuses each target and writes no file.
-
-A class enters at 2.5 % of an even shard: 2.5 / K percent for a run of K shards, about 2 s with shards of 90 s. The
-threshold applies to the share before rounding, so a row can show less, such as 0.31 for 2.5 / 8. The share of a class varies between runs, and each change of the file reruns every shard of the target. So a write merges
-the run with the rows of the file. A row keeps its value while the new share stays within a factor of 1.5 of it. A row
-leaves when its class is not in the run, or when its share is below the entry share divided by 1.5. When the merged
-rows sum to more than 100 %, every row comes from the run, and the line says so. A row of the file above 100.00, a
-class of two rows, or rows that sum to more than 100.00 make the file no valid table. `--fresh` ignores the file and
-takes each row from the run. The line names how many rows changed, entered and left against the file on the disk, also
-with `--fresh`, and bt does not write a file whose text stays. For a new file the output names the line `class_weights = "<file name>"` to add to the `jps_test`
-call. `--dry-run` runs the targets and writes nothing. `bins/bt/src/shards.rs` holds the command.
-
-A shard that hits the Bazel timeout of its target is a shard timeout. The digest names the shard and the test where it
-stopped, and that test is not a failure. The `--json` payload lists the shard in `shardTimeouts`. Such a target also
-gets a `shards` line, without the margin, because its times are lower bounds: it wants one shard more than it ran, but
-no more shards than its top-level classes. When one more shard cannot help, because the classes are no more than the
-shards or one class fills a shard alone, the line says to raise the timeout or to split the class.
-
-The digest of a test run ends with a `time` line: the build of bt by `bt.cmd` (`BT_SELF_BUILD_MS`, from the build
-metrics of its `bazel build`, absent when the cache of the wrapper had the binary), and the bazel commands with the analysis phase that
-bazel reports. A narrow cached run is almost all of that, so the line shows where its time went without a profile. A
-part of 10 s or more gets a `note` line with its cause and what to do.
-
-A test run whose build failed counts the tests that ran, names each target that did not build,
-and keeps the output of bazel in `bazel-output.log` of a run directory under `out/bt-runs`, which a `bazel` line names.
-A build error without a located diagnostic, such as a crash of the compiler, is the `ERROR:` line of the failed action:
-the BUILD file, the kind of the action and its target, the exit code, and the first message of the action.
 
 ## Modules
 

@@ -40,18 +40,8 @@ fn target(label: &str, shards: u32, cached: bool, duration_ms: u64) -> TargetRes
 
 fn digest_result(apply: impl FnOnce(&mut RunResult)) -> RunResult {
     let mut result = RunResult {
-        status: RunStatus::Pass,
-        exit_code: exit::GREEN,
         duration_ms: 12_300,
-        targets: Vec::new(),
-        failures: Vec::new(),
-        flaky: Vec::new(),
-        build_errors: Vec::new(),
-        degraded: false,
-        timings: Vec::new(),
-        lower_bounds: Vec::new(),
-        timeouts: Vec::new(),
-        class_reports: Vec::new(),
+        ..RunResult::empty()
     };
     apply(&mut result);
     result

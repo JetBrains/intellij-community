@@ -898,14 +898,7 @@ fn the_results_of_several_runs_merge_to_the_worst_status() {
             failed,
             ..TargetResult::default()
         }],
-        failures: Vec::new(),
-        flaky: Vec::new(),
-        build_errors: Vec::new(),
-        degraded: false,
-        timings: Vec::new(),
-        lower_bounds: Vec::new(),
-        timeouts: Vec::new(),
-        class_reports: Vec::new(),
+        ..RunResult::empty()
     };
     let merged = RunResult::merge(vec![
         run(RunStatus::Pass, "//a:t", 0),

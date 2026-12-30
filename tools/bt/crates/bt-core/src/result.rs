@@ -218,8 +218,9 @@ impl RunResult {
         merged
     }
 
-    /// A green result of nothing.
-    const fn empty() -> Self {
+    /// A green result of nothing: the start of a merge, and the base of a result that a test builds.
+    #[must_use]
+    pub const fn empty() -> Self {
         Self {
             status: RunStatus::Pass,
             exit_code: exit::GREEN,

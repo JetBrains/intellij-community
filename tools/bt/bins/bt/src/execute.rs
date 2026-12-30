@@ -651,10 +651,14 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         } else {
             Vec::new()
         };
+    // The advice is for the maintainer of a lane, who asks for it or reads it in CI. An agent in its edit loop acts on
+    // the verdict alone, and the advice only grew its answer.
+    let advice = args.advice || runtime.is_ci();
     // A filtered run times only some classes of a target, so its times want too few shards. An unsharded run, also one
     // with a strategy of the caller or `--test_output=streamed`, does not give each target the shards of its
     // `shard_count`.
-    let shard_advice = if all_classes
+    let shard_advice = if advice
+        && all_classes
         && !repeated
         && !plan.unsharded
         && effective_output != Some(TestOutput::Streamed)
@@ -740,7 +744,11 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
             method_filtered,
             no_tests_hint,
             kept_run: kept_run.clone(),
-            class_time_budget_violations,
+            class_time_budget_violations: if advice || args.enforce_time_budget {
+                class_time_budget_violations
+            } else {
+                Vec::new()
+            },
             class_time_budget_enforced: args.enforce_time_budget,
             shard_advice,
             time: Some(time),

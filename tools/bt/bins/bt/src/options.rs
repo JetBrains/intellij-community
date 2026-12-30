@@ -270,6 +270,10 @@ pub(crate) struct Args {
     /// Fail with exit 3 when a class exceeds a lane's configured class-time budget.
     #[arg(long, overrides_with = "enforce_time_budget")]
     pub(crate) enforce_time_budget: bool,
+    /// Shows the advice of a run: the targets that want more shards, and the classes over the class-time budget of
+    /// their lane. The advice is for the maintainer of a lane; a run in CI shows it without the flag.
+    #[arg(long, overrides_with = "advice")]
+    pub(crate) advice: bool,
     /// Runs only the targets of the lane or patterns that the changed paths reach, see [`bt_core::affected_targets`].
     #[arg(long, overrides_with = "affected", conflicts_with_all = ["module", "filter"])]
     pub(crate) affected: bool,

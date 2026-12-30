@@ -14,15 +14,21 @@ This page runs tests. Two tasks have their own guide:
 
 Run tests with `bt.cmd`. In a community checkout, the wrapper is `./tools/bt.cmd`.
 
-Pass a bare class name, `ClassName#method`, or FQN for a single test. bt resolves the owning module and target through the pinned `accio`, so you do not need to guess `--module`. Pass one or more Bazel labels, target patterns, or directories to run several targets in one call.
+Pass a bare class name, `ClassName#method`, or FQN for a test. bt resolves the owning module and target through the pinned `accio`, so you do not need to guess `--module`. Pass several classes in one call: the classes of one target run in one JVM. Pass one or more Bazel labels, target patterns, or directories to run several targets in one call. After an edit, `--changed` runs the test classes that reach the change.
 
 ```bash
-# Single test class (bare name or FQN)
+# One or several test classes (bare name or FQN), in one call
 ./community/tools/bt.cmd FileUtilLightTest
-./community/tools/bt.cmd com.intellij.openapi.util.io.FileUtilLightTest
+./community/tools/bt.cmd FileUtilLightTest PathUtilTest com.intellij.openapi.util.io.FileUtilHeavyTest
 
 # Specific test method
 ./community/tools/bt.cmd 'FileUtilLightTest#isAncestor'
+
+# The test classes that reach the local change (the edit loop)
+./community/tools/bt.cmd --changed
+
+# A flaky test: run it 5 times, the digest counts the failed runs of each test
+./community/tools/bt.cmd FileUtilLightTest --runs 5
 
 # Multiple targets, patterns, or directories in one run
 ./community/tools/bt.cmd //a:test //b:test
@@ -43,15 +49,17 @@ bt runs a module when the migrated list names it, or when a `bt.json` area owns 
 
 bt prints a short summary of the run, the digest. The rules:
 
-- **Read the whole digest. Do not filter or cut it.** Do not pipe it to `grep`, `rg`, `head`, `tail`, `sed`, `awk`, `cut` or a similar tool. The first line of a test run gives the status: `PASS`, `FAIL`, `NO TESTS`, `BUILD FAILED` or `INFRA`. A pipe that drops the first line hides the result. The exit code gives the same status. A refusal prints no digest. It prints its message on stderr and exits 2, or 6 for a broken repository or host.
-- **Multi-target runs accept labels, patterns, or directories.** Pass several labels, target patterns, or directories in one call. bt runs them with `-k` and accepts no `--filter`. Explicit labels keep their tags, while patterns and directories add the area wildcard guards. To run several classes, run each class in its own call or pass their package.
+- **Read the whole digest. Do not filter or cut it.** Do not pipe it to `grep`, `rg`, `head`, `tail`, `sed`, `awk`, `cut` or a similar tool. The digest stays within 40 lines; a longer one names `digest.txt` of the run on its `more` line, and keeps the verdict, the first failures and the `log`, `kept` and `rerun` lines. The first line of a test run gives the status: `PASS`, `FAIL`, `FLAKY`, `NO TESTS`, `BUILD FAILED` or `INFRA`. A pipe that drops the first line hides the result. The exit code gives the same status. A refusal prints no digest. It prints its message on stderr and exits 2, or 6 for a broken repository or host.
+- **Several classes run in one call.** `bt FooTest BarTest` runs the classes of one target in one JVM, and the classes of another target in a run of their own after it, with one digest. Do not run one class per call, and do not write a shell loop over classes. To run every class of a package, pass `--module <module> --filter <package>`.
+- **Multi-target runs accept labels, patterns, or directories.** Pass several labels, target patterns, or directories in one call. bt runs them with `-k` and accepts no `--filter`. Explicit labels keep their tags, while patterns and directories add the area wildcard guards.
+- **`--runs <N>` repeats a test.** Do not call `bazel test --runs_per_test` yourself. The digest has one failure per test with `failed k/N`, and is `FLAKY` with exit 3 when a failed test also passed.
 - **`--module` is the test module.** Its name usually ends with `.tests`.
 - **bt checks `--filter` before the build.** It changes a value with a clear meaning into the form of the runner, and a `note` line names the change. `pkg.Class.method` and a simple `Class#method` become the FQN `Class#method`. `pkg.Outer.Inner#method` becomes `pkg.Outer$Inner#method`, and a nested class without a method becomes its outer class. `pkg.*` becomes the package. A package requires at least one dot (`a.b`). Rust libtest filters (`mod::test`, trailing `::` like `local_ahp_tests::`, or single-segment `snake_case` like `contract`) and class filters disable sharding. bt refuses a regex, a list and another wildcard with exit 2, before the build.
 - **A `--filter` class is a prefix.** It also runs the classes whose names start with it. A `Class#method` runs only the named method. The method is the exact name, so a `*` in it is no wildcard.
 - **The `env` of a rule can change the filter.** A target that sets `JB_TEST_FILTER` in the `env` of its rule runs only the classes of its rule. A target that sets `JB_TEST_JUNIT5_FILTERS` in its rule drops a package filter.
 - **Read the package from the `package` line of the file, not from its directory.** A class or a package that does not exist gives `NO TESTS`. A method that does not exist gives `NO TESTS`, and the cause names the `#method` filter.
 - **`--lane <name>` alone runs the lane.** bt refuses `--lane` beside a selector.
-- **`--affected` narrows any lane, pattern, or directory.** Pass `--lane <name> --affected` or `<pattern|dir>... --affected` to run only the test targets that changed paths reach since the merge base with `master` (or `--base <rev>`).
+- **`--changed` is the edit loop, `--affected` the gate.** `bt --changed` asks accio which test classes reach the changed declarations and runs those classes alone. Its answer is structural and can be partial, and a change outside a declaration is not analysed, so before a commit run `--lane <name> --affected` or `<pattern|dir>... --affected`: every test target that a changed path reaches since the merge base with `master` (or `--base <rev>`), by a bazel query. A `--changed` run that reaches no test class is `NOTHING CHANGED` with exit 0.
 - **A cached result is not a new run.** For one target, the PASS line marks it `cached`. For several targets, the `cost` line of the digest counts the cached targets. Use `--no-cache` (or `--nocache_test_results`) to run a passed test again.
 - **Live streaming for full test output.** With `--verbose` or `--test_output=all|streamed` (direct or after `--`), bt streams Bazel output line by line to stderr without the 256 KiB cap.
 - **Class-time budget is advisory by default.** When a lane sets `classTimeBudget`, violations appear in the digest as `class-time budget (advisory)` and keep exit 0. Pass `--enforce-time-budget` to fail with exit 3.
@@ -63,14 +71,17 @@ bt prints a short summary of the run, the digest. The rules:
 | Option | Effect |
 |--------|--------|
 | `--filter <value>` | Runs one class, one `Class#method`, one dotted package, or one Rust libtest filter (alias: `--test_filter`). |
+| `--runs <N>` | Runs each test N times without the test cache; the digest counts the failed runs of each test. |
+| `--changed` | Runs the test classes that reach the changed declarations, by accio. Alone, without a selector. |
 | `--affected` | With `--lane` or with labels, target patterns, or directories: runs only the test targets that changed paths reach. |
-| `--base <rev>` | With `--affected`: compares against the merge base of `HEAD` and `<rev>` (default `master`). |
+| `--base <rev>` | With `--affected` or `--changed`: compares against the merge base of `HEAD` and `<rev>` (default `master`). |
 | `--no-cache` | Runs the tests again when Bazel has a cached result (alias: `--nocache_test_results`). |
 | `--test-env <NAME>` | Forwards a host environment variable into the test sandbox, repeatable (alias: `--test_env`). |
 | `--test_output <mode>` | Sets Bazel `--test_output`: `summary`, `errors`, `all`, or `streamed`. `all` and `streamed` stream live to stderr. |
 | `--unsharded` | Runs each target in one shard, regardless of `shard_count` (alias: `--shards 1`). |
-| `--enforce-time-budget` | Exits 3 when a class exceeds a lane's `classTimeBudget` (advisory by default). |
-| `--verbose` | Streams Bazel output live to stderr. |
+| `--enforce-time-budget` | Exits 3 when a class exceeds a lane's `classTimeBudget`. |
+| `--advice` | Shows the advice for the maintainer of a lane: the targets that want more shards, and the classes over the `classTimeBudget`. |
+| `--verbose` | Streams Bazel output live to stderr, with the command line and the whole digest. |
 | `--dry-run` | Prints the resolved labels, filter, and Bazel command (plus `--affected` query details). Runs nothing. |
 | `--json` | Writes one JSON object to stdout and nothing else. |
 | `--host <host>` | Runs the working tree, local changes included, on another machine of the user through `brd-host` of Branch Deck. The `brd-host` skill (`brd-host skill install`) gives the rules. |
@@ -78,7 +89,7 @@ bt prints a short summary of the run, the digest. The rules:
 | `-- --test_arg=--jvm_flag=-Dkey=value` | Sets a system property in the test JVM. `tests.cmd` uses `-Dpass.key=value` for this. |
 | `-- --test_arg=--jvm_flag=-Xmx8g` | Sets the heap of the test JVM. `tests.cmd` uses `-Dintellij.build.test.jvm.memory.options=-Xmx8g` for this. |
 
-bt passes all arguments after `--` to Bazel without a change, and recognizes `--test_filter=...` and `--test_output=...` there to disable sharding and stream live output. Run `./community/tools/bt.cmd --help` for all selectors and options. To attach a debugger, use `tests.cmd`. The section [Additional JVM options](#additional-jvm-options) shows the flags.
+bt passes all arguments after `--` to Bazel without a change, and recognizes `--test_filter=...` and `--test_output=...` there to disable sharding and stream live output. `./community/tools/bt.cmd --help` is one screen, and `bt lanes` describes the lanes of each area. To attach a debugger, use `tests.cmd`. The section [Additional JVM options](#additional-jvm-options) shows the flags.
 
 | Exit code | Meaning |
 |-----------|---------|
