@@ -84,6 +84,8 @@
 
     <registryKey key="git.enable.working.trees.feature" defaultValue="true" restartRequired="true"
                  description="Enables the 'Working Trees' feature, see https://youtrack.jetbrains.com/issue/IJPL-204771"/>
+    <registryKey key="git.intern.refs" defaultValue="true"
+                 description="Share the instances of equal git refs and remotes between repositories and models. A restart applies the change to the already loaded refs."/>
     <projectSettings service="com.intellij.vcs.git.branch.popup.GitBranchesPopupTreeStateHolder"/>
   </extensions>
 </idea-plugin>

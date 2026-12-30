@@ -630,10 +630,10 @@ public final class GitUtil {
         branchName = stdName.substring(firstSlash + 1);
 
         LOG.trace(String.format("No remote found with the name [%s]. All remotes: %s", remoteName, remotes));
-        GitRemote fakeRemote = new GitRemote(remoteName, emptyList(), emptyList(), emptyList(), emptyList());
-        return new GitStandardRemoteBranch(fakeRemote, branchName);
+        GitRemote fakeRemote = GitRefsInterner.intern(new GitRemote(remoteName, emptyList(), emptyList(), emptyList(), emptyList()));
+        return GitRefsInterner.intern(new GitStandardRemoteBranch(fakeRemote, branchName));
       }
-      return new GitStandardRemoteBranch(remote, branchName);
+      return GitRefsInterner.intern(new GitStandardRemoteBranch(remote, branchName));
     }
   }
 

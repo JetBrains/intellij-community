@@ -81,6 +81,6 @@ private object GitStandardRemoteBranchSerializer : KSerializer<GitStandardRemote
         }
       }
     }
-    return GitStandardRemoteBranch(remote, nameAtRemote)
+    return GitRefsInterner.intern(GitStandardRemoteBranch(GitRefsInterner.intern(remote), nameAtRemote))
   }
 }

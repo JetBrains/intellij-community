@@ -18,6 +18,7 @@ import com.intellij.vcs.log.Hash
 import com.intellij.vcs.log.impl.HashImpl
 import git4idea.GitBranch
 import git4idea.GitLocalBranch
+import git4idea.GitRefsInterner
 import git4idea.GitRemoteBranch
 import git4idea.GitUtil
 import git4idea.commands.Git
@@ -470,7 +471,7 @@ internal class GitRepositoryReader(private val project: Project, private val git
 
     fun parseBranchRef(remotes: Collection<GitRemote>, refName: String): GitBranch? {
       if (refName.startsWith(GitBranch.REFS_HEADS_PREFIX)) {
-        return GitLocalBranch(refName)
+        return GitRefsInterner.intern(GitLocalBranch(refName))
       }
       else if (refName.startsWith(GitBranch.REFS_REMOTES_PREFIX)) {
         return GitUtil.parseRemoteBranch(refName, remotes)

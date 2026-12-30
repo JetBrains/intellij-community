@@ -7,6 +7,7 @@ import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vcs.VcsException
 import com.intellij.util.containers.nullize
 import git4idea.GitLocalBranch
+import git4idea.GitRefsInterner
 import git4idea.GitRemoteBranch
 import git4idea.branch.GitBranchUtil
 import git4idea.config.GitConfigUtil
@@ -69,7 +70,7 @@ class GitConfig private constructor(
   }
 
   private fun createGitRemote(remote: Remote, urls: List<String>, pushUrls: List<String>): GitRemote =
-    GitRemote(remote.name, urls, pushUrls, remote.fetchSpecs, remote.pushSpec)
+    GitRefsInterner.intern(GitRemote(remote.name, urls, pushUrls, remote.fetchSpecs, remote.pushSpec))
 
   private fun mapConfiguredRemotes(transform: (Remote) -> GitRemote) =
     remotes.asSequence().filter { it.urls.isNotEmpty() && isSafeRemoteName(it.name) }.map(transform).toSet()

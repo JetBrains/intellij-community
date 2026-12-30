@@ -25,5 +25,5 @@ class GitTag(name: String) : GitReference(GitRefUtil.stripRefsPrefix(name)) {
 }
 
 private object GitTagSerializer: GitReferenceSimpleSerializer<GitTag>("git4idea.GitTag") {
-  override fun deserialize(decoder: Decoder): GitTag = GitTag(decodeName(decoder))
+  override fun deserialize(decoder: Decoder): GitTag = GitRefsInterner.intern(GitTag(decodeName(decoder)))
 }

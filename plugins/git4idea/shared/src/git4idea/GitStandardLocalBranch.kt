@@ -34,5 +34,5 @@ open class GitStandardLocalBranch(name: String) : GitBranch(name) {
 }
 
 private object GitStandardLocalBranchSerializer : GitReferenceSimpleSerializer<GitStandardLocalBranch>("git4idea.GitStandardLocalBranch") {
-  override fun deserialize(decoder: Decoder): GitStandardLocalBranch = GitStandardLocalBranch(decodeName(decoder))
+  override fun deserialize(decoder: Decoder): GitStandardLocalBranch = GitRefsInterner.intern(GitStandardLocalBranch(decodeName(decoder)))
 }

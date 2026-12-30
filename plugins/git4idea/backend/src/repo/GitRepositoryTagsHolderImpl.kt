@@ -12,6 +12,7 @@ import com.intellij.platform.util.coroutines.childScope
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.vcs.log.Hash
 import com.intellij.vcs.log.impl.HashImpl
+import git4idea.GitRefsInterner
 import git4idea.GitTag
 import git4idea.commands.Git
 import git4idea.commands.GitCommand
@@ -114,7 +115,7 @@ class GitRepositoryTagsHolderImpl(
     }
 
     private fun addTag(tagName: String, hash: String) {
-      val gitTag = GitTag(tagName)
+      val gitTag = GitRefsInterner.intern(GitTag(tagName))
       val hashObj = HashImpl.build(hash)
       hashesToTags.getOrPut(hashObj) { mutableListOf() }.add(gitTag)
       tagsToHashes[gitTag] = hashObj
