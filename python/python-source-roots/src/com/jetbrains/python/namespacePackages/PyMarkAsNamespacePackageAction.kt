@@ -22,16 +22,16 @@ class PyMarkAsNamespacePackageAction : AnAction() {
     presentation.isEnabled = false
     presentation.isVisible = false
 
+    if (!PyNamespacePackagesService.isEnabled()) return
     val virtualFiles = e.getData(CommonDataKeys.VIRTUAL_FILE_ARRAY) ?: return
     if (virtualFiles.isEmpty()) return
     val project = e.project ?: return
+    val module = e.getData(PyProjectDataKeys.PY_PROJECT)?.platformModule ?: return
     if (virtualFiles.any { PyLanguageFacade.INSTANCE.getEffectiveLanguageLevel(project, it).isOlderThan(LanguageLevel.PYTHON34) }) {
       return
     }
 
-    val pyProject = e.getData(PyProjectDataKeys.PY_PROJECT) ?: return
-    val service = PyNamespacePackagesService.getInstance(pyProject)
-    if (!PyNamespacePackagesService.isEnabled()) return
+    val service = PyNamespacePackagesService.getInstance(module)
     presentation.isVisible = true
 
     presentation.icon = AllIcons.Nodes.Package
@@ -67,9 +67,9 @@ class PyMarkAsNamespacePackageAction : AnAction() {
   }
 
   override fun actionPerformed(e: AnActionEvent) {
-    val pyProject = e.getData(PyProjectDataKeys.PY_PROJECT) ?: return
+    val module = e.getData(PyProjectDataKeys.PY_PROJECT)?.platformModule ?: return
     val virtualFiles = e.getData(CommonDataKeys.VIRTUAL_FILE_ARRAY) ?: return
-    val service = PyNamespacePackagesService.getInstance(pyProject)
+    val service = PyNamespacePackagesService.getInstance(module)
     virtualFiles.forEach { service.toggleMarkingAsNamespacePackage(it) }
   }
 }

@@ -14,6 +14,7 @@ import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.python.pyproject.model.api.PyProjectDataKeys;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.testFramework.TestDataPath;
@@ -27,6 +28,7 @@ import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.namespacePackages.PyMarkAsNamespacePackageAction;
 import com.jetbrains.python.namespacePackages.PyNamespacePackagesService;
+import com.jetbrains.python.project.PyProject;
 import com.jetbrains.python.psi.LanguageLevel;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,6 +62,24 @@ public class PyMarkAsNamespacePackageActionTest {
   @BeforeEach
   void setUp() {
     myNspService = PyNamespacePackagesService.getInstance(py.get().getFixture().getModule());
+  }
+
+  @Test
+  public void testProjectWithoutModule() throws Exception {
+    var fixture = py.get().getFixture();
+    var directory = fixture.getTempDirFixture().findOrCreateDir("light");
+    var project = fixture.getProject();
+    var context = SimpleDataContext.builder()
+      .add(CommonDataKeys.VIRTUAL_FILE_ARRAY, new VirtualFile[] {directory})
+      .add(CommonDataKeys.PROJECT, project)
+      .add(PyProjectDataKeys.PY_PROJECT, new PyProject(directory.toNioPath(), project, "light", null))
+      .build();
+    var action = new PyMarkAsNamespacePackageAction();
+    var event = TestActionEvent.createTestEvent(action, context);
+    ReadAction.runBlocking(() -> ActionUtil.updateAction(action, event));
+    assertFalse(event.getPresentation().isVisible());
+    assertFalse(event.getPresentation().isEnabled());
+    EdtTestUtil.runInEdtAndWait(() -> action.actionPerformed(event));
   }
 
   @Test
