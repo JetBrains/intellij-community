@@ -1719,13 +1719,10 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "appinfo",
- "base64",
  "cli",
  "flate2",
- "rustls",
  "tempfile",
  "testkit",
- "ureq",
  "zip",
 ]
 

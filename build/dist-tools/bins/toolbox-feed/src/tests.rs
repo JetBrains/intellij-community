@@ -17,6 +17,13 @@ mkdir -p feeds
 echo feed > feeds/CLion_271.6438.feed.xz.signed
 "#;
 
+const APPLICATION_INFO: &str = r#"<component xmlns="http://jetbrains.org/intellij/schema/application-info">
+  <version major="2027" minor="1" eap="true"/>
+  <company name="JetBrains s.r.o."/>
+  <build number="CL-__BUILD__" date="__BUILD_DATE__"/>
+  <names product="CLion" fullname="CLion"/>
+</component>"#;
+
 struct Fixture {
     directory: TempDir,
 }
@@ -33,6 +40,7 @@ impl Fixture {
         write_file(directory.join("java"), java);
         set_mode(directory.join("java"), 0o755);
         write_file(directory.join("artifacts/CLion-271.6438.exe"), "installer");
+        write_file(directory.join("info.xml"), APPLICATION_INFO);
         Self { directory }
     }
 
@@ -40,7 +48,7 @@ impl Fixture {
         let mut args = vec![
             "--product-code=CL".to_owned(),
             "--build-number=271.6438".to_owned(),
-            "--eap=true".to_owned(),
+            format!("--application-info={}", self.directory.join("info.xml")),
             format!("--artifacts={}", self.directory.join("artifacts")),
             format!("--java={}", self.directory.join("java")),
             format!("--generator={}", self.directory.join("generator.zip")),

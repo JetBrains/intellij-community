@@ -11,7 +11,7 @@ fn arguments(kind: Kind) -> Arguments {
         quality: Quality::Nightly,
         artifacts: "/artifacts".into(),
         java: "/java".into(),
-        generator: GeneratorSource::Archive("/generator.zip".into()),
+        generator: "/generator.zip".into(),
     }
 }
 

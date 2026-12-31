@@ -12,7 +12,6 @@
 //! writes the link that installs the build with Toolbox, and a page with this link. The generator reads the credentials
 //! of the signing service from the properties file of the TeamCity build, so the tool does not know them.
 
-mod download;
 mod generator;
 mod link;
 mod options;

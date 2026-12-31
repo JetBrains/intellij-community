@@ -2,21 +2,27 @@ use testkit::{TempDir, require_case_error, write_file};
 
 use super::*;
 
-const REQUIRED: [&str; 7] = [
+const REQUIRED: [&str; 6] = [
     "--kind=product",
     "--product-code=CL",
     "--build-number=271.6438",
-    "--eap=true",
     "--artifacts=/artifacts",
     "--java=/jdk/bin/java",
     "--generator=/generator.zip",
 ];
 
+/// Parses `REQUIRED` and the application info of an EAP without the option `removed` and with the options `added`.
 fn parse_changed(removed: &str, added: &[&str]) -> anyhow::Result<Arguments> {
+    let directory = TempDir::new();
+    let info = directory.join("info.xml");
+    write_file(&info, application_info("true"));
+    let info_option = format!("--application-info={info}");
     let kept = REQUIRED
         .iter()
+        .copied()
+        .chain([info_option.as_str()])
         .filter(|option| removed.is_empty() || !option.starts_with(&format!("{removed}=")));
-    parse(kept.chain(added).map(OsString::from))
+    parse(kept.chain(added.iter().copied()).map(OsString::from))
 }
 
 #[test]
@@ -36,7 +42,7 @@ fn reads_a_product_build() {
             quality: Quality::Nightly,
             artifacts: absolute("/artifacts").unwrap(),
             java: absolute("/jdk/bin/java").unwrap(),
-            generator: GeneratorSource::Archive("/generator.zip".into()),
+            generator: "/generator.zip".into(),
         }
     );
 }
@@ -53,8 +59,7 @@ fn takes_the_facts_of_the_target_from_the_flag_file() {
         "--build-number=271.1.2",
         "--artifacts=/artifacts",
         "--java=/jdk/bin/java",
-        "--generator-url=https://server/generator.zip",
-        "--credentials=/credentials",
+        "--generator=/generator.zip",
         &format!("--flagfile={flags}"),
     ];
     let arguments = parse(args.map(OsString::from)).unwrap();
@@ -81,30 +86,25 @@ fn reads_a_release_from_the_application_info() {
     let directory = TempDir::new();
     let info = directory.join("info.xml");
     write_file(&info, application_info("false"));
-    let arguments = parse_changed("--eap", &[&format!("--application-info={info}")]).unwrap();
-    assert_eq!(arguments.quality, Quality::Nightly);
-    let release = Quality::of("271.1.2", ApplicationInfo::load(Path::new(&info), &[], None, 0).unwrap().is_eap);
-    assert_eq!(release, Quality::Public);
+    let args = REQUIRED.map(|option| match option {
+        "--build-number=271.6438" => "--build-number=271.1.2".to_owned(),
+        option => option.to_owned(),
+    });
+    let arguments = parse(args.into_iter().chain([format!("--application-info={info}")]).map(OsString::from)).unwrap();
+    assert_eq!(arguments.quality, Quality::Public);
 }
 
 #[test]
 fn refuses_an_incomplete_command_line() {
-    let cases: [(&str, &[&str], &str); 8] = [
+    let cases: [(&str, &[&str], &str); 5] = [
         ("--kind", &[], "--kind is required"),
         (
             "--kind",
             &["--kind=plugin"],
             "--kind must be product or jetbrains-client, but got \"plugin\"",
         ),
-        ("--eap", &[], "expected either --application-info or --eap"),
-        ("--eap", &["--eap=yes"], "--eap must be true or false, but got \"yes\""),
-        ("--generator", &[], "expected either --generator or --generator-url"),
-        ("--generator", &["--generator-url=https://server"], "--credentials is required"),
-        (
-            "",
-            &["--generator-url=https://server"],
-            "expected either --generator or --generator-url",
-        ),
+        ("--application-info", &[], "--application-info is required"),
+        ("--generator", &[], "--generator is required"),
         // JetBrains Client has no link, so the facts of the link are a mistake
         (
             "--kind",

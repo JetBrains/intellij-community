@@ -16,7 +16,8 @@ pub(crate) struct Arguments {
     /// The directory with the installers. The feed goes into its `feed` directory.
     pub(crate) artifacts: PathBuf,
     pub(crate) java: PathBuf,
-    pub(crate) generator: GeneratorSource,
+    /// The archive with the feed generator.
+    pub(crate) generator: PathBuf,
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -32,16 +33,6 @@ pub(crate) struct ProductBuild {
     pub(crate) artifacts_url: Option<String>,
     pub(crate) branch: Option<String>,
     pub(crate) commit: Option<String>,
-}
-
-#[derive(Debug, Eq, PartialEq)]
-pub(crate) enum GeneratorSource {
-    Archive(PathBuf),
-    /// The credentials file has the user name on its first line and the password on its second line.
-    Url {
-        url: String,
-        credentials: PathBuf,
-    },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -84,13 +75,8 @@ pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<
     let mut options = cli::parse(args)?;
     options.take("--flagfile")?;
     let build_number = options.require("--build-number")?;
-    let is_eap = match (options.take("--application-info")?, options.take("--eap")?.as_deref()) {
-        (Some(file), None) => ApplicationInfo::load(Path::new(&file), &[], None, 0)?.is_eap,
-        (None, Some("true")) => true,
-        (None, Some("false")) => false,
-        (None, Some(value)) => bail!("--eap must be true or false, but got {value:?}"),
-        (Some(_), Some(_)) | (None, None) => bail!("expected either --application-info or --eap"),
-    };
+    let application_info = options.require("--application-info")?;
+    let is_eap = ApplicationInfo::load(Path::new(&application_info), &[], None, 0)?.is_eap;
     let kind = match options.require("--kind")?.as_str() {
         "product" => Kind::Product(ProductBuild {
             artifacts_url: options.take("--artifacts-url")?,
@@ -100,14 +86,6 @@ pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<
         "jetbrains-client" => Kind::JetBrainsClient,
         kind => bail!("--kind must be product or jetbrains-client, but got {kind:?}"),
     };
-    let generator = match (options.take("--generator")?, options.take("--generator-url")?) {
-        (Some(archive), None) => GeneratorSource::Archive(archive.into()),
-        (None, Some(url)) => GeneratorSource::Url {
-            url,
-            credentials: options.require("--credentials")?.into(),
-        },
-        (Some(_), Some(_)) | (None, None) => bail!("expected either --generator or --generator-url"),
-    };
     let arguments = Arguments {
         kind,
         product_code: options.require("--product-code")?,
@@ -115,7 +93,7 @@ pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<
         build_number,
         artifacts: absolute(&options.require("--artifacts")?)?,
         java: absolute(&options.require("--java")?)?,
-        generator,
+        generator: options.require("--generator")?.into(),
     };
     options.finish()?;
     Ok(arguments)

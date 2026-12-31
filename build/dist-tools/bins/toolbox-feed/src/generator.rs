@@ -9,8 +9,7 @@ use anyhow::{Context as _, bail, ensure};
 use tempfile::TempDir;
 use zip::ZipArchive;
 
-use crate::download::download;
-use crate::options::{Arguments, GeneratorSource, Kind};
+use crate::options::{Arguments, Kind};
 
 const FEED_SUFFIX: &str = ".feed.xz.signed";
 
@@ -22,19 +21,12 @@ pub(crate) struct Generator {
 impl Generator {
     /// Unpacks the generator into a temporary directory. The generator makes its own `7z` executable, so it needs files
     /// that it can change, and an input of a Bazel target does not have to be one.
-    pub(crate) fn install(source: &GeneratorSource) -> anyhow::Result<Self> {
+    pub(crate) fn install(archive: &Path) -> anyhow::Result<Self> {
         let directory = tempfile::Builder::new()
             .prefix("toolbox-feed")
             .tempdir()
             .context("cannot create a temporary directory")?;
-        match source {
-            GeneratorSource::Archive(archive) => unpack(archive, directory.path())?,
-            GeneratorSource::Url { url, credentials } => {
-                let archive = directory.path().join("generator.zip");
-                download(url, credentials, &archive)?;
-                unpack(&archive, directory.path())?;
-            }
-        }
+        unpack(archive, directory.path())?;
         Ok(Self { directory })
     }
 
