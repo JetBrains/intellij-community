@@ -71,16 +71,11 @@ internal class LspHighlightingPass(
 
     val applier = LspHighlightingApplier.getInstance(myProject)
 
-    // Snapshot the cache generation *before* reading the cache, so that if a reactive refresh
-    // writes Wolf with a newer snapshot in between, our reportErrorsToWolf below is dropped as stale.
-    val observedGen = applier.currentGeneration(file)
-    val highlights = applier.collectHighlightInfos(psiFile, file, myDocument)
-    highlightInfos = highlights
-
-    applier.withHighlightersLock {
+    val observedGen = applier.writeHighlighters(psiFile, file, myDocument) { highlights ->
+      highlightInfos = highlights
       BackgroundUpdateHighlightersUtil.setHighlightersToEditor(myProject, psiFile, myDocument, 0, myDocument.textLength, highlights, groupId)
     }
-    applier.reportErrorsToWolf(file, highlights, observedGen)
+    applier.reportErrorsToWolf(file, highlightInfos, observedGen)
   }
 
   override fun doApplyInformationToEditor() {

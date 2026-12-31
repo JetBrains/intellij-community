@@ -44,6 +44,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.TestOnly
+import org.jetbrains.annotations.VisibleForTesting
 import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentMap
 import java.util.concurrent.TimeUnit
@@ -79,6 +80,9 @@ internal class LspHighlightingApplier(private val project: Project) {
   private val serializedDispatcher = Dispatchers.Default.limitedParallelism(1)
 
   private val highlightersLock = ReentrantLock()
+
+  /** The generation of the highlighters in the editor, see [writeHighlighters]. Guarded by [highlightersLock]. */
+  private val fileToLastWrittenGen = WeakHashMap<VirtualFile, Long>()
 
   /**
    * Called when any LSP cache is updated for the given [file].
@@ -128,8 +132,7 @@ internal class LspHighlightingApplier(private val project: Project) {
         // A live template, such as an inline rename, holds the daemon, and the server analyzes the half-typed text.
         // When the daemon resumes, LspHighlightingPass applies the cache.
         if ((DaemonCodeAnalyzer.getInstance(project) as? DaemonCodeAnalyzerImpl)?.isUpdateByTimerSuspended == true) return@readAction false
-        applyHighlightsToEditor(highlights)
-        true
+        applyHighlightsToEditor(highlights, file, gen)
       }
       if (!applied) return@launch
       reportErrorsToWolf(file, highlights.highlights, gen)
@@ -155,19 +158,27 @@ internal class LspHighlightingApplier(private val project: Project) {
 
   /**
    * Applies highlights to the whole document in an additional highlighting session, outside a daemon pass.
+   *
+   * @return false when the editor already has the highlighters of [gen] or of a newer generation
    */
   @RequiresReadLock
   @RequiresBackgroundThread
-  private fun applyHighlightsToEditor(data: HighlightsToApply) {
-    val psiFile = PsiDocumentManager.getInstance(project).getPsiFile(data.document) ?: return
+  private fun applyHighlightsToEditor(data: HighlightsToApply, file: VirtualFile, gen: Long): Boolean {
+    val psiFile = PsiDocumentManager.getInstance(project).getPsiFile(data.document) ?: return true
     val document = data.document
-    withHighlightersLock {
+    return withHighlightersLock {
+      // The refresh suspends between its collect and this write, so a refresh of a later server answer can overtake it.
+      // Each refresh has its own generation, so only LspHighlightingPass can have written the same one. The pass always has
+      // the committed PSI, and this refresh can have skipped the diagnostics outside an uncommitted PSI.
+      if (gen <= (fileToLastWrittenGen[file] ?: -1L)) return@withHighlightersLock false
       // The session is the one that setHighlightersToEditor finds through the current progress indicator.
       DaemonCodeAnalyzerEx.getInstanceEx(project).runInsideAdditionalHighlightingSession(
         psiFile, null, ProperTextRange(0, document.textLength), false,
       ) { _ ->
         BackgroundUpdateHighlightersUtil.setHighlightersToEditor(project, psiFile, document, 0, document.textLength, data.highlights, data.groupId)
       }
+      fileToLastWrittenGen[file] = gen
+      true
     }
   }
 
@@ -180,6 +191,7 @@ internal class LspHighlightingApplier(private val project: Project) {
    * The wait checks for cancellation, so a pending write action does not wait behind it.
    */
   @RequiresBackgroundThread
+  @VisibleForTesting
   internal fun <T> withHighlightersLock(action: () -> T): T {
     while (!highlightersLock.tryLock(LOCK_POLL_MS, TimeUnit.MILLISECONDS)) {
       ProgressManager.checkCanceled()
@@ -189,6 +201,26 @@ internal class LspHighlightingApplier(private val project: Project) {
     }
     finally {
       highlightersLock.unlock()
+    }
+  }
+
+  /**
+   * Collects the highlights of [file] from the caches and gives them to [write], as one write of [withHighlightersLock].
+   *
+   * The read of the caches is inside the lock. Otherwise a server answer that comes after the read lets the refresh write
+   * first, and [write] removes the highlighters of that answer. No later pass brings them back while the PSI stays the same.
+   *
+   * @return the generation of the highlights, for [reportErrorsToWolf]
+   */
+  @RequiresReadLock
+  @RequiresBackgroundThread
+  fun writeHighlighters(psiFile: PsiFile, file: VirtualFile, document: Document, write: (List<HighlightInfo>) -> Unit): Long {
+    return withHighlightersLock {
+      // Snapshot the generation *before* reading the caches: the highlights are then never older than it.
+      val gen = currentGeneration(file)
+      write(collectHighlightInfos(psiFile, file, document))
+      fileToLastWrittenGen[file] = gen
+      gen
     }
   }
 
