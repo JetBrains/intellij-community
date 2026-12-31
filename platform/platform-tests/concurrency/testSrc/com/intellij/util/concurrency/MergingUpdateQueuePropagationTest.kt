@@ -133,8 +133,8 @@ class MergingUpdateQueuePropagationTest {
       fail("Update should not be executed")
     }
     queue.queue(update)
-    queueProcessingJob.cancel()
     assertFalse(update.isRejected)
+    queueProcessingJob.cancel()
     delay(400.milliseconds)
     assertTrue(update.isRejected)
   }
