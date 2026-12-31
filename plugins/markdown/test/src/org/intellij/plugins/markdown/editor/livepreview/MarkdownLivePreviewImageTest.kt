@@ -15,6 +15,8 @@ import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.impl.FoldingKeys
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.openapi.vfs.LargeFileWriteRequestor
+import com.intellij.openapi.vfs.limits.FileSizeLimit
 import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.PsiTestUtil
@@ -465,11 +467,13 @@ class MarkdownLivePreviewImageTest : MarkdownLivePreviewTestBase() {
     val image = addPng(2, 2)
     configureProjectFile("![alt](image.png)\n\ntail")
     waitForImageInlay()
-    Registry.get("markdown.live.preview.image.max.megabytes").setValue(0, disposable)
 
-    ApplicationManager.getApplication().runWriteAction { image.setBinaryContent(pngBytes(3, 3)) }
-
+    ApplicationManager.getApplication().runWriteAction { image.setBinaryContent(ByteArray(FileSizeLimit.getContentLoadLimit("png") + 1)) }
     waitForPlaceholders(MarkdownBundle.message("markdown.live.preview.image.too.large", "image.png"))
+
+    val requestor = object : LargeFileWriteRequestor {}
+    ApplicationManager.getApplication().runWriteAction { image.setBinaryContent(pngBytes(3, 3), -1, -1, requestor) }
+    waitForLoadedImage()
   }
 
   @Test

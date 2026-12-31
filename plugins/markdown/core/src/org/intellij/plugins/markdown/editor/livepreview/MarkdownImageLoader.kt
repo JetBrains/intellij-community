@@ -9,6 +9,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.isTooLarge
 import com.intellij.ui.svg.getSvgDocumentSize
 import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
@@ -66,14 +67,11 @@ object MarkdownImageLoader {
     return resolve(file, projectRoot, destination)
   }
 
-  /** The intrinsic size of [file], or a failure when [file] is not an image inside the registry limits. */
+  /** The intrinsic size of [file], or a failure when [file] is not an image inside the size limits. */
   private fun read(file: VirtualFile): LoadedImage {
-    val maxBytes = Registry.intValue("markdown.live.preview.image.max.megabytes") * SCALE_FACTOR
-    if (maxBytes < 0 || file.length > maxBytes) return LoadedImage(file, failure = ImageFailure.TOO_LARGE)
+    if (file.isTooLarge()) return LoadedImage(file, failure = ImageFailure.TOO_LARGE)
 
     val content = file.contentsToByteArray()
-    if (content.size.toLong() > maxBytes) return LoadedImage(file, failure = ImageFailure.TOO_LARGE)
-
     val isSvg = file.extension.equals("svg", ignoreCase = true)
     val size = if (isSvg) readSvgSize(content) else readRasterSize(content)
     val [width, height] = size ?: return LoadedImage(file, failure = ImageFailure.UNREADABLE)

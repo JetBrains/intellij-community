@@ -129,9 +129,6 @@
     <registryKey key="markdown.live.preview.enabled"
                  defaultValue="true"
                  description="Shows the Markdown live preview layout."/>
-    <registryKey key="markdown.live.preview.image.max.megabytes"
-                 defaultValue="4"
-                 description="Maximum image file size in megabytes for Markdown live preview."/>
     <registryKey key="markdown.live.preview.image.max.megapixels"
                  defaultValue="4"
                  description="Maximum image megapixel count for Markdown live preview."/>
