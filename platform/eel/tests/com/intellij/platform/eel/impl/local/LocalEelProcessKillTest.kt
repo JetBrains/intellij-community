@@ -9,6 +9,8 @@ import com.intellij.platform.eel.provider.utils.readAllBytes
 import com.intellij.platform.eel.spawnProcess
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withTimeout
@@ -46,6 +48,10 @@ internal class LocalEelProcessKillTest {
       EelOsFamily.Windows -> info().command().orElse(null)?.endsWith(shell.fileName, ignoreCase = true) == true
     }
 
+    // Read before `kill`: on Unix, `kill` closes the streams, so a read that starts later ends even if the child is alive.
+    // The read is outside `withTimeout`, so a timeout does not wait for it: `finally` kills the children first.
+    val stdout = async(Dispatchers.IO) { process.stdout.readAllBytes() }
+
     var children = emptyList<ProcessHandle>()
     try {
       withTimeout(20.seconds) {
@@ -64,7 +70,7 @@ internal class LocalEelProcessKillTest {
           child.onExit().await()
         }
         // A living child keeps the inherited stdout open, so this read would not end.
-        process.stdout.readAllBytes()
+        stdout.await()
       }
     }
     finally {
