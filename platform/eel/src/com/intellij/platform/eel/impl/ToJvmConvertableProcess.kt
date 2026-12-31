@@ -11,8 +11,7 @@ import com.intellij.platform.util.annotations.VisibleToClasses
  */
 @VisibleToClasses(
   "com.intellij.platform.eel.impl.local.DestroyAwareOutput",
-  "com.intellij.platform.eel.impl.local.LocalEelPosixProcess",
-  "com.intellij.platform.eel.impl.local.LocalEelWindowsProcess",
+  "com.intellij.platform.eel.impl.local.LocalEelProcessBase",
   "com.intellij.platform.ijent.impl.base.GrpcIjentChildPosixProcess",
   "com.intellij.platform.ijent.impl.base.GrpcIjentChildWindowsProcess",
   "com.intellij.platform.ijent.impl.base.PosixLoginShellSpawn",

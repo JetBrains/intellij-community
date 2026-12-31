@@ -5,27 +5,18 @@ import com.intellij.execution.process.UnixProcessManager
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.fileLogger
-import com.intellij.platform.eel.EelApi
 import com.intellij.platform.eel.EelPlatform
 import com.intellij.platform.eel.EelPosixProcess
 import com.intellij.platform.eel.EelProcess
-import com.intellij.platform.eel.SafeDeferred
 import com.intellij.platform.eel.UnixSignal
-import com.intellij.platform.eel.channels.EelReceiveChannel
-import com.intellij.platform.eel.channels.EelSendChannel
-import com.intellij.platform.eel.impl.ToJvmConvertableProcess
-import com.intellij.platform.eel.provider.utils.asEelChannel
-import com.intellij.util.io.awaitExit
-import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.async
 
 internal class LocalEelPosixProcess private constructor(
-  private val process: Process,
-  private val resizeWindow: ((Int, Int) -> Unit)?,
+  process: Process,
+  resizeWindow: ((Int, Int) -> Unit)?,
   scope: CoroutineScope,
   private val platform: EelPlatform.Posix,
-) : EelPosixProcess, ToJvmConvertableProcess {
+) : LocalEelProcessBase(process, resizeWindow, scope, nameForDebug = "LocalEelPosixProcess"), EelPosixProcess {
   companion object {
     /**
      * Send signal to the process group. If failed, send it to the process itself.
@@ -51,29 +42,6 @@ internal class LocalEelPosixProcess private constructor(
     @JvmStatic
     suspend fun create(process: Process, resizeWindow: ((Int, Int) -> Unit)?, platform: EelPlatform.Posix): LocalEelPosixProcess =
       LocalEelPosixProcess(process, resizeWindow, ApplicationManager.getApplication().serviceAsync<EelLocalApiService>().scope, platform)
-  }
-
-  override val pid: EelApi.Pid = LocalPid(process.pid())
-  override val stdin: EelSendChannel = process.outputStream.asEelChannel()
-  private val output = DestroyAwareOutput(process)
-  override val stdout: EelReceiveChannel = output.stdout
-  override val stderr: EelReceiveChannel = output.stderr
-  override val exitCode: SafeDeferred<Int> = SafeDeferred(scope.async(CoroutineName("LocalEelPosixProcess pid=${process.pid()}")) {
-    process.awaitExit()
-  })
-
-  override suspend fun kill() {
-    output.destroyForcibly()
-  }
-
-  override fun convertToJVMProcess(): Process = process
-
-  override suspend fun resizePty(columns: Int, rows: Int) {
-    if (!process.isAlive) {
-      throw EelProcess.ResizePtyError.ProcessExited()
-    }
-    val resizeWindow = this.resizeWindow ?: throw EelProcess.ResizePtyError.NoPty()
-    resizeWindow(columns, rows)
   }
 
   override suspend fun interrupt() {
