@@ -22,6 +22,7 @@ filegroup(
             "codesign-client",
             "notary-client",
             "sbom",
+            "toolbox-feed",
         ]
         for directory in DIST_TOOLS_PLATFORMS
     ],

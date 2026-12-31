@@ -40,6 +40,7 @@ windows_clippy_tests(
         "//build/dist-tools/bins/snap-archive",
         "//build/dist-tools/bins/test-plan",
         "//build/dist-tools/bins/tool-identity",
+        "//build/dist-tools/bins/toolbox-feed",
         "//build/dist-tools/crates/docs-gate",
         "//build/dist-tools/crates/testkit",
     ],

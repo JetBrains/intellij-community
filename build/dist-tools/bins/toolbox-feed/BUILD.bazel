@@ -1,0 +1,9 @@
+load("//build/dist-tools:defs.bzl", "dist_rust_crate", "dist_tools_archive_binaries")
+
+dist_rust_crate(
+    name = "toolbox-feed",
+    closure = True,
+    compile_data = ["src/install-page.html"],
+)
+
+dist_tools_archive_binaries(name = "toolbox-feed")
