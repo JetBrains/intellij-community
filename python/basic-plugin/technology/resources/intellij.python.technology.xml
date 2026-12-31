@@ -3,6 +3,7 @@
   <technology id="python" icon="/language/python.svg" installPluginIds="Pythonid"/>
 
   <extensions defaultExtensionNs="com.intellij">
+    <technology.lightModeSupport registryKey="python.pyproject.light.host"/>
     <technology.openedFileDetector technology="python" fileType="Python"/>
     <technology.rootFileDetector technology="python" pattern="*.py"/>
     <technology.rootFileDetector technology="python" pattern="pyproject.toml"/>
