@@ -389,12 +389,12 @@ private suspend fun executeImpl(builder: EelExecApi.ExecuteProcessOptions): Proc
 }
 
 /**
- * Destroys a process whose handle is not going to reach the caller. A failure to destroy it must not replace
+ * Destroys a process and its descendants when its handle is not going to reach the caller. A failure to destroy it must not replace
  * [propagatedError], which is the reason the handle is dropped in the first place.
  */
 private fun destroyUndeliveredProcess(process: Process, propagatedError: Throwable) {
   try {
-    process.destroyForcibly()
+    process.destroyTreeForcibly()
   }
   catch (destroyError: Throwable) {
     propagatedError.addSuppressed(destroyError)
