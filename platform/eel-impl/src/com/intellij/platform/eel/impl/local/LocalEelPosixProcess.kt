@@ -63,8 +63,7 @@ internal class LocalEelPosixProcess private constructor(
   })
 
   override suspend fun kill() {
-    sendSignalToProcessGroup(process, UnixSignal.SIGKILL, platform)
-    output.destroyForcibly() // When signal failed, we still need to kill it
+    output.destroyForcibly()
   }
 
   override fun convertToJVMProcess(): Process = process

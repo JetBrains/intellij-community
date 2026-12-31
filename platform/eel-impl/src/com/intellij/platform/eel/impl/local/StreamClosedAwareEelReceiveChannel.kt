@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.eel.impl.local
 
+import com.intellij.execution.process.OSProcessUtil
 import com.intellij.platform.eel.ReadResult
 import com.intellij.platform.eel.channels.EelDelicateApi
 import com.intellij.platform.eel.channels.EelReceiveChannel
@@ -62,8 +63,21 @@ internal class DestroyAwareOutput(private val process: Process) {
   val stdout: EelReceiveChannel = StreamClosedAwareEelReceiveChannel(process.inputStream.consumeAsEelChannel(), isDestroyed)
   val stderr: EelReceiveChannel = StreamClosedAwareEelReceiveChannel(process.errorStream.consumeAsEelChannel(), isDestroyed)
 
+  /**
+   * Kills [process] and all its descendants.
+   *
+   * This function does not send `SIGKILL` to a process group, because a group kill is useless even on Unix:
+   * - Without a PTY, the process does not lead a group: it stays in the group of the IDE. `kill(-pid)` finds no group and fails with
+   *   `ESRCH`, and the children survive. A kill of the real group would kill the IDE.
+   * - With a PTY, the process leads its session. When it dies, the kernel sends `SIGHUP` to the foreground group of the terminal.
+   *   Thus, a group kill adds nothing in practice.
+   *
+   * A child that survives is a problem: it continues its work, and it keeps the inherited stdout open, so a reader never gets EOF.
+   */
   fun destroyForcibly() {
     destroyed = true
-    process.destroyForcibly()
+    if (!OSProcessUtil.killProcessTree(process)) {
+      process.destroyForcibly()
+    }
   }
 }
