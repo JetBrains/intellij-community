@@ -70,6 +70,7 @@ export const clippyCrateCopies = {
       "ide/air-app-catalog",
       "ide/air-app-flight",
       "ide/air-app-model",
+      "ide/air-composer-view",
       "ide/air-frames",
       "ide/air-genui-charts",
       "ide/air-genui-swing",
