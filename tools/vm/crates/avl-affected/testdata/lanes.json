@@ -299,15 +299,6 @@
       "extra": []
     },
     {
-      "name": "junie",
-      "description": "one real-agent target, with this lane's --test_env set applied",
-      "target": "//plugins/air/tests/integration/headless/junie:junie_test",
-      "extra": [
-        "--test_env=JUNIE_BIN",
-        "--test_env=JUNIE_API_KEY"
-      ]
-    },
-    {
       "name": "acp",
       "description": "one real-agent target, with this lane's --test_env set applied",
       "target": "//plugins/air/tests/integration/headless/acp/...",
