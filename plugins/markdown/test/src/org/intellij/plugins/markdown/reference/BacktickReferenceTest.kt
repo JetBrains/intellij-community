@@ -10,6 +10,7 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runWriteActionAndWait
+import com.intellij.openapi.file.exclude.OverrideFileTypeManager
 import com.intellij.openapi.vfs.VirtualFileFilter
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
 import com.intellij.psi.PsiClass
@@ -29,11 +30,13 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.Processor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
+import org.intellij.plugins.markdown.lang.MarkdownFileType
 import org.intellij.plugins.markdown.lang.psi.impl.MarkdownCodeSpan
 import org.intellij.plugins.markdown.lang.references.backtick.BacktickReference
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -820,6 +823,29 @@ class BacktickReferenceTest {
   }
 
   @Test
+  fun `test search of a short method name finds a file whose type becomes Markdown after the previous search`() {
+    val holder = createFile("com/example/Holder.java", "package com.example; class Holder { void process() {} }")
+    createFile("first.md", "Call `Holder#process`")
+    val notes = createFile("notes.txt", "Call `Holder#process`").virtualFile
+    assertReferencedFrom("first.md", holder) { it.findMethodsByName("process", false).single() }
+
+    val overrideManager = OverrideFileTypeManager.getInstance()
+    try {
+      runInEdtAndWait {
+        overrideManager.addFile(notes, MarkdownFileType.INSTANCE)
+        overrideManager.waitForReparse()
+      }
+      assertReferencedFrom(listOf("first.md", "notes.txt"), holder) { it.findMethodsByName("process", false).single() }
+    }
+    finally {
+      runInEdtAndWait {
+        overrideManager.removeFile(notes)
+        overrideManager.waitForReparse()
+      }
+    }
+  }
+
+  @Test
   fun `test search of a nested class with a short name finds a mention without its outer class`() {
     val outer = createFile("Outer.java", "class Outer { static class Inner {} }")
     createFile("some.md", "There is an `Inner` backtick")
@@ -939,13 +965,18 @@ class BacktickReferenceTest {
 
   /** Checks that the search for the element that [findTarget] selects in the class of [javaFile] finds one reference, in [fileName]. */
   private fun assertReferencedFrom(fileName: String, javaFile: PsiFileSystemItem, findTarget: (PsiClass) -> PsiElement) {
+    assertReferencedFrom(listOf(fileName), javaFile, findTarget)
+  }
+
+  /** Checks that the search for the element that [findTarget] selects in the class of [javaFile] finds one reference in each of [fileNames]. */
+  private fun assertReferencedFrom(fileNames: List<String>, javaFile: PsiFileSystemItem, findTarget: (PsiClass) -> PsiElement) {
     val referencingFiles = timeoutRunBlocking {
       readAction {
         val target = findTarget(javaFile.children.single { it is PsiClass } as PsiClass)
         ReferencesSearch.search(target).findAll().map { it.element.containingFile.name }
       }
     }
-    assertThat(referencingFiles).containsExactly(fileName)
+    assertThat(referencingFiles).containsExactlyInAnyOrderElementsOf(fileNames)
   }
 
   private fun assertCodeSpanContentAndFileReference(

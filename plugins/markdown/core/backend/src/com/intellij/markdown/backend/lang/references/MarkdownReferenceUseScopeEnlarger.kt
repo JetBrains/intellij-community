@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.markdown.backend.lang.references
 
+import com.intellij.markdown.backend.lang.references.MarkdownProjectUtils.getMarkdownFilesScope
 import com.intellij.markdown.backend.lang.references.MarkdownProjectUtils.hasMarkdownFiles
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
@@ -22,13 +23,12 @@ internal class MarkdownReferenceUseScopeEnlarger : UseScopeEnlarger() {
     val project = element.project
     if (!hasMarkdownFiles(project)) return null
 
-    val markdownScope = GlobalSearchScope.getScopeRestrictedByFileTypes(
-      GlobalSearchScope.projectScope(project),
-      MarkdownFileType.INSTANCE
-    )
     val containerNames = getRequiredContainerNames(element)
-    if (containerNames.isEmpty()) return markdownScope
+    if (containerNames.isEmpty()) {
+      return GlobalSearchScope.getScopeRestrictedByFileTypes(GlobalSearchScope.projectScope(project), MarkdownFileType.INSTANCE)
+    }
 
+    val markdownScope = getMarkdownFilesScope(project)
     val files = HashSet<VirtualFile>()
     val searchHelper = PsiSearchHelper.getInstance(project)
     for (name in containerNames) {
