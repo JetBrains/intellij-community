@@ -11,7 +11,7 @@ load("//platform/build-scripts/bazel-rules:dist_tool_info.bzl", "dist_tool_input
 load("//platform/build-scripts/bazel-rules:intellij_dist.bzl", "DistPlacementInfo", "IntellijDevComponentInfo", "IntellijDistInfo", "dist_home_path")
 load("//platform/build-scripts/bazel-rules:native_files_signing.bzl", "NATIVE_FILES_SIGNING_ATTRS", "SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS", "check_native_files_signatures", "native_files_signing_for", "sign_home")
 load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INSTALLER_STAMPS_ATTRS", "installer_stamps_execution_requirements")
-load(":ide_mac_archive_rules.bzl", "MacSitInfo")
+load(":ide_mac_archive_rules.bzl", "MacSitInfo", "mac_zips_for_notarization")
 
 WindowsInstallerInfo = provider(
     doc = "The Windows NSIS `.exe` installer (and optional standalone `Uninstall.exe`) built by `ide_windows_installer`.",
@@ -313,6 +313,10 @@ The build copies the directory into its artifact directory. The names of the fil
     } | INSTALLER_STAMPS_ATTRS,
 )
 
+def _mac_zips_first(ctx):
+    """The macOS archives that the action of another archive waits for."""
+    return mac_zips_for_notarization([target[MacSitInfo] for target in ctx.attr.mac_archives])
+
 def _linux_archive_resources(_os, _inputs):
     """`dist linux-archive` compresses on eight threads and holds at most sixteen blocks of 1 MiB with their output."""
     return {"cpu": 8, "memory": 256}
@@ -328,7 +332,7 @@ def _linux_archive_impl(ctx):
     resolved_layout = dist.resolved_layout
     inputs = depset([resolved_layout, build_number], transitive = [dist.resolved_files])
     ctx.actions.run(
-        inputs = inputs,
+        inputs = depset(_mac_zips_first(ctx), transitive = [inputs]),
         outputs = [archive],
         executable = ctx.executable._linux_archive,
         arguments = [
@@ -376,6 +380,10 @@ A validation action reads the archive back and checks each entry, mode, link, an
             mandatory = True,
             providers = [IntellijDistInfo],
         ),
+        "mac_archives": attr.label_list(
+            doc = "The `ide_mac_sit` targets that the action waits for, see `mac_zips_for_notarization`.",
+            providers = [MacSitInfo],
+        ),
         "root_directory": attr.string(doc = "The name of the root directory, with `@BUILD_NUMBER@` for the build number.", mandatory = True),
         "_build_number": attr.label(
             allow_single_file = True,
@@ -415,7 +423,7 @@ def _zip_archive_impl(ctx):
         direct_inputs.append(ctx.file.without_runtime)
 
     ctx.actions.run(
-        inputs = depset(direct_inputs, transitive = [dist.resolved_files]),
+        inputs = depset(direct_inputs + _mac_zips_first(ctx), transitive = [dist.resolved_files]),
         outputs = [archive],
         executable = ctx.executable._archive_tool,
         arguments = ["zip"] + common_args + [
@@ -462,6 +470,10 @@ launch paths.""",
             allow_single_file = True,
             doc = "For macOS archives, `ApplicationInfo.xml` used to compute `<App>.app/Contents`.",
         ),
+        "mac_archives": attr.label_list(
+            doc = "The `ide_mac_sit` targets that the action waits for, see `mac_zips_for_notarization`.",
+            providers = [MacSitInfo],
+        ),
         "root_directory": attr.string(
             default = "",
             doc = "Optional root directory prefix inside the archive (mutually exclusive with `mac_application_info`).",
@@ -490,6 +502,7 @@ def _cross_platform_zip_impl(ctx):
         direct_inputs.append(info.resolved_layout)
         direct_inputs.append(info.product_info_without_runtime)
         transitive_inputs.append(info.resolved_files)
+        direct_inputs.extend(mac_zips_for_notarization([sit for sit in [info.mac_sit, info.mac_sit_without_runtime] if sit]))
     args.add(ctx.file.launch_model, format = "--launch-model=%s")
     for dep_file in ctx.files.dependencies:
         args.add(dep_file, format = "--dependencies=%s")
@@ -550,7 +563,7 @@ def _windows_installer_resources(_os, _inputs):
     """`linux-archive nsis` runs parallel LZMA repacking across worker threads.
 
     It takes about 14 minutes, and an archive takes one or two. So it reserves less than it uses: two installers must not
-    keep a macOS archive waiting, because Apple needs an hour after it.
+    keep another archive waiting.
     """
     return {"cpu": 4, "memory": 2048}
 
@@ -616,7 +629,8 @@ def _windows_installer_impl(ctx):
         ctx.files.images +
         ctx.files.custom_nsi_files +
         ctx.files._nsis_conf +
-        ctx.files.nsis
+        ctx.files.nsis +
+        _mac_zips_first(ctx)
     )
     transitive_inputs = [dist.resolved_files] + ([signing.inputs] if signing else [])
     inputs = depset(direct_inputs, transitive = transitive_inputs)
@@ -702,6 +716,10 @@ signer certificates against `codesignWindowsCertificate` (`CheckNativeFilesSigna
             allow_single_file = [".json"],
             doc = "`ProductLaunchModel` JSON file (synthesized by `dist_launch_model`) providing `baseFileName`, `productCode`, and `windowsInstaller`.",
             mandatory = True,
+        ),
+        "mac_archives": attr.label_list(
+            doc = "The `ide_mac_sit` targets that the action waits for, see `mac_zips_for_notarization`.",
+            providers = [MacSitInfo],
         ),
         "nsis": attr.label(
             allow_files = True,

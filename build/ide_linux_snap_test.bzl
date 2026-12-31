@@ -1,31 +1,8 @@
 """Checks the actions of `ide_linux_snap`. `installer_selection_test.bzl` checks when the installers have a snap."""
 
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
-load("//platform/build-scripts/bazel-rules:intellij_dist.bzl", "IntellijDistInfo")
+load(":ide_archive_testing.bzl", "dist_fixture", "mac_archive_fixture")
 load(":ide_linux_snap_rules.bzl", "ide_linux_snap")
-load(":ide_mac_archive_rules.bzl", "MacSitInfo")
-
-def _dist_fixture_impl(ctx):
-    layout = ctx.actions.declare_file(ctx.label.name + ".resolved-layout.json")
-    ctx.actions.write(layout, "")
-    return [IntellijDistInfo(home_prefix = "", resolved_files = depset(ctx.files.files), resolved_layout = layout)]
-
-_dist_fixture = rule(
-    implementation = _dist_fixture_impl,
-    attrs = {"files": attr.label_list(allow_files = True)},
-)
-
-def _mac_archive_fixture_impl(ctx):
-    sit = ctx.actions.declare_file(ctx.label.name + ".sit")
-    log = ctx.actions.declare_file(ctx.label.name + ".log")
-    for file in [sit, log]:
-        ctx.actions.write(file, "")
-    return [MacSitInfo(sit = sit if ctx.attr.signed else None, notarization_log = log if ctx.attr.notarized else None)]
-
-_mac_archive_fixture = rule(
-    implementation = _mac_archive_fixture_impl,
-    attrs = {"notarized": attr.bool(), "signed": attr.bool()},
-)
 
 def _snap_test_impl(ctx):
     env = analysistest.begin(ctx)
@@ -45,11 +22,11 @@ _snap_test = analysistest.make(_snap_test_impl, attrs = {"waits_for": attr.strin
 
 def ide_linux_snap_test_suite(name):
     """Registers the tests of `ide_linux_snap`."""
-    _dist_fixture(name = name + "_dist", files = ["ide_linux_snap_rules.bzl"], tags = ["manual"])
+    dist_fixture(name = name + "_dist", files = ["ide_linux_snap_rules.bzl"], tags = ["manual"])
     tests = []
     for suffix, signed, notarized in [("_notarized", True, True), ("_not_notarized", True, False), ("_unsigned", False, False)]:
         test = name + suffix
-        _mac_archive_fixture(name = test + "_mac", notarized = notarized, signed = signed, tags = ["manual"])
+        mac_archive_fixture(name = test + "_mac", notarized = notarized, signed = signed, tags = ["manual"])
         ide_linux_snap(
             name = test + "_snap",
             application_info = "ide_linux_snap_rules.bzl",

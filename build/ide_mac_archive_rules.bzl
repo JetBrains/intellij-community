@@ -12,10 +12,20 @@ load("//platform/build-scripts/bazel-rules:native_files_signing.bzl", "NATIVE_FI
 MacSitInfo = provider(
     doc = "The signed archive of a macOS platform.",
     fields = {
+        "mac_zip": "File: the unsigned `.zip`, from which the build makes the `.sit`.",
         "notarization_log": "File: the log of Apple about the notarized archive, or `None` when the build does not notarize.",
         "sit": "File: the signed `.sit` archive, or `None` when the build does not sign.",
     },
 )
+
+def mac_zips_for_notarization(infos):
+    """The unsigned `.zip` of each `MacSitInfo` of `infos` whose archive goes to Apple.
+
+    The action of another archive takes them as inputs that its tool does not read. They only give the order: Apple needs up to
+    an hour for an archive, and Bazel has no priority for a local action. An archive reserves half of the CPU of a build
+    agent, so without the order the archives of the other platforms delay the ones of macOS.
+    """
+    return [info.mac_zip for info in infos if info.notarization_log]
 
 # The content type of a zip archive with a macOS application, `signAndBuildDmg` of the build scripts.
 _CONTENT_TYPE = "application/x-mac-app-zip"
@@ -38,7 +48,7 @@ def _ide_mac_sit_impl(ctx):
 
     # Without the `.sit` and the `.dmg`, the build scripts publish the unsigned `.zip`.
     if not signing or "mac_sign" in skipped or ("mac_sit" in skipped and "mac_dmg" in skipped):
-        return [DefaultInfo(files = depset()), MacSitInfo(sit = None, notarization_log = None)]
+        return [DefaultInfo(files = depset()), MacSitInfo(mac_zip = ctx.file.mac_zip, sit = None, notarization_log = None)]
 
     sit = ctx.actions.declare_file(ctx.label.name + ".sit")
     args = ctx.actions.args()
@@ -85,7 +95,7 @@ def _ide_mac_sit_impl(ctx):
 
     return [
         DefaultInfo(files = depset([sit] + ([log] if log else []))),
-        MacSitInfo(sit = sit, notarization_log = log),
+        MacSitInfo(mac_zip = ctx.file.mac_zip, sit = sit, notarization_log = log),
     ]
 
 ide_mac_sit = rule(

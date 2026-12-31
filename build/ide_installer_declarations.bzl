@@ -274,6 +274,9 @@ def _ide_installer_targets(
         for platform in platform_sets
         if platform.startswith("darwin_")
     }
+
+    # The archives of the other platforms wait for these ones, see `mac_zips_for_notarization`.
+    notarized_mac_archives = selected_by_platform(mac_sit_targets, condition = NOTARIZED_PLATFORM_CONDITION, empty = [])
     for platform, platform_set in platform_sets.items():
         platform_extra = extra_platform_components.get(platform, struct(components = [], names = []))
         dist_installer_jars(
@@ -327,6 +330,7 @@ def _ide_installer_targets(
             ide_linux_archive(
                 name = "%s_installer_linux_archive_%s" % (prefix, platform),
                 dist = ":" + layout_target,
+                mac_archives = notarized_mac_archives,
                 root_directory = _linux_root_directory(plan.installer_artifacts),
                 tags = ["manual"],
                 visibility = visibility,
@@ -340,7 +344,7 @@ def _ide_installer_targets(
                     base_file_name = plan.launch.model["baseFileName"],
                     description = snap_description,
                     dist = ":" + layout_target,
-                    mac_archives = selected_by_platform(mac_sit_targets, condition = NOTARIZED_PLATFORM_CONDITION, empty = []),
+                    mac_archives = notarized_mac_archives,
                     platform = platform,
                     snap_name = snap_name,
                     tags = ["manual"],
@@ -351,6 +355,7 @@ def _ide_installer_targets(
             ide_zip_archive(
                 name = "%s_installer_win_zip_%s" % (prefix, platform),
                 dist = ":" + layout_target,
+                mac_archives = notarized_mac_archives,
                 tags = ["manual"],
                 visibility = visibility,
             )
@@ -359,6 +364,7 @@ def _ide_installer_targets(
                 ide_zip_archive(
                     name = "%s_installer_win_zip_without_runtime_%s" % (prefix, platform),
                     dist = ":" + layout_target,
+                    mac_archives = notarized_mac_archives,
                     without_runtime = installer_sets[platform].installer_product_info_without_runtime,
                     tags = ["manual"],
                     visibility = visibility,
@@ -373,6 +379,7 @@ def _ide_installer_targets(
                     dist = ":" + layout_target,
                     images = windows_installer["images"],
                     launch_model = ":" + launch_model_target,
+                    mac_archives = notarized_mac_archives,
                     nsis = Label("@nsisbi_extracted//:files") if windows_installer.get("use_big_nsis", False) else Label("@nsis_extracted//:files"),
                     publish_uninstaller = windows_installer.get("publish_uninstaller", True),
                     system_selector = windows_installer.get("system_selector", ""),
