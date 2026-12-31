@@ -83,12 +83,12 @@ final class UndoRedoStacksHolder {
 
     // remove UndoAction only if it doesn't contain anything but `document`,
     // to avoid messing up with (very rare) complex undo actions containing several documents
-    globalStack.removeIf(
-      group -> ContainerUtil.and(
-        group.getAffectedDocuments(),
-        ref -> ref.equals(referenceFile) || ref.equals(referenceDoc)
-      )
-    );
+    globalStack.removeIf(group -> {
+      Collection<DocumentReference> refs = group.getAffectedDocuments();
+      // a group with actions but no document does not refer to `document`; a group whose only actions were its mentions is empty now
+      if (refs.isEmpty()) return group.getActions().isEmpty();
+      return ContainerUtil.and(refs, ref -> ref.equals(referenceFile) || ref.equals(referenceDoc));
+    });
     VirtualFile file = FileDocumentManager.getInstance().getFile(document);
     if (file != null) {
       dropEditorStatesOf(file);

@@ -32,6 +32,7 @@ import java.lang.reflect.Modifier
 import java.util.function.Predicate
 import java.util.function.Supplier
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * `UndoManagerImpl.clearDocumentReferences` is the cleanup that an owner of a light document calls on dispose,
@@ -85,6 +86,16 @@ internal class UndoClearDocumentReferencesTest {
     assertEquals(1 to 0, lightStackSizes)
     assertEquals(1, physicalStackSize)
     assertLightFileNotReachable(lightName, physical)
+  }
+
+  @Test
+  fun `a cleanup before the flush keeps a global change with no document`() {
+    assertCleanupKeepsGlobalChange(false)
+  }
+
+  @Test
+  fun `a cleanup after the flush keeps a global change with no document`() {
+    assertCleanupKeepsGlobalChange(true)
   }
 
   @Test
@@ -145,6 +156,22 @@ internal class UndoClearDocumentReferencesTest {
       file
     }
     assertUndoDoesNotKeep(deleted)
+  }
+
+  /**
+   * A project change, such as a detach from a workspace, has no document. The release of an unrelated text field must keep its undo.
+   */
+  private fun assertCleanupKeepsGlobalChange(flushBeforeCleanup: Boolean) {
+    timeoutRunBlocking(context = Dispatchers.EDT) {
+      val undoManager = undoManager(project.get())
+      CommandProcessor.getInstance().executeCommand(project.get(), { undoManager.undoableActionPerformed(NoDocumentAction()) }, "change the project", null)
+      if (flushBeforeCleanup) {
+        undoManager.flushCurrentCommandMerger()
+      }
+      assertTrue(undoManager.isUndoAvailable(null))
+      undoManager.clearDocumentReferences(EditorFactory.getInstance().createDocument("unrelated"))
+      assertTrue(undoManager.isUndoAvailable(null), "the cleanup of an unrelated document must keep the change")
+    }
   }
 
   private fun assertCleanupReleasesLightFile(lightName: String, flushBeforeCleanup: Boolean) {
@@ -266,6 +293,15 @@ private const val VFS_CACHE_SEGMENT = $$"com.intellij.openapi.vfs.newvfs.impl.Vf
  * It is a top-level class, so it keeps no test instance.
  */
 private class DirectoryAction(reference: DocumentReference) : GlobalUndoableAction(reference) {
+  override fun undo() {
+  }
+
+  override fun redo() {
+  }
+}
+
+/** A global change with no document that undo and redo do nothing for. */
+private class NoDocumentAction : GlobalUndoableAction() {
   override fun undo() {
   }
 

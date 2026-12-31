@@ -180,7 +180,8 @@ public final class CommandMerger {
     undoableActions.removeIf(action -> {
       // remove UndoAction only if it doesn't contain anything but `document`, to avoid messing up with (very rare) complex undo actions containing several documents
       DocumentReference[] refs = ObjectUtils.notNull(action.getAffectedDocuments(), DocumentReference.EMPTY_ARRAY);
-      return ContainerUtil.and(refs, ref -> ref.equals(refByDoc) || ref.equals(refByFile));
+      // an action with no document, such as a global one, does not refer to `document`
+      return refs.length > 0 && ContainerUtil.and(refs, ref -> ref.equals(refByDoc) || ref.equals(refByFile));
     });
     affectedDocuments.removeAffected(refByFile);
     affectedDocuments.removeAffected(refByDoc);
