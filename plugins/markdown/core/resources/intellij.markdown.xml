@@ -126,9 +126,6 @@
     <!--suppress SplitModeXmlApiUsage -->
     <highlightingPassFactory implementation="org.intellij.plugins.markdown.editor.fence.MarkdownBackgroundHighlightingPassFactory"/>
     <daemon.indentGuidePassFilter implementation="org.intellij.plugins.markdown.editor.fence.MarkdownCodeFenceIndentGuideFilter"/>
-    <registryKey key="markdown.live.preview.enabled"
-                 defaultValue="true"
-                 description="Shows the Markdown live preview layout."/>
     <registryKey key="markdown.live.preview.image.max.megapixels"
                  defaultValue="4"
                  description="Maximum image megapixel count for Markdown live preview."/>
