@@ -57,7 +57,9 @@ sealed interface EelProcess {
    *
    * Calls [`TerminateProcess`](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-terminateprocess)
    * on Windows.
-   */
+   *
+   * This function also kills process children.
+   * */
   @ApiStatus.Experimental
   suspend fun kill()
 
