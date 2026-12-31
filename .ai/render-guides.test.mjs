@@ -304,7 +304,7 @@ describe('render-guides skills', () => {
       'the block should be rewritten in place',
     )
     equal(applyGeneratedAttributes(appended, []), handKept, 'an empty list should remove the block')
-    equal(applyGeneratedAttributes('', ['INDEX.md']), `${begin}\n/INDEX.md linguist-generated\n${end}\n`)
+    equal(applyGeneratedAttributes('', ['AGENTS.md']), `${begin}\n/AGENTS.md linguist-generated\n${end}\n`)
 
     throws(() => applyGeneratedAttributes(`${begin}\n`, ['AGENTS.md']), /block of render-guides.mjs is broken/)
     throws(() => applyGeneratedAttributes('', ['a skill/']), /special character/)
@@ -315,7 +315,6 @@ describe('render-guides skills', () => {
     const paths = await listWholeOutputs()
 
     ok(paths.includes('AGENTS.md'), 'the guide should be marked')
-    ok(paths.includes('community/.agents/skills/INDEX.md'), 'the community skill index should be marked')
     ok(paths.includes('.agents/skills/testing/'), 'a skill stub directory should be marked')
     ok(!paths.some(path => path.startsWith('community/.agents/skills/') && path.endsWith('/')), 'a skill source should not be marked')
     ok(!paths.includes('.claude/settings.json'), 'settings.json is hand-edited beside its permission arrays')
@@ -380,11 +379,11 @@ describe('render-guides skills', () => {
     }
   })
 
-  it('in COMMUNITY, keeps ultimate-only sources out of the index', async () => {
+  it('in COMMUNITY, keeps ultimate-only sources out of the listing', async () => {
     const {rootDir, communitySourceDir, agentsDir} = createFixture()
 
     try {
-      await renderSkills({
+      const result = await renderSkills({
         communitySourceDir,
         agentsDir,
         edition: 'COMMUNITY',
@@ -397,8 +396,7 @@ describe('render-guides skills', () => {
       const agentsCommunityStubPath = join(agentsDir, 'testing', 'SKILL.md')
       ok(existsSync(agentsCommunityStubPath), 'community skill stub is missing in .agents/skills')
 
-      const agentsIndex = readFileSync(join(agentsDir, 'INDEX.md'), 'utf8')
-      ok(!agentsIndex.includes('platform-deep-dives'), 'community render should not list an ultimate-only skill in the index')
+      equal(result.listingBytes, listingBytesOf('testing'), 'community render should not count an ultimate-only skill')
     } finally {
       rmSync(rootDir, {recursive: true, force: true})
     }
@@ -488,117 +486,6 @@ describe('render-guides skills', () => {
     }
   })
 
-  it('writes a name → description index beside each canonical source tree', async () => {
-    const {rootDir, communitySourceDir, agentsDir} = createFixture()
-
-    try {
-      writeSkill(join(communitySourceDir, 'piped'), 'piped', '# Piped\n', undefined, '"Handles a | pipe."')
-
-      await renderSkills({
-        communitySourceDir,
-        agentsDir,
-        edition: 'ULTIMATE',
-      })
-
-      const agentsIndexPath = join(agentsDir, 'INDEX.md')
-      ok(existsSync(agentsIndexPath), 'index is missing beside the ultimate canonical sources')
-      const agentsIndex = readFileSync(agentsIndexPath, 'utf8')
-      ok(agentsIndex.startsWith(generatedSkillMarker), 'index should carry the generated-by header')
-      equal(
-        agentsIndex.split('\n').filter(line => line.startsWith('| [')).join('\n'),
-        [
-          '| [piped](piped/SKILL.md) | Handles a \\| pipe. |',
-          '| [platform-deep-dives](platform-deep-dives/SKILL.md) | platform-deep-dives |',
-          '| [testing](testing/SKILL.md) | testing |',
-        ].join('\n'),
-        'index should list community and ultimate-only skills, sorted by name, with table pipes escaped',
-      )
-
-      const communityIndex = readFileSync(join(communitySourceDir, 'INDEX.md'), 'utf8')
-      ok(
-        communityIndex.includes('| [testing](testing/SKILL.md) | testing |'),
-        'community index should list the community skills',
-      )
-      ok(!communityIndex.includes('platform-deep-dives'), 'community index should not list an ultimate-only skill')
-
-      const agentsIndexWithoutCatalogue = readFileSync(agentsIndexPath, 'utf8')
-      ok(
-        !agentsIndexWithoutCatalogue.includes('OPTIONAL.md'),
-        'the index points at the catalogue only when the directory has one',
-      )
-    } finally {
-      rmSync(rootDir, {recursive: true, force: true})
-    }
-  })
-
-  it('lists a guide with a description below its skill', async () => {
-    const {rootDir, communitySourceDir, agentsDir} = createFixture()
-
-    try {
-      const testingDir = join(communitySourceDir, 'testing')
-      mkdirSync(join(testingDir, 'writing-tests'), {recursive: true})
-      writeFileSync(join(testingDir, 'writing-tests', 'GUIDE.md'), '---\ndescription: Write tests.\n---\n# Writing\n', 'utf8')
-      mkdirSync(join(testingDir, 'internal'), {recursive: true})
-      writeFileSync(join(testingDir, 'internal', 'GUIDE.md'), '# Internal\n', 'utf8')
-
-      const result = await renderSkills({communitySourceDir, agentsDir, edition: 'ULTIMATE'})
-
-      for (const dir of [agentsDir, communitySourceDir]) {
-        const rows = readFileSync(join(dir, 'INDEX.md'), 'utf8').split('\n').filter(line => line.startsWith('| [testing'))
-        equal(rows.join('\n'), [
-          '| [testing](testing/SKILL.md) | testing |',
-          '| [testing / writing-tests](testing/writing-tests/GUIDE.md) | Write tests. |',
-        ].join('\n'), 'a guide without a description gets no row')
-      }
-      ok(existsSync(join(agentsDir, 'testing', 'writing-tests', 'GUIDE.md')), 'the copy of the skill has the guide')
-      equal(result.listingBytes, listingBytesOf('testing') + listingBytesOf('platform-deep-dives'), 'a guide is not in the listing')
-    } finally {
-      rmSync(rootDir, {recursive: true, force: true})
-    }
-  })
-
-  it('rejects a guide whose description is not one line or is too long', async () => {
-    const {rootDir, communitySourceDir, agentsDir} = createFixture()
-
-    try {
-      const guidePath = join(communitySourceDir, 'testing', 'writing-tests', 'GUIDE.md')
-      mkdirSync(dirname(guidePath), {recursive: true})
-
-      writeFileSync(guidePath, '---\ndescription: >\n  Write tests.\n---\n', 'utf8')
-      await rejects(
-        renderSkills({communitySourceDir, agentsDir, edition: 'ULTIMATE'}),
-        /GUIDE\.md: description must be a non-empty single-line YAML value/,
-      )
-
-      writeFileSync(guidePath, `---\ndescription: ${'x'.repeat(161)}\n---\n`, 'utf8')
-      await rejects(
-        renderSkills({communitySourceDir, agentsDir, edition: 'ULTIMATE'}),
-        /description for 'writing-tests' is 161 bytes; maximum is 160/,
-      )
-    } finally {
-      rmSync(rootDir, {recursive: true, force: true})
-    }
-  })
-
-  it('points at the optional-skill catalogue beside the index', async () => {
-    const {rootDir, communitySourceDir, agentsDir} = createFixture()
-
-    try {
-      writeSkill(join(communitySourceDir, 'testing'), 'testing', 'body')
-      writeFileSync(join(agentsDir, 'OPTIONAL.md'), '# Optional skills\n', 'utf8')
-
-      await renderSkills({communitySourceDir, agentsDir, edition: 'ULTIMATE'})
-
-      const agentsIndex = readFileSync(join(agentsDir, 'INDEX.md'), 'utf8')
-      ok(agentsIndex.includes('[OPTIONAL.md](OPTIONAL.md)'), 'the index should point at the catalogue beside it')
-
-      const communityIndex = readFileSync(join(communitySourceDir, 'INDEX.md'), 'utf8')
-      ok(!communityIndex.includes('OPTIONAL.md'), 'the community index has no catalogue beside it')
-    } finally {
-      rmSync(rootDir, {recursive: true, force: true})
-    }
-  })
-
   it('renders no copy of a replaced community skill in ULTIMATE', async () => {
     const {rootDir, communitySourceDir, agentsDir} = createFixture()
 
@@ -615,8 +502,6 @@ describe('render-guides skills', () => {
       const withReplacement = await renderSkills({communitySourceDir, agentsDir, edition: 'ULTIMATE'})
 
       ok(!existsSync(join(agentsDir, 'tracker-community')), 'the stale agents copy of a replaced skill is pruned')
-      ok(!readFileSync(join(agentsDir, 'INDEX.md'), 'utf8').includes('tracker-community'), 'the agents index leaves it out')
-      ok(readFileSync(join(communitySourceDir, 'INDEX.md'), 'utf8').includes('tracker-community'), 'the community index keeps it')
 
       writeFileSync(join(agentsDir, 'tracker', 'SKILL.md'), '---\nname: tracker\ndescription: tracker\n---\nbody\n', 'utf8')
       const withoutReplacement = await renderSkills({communitySourceDir, agentsDir, edition: 'ULTIMATE'})
@@ -805,7 +690,6 @@ describe('render-guides skills', () => {
       const result = await renderSkills({communitySourceDir, agentsDir, edition: 'ULTIMATE'})
 
       equal(result.listingBytes, listingBytesOf('testing') + listingBytesOf('platform-deep-dives'))
-      ok(readFileSync(join(agentsDir, 'INDEX.md'), 'utf8').includes('[migration]'), 'the index still lists the skill')
     } finally {
       rmSync(rootDir, {recursive: true, force: true})
     }

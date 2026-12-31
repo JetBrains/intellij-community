@@ -67,7 +67,7 @@ Shell is allowed where this guide documents it, and for git, build, and test. Ou
 
 ### Skills
 
-Before you improvise a procedure, look for a skill that covers it in [`.agents/skills/INDEX.md`](./.agents/skills/INDEX.md).
+Before you improvise a procedure, look for a skill that covers it in the skill list of the session. A skill that starts only by name is not in that list. It is in `.agents/skills/<name>/`.
 
 Before a plan that adds a responsibility, run the owner check of the `duplicate-and-dead-code` skill. Run it before you write the plan, not as a step of the plan.
 

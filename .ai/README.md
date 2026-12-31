@@ -104,8 +104,7 @@ A harness loads the name, the description and the path of each skill at the sess
 narrow topic is not a skill of its own. Take the first home that fits:
 
 1. **A guide in the skill of its area:** `<skill>/<guide>/GUIDE.md`, with its scripts and `references/` beside
-   it. Add an `OWNERSHIP` file only when the owner differs from the owner of the area. Add a row for it to `SKILL.md` of the area, and put its trigger words into the description of the area. Give the
-   guide a `description` in its frontmatter, so `INDEX.md` lists it. A guide cannot grant tools: put its `allowed-tools`
+   it. Add an `OWNERSHIP` file only when the owner differs from the owner of the area. Add a row for it to `SKILL.md` of the area, and put its trigger words into the description of the area. A guide needs no frontmatter. A guide cannot grant tools: put its `allowed-tools`
    into the `SKILL.md` of the area. A community guide cannot go into an ultimate-only skill, because the community edition
    would lose it.
 2. **A document of one module:** a file in `.ai/` of the module, with a link from the `AGENTS.md` of the module that says
@@ -119,13 +118,13 @@ narrow topic is not a skill of its own. Take the first home that fits:
 The canonical `SKILL.md` frontmatter must keep the listing small:
 
 - `description` must be a non-empty, single-line YAML value without an inline YAML comment.
-- Each description of a skill or a guide is limited to 160 UTF-8 bytes.
+- Each description of a skill is limited to 160 UTF-8 bytes.
 - The names, the descriptions and the paths of all skills of one edition are limited to 7 KiB (`7 * 1024` bytes) combined. A guide is not in this sum.
 - Front-load the skill's action and decisive trigger terms; keep detailed guidance in the skill body.
 
-An ultimate-only skill can name the community skills that it replaces in a single-line `replaces:` key, for example `replaces: youtrack-community` in the `youtrack` skill. The ULTIMATE edition then renders no copy of the replaced skill, leaves it out of `.agents/skills/INDEX.md`, and does not count it. A name that is not a community skill fails the render.
+An ultimate-only skill can name the community skills that it replaces in a single-line `replaces:` key, for example `replaces: youtrack-community` in the `youtrack` skill. The ULTIMATE edition then renders no copy of the replaced skill, and does not count it. A name that is not a community skill fails the render.
 
-A skill that a developer starts only by name is not in the listing. Such a skill sets `disable-model-invocation: true` in its frontmatter for Claude Code, and `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for Codex. The renderer refuses a skill that sets only the first one, because Codex then loads its description. The 160-byte limit and the index row stay.
+A skill that a developer starts only by name is not in the listing. Such a skill sets `disable-model-invocation: true` in its frontmatter for Claude Code, and `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for Codex. The renderer refuses a skill that sets only the first one, because Codex then loads its description. The 160-byte limit stays.
 
 The renderer validates the canonical sources available to the selected edition before writing or pruning generated files. If rendering fails on the limit, move a narrow skill to one of the homes above and rerun the renderer; do not edit generated skill stubs. Shorter descriptions are not the remedy: each skill also spends its name and its path.
 
@@ -160,9 +159,9 @@ Accepted values: `COMMUNITY`, `ULTIMATE`.
 Edition impact:
 
 - `ULTIMATE`
-  - `.agents/skills/INDEX.md` and the listing limit include the ultimate-only skills
+  - the listing limit includes the ultimate-only skills
 - `COMMUNITY`
-  - `.agents/skills/INDEX.md` and the listing limit include only the community skills
+  - the listing limit includes only the community skills
 
 ## Template model
 

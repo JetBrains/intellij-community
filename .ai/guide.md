@@ -7,7 +7,7 @@ To regenerate, run `./bazel.cmd run //.ai:render-guides`.
 - `*.iml` files are the source of truth. They generate the `BUILD.bazel` files. Keep an `*.iml` in the canonical form that the IDE writes: no comment, no reformat or whitespace change, no trailing newline, and no added, removed or reordered element or attribute.
 <!-- IF_EDITION:ULTIMATE -->- Register a new or edited JPS module `.iml` with `bun build/jps-module.mjs register <path-to-iml> --fix-iml-eof`, then run `./build/jpsModelToBazel.cmd`. Never edit `.idea/modules.xml` by hand.<!-- /IF_EDITION:ULTIMATE --><!-- IF_EDITION:COMMUNITY -->- Register a new or edited JPS module `.iml` with `bun build/jps-module.mjs register <path-to-iml> --fix-iml-eof`, then run `./build/jpsModelToBazelCommunityOnly.cmd`. Never edit `.idea/modules.xml` by hand.<!-- /IF_EDITION:COMMUNITY -->
 - User-visible strings belong in `*.properties` for localization.
-<!-- IF_EDITION:ULTIMATE -->- Give a new file under `community/` or `contrib/` the JetBrains Apache 2.0 copyright header. Give a new proprietary file no JetBrains copyright header. Do not copy the header of a near file, because many old proprietary files still have the Apache header. Safe Push fails on that header in new proprietary code. The `ignore` list of the inspection `a4c8e210-7b3d-49f1-9c62-5e80d14f3b29` in `.idea/inspectionProfiles/qodana_zero_tolerance_local.yml` shows only where the inspection allows the Apache header. It does not tell the correct header. A path with its own `LICENSE` file gets the header of that license. Give a file under a path of the `MitOssPaths` scope in `.idea/scopes/MitOssPaths.xml` no JetBrains Apache header. Keep each third-party license notice.<!-- /IF_EDITION:ULTIMATE --><!-- IF_EDITION:COMMUNITY -->- Give each new file the JetBrains Apache 2.0 copyright header. Keep each third-party license notice.<!-- /IF_EDITION:COMMUNITY -->
+<!-- IF_EDITION:ULTIMATE -->- Give a new file under `community/` or `contrib/` the JetBrains Apache 2.0 copyright header. Give a new proprietary file no JetBrains copyright header. Do not copy the header of a near file. A path with its own `LICENSE` file, a path of the `MitOssPaths` scope and a third-party file have other rules: [Copyright Headers](../../.ai/copyright-headers.md).<!-- /IF_EDITION:ULTIMATE --><!-- IF_EDITION:COMMUNITY -->- Give each new file the JetBrains Apache 2.0 copyright header. Keep each third-party license notice.<!-- /IF_EDITION:COMMUNITY -->
 
 ## Language
 
@@ -65,16 +65,14 @@ To search the repository:
 - For a log, a build output or a diff, use `grep` or `{{TOOLS_DIR}}/rg.cmd`. For a path outside the repository, use `{{TOOLS_DIR}}/rg.cmd` or `{{TOOLS_DIR}}/fd.cmd`.
 <!-- IF_EDITION:ULTIMATE -->- For a rename or a move, use `ide rename` or `ide move-file` when that command table lists them, and read `git diff` after each. Without them, `accio locate '<regex>' --mode regex --files` lists the files to change.
 <!-- /IF_EDITION:ULTIMATE --><!-- IF_EDITION:COMMUNITY -->- For a rename or a move, `accio locate '<regex>' --mode regex --files` lists the files to change.
-<!-- /IF_EDITION:COMMUNITY --><!-- IF_EDITION:ULTIMATE -->
-Ask the Product DSL for a plugin model answer, not `rg` or `bazel cquery`: `./bazel.cmd run //platform/buildScripts:plugin-model-tool -- --json='<request>'`. The `plugin-model-analyzer` guide of the `plugin-modules` skill holds the request shapes.
-<!-- /IF_EDITION:ULTIMATE -->
+<!-- /IF_EDITION:COMMUNITY -->
 When JetBrains MCP is available, use `rename_refactoring` instead of a search and replace. An IDE answers from the project that it has open, not from a lease.
 
 Shell is allowed where this guide documents it, and for git, build, and test. Outside the working copy, read only what the task names. The allowlist, the Windows rules, and the tool inventory: [Tools Reference](./tools.md).
 
 ### Skills
 
-Before you improvise a procedure, look for a skill that covers it in <!-- IF_EDITION:ULTIMATE -->[`.agents/skills/INDEX.md`](../../.agents/skills/INDEX.md)<!-- /IF_EDITION:ULTIMATE --><!-- IF_EDITION:COMMUNITY -->[`.agents/skills/INDEX.md`](../.agents/skills/INDEX.md)<!-- /IF_EDITION:COMMUNITY -->.
+Before you improvise a procedure, look for a skill that covers it in the skill list of the session. A skill that starts only by name is not in that list. It is in `.agents/skills/<name>/`.
 
 Before a plan that adds a responsibility, run the owner check of the `duplicate-and-dead-code` skill. Run it before you write the plan, not as a step of the plan.
 
