@@ -50,7 +50,7 @@ class PyRunTest {
         redirectInput = true
         inputFile = "input.txt"
       }
-      assertThat(result.output).hasSameElementsAs(listOf("100500\n")).describedAs("Output should match expected values")
+      assertThat(result.output).describedAs("Output should match expected values").isEqualTo("100500\n")
       assertThat(result.state).isEqualTo(ProcessState.Finished(0))
     }
   }
@@ -90,7 +90,8 @@ private fun absent(): EnvFileSpec = EnvFileSpec.Absent
 private class TestDslBuilder(private val executor: (PyTestTask) -> Unit) {
   fun runConfiguration(block: RunConfigurationDsl.() -> Unit): RunResult {
     val runCfg = RunConfigurationDsl().apply { block() }
-    val output = mutableListOf<String>()
+    // One line can come in several chunks.
+    val output = StringBuilder()
     val processState = AtomicReference<ProcessState>(ProcessState.NotStarted)
 
     // Execute the same scenario as input redirection test, but honoring the DSL
@@ -151,7 +152,7 @@ private class TestDslBuilder(private val executor: (PyTestTask) -> Unit) {
           processHandler.addProcessListener(object : ProcessListener {
             override fun onTextAvailable(event: ProcessEvent, outputType: Key<*>) {
               if (ProcessOutputType.isStdout(outputType)) {
-                output.add(event.text)
+                output.append(event.text)
               }
             }
 
@@ -173,11 +174,11 @@ private class TestDslBuilder(private val executor: (PyTestTask) -> Unit) {
     }
 
     executor(task)
-    return RunResult(output, processState.get())
+    return RunResult(output.toString(), processState.get())
   }
 }
 
-private data class RunResult(val output: List<String>, val state: ProcessState)
+private data class RunResult(val output: String, val state: ProcessState)
 
 // Represent the process state for the executed run configuration
 private sealed interface ProcessState {
