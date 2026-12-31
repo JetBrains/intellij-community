@@ -1,8 +1,23 @@
-load("//build/dist-tools:defs.bzl", "dist_rust_crate", "dist_tools_archive_binaries")
+load("//build/dist-tools:defs.bzl", "DIST_TOOLS_PLATFORMS", "dist_rust_crate")
+load("//build/rust-tools:defs.bzl", "optimized_binary")
 
 dist_rust_crate(
     name = "sbom",
     closure = True,
 )
 
-dist_tools_archive_binaries(name = "sbom")
+# The macOS agent that builds a `.dmg` runs them, see `dmg_sbom` of `ide_published_file_rules.bzl`.
+[
+    optimized_binary(
+        name = platform,
+        binary = ":sbom",
+        binary_name = "sbom",
+        platform = DIST_TOOLS_PLATFORMS[platform],
+        tags = ["manual"],
+        visibility = ["//build:__pkg__"],
+    )
+    for platform in [
+        "macOS-AArch64",
+        "macOS-X86_64",
+    ]
+]

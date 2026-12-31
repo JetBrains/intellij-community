@@ -341,6 +341,16 @@ abstract class ProductProperties {
   abstract fun getBaseArtifactName(appInfo: ApplicationInfoProperties, buildNumber: String): String
 
   /**
+   * The end of [getBaseArtifactName] that only a build with assertions has, or `null` when no build has one.
+   *
+   * The distribution generator writes it into the plan of the product, and a Bazel build with
+   * `--@community//build:installer_checked=false` leaves it out.
+   */
+  @get:ApiStatus.Internal
+  open val checkedArtifactNameSuffix: String?
+    get() = null
+
+  /**
    * `<productName>-<buildNumber>` for any (nightly, EAP, or release) build, e.g., 'ideaIC-232.9999'
    *
    * See [getBaseArtifactName].

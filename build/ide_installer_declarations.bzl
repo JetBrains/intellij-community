@@ -6,10 +6,10 @@ its target `<prefix>_installer_inputs` gives them to an installer target: a mani
 system property `intellij.build.bazel.dist.inputs` of the installer target holds the `$(rlocationpath)` of the manifest,
 and the manifest holds the `$(rlocationpath)` of each input:
 
-- `exports`: for each platform (`ide_installer_platform`), the runtime module repository layout, precomputed jar
-  checksums (`jar-checksums.json`), `product-info.json` (with and without runtime), bundled runtime checksums, and
-  platform archives (`.tar.gz`, the snap packages, `.mac.zip`, the signed `.sit` with its notarization log, `.win.zip`, Windows NSIS `.exe` /
-  `Uninstall.exe`);
+- `exports`: for each platform (`ide_installer_platform`), the runtime module repository layout, `product-info.json` (with
+  and without runtime), and the installers (`.tar.gz`, the snap packages, `.mac.zip` or the signed `.sit` with its
+  notarization log, `.win.zip`, Windows NSIS `.exe` / `Uninstall.exe`). Each installer has its published name, its
+  checksums and its software bill of materials, see `ide_published_file_rules.bzl`;
 - `crossPlatformZip`: optional cross-platform portable `.zip` built by `ide_cross_platform_zip` from all six
   `resolved-layout.json` manifests;
 - `artifacts`: the artifact directory of `ide_installer_artifact_directory`, which the build publishes beside the
@@ -77,6 +77,18 @@ def _linux_root_directory(names):
         Label("//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_release"): release,
         "//conditions:default": names.linux_root_directory,
     })
+
+def installer_base_name(names):
+    """The start of the published name of each installer, see `InstallerArtifactNames` of `distPlanGenerator.kt`."""
+    base_name = names.base_name
+    release = getattr(names, "release_base_name", None)
+    if release:
+        base_name = select({
+            Label("//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_release"): release,
+            "//conditions:default": names.base_name,
+        })
+    checked_suffix = getattr(names, "checked_name_suffix", None)
+    return base_name + selected_by_step("installer_checked_build", checked_suffix, empty = "") if checked_suffix else base_name
 
 def _artifact_files(prefix, plan, product_files):
     return {
@@ -437,9 +449,13 @@ def _ide_installer_targets(
 
         ide_installer_platform(
             name = "%s_installer_platform_%s" % (prefix, platform),
+            application_info = application_info.source,
             archive_signatures = archive_signatures_target,
+            base_name = installer_base_name(plan.installer_artifacts),
             content = ":%s_runtime_module_repository_files.runtime-module-repository-layout.json" % platform_set,
             dist = ":" + layout_target,
+            download_url = getattr(plan.installer_artifacts, "download_url", None),
+            host_application_info = getattr(application_info, "host", None),
             library_metadata = ":%s_library_metadata" % platform_set,
             linux_archive = linux_archive_target,
             mac_sit = selected_by_step("installer_mac_zip", mac_sit_target) if mac_sit_target else None,
@@ -447,13 +463,16 @@ def _ide_installer_targets(
             mac_zip = selected_by_step("installer_mac_zip", mac_zip_target) if mac_zip_target else None,
             mac_zip_without_runtime = selected_by_step("installer_mac_zip", mac_zip_no_runtime_target) if mac_zip_no_runtime_target else None,
             platform = platform,
+            product_code = plan.launch.model["productCode"],
             product_info = installer_sets[platform].installer_product_info,
             product_info_without_runtime = installer_sets[platform].installer_product_info_without_runtime,
             runtime_checksums = jbr_runtime_archive_checksums_label(platform),
             snaps = selected_by_step("installer_linux_snaps", snap_targets, empty = {}) if snap_targets else {},
             windows_installer = selected_by_step("installer_windows_exe", win_exe_target) if win_exe_target else None,
             windows_zip = win_zip_target,
+            windows_zip_suffix = getattr(plan.installer_artifacts, "windows_zip_suffix", None),
             windows_zip_without_runtime = win_zip_no_runtime_target,
+            windows_zip_without_runtime_suffix = getattr(plan.installer_artifacts, "windows_zip_without_runtime_suffix", None),
             tags = ["manual"],
             visibility = visibility,
         )

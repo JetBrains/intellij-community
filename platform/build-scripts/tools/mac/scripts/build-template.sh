@@ -12,6 +12,24 @@ dmgFormat="${DMG_FORMAT:-%dmgFormat%}"
 explodedSitDir='exploded'
 cleanUpExploded='true'
 
+# Writes the software bill of materials of the .dmg "$1" with the tool, the options and the inputs in the directory "$2".
+# `dmg_sbom` of `community/build/ide_published_file_rules.bzl` gives the directory.
+function writeSbom() {
+  dmg="$1"
+  sbomDir="$2"
+  tool="./sbom-$(uname -m)"
+  options=()
+  while IFS= read -r option; do
+    options+=("$option")
+  done <"$sbomDir/options"
+  (
+    cd "$sbomDir"
+    # A TeamCity artifact loses the executable bit.
+    chmod +x "$tool"
+    "$tool" "${options[@]}" --artifact="../$dmg" --output="../$dmg.spdx.json"
+  )
+}
+
 function buildDmg() {
   sit="$1"
   dmgName="${sit%".sit"}"
@@ -42,4 +60,7 @@ for sit in *.sit; do
     exit 0
   fi
   buildDmg "$sit"
+  if [[ -d "${sit%".sit"}.sbom" ]]; then
+    writeSbom "${sit%".sit"}.dmg" "${sit%".sit"}.sbom"
+  fi
 done

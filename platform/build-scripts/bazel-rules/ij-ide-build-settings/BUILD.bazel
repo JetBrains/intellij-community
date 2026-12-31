@@ -79,7 +79,10 @@ config_setting(
 string_flag(
     name = "ide_build_date_in_seconds",
     build_setting_default = "",
-    visibility = ["//platform/build-scripts/bazel-rules:__pkg__"],
+    visibility = [
+        "//build:__pkg__",
+        "//platform/build-scripts/bazel-rules:__pkg__",
+    ],
 )
 
 # The hash of the source commit, such as the 40 hex digits that TeamCity has. `product-info.json` of a distribution states

@@ -242,10 +242,6 @@ internal class OhosDistributionBuilder(
     // comma-separated FQNs of IDE classes; also 'idea.log.debug.categories' and 'idea.log.trace.categories'
     // "-Didea.log.all.categories=",
   )
-
-  override fun distributionFilesBuilt(arch: JvmArchitecture): List<Path> = listOf(getTarGzPath(arch)).filter { Files.exists(it) }
-
-  override fun isRuntimeBundled(file: Path): Boolean = false
 }
 
 /** The app that [OhosDistributionBuilder] produces. */

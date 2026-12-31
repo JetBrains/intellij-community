@@ -138,6 +138,12 @@ private fun planFacts(product: ProductComponentPlan, model: JsonObject): Starlar
   fields.add("excluded_runtime_paths" to namesOrNull(product.excludedRuntimePaths))
   fields.add("installer_artifacts" to product.installerArtifactNames?.let { names ->
     starlarkStruct(
+      "base_name" to starlarkText(names.baseName),
+      "release_base_name" to names.releaseBaseName?.let(::starlarkText),
+      "checked_name_suffix" to names.checkedNameSuffix?.let(::starlarkText),
+      "windows_zip_suffix" to names.windowsZipSuffix?.let(::starlarkText),
+      "windows_zip_without_runtime_suffix" to names.windowsZipWithoutRuntimeSuffix?.let(::starlarkText),
+      "download_url" to names.downloadUrl?.let(::starlarkText),
       "doc_authoring_assets" to if (names.docAuthoringAssets) starlarkBoolean(true) else null,
       "linux_root_directory" to names.linuxRootDirectory?.let(::starlarkText),
       "linux_release_root_directory" to names.linuxReleaseRootDirectory?.let(::starlarkText),

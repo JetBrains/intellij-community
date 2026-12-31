@@ -15,7 +15,6 @@ import org.jetbrains.intellij.build.executeStep
 import org.jetbrains.intellij.build.impl.OsSpecificDistributionBuilder.Companion.suffix
 import org.jetbrains.intellij.build.impl.client.getAdditionalEmbeddedClientVmOptions
 import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
-import org.jetbrains.intellij.build.impl.productInfo.decodeProductJson
 import org.jetbrains.intellij.build.impl.productInfo.generateEmbeddedFrontendLaunchData
 import org.jetbrains.intellij.build.impl.productInfo.generateUnifiedIdeLaunchData
 import org.jetbrains.intellij.build.impl.productInfo.generateProductInfoJson
@@ -160,36 +159,34 @@ class LinuxDistributionBuilder(
    * [rootDirectoryName] of the customizer states. This method checks `product-info.json` against its schema and its build
    * number against the build number of the build, so the root directory of the archive is [rootDirectoryName]. The archive keeps every runtime file, see [buildDistributionsFromBazelDist].
    */
-  fun publishBazelArchive(archive: Path, productInfo: Path, arch: JvmArchitecture, snaps: Map<String, Path>) {
+  fun publishBazelArchive(archive: BazelInstaller, productInfo: Path, arch: JvmArchitecture, snaps: Map<String, BazelInstaller>) {
     check(!customizer.buildArtifactWithoutRuntime) { "A Bazel installer export gives no Linux .tar.gz without the runtime" }
     context.executeStep(
       spanBuilder("Build Linux artifacts").setAttribute("arch", arch.name).setAttribute("targetLibcImpl", targetLibcImpl.name),
       BuildOptions.LINUX_ARTIFACTS_STEP
     ) {
       context.executeStep(
-        spanBuilder("publish the Linux .tar.gz of the Bazel export").setAttribute("arch", arch.name).setAttribute("archive", "$archive"),
+        spanBuilder("publish the Linux .tar.gz of the Bazel export").setAttribute("arch", arch.name).setAttribute("archive", "${archive.file}"),
         "linux_tar_gz_${arch.name}"
       ) { _ ->
-        createChecksumAndGpgSignFiles(context) {
-          val tarPath = context.paths.artifactDir.resolve(context.productProperties.getBaseArtifactName(context) + suffix(arch, targetLibcImpl) + ".tar.gz")
-          Files.createDirectories(tarPath.parent)
-          Files.copy(archive, tarPath, StandardCopyOption.REPLACE_EXISTING)
-          val tarProductInfoJsonPath = tarPath.resolveProductInfoJsonSibling()
-          copyFile(productInfo, tarProductInfoJsonPath)
-          val exportBuildNumber = decodeProductJson(Files.readString(tarProductInfoJsonPath), context).buildNumber
-          check(exportBuildNumber == context.buildNumber) {
-            "The export of $archive has the build number $exportBuildNumber, and the build has ${context.buildNumber}. " +
-            "Pass the same build number to the build scripts and to Bazel (--ide_build_number)."
-          }
-          context.notifyArtifactBuilt(tarProductInfoJsonPath)
-          context.notifyArtifactBuilt(tarPath)
-          tarPath
-        }
+        publishBazelInstaller(
+          installer = archive,
+          target = context.paths.artifactDir.resolve(
+            context.productProperties.getBaseArtifactName(context) + suffix(arch, targetLibcImpl) + ".tar.gz"
+          ),
+          productInfo = productInfo,
+          context = context,
+        )
       }
 
-      for ((name, file) in snaps) {
+      for ((name, snap) in snaps) {
         fork("publish the snap $name") {
-          publishSnap(name = name, file = file, productInfo = productInfo, arch = arch)
+          publishBazelInstaller(
+            installer = snap,
+            target = context.paths.artifactDir.resolve(getSnapArtifactName(name, arch)),
+            productInfo = productInfo,
+            context = context,
+          )
         }
       }
     }
@@ -282,33 +279,6 @@ class LinuxDistributionBuilder(
   }
 
   private fun getSnapArtifactName(snapName: String, arch: JvmArchitecture): String = "${snapName}_${snapVersion}_${getSnapArchName(arch)}.snap"
-
-  /** Publishes the snap package [file] of Bazel with its signed checksums and with [productInfo] beside it. */
-  private fun publishSnap(name: String, file: Path, productInfo: Path, arch: JvmArchitecture) {
-    spanBuilder("publish the snap package of Bazel").setAttribute("snapName", name).setAttribute("arch", arch.name).use {
-      createChecksumAndGpgSignFiles(context) {
-        val snapPath = context.paths.artifactDir.resolve(getSnapArtifactName(name, arch))
-        Files.copy(file, snapPath, StandardCopyOption.REPLACE_EXISTING)
-        val snapProductInfoJsonPath = snapPath.resolveProductInfoJsonSibling()
-        copyFile(productInfo, snapProductInfoJsonPath)
-        context.notifyArtifactBuilt(snapProductInfoJsonPath)
-        context.notifyArtifactBuilt(snapPath)
-        snapPath
-      }
-    }
-  }
-
-  override fun distributionFilesBuilt(arch: JvmArchitecture): List<Path> {
-    val archSuffix = suffix(arch, targetLibcImpl)
-    return sequenceOf("${archSuffix}.tar.gz", "${NO_RUNTIME_SUFFIX}${archSuffix}.tar.gz")
-      .map { suffix -> context.productProperties.getBaseArtifactName(context) + suffix }
-      .plus(customizer.snaps.asSequence().map { getSnapArtifactName(it.name, arch) })
-      .map(context.paths.artifactDir::resolve)
-      .filter { it.exists() }
-      .toList()
-  }
-
-  override fun isRuntimeBundled(file: Path): Boolean = !file.name.contains(NO_RUNTIME_SUFFIX)
 
   private fun writeProductJsonFile(targetDir: Path, arch: JvmArchitecture, withRuntime: Boolean): Path {
     val json = generateProductInfoJson(

@@ -19,7 +19,6 @@ import org.jetbrains.intellij.build.add64IfNeeded
 import org.jetbrains.intellij.build.executeStep
 import org.jetbrains.intellij.build.impl.OsSpecificDistributionBuilder.Companion.suffix
 import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
-import org.jetbrains.intellij.build.impl.productInfo.decodeProductJson
 import org.jetbrains.intellij.build.impl.productInfo.generateEmbeddedFrontendLaunchData
 import org.jetbrains.intellij.build.impl.productInfo.generateUnifiedIdeLaunchData
 import org.jetbrains.intellij.build.impl.productInfo.generateProductInfoJson
@@ -158,93 +157,53 @@ internal class WindowsDistributionBuilder(
   }
 
   /**
-   * Publishes pre-built Windows `.zip` and NSIS `.exe` (plus optional `Uninstall.exe`) artifacts produced by Bazel,
-   * without staging a writable home or re-running NSIS/7z in JVM.
+   * Publishes the Windows installers of the Bazel [export] and the optional `Uninstall.exe`, without a writable home and without
+   * NSIS or 7z in the JVM.
    */
-  internal fun publishBazelArtifacts(
-    productInfo: Path,
-    productInfoWithoutRuntime: Path,
-    arch: JvmArchitecture,
-    bazelZip: Path,
-    bazelZipWithoutRuntime: Path?,
-    bazelExe: Path?,
-    bazelUninstaller: Path?,
-  ) {
+  internal fun publishBazelArtifacts(export: BazelDistExport) {
     checkBuildNumber()
-    val exportBuildNumber = decodeProductJson(Files.readString(productInfo), context).buildNumber
-    check(exportBuildNumber == context.buildNumber) {
-      "The Windows artifact $bazelZip has the build number $exportBuildNumber, and the build has ${context.buildNumber}. " +
-      "Pass the same build number to the build scripts and to Bazel (--ide_build_number)."
+    val arch = export.arch
+    fun publish(installer: BazelInstaller?, nameEnd: String, productInfo: Path) {
+      publishBazelInstaller(
+        installer = checkNotNull(installer) { "Bazel gave no Windows installer '$nameEnd' for ${arch.dirName}" },
+        target = context.paths.artifactDir.resolve(context.productProperties.getBaseArtifactName(context) + nameEnd),
+        productInfo = productInfo,
+        context = context,
+      )
     }
 
     context.executeStep(spanBuilder("build Windows artifacts"), stepId = BuildOptions.WINDOWS_ARTIFACTS_STEP) {
-      if (customizer.buildZipArchiveWithBundledJre && !context.isStepSkipped(BuildOptions.WINDOWS_ZIP_STEP)) {
-        val zipNameSuffix = suffix(arch) + customizer.zipArchiveWithBundledJreSuffix
-        fork("publish Windows ${zipNameSuffix}.zip distribution") {
-          createChecksumAndGpgSignFiles(context) {
-            publishPreBuiltWinZip(bazelZip, productInfo, zipNameSuffix, arch)
+      if (!context.isStepSkipped(BuildOptions.WINDOWS_ZIP_STEP)) {
+        if (customizer.buildZipArchiveWithBundledJre) {
+          fork("publish the Windows ${arch.dirName} .zip") {
+            publish(export.windowsZip, "${suffix(arch)}${customizer.zipArchiveWithBundledJreSuffix}.zip", export.productInfo)
           }
         }
-      }
-
-      if (customizer.buildZipArchiveWithoutBundledJre && !context.isStepSkipped(BuildOptions.WINDOWS_ZIP_STEP)) {
-        val zipNameSuffix = suffix(arch) + customizer.zipArchiveWithoutBundledJreSuffix
-        fork("publish Windows ${zipNameSuffix}.zip distribution") {
-          createChecksumAndGpgSignFiles(context) {
-            val noRuntimeZip = checkNotNull(bazelZipWithoutRuntime) {
-              "Windows ${arch.dirName} requires a Bazel-built without-runtime zip when buildZipArchiveWithoutBundledJre is enabled"
-            }
-            publishPreBuiltWinZip(noRuntimeZip, productInfoWithoutRuntime, zipNameSuffix, arch)
+        if (customizer.buildZipArchiveWithoutBundledJre) {
+          fork("publish the Windows ${arch.dirName} .zip without the runtime") {
+            publish(
+              export.windowsZipWithoutRuntime,
+              "${suffix(arch)}${customizer.zipArchiveWithoutBundledJreSuffix}.zip",
+              export.productInfoWithoutRuntime,
+            )
           }
         }
       }
 
       context.executeStep(spanBuilder("build Windows installer").setAttribute("arch", arch.dirName), BuildOptions.WINDOWS_EXE_INSTALLER_STEP) {
-        val preBuiltExe = checkNotNull(bazelExe) {
-          "Windows ${arch.dirName} has no pre-built windowsExe"
-        }
-        fork("publish Windows ${arch.dirName} installer") {
-          createChecksumAndGpgSignFiles(context) {
-            publishPreBuiltWinExe(preBuiltExe, bazelUninstaller, productInfo, suffix(arch), arch)
+        fork("publish the Windows ${arch.dirName} installer") {
+          publish(export.windowsExe, "${suffix(arch)}.exe", export.productInfo)
+          if (customizer.publishUninstaller) {
+            val source = checkNotNull(export.windowsUninstaller) {
+              "Windows uninstaller is required by customizer.publishUninstaller for ${arch.dirName}"
+            }
+            val uninstaller = context.paths.artifactDir.resolve("Uninstall-${context.applicationInfo.productCode}-${arch.dirName}.exe")
+            Files.copy(source, uninstaller, StandardCopyOption.REPLACE_EXISTING)
+            context.notifyArtifactBuilt(uninstaller)
           }
         }
       }
     }
-  }
-
-  private fun publishPreBuiltWinExe(
-    sourceExe: Path,
-    sourceUninstaller: Path?,
-    productInfoFile: Path,
-    archSuffix: String,
-    arch: JvmArchitecture,
-  ): Path {
-    val baseName = context.productProperties.getBaseArtifactName(context)
-    val installerFile = context.paths.artifactDir.resolve("${baseName}${archSuffix}.exe")
-    val installerProductInfoJsonFile = installerFile.resolveProductInfoJsonSibling()
-    return spanBuilder("publish Windows ${arch.dirName} .exe installer from Bazel")
-      .setAttribute("sourceExe", sourceExe.toString())
-      .setAttribute("installerFile", installerFile.toString())
-      .setAttribute("arch", arch.dirName)
-      .use {
-        Files.createDirectories(installerFile.parent)
-        Files.copy(sourceExe, installerFile, StandardCopyOption.REPLACE_EXISTING)
-        context.notifyArtifactBuilt(installerFile)
-
-        copyFile(productInfoFile, installerProductInfoJsonFile)
-        context.notifyArtifactBuilt(installerProductInfoJsonFile)
-
-        if (customizer.publishUninstaller) {
-          val uninstallerSource = checkNotNull(sourceUninstaller) {
-            "Windows uninstaller is required by customizer.publishUninstaller for ${arch.dirName}"
-          }
-          val uninstallerFileName = "Uninstall-${context.applicationInfo.productCode}-${arch.dirName}.exe"
-          val uninstallerFile = context.paths.artifactDir.resolve(uninstallerFileName)
-          Files.copy(uninstallerSource, uninstallerFile, StandardCopyOption.REPLACE_EXISTING)
-          context.notifyArtifactBuilt(uninstallerFile)
-        }
-        installerFile
-      }
   }
 
   private fun checkBuildNumber() {
@@ -341,21 +300,6 @@ internal class WindowsDistributionBuilder(
     return context.getEmbeddedFrontendProductContext()?.let { writeWindowsVmOptions(distBinDir, it) }
   }
 
-  override fun distributionFilesBuilt(arch: JvmArchitecture): List<Path> {
-    val archSuffix = suffix(arch)
-    return sequenceOf(
-      "${archSuffix}.exe",
-      "${archSuffix}${customizer.zipArchiveWithBundledJreSuffix}.zip",
-      "${archSuffix}${customizer.zipArchiveWithoutBundledJreSuffix}.zip"
-    )
-      .map { suffix -> context.productProperties.getBaseArtifactName(context) + suffix }
-      .map(context.paths.artifactDir::resolve)
-      .filter { it.exists() }
-      .toList()
-  }
-
-  override fun isRuntimeBundled(file: Path): Boolean = !file.name.contains(customizer.zipArchiveWithoutBundledJreSuffix)
-
   private fun generateScripts(distBinDir: Path, arch: JvmArchitecture, context: BuildContext) {
     val fullName = context.applicationInfo.fullProductName
     val baseName = context.productProperties.baseFileName
@@ -422,26 +366,6 @@ internal class WindowsDistributionBuilder(
         transformFile(file) { target ->
           Files.writeString(target, toDosLineEndings(Files.readString(file)))
         }
-      }
-  }
-
-  private fun publishPreBuiltWinZip(sourceZip: Path, productJsonFile: Path, zipNameSuffix: String, arch: JvmArchitecture): Path {
-    val baseName = context.productProperties.getBaseArtifactName(context)
-    val targetFile = context.paths.artifactDir.resolve("${baseName}${zipNameSuffix}.zip")
-    val targetFileProductInfoJson = targetFile.resolveProductInfoJsonSibling()
-    return spanBuilder("publish Windows ${zipNameSuffix}.zip from Bazel")
-      .setAttribute("sourceZip", sourceZip.toString())
-      .setAttribute("targetFile", targetFile.toString())
-      .setAttribute("arch", arch.dirName)
-      .use {
-        Files.createDirectories(targetFile.parent)
-        Files.copy(sourceZip, targetFile, StandardCopyOption.REPLACE_EXISTING)
-        copyFile(productJsonFile, targetFileProductInfoJson)
-        val zipPrefix = customizer.getRootDirectoryName(context.applicationInfo, context.buildNumber)
-        validateProductJson(targetFile, zipPrefix, context)
-        context.notifyArtifactBuilt(targetFile)
-        context.notifyArtifactBuilt(targetFileProductInfoJson)
-        targetFile
       }
   }
 

@@ -152,9 +152,9 @@ class BazelDistInstallersTest {
         "artifacts": "_main/build/light_installer_artifacts",
         "crossPlatformZip": "_main/build/light_installer_cross_platform_zip.zip",
         "exports": [
-          {"platform": "darwin_aarch64", "content": "_main/build/darwin.json", "jarChecksums": "_main/build/darwin.jar-checksums.json", "libraryMetadata": "_main/build/darwin-library-metadata.json", "productInfo": "_main/build/darwin-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macZip": "_main/build/darwin.mac.zip", "macZipWithoutRuntime": "_main/build/darwin-no-jdk.mac.zip", "macSit": "_main/build/darwin.sit", "macNotarizationLog": "_main/build/darwin.notarization.log", "macSitWithoutRuntime": "_main/build/darwin-no-jdk.sit", "runtimeChecksums": "+platform_downloads+jbr_runtime_darwin_aarch64_extracted/archive-checksums.json"},
-          {"platform": "linux_x64", "content": "_main/build/linux.json", "jarChecksums": "_main/build/linux.jar-checksums.json", "libraryMetadata": "_main/build/linux-library-metadata.json", "productInfo": "_main/build/linux-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": "_main/build/linux.tar.gz", "snaps": {"ide": "_main/build/ide.snap", "ide-ultimate": "_main/build/ide-ultimate.snap"}, "runtimeChecksums": "+platform_downloads+jbr_runtime_linux_x64_extracted/archive-checksums.json"},
-          {"platform": "windows_x64", "content": "_main/build/win.json", "jarChecksums": "_main/build/win.jar-checksums.json", "libraryMetadata": "_main/build/win-library-metadata.json", "productInfo": "_main/build/win-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/win-product-info.json", "windowsZip": "_main/build/win.zip", "windowsZipWithoutRuntime": "_main/build/win-no-jbr.zip", "windowsExe": "_main/build/win.exe", "windowsUninstaller": "_main/build/win.Uninstall.exe"}
+          {"platform": "darwin_aarch64", "content": "_main/build/darwin.json", "productInfo": "_main/build/darwin-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macArchive": ${installerEntry("darwin.sit", sbom = true)}, "macNotarizationLog": "_main/build/darwin.notarization.log", "macDmgSbom": "_main/build/darwin.dmg-sbom", "macArchiveWithoutRuntime": ${installerEntry("darwin-no-jdk.mac.zip")}},
+          {"platform": "linux_x64", "content": "_main/build/linux.json", "productInfo": "_main/build/linux-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": ${installerEntry("linux.tar.gz")}, "snaps": {"ide": ${installerEntry("ide.snap")}, "ide-ultimate": ${installerEntry("ide-ultimate.snap")}}},
+          {"platform": "windows_x64", "content": "_main/build/win.json", "productInfo": "_main/build/win-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/win-product-info.json", "windowsZip": ${installerEntry("win.zip")}, "windowsZipWithoutRuntime": ${installerEntry("win-no-jbr.zip")}, "windowsExe": ${installerEntry("win.exe")}, "windowsUninstaller": "_main/build/win.Uninstall.exe"}
         ],
         "publishedPlugins": "_main/build/light_installer_published_plugins",
         "skippedSteps": ["search_index", "windows_exe_installer"]
@@ -165,51 +165,72 @@ class BazelDistInstallersTest {
 
     assertThat(inputs.exports.map { bazelDistPlatform(it.os, it.arch) }).containsExactly("windows_x64", "darwin_aarch64", "linux_x64")
     val (win, mac, linux) = inputs.exports
-    assertThat(mac.jarChecksums).isEqualTo(runfiles.resolve("_main/build/darwin.jar-checksums.json"))
-    assertThat(mac.libraryMetadata).isEqualTo(runfiles.resolve("_main/build/darwin-library-metadata.json"))
     assertThat(mac.productInfo).isEqualTo(runfiles.resolve("_main/build/darwin-product-info-with-runtime.json"))
-    assertThat(mac.linuxArchive).isNull()
-    assertThat(mac.macZip).isEqualTo(runfiles.resolve("_main/build/darwin.mac.zip"))
-    assertThat(mac.macZipWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/darwin-no-jdk.mac.zip"))
-    assertThat(mac.macSit!!.file).isEqualTo(runfiles.resolve("_main/build/darwin.sit"))
-    assertThat(mac.macSit!!.notarizationLog).isEqualTo(runfiles.resolve("_main/build/darwin.notarization.log"))
-    assertThat(mac.macSitWithoutRuntime!!.file).isEqualTo(runfiles.resolve("_main/build/darwin-no-jdk.sit"))
-    assertThat(mac.macSitWithoutRuntime!!.notarizationLog).isNull()
-    assertThat(mac.runtimeChecksums).isEqualTo(runfiles.resolve("+platform_downloads+jbr_runtime_darwin_aarch64_extracted/archive-checksums.json"))
     assertThat(mac.productInfoWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/darwin-product-info.json"))
-    assertThat(linux.jarChecksums).isEqualTo(runfiles.resolve("_main/build/linux.jar-checksums.json"))
+    assertThat(mac.linuxArchive).isNull()
+    val signed = mac.macArchive!!
+    assertThat(signed.installer.file).isEqualTo(runfiles.resolve("_main/build/darwin.sit"))
+    assertThat(signed.installer.checksums).isEqualTo(runfiles.resolve("_main/build/darwin.sit.checksums.json"))
+    assertThat(signed.installer.sha256).isEqualTo(runfiles.resolve("_main/build/darwin.sit.sha256"))
+    assertThat(signed.installer.sha512).isEqualTo(runfiles.resolve("_main/build/darwin.sit.sha512"))
+    assertThat(signed.installer.sbom).isEqualTo(runfiles.resolve("_main/build/darwin.sit.spdx.json"))
+    assertThat(signed.isSigned).isTrue()
+    assertThat(signed.notarizationLog).isEqualTo(runfiles.resolve("_main/build/darwin.notarization.log"))
+    assertThat(signed.dmgSbom).isEqualTo(runfiles.resolve("_main/build/darwin.dmg-sbom"))
+    val unsigned = mac.macArchiveWithoutRuntime!!
+    assertThat(unsigned.installer.file).isEqualTo(runfiles.resolve("_main/build/darwin-no-jdk.mac.zip"))
+    assertThat(unsigned.installer.sbom).isNull()
+    assertThat(unsigned.isSigned).isFalse()
+    assertThat(unsigned.notarizationLog).isNull()
+    assertThat(unsigned.dmgSbom).isNull()
     assertThat(linux.productInfo).isEqualTo(runfiles.resolve("_main/build/linux-product-info-with-runtime.json"))
-    assertThat(linux.linuxArchive).isEqualTo(runfiles.resolve("_main/build/linux.tar.gz"))
-    assertThat(linux.snaps).isEqualTo(
+    assertThat(linux.linuxArchive!!.file).isEqualTo(runfiles.resolve("_main/build/linux.tar.gz"))
+    assertThat(linux.snaps.mapValues { it.value.file }).isEqualTo(
       mapOf("ide" to runfiles.resolve("_main/build/ide.snap"), "ide-ultimate" to runfiles.resolve("_main/build/ide-ultimate.snap"))
     )
     assertThat(mac.snaps).isEmpty()
-    assertThat(linux.runtimeChecksums).isEqualTo(runfiles.resolve("+platform_downloads+jbr_runtime_linux_x64_extracted/archive-checksums.json"))
-    assertThat(win.macSit).isNull()
-    assertThat(win.windowsZip).isEqualTo(runfiles.resolve("_main/build/win.zip"))
-    assertThat(win.runtimeChecksums).isNull()
-    assertThat(win.windowsZipWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/win-no-jbr.zip"))
-    assertThat(win.windowsExe).isEqualTo(runfiles.resolve("_main/build/win.exe"))
+    assertThat(win.macArchive).isNull()
+    assertThat(win.windowsZip!!.file).isEqualTo(runfiles.resolve("_main/build/win.zip"))
+    assertThat(win.windowsZipWithoutRuntime!!.file).isEqualTo(runfiles.resolve("_main/build/win-no-jbr.zip"))
+    assertThat(win.windowsExe!!.file).isEqualTo(runfiles.resolve("_main/build/win.exe"))
     assertThat(win.windowsUninstaller).isEqualTo(runfiles.resolve("_main/build/win.Uninstall.exe"))
     assertThat(inputs.crossPlatformZip).isEqualTo(runfiles.resolve("_main/build/light_installer_cross_platform_zip.zip"))
     assertThat(inputs.artifacts).isEqualTo(runfiles.resolve("_main/build/light_installer_artifacts"))
     assertThat(inputs.publishedPlugins).isEqualTo(runfiles.resolve("_main/build/light_installer_published_plugins"))
     assertThat(inputs.skippedSteps).containsExactly("search_index", "windows_exe_installer")
 
-    manifest.writeText("""{"exports": [{"platform": "linux_x64", "content": "c", "productInfo": "p", "productInfoWithoutRuntime": "d", "linuxArchive": "a"}]}""")
-    assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'jarChecksums'")
-
-    manifest.writeText("""{"exports": [{"platform": "linux_x64", "content": "c", "jarChecksums": "j", "productInfo": "p"}]}""")
-    assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'libraryMetadata'")
-
-    manifest.writeText("""{"exports": [{"platform": "linux_x64", "content": "c", "jarChecksums": "j", "libraryMetadata": "m", "productInfo": "p"}]}""")
+    manifest.writeText("""{"exports": [{"platform": "linux_x64", "content": "c", "productInfo": "p"}]}""")
     assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'productInfoWithoutRuntime'")
 
-    manifest.writeText("""{"exports": [{"platform": "linux_x64", "content": "c", "jarChecksums": "j", "libraryMetadata": "m", "productInfo": "p", "productInfoWithoutRuntime": "d"}]}""")
+    manifest.writeText("""{"exports": [{"platform": "linux_x64", "content": "c", "productInfo": "p", "productInfoWithoutRuntime": "d"}]}""")
     assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }.hasMessageContaining("has no 'linuxArchive'")
+
+    manifest.writeText("""{"exports": [{"platform": "linux_x64", "content": "c", "productInfo": "p", "productInfoWithoutRuntime": "d", "linuxArchive": {"file": "a"}}]}""")
+    assertThatThrownBy { readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) } }
+      .hasMessageContaining("The installer 'linuxArchive'")
+      .hasMessageContaining("has no 'checksums'")
 
     manifest.writeText("""{"exports": [], "publishedPlugins": "_main/published"}""")
     assertThat(readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) }.publishedPlugins).isEqualTo(runfiles.resolve("_main/published"))
+  }
+
+  private fun installerEntry(name: String, sbom: Boolean = false): String {
+    val file = "_main/build/$name"
+    val sbomEntry = if (sbom) """, "sbom": "$file.spdx.json"""" else ""
+    return """{"file": "$file", "checksums": "$file.checksums.json", "sha256": "$file.sha256", "sha512": "$file.sha512"$sbomEntry}"""
+  }
+
+  @Test
+  fun `the build fails when Bazel and the build scripts give an installer different names`(@TempDir tempDir: Path) {
+    val checksums = tempDir.resolve("checksums.json")
+    checksums.writeText("""{"archiveName": "ide-271.1.tar.gz", "sha1": "a", "sha256": "b"}""")
+    val installer = BazelInstaller(file = tempDir.resolve("linux.tar.gz"), checksums = checksums, sha256 = tempDir, sha512 = tempDir, sbom = null)
+
+    checkBazelInstallerName(installer, tempDir.resolve("ide-271.1.tar.gz"))
+    assertThatThrownBy { checkBazelInstallerName(installer, tempDir.resolve("ide-271.1.Checked.tar.gz")) }
+      .hasMessageContaining("'ide-271.1.tar.gz'")
+      .hasMessageContaining("'ide-271.1.Checked.tar.gz'")
+      .hasMessageContaining("--@community//build:installer_checked")
   }
 
   @Test
@@ -224,9 +245,7 @@ class BazelDistInstallersTest {
             content = tempDir,
             productInfo = tempDir,
             productInfoWithoutRuntime = tempDir,
-            jarChecksums = tempDir,
-            libraryMetadata = tempDir,
-            snaps = snaps.associateWith { tempDir },
+            snaps = snaps.associateWith { BazelInstaller(file = tempDir, checksums = tempDir, sha256 = tempDir, sha512 = tempDir, sbom = null) },
           )
         },
         skippedSteps = skippedSteps,

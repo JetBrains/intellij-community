@@ -27,6 +27,7 @@ jvm_library(
         "@lib//:kotlin-stdlib",
         "//libraries/jetbrains/annotations",
         "//platform/build-scripts",
+        "//platform/build-scripts/licenses",
         "//platform/build-scripts/plugin-model-tool",
         "//platform/build-scripts/product-dsl",
         "//platform/util",

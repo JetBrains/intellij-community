@@ -4,7 +4,6 @@ package org.jetbrains.intellij.build.impl
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.bazel.runfiles.BazelRunfiles
 import com.intellij.platform.buildScripts.concurrency.taskScope
-import com.intellij.platform.buildScripts.licenses.SoftwareBillOfMaterials
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.trace.Span
@@ -18,9 +17,6 @@ import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.executeStep
 import org.jetbrains.intellij.build.impl.plugins.validatePublishedPlugin
 import org.jetbrains.intellij.build.impl.productInfo.validateProductJson
-import org.jetbrains.intellij.build.impl.sbom.SbomInputs
-import org.jetbrains.intellij.build.impl.sbom.checkNtiaConformance
-import org.jetbrains.intellij.build.impl.sbom.writeSoftwareBillOfMaterials
 import org.jetbrains.intellij.build.io.copyDir
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.block
@@ -40,11 +36,8 @@ private const val INPUTS_PROPERTY = "intellij.build.bazel.dist.inputs"
 /**
  * The Bazel installer outputs of one platform.
  *
- * [content] is the runtime module repository layout, see [readBazelDistContent]. [jarChecksums] is the precomputed
- * SHA-256/SHA-1 table of the jars in [content], written by `dist-installer jar-checksums` directly from
- * `resolved-layout.json`. [libraryMetadata] has the Maven data and the licenses of the libraries of the product, see
- * `library_metadata` of Bazel. [productInfo] and [productInfoWithoutRuntime] are `product-info.json` with and without the
- * bundled runtime. The remaining fields are the pre-built platform archives and runtime checksums produced by Bazel.
+ * [content] is the runtime module repository layout, see [readBazelDistContent]. [productInfo] and [productInfoWithoutRuntime]
+ * are `product-info.json` with and without the bundled runtime. The remaining fields are the installers of the platform.
  */
 @ApiStatus.Internal
 class BazelDistExport(
@@ -54,28 +47,54 @@ class BazelDistExport(
   @JvmField val content: Path,
   @JvmField val productInfo: Path,
   @JvmField val productInfoWithoutRuntime: Path,
-  @JvmField val jarChecksums: Path,
-  @JvmField val libraryMetadata: Path,
-  @JvmField val linuxArchive: Path? = null,
+  @JvmField val linuxArchive: BazelInstaller? = null,
   /** Each snap package by its name, see `ide_linux_snap` of `community/build/ide_linux_snap_rules.bzl`. */
-  @JvmField val snaps: Map<String, Path> = emptyMap(),
-  @JvmField val windowsZip: Path? = null,
-  @JvmField val windowsZipWithoutRuntime: Path? = null,
-  @JvmField val windowsExe: Path? = null,
+  @JvmField val snaps: Map<String, BazelInstaller> = emptyMap(),
+  @JvmField val windowsZip: BazelInstaller? = null,
+  @JvmField val windowsZipWithoutRuntime: BazelInstaller? = null,
+  @JvmField val windowsExe: BazelInstaller? = null,
   @JvmField val windowsUninstaller: Path? = null,
-  @JvmField val macZip: Path? = null,
-  @JvmField val macZipWithoutRuntime: Path? = null,
-  @JvmField val macSit: BazelMacSit? = null,
-  @JvmField val macSitWithoutRuntime: BazelMacSit? = null,
-  @JvmField val runtimeChecksums: Path? = null,
+  @JvmField val macArchive: BazelMacArchive? = null,
+  @JvmField val macArchiveWithoutRuntime: BazelMacArchive? = null,
 )
 
 /**
- * The macOS archive [file] that Bazel signed, see `ide_mac_sit` of `community/build/ide_mac_archive_rules.bzl`. A signed build
- * gets it in place of the unsigned `.zip`. [notarizationLog] is the log of Apple, or `null` when Bazel did not notarize the archive.
+ * An installer of Bazel with the files that the build publishes beside it, see `published_file` of
+ * `community/build/ide_published_file_rules.bzl`.
+ *
+ * [checksums] is the JSON file with the published name. [sha256] and [sha512] are ready for the publication. [sbom] is the
+ * software bill of materials, or `null` when Bazel wrote none.
  */
 @ApiStatus.Internal
-class BazelMacSit(@JvmField val file: Path, @JvmField val notarizationLog: Path?)
+class BazelInstaller(
+  @JvmField val file: Path,
+  @JvmField val checksums: Path,
+  @JvmField val sha256: Path,
+  @JvmField val sha512: Path,
+  @JvmField val sbom: Path?,
+)
+
+/** Checks that Bazel gives [installer] the name of [target]. */
+internal fun checkBazelInstallerName(installer: BazelInstaller, target: Path) {
+  val name = JSON.std.mapFrom(Files.readString(installer.checksums)).get("archiveName")
+  check(name == target.name) {
+    "Bazel names the installer ${installer.file} '$name', and the build scripts name it '${target.name}'. " +
+    "Bazel takes the name from the plan of the product and from the flags --ide_build_number, --ide_eap and " +
+    "--@community//build:installer_checked. Give both the same choice, and run the plan generator"
+  }
+}
+
+/**
+ * A macOS archive of Bazel: the signed `.sit` of `ide_mac_sit` of `community/build/ide_mac_archive_rules.bzl`, or the unsigned `.zip`.
+ *
+ * [notarizationLog] is the log of Apple, or `null` when Bazel did not notarize the archive. [dmgSbom] is the directory of `dmg_sbom` of
+ * `community/build/ide_published_file_rules.bzl`, or `null` when the build has no software bill of materials or no `.dmg`.
+ */
+@ApiStatus.Internal
+class BazelMacArchive(@JvmField val installer: BazelInstaller, @JvmField val notarizationLog: Path?, @JvmField val dmgSbom: Path?) {
+  val isSigned: Boolean
+    get() = installer.file.name.endsWith(".sit")
+}
 
 /**
  * The inputs of [buildDistributionsFromBazelDist].
@@ -123,8 +142,8 @@ fun readBazelDistInstallerInputs(): BazelDistInstallerInputs {
  * Reads the [BazelDistInstallerInputs] from the inputs manifest [manifest] that `ide_installer_inputs` writes. [resolve] gives
  * the file of a `$(rlocationpath)`.
  *
- * Each entry of `exports` names a platform of [SUPPORTED_DISTRIBUTIONS], its content, jar checksums, library metadata, `product-info.json`
- * (with and without runtime), and platform archives. The cross-platform zip, published plugins, and artifact directory are optional.
+ * Each entry of `exports` names a platform of [SUPPORTED_DISTRIBUTIONS], its content, `product-info.json` (with and without
+ * runtime), and its installers. The cross-platform zip, published plugins, and artifact directory are optional.
  */
 internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> Path): BazelDistInstallerInputs {
   val root = JSON.std.mapFrom(Files.readString(manifest))
@@ -137,8 +156,20 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
     val platform = required(export, "platform", "An export")
     check(exportsByPlatform.put(platform, export) == null) { "The platform $platform has two exports in $manifest" }
   }
-  fun macSit(export: Map<*, *>, suffix: String): BazelMacSit? = optional(export, "macSit$suffix")?.let {
-    BazelMacSit(file = resolve(it), notarizationLog = optional(export, "macNotarizationLog$suffix")?.let(resolve))
+  fun readInstaller(entry: Map<*, *>, owner: String): BazelInstaller = BazelInstaller(
+    file = resolve(required(entry, "file", owner)),
+    checksums = resolve(required(entry, "checksums", owner)),
+    sha256 = resolve(required(entry, "sha256", owner)),
+    sha512 = resolve(required(entry, "sha512", owner)),
+    sbom = optional(entry, "sbom")?.let(resolve),
+  )
+  fun installer(export: Map<*, *>, key: String): BazelInstaller? = (export.get(key) as Map<*, *>?)?.let { readInstaller(it, "The installer '$key'") }
+  fun macArchive(export: Map<*, *>, suffix: String): BazelMacArchive? = installer(export, "macArchive$suffix")?.let {
+    BazelMacArchive(
+      installer = it,
+      notarizationLog = optional(export, "macNotarizationLog$suffix")?.let(resolve),
+      dmgSbom = optional(export, "macDmgSbom$suffix")?.let(resolve),
+    )
   }
   val exports = SUPPORTED_DISTRIBUTIONS.mapNotNull { (os, arch, libc) ->
     val platform = bazelDistPlatform(os, arch)
@@ -149,21 +180,20 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
       arch = arch,
       libc = libc,
       content = resolve(required(export, "content", owner)),
-      jarChecksums = resolve(required(export, "jarChecksums", owner)),
-      libraryMetadata = resolve(required(export, "libraryMetadata", owner)),
       productInfo = resolve(required(export, "productInfo", owner)),
       productInfoWithoutRuntime = resolve(required(export, "productInfoWithoutRuntime", owner)),
-      linuxArchive = if (os == OsFamily.LINUX) resolve(required(export, "linuxArchive", owner)) else null,
-      snaps = (export.get("snaps") as? Map<*, *>).orEmpty().entries.associate { (name, path) -> name as String to resolve(path as String) },
-      windowsZip = optional(export, "windowsZip")?.let(resolve),
-      windowsZipWithoutRuntime = optional(export, "windowsZipWithoutRuntime")?.let(resolve),
-      windowsExe = optional(export, "windowsExe")?.let(resolve),
+      linuxArchive = installer(export, "linuxArchive").also {
+        check(os != OsFamily.LINUX || it != null) { "$owner of $manifest has no 'linuxArchive'" }
+      },
+      snaps = (export.get("snaps") as? Map<*, *>).orEmpty().entries.associate { (name, entry) ->
+        name as String to readInstaller(entry as Map<*, *>, "The snap '$name'")
+      },
+      windowsZip = installer(export, "windowsZip"),
+      windowsZipWithoutRuntime = installer(export, "windowsZipWithoutRuntime"),
+      windowsExe = installer(export, "windowsExe"),
       windowsUninstaller = optional(export, "windowsUninstaller")?.let(resolve),
-      macZip = optional(export, "macZip")?.let(resolve),
-      macZipWithoutRuntime = optional(export, "macZipWithoutRuntime")?.let(resolve),
-      macSit = macSit(export, suffix = ""),
-      macSitWithoutRuntime = macSit(export, suffix = "WithoutRuntime"),
-      runtimeChecksums = optional(export, "runtimeChecksums")?.let(resolve),
+      macArchive = macArchive(export, suffix = ""),
+      macArchiveWithoutRuntime = macArchive(export, suffix = "WithoutRuntime"),
     )
   }
   check(exportsByPlatform.isEmpty()) { "The platforms ${exportsByPlatform.keys} of $manifest are not supported" }
@@ -196,11 +226,11 @@ private class PreparedExport(
 /**
  * Publishes the installers of the product from the pre-built Bazel installer inputs [inputs].
  *
- * Bazel builds all platform archives, Windows NSIS installers, cross-platform portable zip, jar checksums, and runs all
- * validations (junk files, class files, native signatures) directly from zero-copy `resolved-layout.json` manifests.
- * It also signs and notarizes the macOS `.sit` archives.
- * This entry point runs only the thin agent publishing steps: macOS `.dmg`, GPG signing and
- * checksums, SBOM emission, optional sources/Maven artifacts, and TeamCity artifact notifications.
+ * Bazel builds all platform archives, Windows NSIS installers and the cross-platform portable zip, and runs all validations
+ * (junk files, class files, native signatures) directly from zero-copy `resolved-layout.json` manifests. It also signs and
+ * notarizes the macOS `.sit` archives, and writes the checksums and the software bill of materials of each installer.
+ * This entry point checks the names and runs only the thin agent publishing steps: macOS `.dmg`, GPG signatures, optional
+ * sources/Maven artifacts, and TeamCity artifact notifications.
  */
 @ApiStatus.Internal
 fun buildDistributionsFromBazelDist(
@@ -248,11 +278,6 @@ fun buildDistributionsFromBazelDist(
       }
     }
 
-    fork("generate software bill of materials") {
-      context.executeStep(spanBuilder("generate software bill of materials"), SoftwareBillOfMaterials.STEP_ID) {
-        generateSoftwareBillOfMaterials(context = context, exports = exports, distributions = distributions)
-      }
-    }
     join()
   }
 }
@@ -354,7 +379,7 @@ private fun prepareExports(inputs: BazelDistInstallerInputs, context: BuildConte
  * Copies the artifact directory of Bazel [artifacts] into the artifact directory of the build: the built-in modules of the
  * Bazel run of `listBundledPlugins`, the third-party table, and the artifacts of the ZKM runs of Bazel. The files have their
  * artifact names already, see `ide_installer_declarations` of `community/build/ide_installer_declarations.bzl`. Only the third-party table takes the base
- * artifact name here, because the name can depend on the build.
+ * artifact name here.
  */
 private fun publishBazelArtifacts(context: BuildContext, artifacts: Path?) {
   if (artifacts == null) {
@@ -478,7 +503,7 @@ internal fun resolvePublishedPluginZips(repositoryDir: Path, zips: List<Publishe
 
 /**
  * Publishes the pre-built Bazel artifacts of each platform and runs agent-bound OS steps (macOS `.dmg`,
- * GPG signing/checksums, repair utility manifests).
+ * GPG signatures).
  */
 private fun buildArtifactsFromExports(context: BuildContext, exports: List<PreparedExport>): List<DistributionForOsTaskResult> {
   return context.executeStep(spanBuilder("build OS-specific distributions from the Bazel exports"), BuildOptions.OS_SPECIFIC_DISTRIBUTIONS_STEP) {
@@ -506,16 +531,7 @@ private fun buildArtifactsFromExports(context: BuildContext, exports: List<Prepa
               builder.publishBazelArchives(prepared.export)
             }
             is WindowsDistributionBuilder -> {
-              val winZip = checkNotNull(prepared.export.windowsZip) { "The Windows export $prepared has no windowsZip" }
-              builder.publishBazelArtifacts(
-                productInfo = prepared.export.productInfo,
-                productInfoWithoutRuntime = prepared.export.productInfoWithoutRuntime,
-                arch = prepared.arch,
-                bazelZip = winZip,
-                bazelZipWithoutRuntime = prepared.export.windowsZipWithoutRuntime,
-                bazelExe = prepared.export.windowsExe,
-                bazelUninstaller = prepared.export.windowsUninstaller,
-              )
+              builder.publishBazelArtifacts(prepared.export)
             }
             else -> error("Unsupported OS distribution builder for Bazel dist: ${builder::class.java.name}")
           }
@@ -526,26 +542,4 @@ private fun buildArtifactsFromExports(context: BuildContext, exports: List<Prepa
     // `executeStep` joins its task scope, so the step returns the tasks
     tasks
   }?.map { it.get() } ?: emptyList()
-}
-
-/**
- * Writes the software bill of materials of each export of [exports] that has a distribution in [distributions].
- * Reads no `.dist` tree, no JPS model and no `bazel-targets.json`.
- */
-private fun generateSoftwareBillOfMaterials(context: BuildContext, exports: List<PreparedExport>, distributions: List<DistributionForOsTaskResult>) {
-  if (distributions.isEmpty()) {
-    Span.current().addEvent("skip the software bill of materials: the build writes no distribution")
-    return
-  }
-  val documents = distributions.flatMap { distribution ->
-    val export = exports.single { it.os == distribution.builder.targetOs && it.arch == distribution.arch }.export
-    val inputs = SbomInputs(
-      libraryMetadata = export.libraryMetadata,
-      content = export.content,
-      jarChecksums = export.jarChecksums,
-      runtimeChecksums = export.runtimeChecksums,
-    )
-    writeSoftwareBillOfMaterials(distribution = distribution, inputs = inputs, context = context)
-  }
-  checkNtiaConformance(documents, context)
 }

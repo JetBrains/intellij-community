@@ -3,6 +3,7 @@ package org.jetbrains.intellij.build.impl
 
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.io.FileUtilRt
+import com.intellij.platform.buildScripts.licenses.SoftwareBillOfMaterials
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions
@@ -14,6 +15,7 @@ import org.jetbrains.intellij.build.dependencies.TeamCityHelper
 import org.jetbrains.intellij.build.executeStep
 import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
 import org.jetbrains.intellij.build.impl.productInfo.decodeProductJson
+import org.jetbrains.intellij.build.impl.productInfo.resolveProductInfoJsonSibling
 import org.jetbrains.intellij.build.io.copyFileToDir
 import org.jetbrains.intellij.build.isLanguageServer
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
@@ -207,13 +209,6 @@ interface OsSpecificDistributionBuilder {
    */
   fun writeEmbeddedFrontendVmOptions(distBinDir: Path): Path?
 
-  /**
-   * @return .dmg, .tag.gz, .exe or other distribution files built
-   */
-  fun distributionFilesBuilt(arch: JvmArchitecture): List<Path>
-
-  fun isRuntimeBundled(file: Path): Boolean
-
   fun createChecksumAndGpgSignFiles(context: BuildContext, buildArtifact: () -> Path): Path {
     val artifactFile = buildArtifact.invoke()
 
@@ -225,6 +220,43 @@ interface OsSpecificDistributionBuilder {
     }
 
     return artifactFile
+  }
+
+  /**
+   * Publishes [installer] of Bazel as [target], with [productInfo], the signed checksums and the software bill of materials
+   * beside it. Bazel wrote each of these files, and only the signatures are new.
+   *
+   * [target] has the name that the build scripts give to the installer. The method fails when Bazel gives another name, because
+   * the checksums and the software bill of materials state it.
+   */
+  fun publishBazelInstaller(installer: BazelInstaller, target: Path, productInfo: Path, context: BuildContext) {
+    checkBazelInstallerName(installer, target)
+    val buildNumber = decodeProductJson(Files.readString(productInfo), context).buildNumber
+    check(buildNumber == context.buildNumber) {
+      "The installer ${installer.file} has the build number $buildNumber, and the build has ${context.buildNumber}. " +
+      "Pass the same build number to the build scripts and to Bazel (--ide_build_number)."
+    }
+    spanBuilder("publish the installer of Bazel").setAttribute("source", "${installer.file}").setAttribute("target", "$target").use {
+      linkOrCopy(installer.file, target)
+      context.notifyArtifactBuilt(target)
+
+      // A file of Bazel is read-only, and a copy keeps the mode. The GitHub action `upload_ide` writes the checksum file again.
+      fun publishBeside(source: Path, file: Path) {
+        Files.write(file, Files.readAllBytes(source))
+        context.notifyArtifactBuilt(file)
+      }
+
+      publishBeside(productInfo, target.resolveProductInfoJsonSibling())
+      for ((source, extension) in listOf(installer.sha256 to "sha256", installer.sha512 to "sha512")) {
+        val checksumFile = target.resolveSibling("${target.name}.$extension")
+        publishBeside(source, checksumFile)
+        sign(context, checksumFile)
+      }
+
+      if (installer.sbom != null && !context.isStepSkipped(SoftwareBillOfMaterials.STEP_ID)) {
+        publishBeside(installer.sbom, target.resolveSibling("${target.name}.spdx.json"))
+      }
+    }
   }
 
   private fun sign(context: BuildContext, hashFile: Path) {

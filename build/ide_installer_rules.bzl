@@ -12,6 +12,7 @@ load("//platform/build-scripts/bazel-rules:intellij_dist.bzl", "DistPlacementInf
 load("//platform/build-scripts/bazel-rules:native_files_signing.bzl", "NATIVE_FILES_SIGNING_ATTRS", "SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS", "check_native_files_signatures", "native_files_signing_for", "sign_home")
 load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INSTALLER_STAMPS_ATTRS", "installer_stamps_execution_requirements")
 load(":ide_mac_archive_rules.bzl", "MacSitInfo", "mac_zips_for_notarization")
+load(":ide_published_file_rules.bzl", "DMG_SBOM_ATTRS", "PUBLISHED_FILE_ATTRS", "dmg_sbom", "published_file", "published_file_outputs", "sbom_inputs")
 
 WindowsInstallerInfo = provider(
     doc = "The Windows NSIS `.exe` installer (and optional standalone `Uninstall.exe`) built by `ide_windows_installer`.",
@@ -22,26 +23,27 @@ WindowsInstallerInfo = provider(
 )
 
 IdeInstallerPlatformInfo = provider(
-    doc = "Per-platform installer outputs assembled from a zero-copy `resolved-layout.json`.",
+    doc = """Per-platform installer outputs assembled from a zero-copy `resolved-layout.json`.
+
+An installer is a struct of `published_file`: the file with its checksums and its software bill of materials.""",
     fields = {
         "platform": "HOST_PLATFORMS key (e.g. `linux_x64`, `darwin_aarch64`, `windows_x64`).",
         "resolved_layout": "File: `<dist>_installer_layout_<platform>.resolved-layout.json`.",
         "resolved_files": "depset of File: all source files referenced by `resolved_layout`.",
         "content": "File: runtime module repository layout JSON of this platform.",
-        "library_metadata": "File: the Maven data and the licenses of the libraries of the product, from `library_metadata`.",
-        "jar_checksums": "File: precomputed SHA-256 and SHA-1 checksums of every jar in `content`.",
         "product_info": "File: `product-info.json` with bundled runtime.",
         "product_info_without_runtime": "File: `product-info.json` without bundled runtime.",
-        "runtime_checksums": "Optional File: archive checksums JSON of the bundled runtime.",
-        "linux_archive": "Optional File: `.tar.gz` archive for Linux platforms.",
-        "snaps": "Dictionary from the name of a snap to its `.snap` File. It is empty without `--//build:installer_snaps`.",
-        "mac_sit": "Optional `MacSitInfo`: the signed archive with runtime for macOS platforms.",
-        "mac_sit_without_runtime": "Optional `MacSitInfo`: the signed archive without runtime for macOS platforms.",
-        "mac_zip": "Optional File: `.mac.zip` archive with runtime for macOS platforms.",
-        "mac_zip_without_runtime": "Optional File: `.mac.zip` archive without runtime for macOS platforms.",
-        "windows_zip": "Optional File: `.win.zip` archive with runtime for Windows platforms.",
-        "windows_zip_without_runtime": "Optional File: `.win.zip` archive without runtime for Windows platforms.",
-        "windows_exe": "Optional File: Windows NSIS `.exe` installer.",
+        "linux_archive": "Optional installer: the `.tar.gz` archive of a Linux platform.",
+        "snaps": "Dictionary from the name of a snap to its installer. It is empty without `--//build:installer_snaps`.",
+        "mac_archive": "Optional installer: the signed `.sit` of a macOS platform, or the `.mac.zip` when the build does not sign.",
+        "mac_archive_without_runtime": "Optional installer: the same archive without the runtime.",
+        "mac_dmg_sbom": "Optional directory of `dmg_sbom` for the `.dmg` of `mac_archive`.",
+        "mac_dmg_sbom_without_runtime": "Optional directory of `dmg_sbom` for the `.dmg` of `mac_archive_without_runtime`.",
+        "mac_sit": "Optional `MacSitInfo` of `mac_archive`.",
+        "mac_sit_without_runtime": "Optional `MacSitInfo` of `mac_archive_without_runtime`.",
+        "windows_zip": "Optional installer: the `.win.zip` archive with runtime of a Windows platform.",
+        "windows_zip_without_runtime": "Optional installer: the `.win.zip` archive without runtime of a Windows platform.",
+        "windows_exe": "Optional installer: the Windows NSIS `.exe`.",
         "windows_uninstaller": "Optional File: standalone `Uninstall.exe`.",
     },
 )
@@ -137,29 +139,71 @@ def _ide_installer_platform_impl(ctx):
         win_exe = wi.exe
         win_uninstaller = wi.uninstaller
 
+    inputs = sbom_inputs(
+        content = ctx.file.content,
+        jar_checksums = jar_checksums,
+        library_metadata = ctx.file.library_metadata,
+        runtime_checksums = ctx.file.runtime_checksums,
+    )
+    arch = ctx.attr.platform.rpartition("_")[2]
+
+    # `suffix` of `OsSpecificDistributionBuilder.kt`.
+    arch_suffix = "" if arch == "x64" else "-" + arch
+    mac_sit = ctx.attr.mac_sit[MacSitInfo] if ctx.attr.mac_sit else None
+    mac_sit_without_runtime = ctx.attr.mac_sit_without_runtime[MacSitInfo] if ctx.attr.mac_sit_without_runtime else None
+
+    # `publishBazelArchives` of `MacDistributionBuilder.kt`: a build without the `.sit` and the `.dmg` publishes the `.zip`.
+    # Any other build without a signature publishes the `.zip` as a `.sit`.
+    skipped = ctx.attr._skip_steps[BuildSettingInfo].value
+    mac_file = ctx.file.mac_zip
+    mac_file_without_runtime = ctx.file.mac_zip_without_runtime
+    if "mac_sit" in skipped and "mac_dmg" in skipped:
+        mac_ends = [".mac.%s.zip" % arch, ".mac.%s-no-jdk.zip" % arch]
+    else:
+        mac_ends = [arch_suffix + ".sit", "-no-jdk%s.sit" % arch_suffix]
+        mac_file = (mac_sit and mac_sit.sit) or mac_file
+        mac_file_without_runtime = (mac_sit_without_runtime and mac_sit_without_runtime.sit) or mac_file_without_runtime
+    snap_arch = "amd64" if arch == "x64" else "arm64"
+
     platform_info = IdeInstallerPlatformInfo(
         platform = ctx.attr.platform,
         resolved_layout = resolved_layout,
         resolved_files = resolved_files,
         content = ctx.file.content,
-        jar_checksums = jar_checksums,
-        library_metadata = ctx.file.library_metadata,
         product_info = ctx.file.product_info,
         product_info_without_runtime = ctx.file.product_info_without_runtime,
-        runtime_checksums = ctx.file.runtime_checksums,
-        linux_archive = ctx.file.linux_archive,
-        snaps = {name: _single_file(target, "snaps") for name, target in ctx.attr.snaps.items()},
-        mac_sit = ctx.attr.mac_sit[MacSitInfo] if ctx.attr.mac_sit else None,
-        mac_sit_without_runtime = ctx.attr.mac_sit_without_runtime[MacSitInfo] if ctx.attr.mac_sit_without_runtime else None,
-        mac_zip = ctx.file.mac_zip,
-        mac_zip_without_runtime = ctx.file.mac_zip_without_runtime,
-        windows_zip = ctx.file.windows_zip,
-        windows_zip_without_runtime = ctx.file.windows_zip_without_runtime,
-        windows_exe = win_exe,
+        linux_archive = published_file(ctx, ctx.file.linux_archive, "linux", arch_suffix + ".tar.gz", inputs),
+        snaps = {
+            name: published_file(ctx, _single_file(target, "snaps"), "snap-" + name, "%s_@SNAP_VERSION@_%s.snap" % (name, snap_arch), inputs)
+            for name, target in ctx.attr.snaps.items()
+        },
+        mac_archive = published_file(ctx, mac_file, "mac", mac_ends[0], inputs),
+        mac_archive_without_runtime = published_file(
+            ctx,
+            mac_file_without_runtime,
+            "mac-without-runtime",
+            mac_ends[1],
+            inputs,
+            with_runtime = False,
+        ),
+        mac_dmg_sbom = dmg_sbom(ctx, "mac", inputs, with_runtime = True) if mac_file else None,
+        mac_dmg_sbom_without_runtime = dmg_sbom(ctx, "mac-without-runtime", inputs, with_runtime = False) if mac_file_without_runtime else None,
+        mac_sit = mac_sit,
+        mac_sit_without_runtime = mac_sit_without_runtime,
+        windows_zip = published_file(ctx, ctx.file.windows_zip, "windows-zip", arch_suffix + ctx.attr.windows_zip_suffix + ".zip", inputs),
+        windows_zip_without_runtime = published_file(
+            ctx,
+            ctx.file.windows_zip_without_runtime,
+            "windows-zip-without-runtime",
+            arch_suffix + ctx.attr.windows_zip_without_runtime_suffix + ".zip",
+            inputs,
+            with_runtime = False,
+        ),
+        windows_exe = published_file(ctx, win_exe, "windows-exe", arch_suffix + ".exe", inputs),
         windows_uninstaller = win_uninstaller,
     )
     return [
-        DefaultInfo(files = depset([resolved_layout, jar_checksums])),
+        DefaultInfo(files = depset([resolved_layout])),
         platform_info,
         OutputGroupInfo(_validation = depset(validations)),
     ]
@@ -170,7 +214,8 @@ ide_installer_platform = rule(
 Runs `junk-files`, `plugin-versions`, `jar-checksums`, and (when native signing is enabled) `native-signatures` directly on
 `resolved-layout.json` without copying a `.dist` directory. A macOS platform also takes the validation of
 `archive_signatures`. The rule exposes `IdeInstallerPlatformInfo` for downstream
-packaging and validation.""",
+packaging and validation. For each installer it declares the checksums and the software bill of materials, see
+`ide_published_file_rules.bzl`.""",
     implementation = _ide_installer_platform_impl,
     attrs = {
         "archive_signatures": attr.label(doc = "The `ide_installer_archive_signatures` target of a macOS platform."),
@@ -185,16 +230,21 @@ packaging and validation.""",
         "platform": attr.string(mandatory = True),
         "product_info": attr.label(allow_single_file = True, mandatory = True),
         "product_info_without_runtime": attr.label(allow_single_file = True, mandatory = True),
-        "runtime_checksums": attr.label(allow_single_file = True),
+        "runtime_checksums": attr.label(allow_single_file = True, mandatory = True),
         "snaps": attr.string_keyed_label_dict(allow_files = [".snap"], doc = "The `ide_linux_snap` target of each snap name."),
         "windows_installer": attr.label(providers = [WindowsInstallerInfo]),
         "windows_zip": attr.label(allow_single_file = True),
+        "windows_zip_suffix": attr.string(default = ".win", doc = "The end of the name of `windows_zip` before `.zip`."),
         "windows_zip_without_runtime": attr.label(allow_single_file = True),
+        "windows_zip_without_runtime_suffix": attr.string(
+            default = "-no-jbr.win",
+            doc = "The end of the name of `windows_zip_without_runtime` before `.zip`.",
+        ),
         "_dist_installer": attr.label(default = Label(_DIST_INSTALLER_TOOL), executable = True, cfg = "exec"),
         "_native_files_signing_probe": attr.label(
             default = Label("//platform/build-scripts/bazel-rules:native_files_signing_probe"),
         ),
-    } | INSTALLER_STAMPS_ATTRS | NATIVE_FILES_SIGNING_ATTRS | PLUGIN_STAMP_ATTRS,
+    } | INSTALLER_STAMPS_ATTRS | NATIVE_FILES_SIGNING_ATTRS | PLUGIN_STAMP_ATTRS | PUBLISHED_FILE_ATTRS | DMG_SBOM_ATTRS,
 )
 
 def _ide_installer_archive_signatures_impl(ctx):
@@ -764,6 +814,17 @@ def is_linux_platform(platform):
     """Whether the installers of `platform` are the ones of Linux."""
     return platform.startswith("linux_")
 
+def _installer_entry(ctx, installer):
+    entry = {
+        "file": rlocation_path(ctx, installer.file),
+        "checksums": rlocation_path(ctx, installer.checksums),
+        "sha256": rlocation_path(ctx, installer.sha256),
+        "sha512": rlocation_path(ctx, installer.sha512),
+    }
+    if installer.sbom:
+        entry["sbom"] = rlocation_path(ctx, installer.sbom)
+    return entry
+
 def _ide_installer_inputs_impl(ctx):
     platforms = sorted(ctx.attr.platforms.keys())
     targets = [ctx.attr.artifacts]
@@ -777,38 +838,35 @@ def _ide_installer_inputs_impl(ctx):
         export = {
             "platform": platform,
             "content": rlocation_path(ctx, info.content),
-            "jarChecksums": rlocation_path(ctx, info.jar_checksums),
-            "libraryMetadata": rlocation_path(ctx, info.library_metadata),
             "productInfo": rlocation_path(ctx, info.product_info),
             "productInfoWithoutRuntime": rlocation_path(ctx, info.product_info_without_runtime),
         }
-        runfile_files.extend([
-            info.content,
-            info.jar_checksums,
-            info.library_metadata,
-            info.product_info,
-            info.product_info_without_runtime,
-        ])
-        for key, file in [
+        runfile_files.extend([info.content, info.product_info, info.product_info_without_runtime])
+        for key, installer in [
             ("linuxArchive", info.linux_archive),
             ("windowsZip", info.windows_zip),
             ("windowsZipWithoutRuntime", info.windows_zip_without_runtime),
             ("windowsExe", info.windows_exe),
+            ("macArchive", info.mac_archive),
+            ("macArchiveWithoutRuntime", info.mac_archive_without_runtime),
+        ]:
+            if installer:
+                export[key] = _installer_entry(ctx, installer)
+                runfile_files.extend(published_file_outputs(installer))
+        for key, file in [
             ("windowsUninstaller", info.windows_uninstaller),
-            ("macZip", info.mac_zip),
-            ("macZipWithoutRuntime", info.mac_zip_without_runtime),
-            ("macSit", info.mac_sit and info.mac_sit.sit),
-            ("macSitWithoutRuntime", info.mac_sit_without_runtime and info.mac_sit_without_runtime.sit),
+            ("macDmgSbom", info.mac_dmg_sbom),
+            ("macDmgSbomWithoutRuntime", info.mac_dmg_sbom_without_runtime),
             ("macNotarizationLog", info.mac_sit and info.mac_sit.notarization_log),
             ("macNotarizationLogWithoutRuntime", info.mac_sit_without_runtime and info.mac_sit_without_runtime.notarization_log),
-            ("runtimeChecksums", info.runtime_checksums),
         ]:
-            if file != None:
+            if file:
                 export[key] = rlocation_path(ctx, file)
                 runfile_files.append(file)
         if info.snaps:
-            export["snaps"] = {name: rlocation_path(ctx, file) for name, file in info.snaps.items()}
-            runfile_files.extend(info.snaps.values())
+            export["snaps"] = {name: _installer_entry(ctx, installer) for name, installer in info.snaps.items()}
+            for installer in info.snaps.values():
+                runfile_files.extend(published_file_outputs(installer))
         if is_linux_platform(platform) and info.linux_archive == None:
             fail("The Linux platform %s has no linux_archive" % platform, attr = "platforms")
         exports.append(export)
@@ -834,8 +892,8 @@ def _ide_installer_inputs_impl(ctx):
 
 ide_installer_inputs = rule(
     doc = """The inputs of an installer target: a manifest `<name>.json` with the `$(rlocationpath)` of each input, see
-the file doc. The runfiles hold only the archives, manifests, checksums, `product-info.json`, artifacts, and published
-plugins — zero `.dist` directories and no `stage-home` tool.""",
+the file doc. The runfiles hold only the installers with their checksums and their software bills of materials, the manifests,
+`product-info.json`, artifacts, and published plugins — zero `.dist` directories and no `stage-home` tool.""",
     implementation = _ide_installer_inputs_impl,
     attrs = {
         "artifacts": attr.label(doc = "The artifact directory of `ide_installer_artifact_directory`.", mandatory = True, allow_files = True),
@@ -861,7 +919,9 @@ def _ide_installer_check_inputs_impl(ctx):
     archive = ctx.attr.archive_platform[IdeInstallerPlatformInfo].linux_archive
     if archive == None:
         fail("%s has no linux_archive" % ctx.attr.archive_platform.label, attr = "archive_platform")
-    files = [archive]
+
+    # The checks before a merge also write the software bill of materials, so a library without a license fails them.
+    files = published_file_outputs(archive)
     transitive = [ctx.attr.artifacts[DefaultInfo].files, ctx.attr.archive_platform[DefaultInfo].files]
     if ctx.attr.published_plugins:
         manifest["publishedPlugins"] = rlocation_path(ctx, _single_file(ctx.attr.published_plugins, "published_plugins"))
@@ -888,7 +948,7 @@ ide_installer_check_inputs = rule(
     doc = """The inputs of the installer check of a product: a manifest `<name>.json` with the `$(rlocationpath)` of each input.
 
 The runfiles hold the resolved layout of every platform with its files, the artifacts, the published plugins, and the
-archive of one Linux platform. The check thus builds no macOS or Windows archive and no NSIS installer.""",
+archive of one Linux platform with its software bill of materials. The check thus builds no macOS or Windows archive and no NSIS installer.""",
     implementation = _ide_installer_check_inputs_impl,
     attrs = {
         "archive_platform": attr.label(

@@ -12,6 +12,9 @@ needs the same choice as flags:
 - `--@community//build:installer_snaps`: whether the Linux platforms have the snap packages of the product, which
   `intellij.build.unix.snaps` selects for the build scripts.
 
+`--@community//build:installer_checked` is no selection: it states whether the build has assertions. The published names of
+some products hold it, see `checked_name_suffix` of a plan. The build scripts fail when they give another name.
+
 Without the flags, Bazel builds every platform and every step, but not the snap packages, and Apple notarizes nothing.
 `run_build_target` passes both forms from the same arguments, and `buildDistributionsFromBazelDist` fails when they do not
 agree.
@@ -109,6 +112,16 @@ def installer_selection_settings():
     bool_flag(
         name = "installer_snaps",
         build_setting_default = False,
+        visibility = ["//visibility:public"],
+    )
+    bool_flag(
+        name = "installer_checked",
+        build_setting_default = True,
+        visibility = ["//visibility:public"],
+    )
+    native.config_setting(
+        name = "installer_checked_build",
+        flag_values = {":installer_checked": "True"},
         visibility = ["//visibility:public"],
     )
     native.config_setting(

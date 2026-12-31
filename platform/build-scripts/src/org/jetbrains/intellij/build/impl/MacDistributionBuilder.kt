@@ -5,6 +5,7 @@ import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.buildData.productInfo.ProductInfoLaunchData
 import com.intellij.platform.buildScripts.concurrency.taskScope
+import com.intellij.platform.buildScripts.licenses.SoftwareBillOfMaterials
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.trace.Span
 import kotlinx.collections.immutable.PersistentMap
@@ -26,7 +27,6 @@ import org.jetbrains.intellij.build.executeStep
 import org.jetbrains.intellij.build.impl.OsSpecificDistributionBuilder.Companion.suffix
 import org.jetbrains.intellij.build.impl.macOS.MachOUuid
 import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
-import org.jetbrains.intellij.build.impl.productInfo.decodeProductJson
 import org.jetbrains.intellij.build.impl.productInfo.generateEmbeddedFrontendLaunchData
 import org.jetbrains.intellij.build.impl.productInfo.generateProductInfoJson
 import org.jetbrains.intellij.build.impl.productInfo.generateUnifiedIdeLaunchData
@@ -56,7 +56,6 @@ import java.util.zip.Deflater
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.extension
-import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
 import kotlin.io.path.nameWithoutExtension
 import kotlin.io.path.writeText
@@ -164,98 +163,87 @@ class MacDistributionBuilder(
   }
 
   /**
-   * Publishes the macOS `.sit`/`.dmg`/`.zip` artifacts of the Bazel-built [export] without staging the macOS home or running
-   * JVM zip compression.
+   * Publishes the macOS archives of the Bazel [export] and builds the `.dmg` files, without a staged macOS home and without zip
+   * compression in the JVM.
    *
-   * A signed build takes the `.sit` files that Bazel signed and notarized. Each other build takes the unsigned `.zip` files.
+   * Bazel signs and notarizes the archives of a signed build. Each other build publishes the unsigned `.zip` files as `.sit` files.
+   * A build without the `.sit` and the `.dmg` files publishes the `.zip` files.
    */
   internal fun publishBazelArchives(export: BazelDistExport) {
     val arch = export.arch
     context.executeStep(spanBuilder("build macOS artifacts").setAttribute("arch", arch.name), BuildOptions.MAC_ARTIFACTS_STEP) {
-      val baseName = context.productProperties.getBaseArtifactName(context.applicationInfo, context.buildNumber)
-      val publishZipOnly = !publishSitArchive && context.isStepSkipped(BuildOptions.MAC_DMG_STEP)
-      if (context.isMacCodeSignEnabled && !publishZipOnly) {
-        val sit = checkNotNull(export.macSit) {
-          "The build signs the macOS archives, and Bazel gave no signed .sit for ${arch.name}. " +
-          "Pass --@community//platform/build-scripts/bazel-rules:native_files_signing to Bazel, or skip the step '${BuildOptions.MAC_SIGN_STEP}'"
+      val archive = checkNotNull(export.macArchive) { "Bazel gave no macOS archive for ${arch.name}" }
+      fun withoutRuntime(): BazelMacArchive = checkNotNull(export.macArchiveWithoutRuntime) {
+        "macOS ${arch.name} requires an archive of Bazel without the runtime when buildArtifactWithoutRuntime is enabled"
+      }
+
+      if (!publishSitArchive && context.isStepSkipped(BuildOptions.MAC_DMG_STEP)) {
+        Span.current().addEvent("skip .dmg and .sit artifacts producing")
+        val name = "${context.productProperties.getBaseArtifactName(context)}.mac.${arch.name}"
+        val artifactDir = context.paths.artifactDir
+        publishBazelInstaller(archive.installer, artifactDir.resolve("$name.zip"), export.productInfo, context)
+        if (customizer.buildArtifactWithoutRuntime) {
+          publishBazelInstaller(
+            withoutRuntime().installer,
+            artifactDir.resolve("$name$NO_RUNTIME_SUFFIX.zip"),
+            export.productInfoWithoutRuntime,
+            context,
+          )
         }
-        publishBazelSits(sit = sit, sitWithoutRuntime = export.macSitWithoutRuntime, export = export)
         return@executeStep
       }
 
-      val bazelMacZip = checkNotNull(export.macZip) { "macOS ${arch.name} has no pre-built macZip" }
-      val bazelMacZipWithoutRuntime = export.macZipWithoutRuntime
-      val macZip = (if (publishZipOnly) context.paths.artifactDir else context.paths.tempDir).resolve("$baseName.mac.${arch.name}.zip")
-      val macZipProductInfoJson = macZip.resolveProductInfoJsonSibling()
-      val macZipWithoutRuntime = macZip.resolveSibling(macZip.nameWithoutExtension + NO_RUNTIME_SUFFIX + ".zip")
-      val macZipWithoutRuntimeProductInfoJson = macZipWithoutRuntime.resolveProductInfoJsonSibling()
-      val zipRoot = getMacZipRoot(customizer, context)
-      val productJson = Files.readString(export.productInfo)
-      val productJsonWithoutRuntime = Files.readString(export.productInfoWithoutRuntime)
-      checkBuildNumber(productJson, bazelMacZip)
-
-      Files.createDirectories(macZip.parent)
-      macZipProductInfoJson.writeText(productJson)
-      macZipWithoutRuntimeProductInfoJson.writeText(productJsonWithoutRuntime)
-
-      spanBuilder("copy macOS zip from Bazel").setAttribute("source", bazelMacZip.toString()).setAttribute("target", macZip.toString()).use {
-        Files.copy(bazelMacZip, macZip, StandardCopyOption.REPLACE_EXISTING)
-        validateProductJson(macZip, pathInArchive = "${zipRoot}/${productInfoPathPrefix}", context)
-      }
-
-      if (customizer.buildArtifactWithoutRuntime) {
-        val noRuntimeZip = checkNotNull(bazelMacZipWithoutRuntime) {
-          "macOS ${arch.name} requires a Bazel-built without-runtime zip when buildArtifactWithoutRuntime is enabled"
-        }
-        Files.copy(noRuntimeZip, macZipWithoutRuntime, StandardCopyOption.REPLACE_EXISTING)
-        validateProductJson(macZipWithoutRuntime, pathInArchive = "${zipRoot}/${productInfoPathPrefix}", context)
-      }
-
-      if (publishZipOnly) {
-        Span.current().addEvent("skip .dmg and .sit artifacts producing")
-        context.notifyArtifactBuilt(macZip)
-        context.notifyArtifactBuilt(macZipProductInfoJson)
-        if (customizer.buildArtifactWithoutRuntime) {
-          context.notifyArtifactBuilt(macZipWithoutRuntime)
-          context.notifyArtifactBuilt(macZipWithoutRuntimeProductInfoJson)
-        }
-      }
-      else {
-        buildForArch(arch, macZip, macZipProductInfoJson, macZipWithoutRuntime, macZipWithoutRuntimeProductInfoJson)
+      buildArchives(arch) { isRuntimeBundled, suffix ->
+        publishBazelSit(
+          archive = if (isRuntimeBundled) archive else withoutRuntime(),
+          productInfo = if (isRuntimeBundled) export.productInfo else export.productInfoWithoutRuntime,
+          isRuntimeBundled = isRuntimeBundled,
+          suffix = suffix,
+          arch = arch,
+        )
       }
     }
   }
 
-  private fun checkBuildNumber(productJson: String, archive: Path) {
-    val buildNumber = decodeProductJson(productJson, context).buildNumber
-    check(buildNumber == context.buildNumber) {
-      "The macOS artifact $archive has the build number $buildNumber, and the build has ${context.buildNumber}. " +
-      "Pass the same build number to the build scripts and to Bazel (--ide_build_number)."
+  private fun publishBazelSit(archive: BazelMacArchive, productInfo: Path, isRuntimeBundled: Boolean, suffix: String, arch: JvmArchitecture) {
+    val source = archive.installer.file
+    check(archive.isSigned == context.isMacCodeSignEnabled) {
+      "Bazel ${if (archive.isSigned) "signed" else "did not sign"} $source, and the build scripts expect the opposite. " +
+      "Pass --@community//platform/build-scripts/bazel-rules:native_files_signing to Bazel for a signed build, " +
+      "and skip the step '${BuildOptions.MAC_SIGN_STEP}' for each other build"
     }
-  }
-
-  private fun publishBazelSits(sit: BazelMacSit, sitWithoutRuntime: BazelMacSit?, export: BazelDistExport) {
-    checkBuildNumber(Files.readString(export.productInfo), sit.file)
-    val zipRoot = getMacZipRoot(customizer, context)
-    buildArchives(export.arch) { isRuntimeBundled, suffix ->
-      val source = if (isRuntimeBundled) sit
-      else checkNotNull(sitWithoutRuntime) { "macOS ${export.arch.name} has no signed .sit without a runtime from Bazel" }
-      check((source.notarizationLog != null) == isNotarizationEnabled) {
-        "Bazel ${if (source.notarizationLog == null) "did not notarize" else "notarized"} ${source.file}, and the build scripts expect the opposite. " +
-        "Give Bazel the choice of 'intellij.build.mac.notarize': --@community//build:installer_mac_notarize"
-      }
-
-      val sitFile = getSitFile(suffix)
-      val productInfoJson = if (isRuntimeBundled) export.productInfo else export.productInfoWithoutRuntime
-      linkOrCopy(source.file, sitFile)
-      validateProductJson(sitFile, pathInArchive = "${zipRoot}/${productInfoPathPrefix}", context)
-      source.notarizationLog?.let {
-        val logFile = getNotarizationLogFile(sitFile, context)
-        Files.copy(it, logFile, StandardCopyOption.REPLACE_EXISTING)
-        context.notifyArtifactBuilt(logFile)
-      }
-      publishSit(sitFile = sitFile, productInfoJson = productInfoJson, isRuntimeBundled = isRuntimeBundled, arch = export.arch)
+    check(!archive.isSigned || (archive.notarizationLog != null) == isNotarizationEnabled) {
+      "Bazel ${if (archive.notarizationLog == null) "did not notarize" else "notarized"} $source, and the build scripts expect the opposite. " +
+      "Give Bazel the choice of 'intellij.build.mac.notarize': --@community//build:installer_mac_notarize"
     }
+
+    // Bazel checks the `.zip`. The signing service writes the archive again, so the check reads the result.
+    if (archive.isSigned) {
+      checkArchiveProductInfoAndExecutablePermissions(
+        distribution = source,
+        root = getMacZipRoot(customizer, context),
+        productInfoPath = productInfoPathPrefix + PRODUCT_INFO_FILE_NAME,
+        includeRuntime = isRuntimeBundled,
+        arch = arch,
+        libc = targetLibcImpl,
+        context = context,
+      )
+    }
+
+    val sitFile = getSitFile(suffix)
+    if (publishSitArchive) {
+      publishBazelInstaller(archive.installer, sitFile, productInfo, context)
+    }
+    else {
+      checkBazelInstallerName(archive.installer, sitFile)
+      linkOrCopy(source, sitFile)
+    }
+    archive.notarizationLog?.let {
+      val logFile = getNotarizationLogFile(sitFile, context)
+      Files.copy(it, logFile, StandardCopyOption.REPLACE_EXISTING)
+      context.notifyArtifactBuilt(logFile)
+    }
+    buildDmg(sitFile, productInfo, dmgName = "${sitFile.nameWithoutExtension}.dmg", staple = isNotarizationEnabled, sbom = archive.dmgSbom)
   }
 
   /**
@@ -427,24 +415,6 @@ class MacDistributionBuilder(
       join()
     }
   }
-
-  override fun distributionFilesBuilt(arch: JvmArchitecture): List<Path> {
-    val archSuffix = suffix(arch)
-    return sequenceOf(
-      "${archSuffix}.dmg",
-      "${archSuffix}.sit",
-      ".mac.${arch.name}.zip",
-      "${NO_RUNTIME_SUFFIX}${archSuffix}.dmg",
-      "${NO_RUNTIME_SUFFIX}${archSuffix}.sit",
-      ".mac.${arch.name}${NO_RUNTIME_SUFFIX}.zip"
-    )
-      .map { suffix -> context.productProperties.getBaseArtifactName(context) + suffix }
-      .map(context.paths.artifactDir::resolve)
-      .filter { Files.exists(it) }
-      .toList()
-  }
-
-  override fun isRuntimeBundled(file: Path): Boolean = !file.name.contains(NO_RUNTIME_SUFFIX)
 
   private fun generateProductJson(arch: JvmArchitecture, withRuntime: Boolean, context: BuildContext): String {
     val toRoot = if (context.isLanguageServer) "" else "../"
@@ -720,7 +690,7 @@ class MacDistributionBuilder(
   private fun publishSit(sitFile: Path, productInfoJson: Path, isRuntimeBundled: Boolean, arch: JvmArchitecture) {
     val sitProductInfoFile = sitFile.resolveProductInfoJsonSibling()
     copyFile(productInfoJson, sitProductInfoFile)
-    buildDmg(sitFile, productInfoJson, dmgName = "${sitFile.nameWithoutExtension}.dmg", staple = isNotarizationEnabled)
+    buildDmg(sitFile, productInfoJson, dmgName = "${sitFile.nameWithoutExtension}.dmg", staple = isNotarizationEnabled, sbom = null)
 
     if (publishSitArchive) {
       context.notifyArtifactBuilt(sitFile)
@@ -735,7 +705,8 @@ class MacDistributionBuilder(
     }
   }
 
-  private fun buildDmg(sitFile: Path, productInfoJson: Path, dmgName: String, staple: Boolean) {
+  /** [sbom] is the directory of `dmg_sbom` of Bazel. With it, `build-template.sh` writes the software bill of materials of the `.dmg`. */
+  private fun buildDmg(sitFile: Path, productInfoJson: Path, dmgName: String, staple: Boolean, sbom: Path?) {
     val tempDir = context.paths.tempDir.resolve(sitFile.name.replace(".sit", ""))
     try {
       context.executeStep(spanBuilder("build .dmg locally"), BuildOptions.MAC_DMG_STEP) {
@@ -743,6 +714,9 @@ class MacDistributionBuilder(
         NioFiles.createDirectories(tempDir)
         NioFiles.createDirectories(context.paths.artifactDir)
         val entrypoint = prepareDmgBuildScripts(tempDir, staple, customizer, context)
+        if (sbom != null && !context.isStepSkipped(SoftwareBillOfMaterials.STEP_ID)) {
+          copyDir(sourceDir = sbom, targetDir = tempDir.resolve("${sitFile.nameWithoutExtension}.sbom"))
+        }
         if (!SystemInfoRt.isMac) {
           it.addEvent(".dmg can be built only on macOS")
           if (publishSitArchive) {
@@ -759,6 +733,10 @@ class MacDistributionBuilder(
         Files.move(dmgFile, context.paths.artifactDir.resolve(dmgFile.name), StandardCopyOption.REPLACE_EXISTING)
         context.notifyArtifactBuilt(dmgFile)
         context.notifyArtifactBuilt(dmgProductInfoJson)
+        val document = tempDir.resolve("$dmgName.spdx.json")
+        if (Files.exists(document)) {
+          context.notifyArtifactBuilt(Files.move(document, context.paths.artifactDir.resolve(document.name), StandardCopyOption.REPLACE_EXISTING))
+        }
         Files.move(tmpSit, sitFile)
       }
     }
@@ -843,9 +821,7 @@ class MacDistributionBuilder(
     val artifactDir = context.paths.artifactDir.resolve("macos-dmg-build")
     artifactDir.createDirectories()
     synchronized("$artifactDir".intern()) {
-      tempDir.listDirectoryEntries().forEach {
-        Files.copy(it, artifactDir.resolve(it.name), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
-      }
+      copyDir(sourceDir = tempDir, targetDir = artifactDir, overwrite = true)
       val message = """
   To build .dmg(s):
   1. transfer .sit(s) to macOS host;

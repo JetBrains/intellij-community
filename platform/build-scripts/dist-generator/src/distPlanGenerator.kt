@@ -5,6 +5,8 @@ package com.intellij.platform.buildScripts.distGenerator
 
 import com.intellij.openapi.application.ArchivedCompilationContextUtil
 import com.intellij.openapi.util.JDOMUtil
+import com.intellij.platform.buildScripts.licenses.SoftwareBillOfMaterials
+import com.intellij.platform.buildScripts.licenses.SoftwareBillOfMaterials.Options.DistributionLicense
 import com.intellij.platform.buildScripts.pluginModelTool.distProductToken
 import com.intellij.platform.buildScripts.pluginModelTool.distributionLibraryName
 import com.intellij.platform.buildScripts.pluginModelTool.mergedLibraryNames
@@ -1897,7 +1899,12 @@ private fun collectComponentPlan(
   val macCustomizer = properties.createMacCustomizer(index.projectRoot)
   val windowsCustomizer = properties.createWindowsCustomizer(index.projectRoot)
   val linuxCustomizer = properties.createLinuxCustomizer(index.projectRoot)
-  val installerArtifactNames = if (config.installer) installerArtifactNames(properties, linuxCustomizer, jpsProject, config.installerTargetPrefix) else null
+  val installerArtifactNames = if (config.installer) {
+    installerArtifactNames(properties, linuxCustomizer, windowsCustomizer, jpsProject, config.installerTargetPrefix)
+  }
+  else {
+    null
+  }
   // The installers publish the update plugins and some bundled plugins, as the build scripts publish the layouts of `toPublish`.
   val publishedBundledPlugins = if (config.installer && config.updatePlugins != DistUpdatePlugins.NONE) {
     publishedBundledPluginModules(properties, bundledPluginModulesResolver.getBundledPluginModules(properties))
@@ -3414,6 +3421,21 @@ internal class DescriptorCollector(
  * stands for the build number, and the installer actions replace it.
  */
 internal data class InstallerArtifactNames(
+  /**
+   * `ProductProperties.getBaseArtifactName` without [checkedNameSuffix]. `@VERSION@` stands for the version, and `@build_number@`
+   * for the build number in lower case. `artifact-directory checksums` replaces them.
+   */
+  @JvmField val baseName: String,
+  /** The base name of a release, or `null` when it is [baseName]. See [linuxReleaseRootDirectory] for the products that have one. */
+  @JvmField val releaseBaseName: String?,
+  /** `ProductProperties.checkedArtifactNameSuffix`. */
+  @JvmField val checkedNameSuffix: String?,
+  /** `WindowsDistributionCustomizer.zipArchiveWithBundledJreSuffix`, or `null` when it is the default. */
+  @JvmField val windowsZipSuffix: String?,
+  /** `WindowsDistributionCustomizer.zipArchiveWithoutBundledJreSuffix`, or `null` when it is the default. */
+  @JvmField val windowsZipWithoutRuntimeSuffix: String?,
+  /** The URL of the directory with the published installers, or `null` for a product without a software bill of materials. */
+  @JvmField val downloadUrl: String?,
   /** `LinuxDistributionCustomizer.getRootDirectoryName`, or `null` for a product without a Linux distribution. */
   @JvmField val linuxRootDirectory: String?,
   /**
@@ -3439,11 +3461,12 @@ private const val INSTALLER_BUILD_NUMBER_PLACEHOLDER = "@BUILD_NUMBER@"
  * generator refuses a name without the placeholder, such as a Linux root directory name with the version of a release.
  * [InstallerArtifactNames.linuxReleaseRootDirectory] can hold the version, because only a release takes it.
  *
- * The build scripts name each published file, because `ProductProperties.getBaseArtifactName` can depend on the build.
+ * The build scripts name each published file too, and they fail when Bazel gives another name.
  */
 private fun installerArtifactNames(
   properties: ProductProperties,
   linuxCustomizer: LinuxDistributionCustomizer?,
+  windowsCustomizer: WindowsDistributionCustomizer?,
   project: JpsProject,
   targetPrefix: String,
 ): InstallerArtifactNames {
@@ -3460,8 +3483,20 @@ private fun installerArtifactNames(
   val releaseInfo = object : ApplicationInfoProperties by appInfo {
     override val isEAP: Boolean
       get() = false
+    override val versionSuffix: String?
+      get() = null
+  }
+  val baseName = baseArtifactName(properties, appInfo)
+  check(baseName.contains(INSTALLER_BUILD_NUMBER_PLACEHOLDER, ignoreCase = true)) {
+    "The base artifact name '$baseName' of the installer product ${properties.platformPrefix} does not hold the build number"
   }
   return InstallerArtifactNames(
+    baseName = baseName,
+    releaseBaseName = properties.takeIf { it.applicationInfoTarget != null }?.let { baseArtifactName(it, releaseInfo) }?.takeIf { it != baseName },
+    checkedNameSuffix = properties.checkedArtifactNameSuffix,
+    windowsZipSuffix = windowsCustomizer?.zipArchiveWithBundledJreSuffix?.takeIf { it != ".win" },
+    windowsZipWithoutRuntimeSuffix = windowsCustomizer?.zipArchiveWithoutBundledJreSuffix?.takeIf { it != "-no-jbr.win" },
+    downloadUrl = installerDownloadUrl(properties),
     linuxRootDirectory = linuxRootDirectory,
     linuxReleaseRootDirectory = linuxCustomizer?.takeIf { properties.applicationInfoTarget != null }
       ?.getRootDirectoryName(releaseInfo, INSTALLER_BUILD_NUMBER_PLACEHOLDER)
@@ -3470,6 +3505,42 @@ private fun installerArtifactNames(
     targetPrefix = targetPrefix,
     docAuthoringAssets = properties.buildDocAuthoringAssets,
   )
+}
+
+/**
+ * `ProductProperties.getBaseArtifactName` with placeholders for the build number and the version. The version is in the
+ * application info, so a new version or a new suffix changes no generated file.
+ */
+private fun baseArtifactName(properties: ProductProperties, appInfo: ApplicationInfoProperties): String {
+  val suffix = appInfo.versionSuffix.orEmpty().replace(" ", "")
+  val version = "${appInfo.majorVersion}.${appInfo.minorVersion}" + if (suffix.isEmpty()) "" else "-$suffix"
+  val name = properties.getBaseArtifactName(appInfo, INSTALLER_BUILD_NUMBER_PLACEHOLDER).replace(version, "@VERSION@")
+  check(!name.contains(appInfo.majorVersion)) {
+    "The base artifact name '$name' of the installer product ${properties.platformPrefix} holds a part of the version '$version'"
+  }
+  val checkedSuffix = properties.checkedArtifactNameSuffix ?: return name
+  check(name.endsWith(checkedSuffix)) {
+    "The base artifact name '$name' of the installer product ${properties.platformPrefix} does not end with '$checkedSuffix'"
+  }
+  return name.removeSuffix(checkedSuffix)
+}
+
+/** `ProductProperties.baseDownloadUrl` of a product whose installers have a software bill of materials, without the last `/`. */
+private fun installerDownloadUrl(properties: ProductProperties): String? {
+  val options = properties.sbomOptions
+  val url = properties.baseDownloadUrl?.removeSuffix("/") ?: return null
+  if (options.creator == null || options.license == null) {
+    return null
+  }
+  check(
+    options.creator == "Organization: ${SoftwareBillOfMaterials.Companion.Suppliers.JETBRAINS}" &&
+    options.license === DistributionLicense.JETBRAINS &&
+    options.documentNamespace == null
+  ) {
+    "The Bazel rule of the software bill of materials supports only the creator and the license of JetBrains and no other document namespace. " +
+    "The product ${properties.platformPrefix} states other options"
+  }
+  return url
 }
 
 /**

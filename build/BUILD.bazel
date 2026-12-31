@@ -18,6 +18,7 @@ load(":downloads_test.bzl", "downloads_test_suite")
 load(":ide_archive_order_test.bzl", "ide_archive_order_test_suite")
 load(":ide_linux_snap_test.bzl", "ide_linux_snap_test_suite")
 load(":ide_mac_archive_test.bzl", "ide_mac_archive_test_suite")
+load(":ide_published_file_test.bzl", "ide_published_file_test_suite")
 load(":installer_selection_test.bzl", "installer_selection_test_suite")
 load(":intellij_add_opens_test.bzl", "intellij_add_opens_test_suite")
 load(":jps_modules_test.bzl", "jps_modules_test_suite")
@@ -40,6 +41,8 @@ ide_archive_order_test_suite(name = "ide_archive_order_test")
 ide_linux_snap_test_suite(name = "ide_linux_snap_test")
 
 ide_mac_archive_test_suite(name = "ide_mac_archive_test")
+
+ide_published_file_test_suite(name = "ide_published_file_test")
 
 installer_selection_test_suite(name = "installer_selection_test")
 
