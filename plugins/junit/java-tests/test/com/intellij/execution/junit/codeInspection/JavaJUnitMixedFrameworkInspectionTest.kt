@@ -129,6 +129,38 @@ class JavaJUnitMixedFrameworkInspectionTest {
   }
 
   @Test
+  fun `test inherited block runner uses junit 4 even when annotations are tied`() {
+    myFixture.testHighlighting(JvmLanguage.JAVA, """
+      @org.junit.runner.RunWith(org.junit.runners.BlockJUnit4ClassRunner.class)
+      abstract class BaseTest {}
+
+      public class MyTest extends BaseTest {
+        @org.junit.jupiter.api.BeforeEach
+        public void <warning descr="Method 'prepare()' annotated with '@BeforeEach' inside class extending JUnit 4 TestCase">prepare</warning>() {}
+
+        @org.junit.Test
+        public void testFoo() {}
+      }
+    """.trimIndent(), fileName = "MyTest")
+  }
+
+  @Test
+  fun `test custom junit runner can mix annotations`() {
+    myFixture.testHighlighting(JvmLanguage.JAVA, """
+      abstract class CustomRunner extends org.junit.runner.Runner {}
+
+      @org.junit.runner.RunWith(CustomRunner.class)
+      public class MyTest {
+        @org.junit.jupiter.api.BeforeEach
+        public void prepare() {}
+
+        @org.junit.Test
+        public void testFoo() {}
+      }
+    """.trimIndent(), fileName = "MyTest")
+  }
+
+  @Test
   fun `test highlighting junit 4 test case with junit 5 test`() {
     myFixture.testHighlighting(JvmLanguage.JAVA, """
       public class MyTest {
