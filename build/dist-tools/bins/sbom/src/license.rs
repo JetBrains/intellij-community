@@ -5,25 +5,18 @@
 use std::path::Path;
 
 use anyhow::{Context as _, bail};
-use serde::Deserialize;
 
 use crate::read_text;
 
 pub(crate) const JETBRAINS: &str = "JetBrains s.r.o.";
 
 /// A license that is not in the SPDX license list.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Debug)]
 pub(crate) struct DistributionLicense {
     pub(crate) name: String,
     pub(crate) text: String,
-    pub(crate) url: Option<String>,
+    pub(crate) url: String,
     pub(crate) copyright_text: String,
-}
-
-/// Reads the license of a distribution that JetBrains does not supply.
-pub(crate) fn read(file: &Path) -> anyhow::Result<DistributionLicense> {
-    serde_json::from_str(&read_text(file)?).with_context(|| format!("{} is not a license", file.display()))
 }
 
 /// The license of the products and the libraries of JetBrains. `eula` is `eua.html` or `euaEap.html` of the platform.
@@ -31,7 +24,7 @@ pub(crate) fn jetbrains_user_agreement(eula: &Path, year: &str) -> anyhow::Resul
     Ok(DistributionLicense {
         name: "JetBrains User Agreement".to_owned(),
         text: html_text(&read_text(eula)?).with_context(|| eula.display().to_string())?,
-        url: Some("https://www.jetbrains.com/legal/docs/toolbox/user/".to_owned()),
+        url: "https://www.jetbrains.com/legal/docs/toolbox/user/".to_owned(),
         copyright_text: format!("Copyright 2000-{year} {JETBRAINS} and contributors"),
     })
 }

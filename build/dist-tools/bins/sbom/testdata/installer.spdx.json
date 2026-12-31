@@ -113,7 +113,7 @@
         "packageVerificationCodeValue": "890ab878aba247aac87dffa2d3d229cc7e886595"
       },
       "supplier": "Organization: JetBrains s.r.o.",
-      "versionInfo": "25.0.5b1"
+      "versionInfo": "25.0.5.1b773.43"
     },
     {
       "SPDXID": "SPDXRef-Package-2",
@@ -124,45 +124,22 @@
       "licenseDeclared": "LicenseRef-JetBrains-User-Agreement",
       "name": "./jbr/**",
       "supplier": "Organization: JetBrains s.r.o.",
-      "versionInfo": "25.0.5b1"
+      "versionInfo": "25.0.5.1b773.43"
     },
     {
       "SPDXID": "SPDXRef-Package-3",
-      "copyrightText": "NOASSERTION",
-      "downloadLocation": "https://cef-builds.spotifycdn.com/cef_binary_111_macosarm64.tar.bz2",
-      "filesAnalyzed": false,
-      "licenseConcluded": "NOASSERTION",
-      "licenseDeclared": "NOASSERTION",
-      "name": "cef_binary_111_macosarm64.tar.bz2",
-      "supplier": "Organization: The Chromium Embedded Framework Authors",
-      "versionInfo": "111"
-    },
-    {
-      "SPDXID": "SPDXRef-Package-4",
       "copyrightText": "NOASSERTION",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "NOASSERTION",
       "name": "OpenJDK",
-      "sourceInfo": "Tag jdk-25 of https://github.com/openjdk/jdk17u",
+      "sourceInfo": "Version 25.0.5.1 of https://github.com/openjdk/jdk25u",
       "supplier": "Organization: Oracle Corporation and/or its affiliates",
-      "versionInfo": "jdk-25"
+      "versionInfo": "25.0.5.1"
     },
     {
-      "SPDXID": "SPDXRef-Package-5",
-      "copyrightText": "NOASSERTION",
-      "downloadLocation": "NOASSERTION",
-      "filesAnalyzed": false,
-      "licenseConcluded": "NOASSERTION",
-      "licenseDeclared": "NOASSERTION",
-      "name": "Java Chromium Embedded Framework",
-      "sourceInfo": "Revision 66 of https://github.com/chromiumembedded/java-cef",
-      "supplier": "Organization: The Chromium Embedded Framework Authors",
-      "versionInfo": "66"
-    },
-    {
-      "SPDXID": "SPDXRef-Package-6",
+      "SPDXID": "SPDXRef-Package-4",
       "copyrightText": "Copyright 2000-2026 JetBrains s.r.o. and contributors",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": true,
@@ -176,7 +153,7 @@
       "versionInfo": "IU-1"
     },
     {
-      "SPDXID": "SPDXRef-Package-7",
+      "SPDXID": "SPDXRef-Package-5",
       "copyrightText": "Copyright 2000-2026 JetBrains s.r.o. and contributors",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": true,
@@ -190,7 +167,7 @@
       "versionInfo": "IU-1"
     },
     {
-      "SPDXID": "SPDXRef-Package-8",
+      "SPDXID": "SPDXRef-Package-6",
       "copyrightText": "NOASSERTION",
       "downloadLocation": "https://repo1.maven.org/maven2/org/ow2/asm/asm/9.5/asm-9.5.jar",
       "externalRefs": [
@@ -208,7 +185,7 @@
       "versionInfo": "9.5"
     },
     {
-      "SPDXID": "SPDXRef-Package-9",
+      "SPDXID": "SPDXRef-Package-7",
       "checksums": [
         {
           "algorithm": "SHA256",
@@ -233,7 +210,7 @@
       "versionInfo": "9.6.1"
     },
     {
-      "SPDXID": "SPDXRef-Package-10",
+      "SPDXID": "SPDXRef-Package-8",
       "checksums": [
         {
           "algorithm": "SHA256",
@@ -257,7 +234,7 @@
       "versionInfo": "33.0"
     },
     {
-      "SPDXID": "SPDXRef-Package-11",
+      "SPDXID": "SPDXRef-Package-9",
       "copyrightText": "NOASSERTION",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
@@ -268,7 +245,7 @@
       "versionInfo": "custom revision"
     },
     {
-      "SPDXID": "SPDXRef-Package-12",
+      "SPDXID": "SPDXRef-Package-10",
       "checksums": [
         {
           "algorithm": "SHA256",
@@ -292,7 +269,7 @@
       "versionInfo": "3.0"
     },
     {
-      "SPDXID": "SPDXRef-Package-13",
+      "SPDXID": "SPDXRef-Package-11",
       "checksums": [
         {
           "algorithm": "SHA256",
@@ -338,30 +315,19 @@
       "spdxElementId": "SPDXRef-Package-2"
     },
     {
-      "comment": "repacked from",
       "relatedSpdxElement": "SPDXRef-Package-3",
-      "relationshipType": "DEPENDS_ON",
-      "spdxElementId": "SPDXRef-Package-1"
-    },
-    {
-      "relatedSpdxElement": "SPDXRef-Package-4",
-      "relationshipType": "VARIANT_OF",
-      "spdxElementId": "SPDXRef-Package-1"
-    },
-    {
-      "relatedSpdxElement": "SPDXRef-Package-5",
       "relationshipType": "VARIANT_OF",
       "spdxElementId": "SPDXRef-Package-1"
     },
     {
       "relatedSpdxElement": "SPDXRef-File-2",
       "relationshipType": "CONTAINS",
-      "spdxElementId": "SPDXRef-Package-6"
+      "spdxElementId": "SPDXRef-Package-4"
     },
     {
       "relatedSpdxElement": "SPDXRef-File-3",
       "relationshipType": "CONTAINS",
-      "spdxElementId": "SPDXRef-Package-7"
+      "spdxElementId": "SPDXRef-Package-5"
     },
     {
       "relatedSpdxElement": "SPDXRef-Package-2",
@@ -369,55 +335,55 @@
       "spdxElementId": "SPDXRef-Package-0"
     },
     {
+      "relatedSpdxElement": "SPDXRef-Package-4",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-0"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-5",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-0"
+    },
+    {
       "relatedSpdxElement": "SPDXRef-Package-6",
-      "relationshipType": "CONTAINS",
-      "spdxElementId": "SPDXRef-Package-0"
-    },
-    {
-      "relatedSpdxElement": "SPDXRef-Package-7",
-      "relationshipType": "CONTAINS",
-      "spdxElementId": "SPDXRef-Package-0"
-    },
-    {
-      "relatedSpdxElement": "SPDXRef-Package-8",
       "relationshipType": "VARIANT_OF",
-      "spdxElementId": "SPDXRef-Package-9"
+      "spdxElementId": "SPDXRef-Package-7"
+    },
+    {
+      "comment": "repacked from",
+      "relatedSpdxElement": "SPDXRef-Package-7",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-4"
+    },
+    {
+      "comment": "repacked from",
+      "relatedSpdxElement": "SPDXRef-Package-8",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-4"
     },
     {
       "comment": "repacked from",
       "relatedSpdxElement": "SPDXRef-Package-9",
       "relationshipType": "DEPENDS_ON",
-      "spdxElementId": "SPDXRef-Package-6"
+      "spdxElementId": "SPDXRef-Package-5"
+    },
+    {
+      "comment": "repacked from",
+      "relatedSpdxElement": "SPDXRef-Package-8",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-5"
     },
     {
       "comment": "repacked from",
       "relatedSpdxElement": "SPDXRef-Package-10",
       "relationshipType": "DEPENDS_ON",
-      "spdxElementId": "SPDXRef-Package-6"
+      "spdxElementId": "SPDXRef-Package-5"
     },
     {
       "comment": "repacked from",
       "relatedSpdxElement": "SPDXRef-Package-11",
       "relationshipType": "DEPENDS_ON",
-      "spdxElementId": "SPDXRef-Package-7"
-    },
-    {
-      "comment": "repacked from",
-      "relatedSpdxElement": "SPDXRef-Package-10",
-      "relationshipType": "DEPENDS_ON",
-      "spdxElementId": "SPDXRef-Package-7"
-    },
-    {
-      "comment": "repacked from",
-      "relatedSpdxElement": "SPDXRef-Package-12",
-      "relationshipType": "DEPENDS_ON",
-      "spdxElementId": "SPDXRef-Package-7"
-    },
-    {
-      "comment": "repacked from",
-      "relatedSpdxElement": "SPDXRef-Package-13",
-      "relationshipType": "DEPENDS_ON",
-      "spdxElementId": "SPDXRef-Package-7"
+      "spdxElementId": "SPDXRef-Package-5"
     }
   ],
   "spdxVersion": "SPDX-2.3"

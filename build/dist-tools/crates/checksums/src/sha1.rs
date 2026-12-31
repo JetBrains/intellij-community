@@ -8,6 +8,12 @@ pub(crate) struct Sha1 {
     total_bytes: u64,
 }
 
+impl Default for Sha1 {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Sha1 {
     pub(crate) const fn new() -> Self {
         Self {

@@ -71,7 +71,6 @@ struct ExtractedLicense {
     extracted_text: String,
     license_id: String,
     name: String,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     see_alsos: Vec<String>,
 }
 
@@ -274,7 +273,7 @@ impl Builder {
                 extracted_text: license.text.clone(),
                 license_id: id.clone(),
                 name: license.name.clone(),
-                see_alsos: license.url.iter().cloned().collect(),
+                see_alsos: vec![license.url.clone()],
             });
         }
         id

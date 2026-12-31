@@ -188,6 +188,7 @@ def _platform_downloads_impl(module_ctx):
             excludes = ["**/.DS_Store"],
             executable_list = platform_parts(platform).os != "windows",
             archive_checksums = True,
+            archive_version = runtime_build,
             patronus_filegroups_only = True,
         )
 

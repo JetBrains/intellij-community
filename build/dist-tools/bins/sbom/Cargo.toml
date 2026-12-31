@@ -11,9 +11,9 @@ workspace = true
 
 [dependencies]
 anyhow.workspace = true
+appinfo.workspace = true
 checksums.workspace = true
 cli.workspace = true
-platform.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 spdx.workspace = true

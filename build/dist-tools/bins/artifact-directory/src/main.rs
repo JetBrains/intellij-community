@@ -1,8 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-//! Writes installer artifact directories and `platform-build.txt` for the marketplace plugin.
+//! Writes installer artifact directories, the checksums of the installers under their published names, and
+//! `platform-build.txt` for the marketplace plugin.
 
 mod installer;
+mod published_file;
 
 use std::ffi::OsString;
 use std::fs;
@@ -11,12 +13,16 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context as _, Result, anyhow, bail};
+use appinfo::ApplicationInfo;
 
 const ARTIFACT_DIRECTORY_USAGE: &str =
     "usage: artifact-directory [--build-number=<file>] --out=<dir> [--file=<destination>=<file>]... [--tree=<dir>]...";
 
 const MARKETPLACE_PLATFORM_BUILD_USAGE: &str =
     "usage: artifact-directory marketplace-platform-build --build-number=<file> --stability=<level> --out=<dir>";
+
+const CHECKSUMS_USAGE: &str = "usage: artifact-directory checksums --file=<file> --name=<template> --build-number=<file> \
+     --application-info=<file> [--host-application-info=<file>] --out=<json> --sha256=<file> --sha512=<file>";
 
 fn main() -> ExitCode {
     cli::main(run)
@@ -32,13 +38,17 @@ fn execute(args: impl IntoIterator<Item = OsString>) -> Result<()> {
         arguments.remove(0);
         return run_marketplace_platform_build(arguments);
     }
+    if arguments.first().is_some_and(|first| first == "checksums") {
+        arguments.remove(0);
+        return run_checksums(arguments);
+    }
     run_artifact_directory(arguments)
 }
 
 fn run_artifact_directory(arguments: Vec<OsString>) -> Result<()> {
     let mut options = cli::parse(arguments)?;
     if options.flag("--help")? {
-        println!("{ARTIFACT_DIRECTORY_USAGE}\n{MARKETPLACE_PLATFORM_BUILD_USAGE}");
+        println!("{ARTIFACT_DIRECTORY_USAGE}\n{CHECKSUMS_USAGE}\n{MARKETPLACE_PLATFORM_BUILD_USAGE}");
         return Ok(());
     }
     let build_number_file = match options.take("--build-number")? {
@@ -83,6 +93,32 @@ fn run_marketplace_platform_build(arguments: Vec<OsString>) -> Result<()> {
     check_out_directory(&out)?;
     let build_number = installer::read_build_number(&build_number_file)?;
     installer::write_marketplace_platform_build(&out, &build_number, eap)
+}
+
+fn run_checksums(arguments: Vec<OsString>) -> Result<()> {
+    let mut options = cli::parse(arguments)?;
+    let file = required(&mut options, "--file", CHECKSUMS_USAGE)?;
+    let name = options.require("--name").map_err(|error| anyhow!("{error:#}\n{CHECKSUMS_USAGE}"))?;
+    let build_number_file = required(&mut options, "--build-number", CHECKSUMS_USAGE)?;
+    let application_info_file = required(&mut options, "--application-info", CHECKSUMS_USAGE)?;
+    let host_application_info_file = options.take("--host-application-info")?.map(PathBuf::from);
+    let json = required(&mut options, "--out", CHECKSUMS_USAGE)?;
+    let sha256 = required(&mut options, "--sha256", CHECKSUMS_USAGE)?;
+    let sha512 = required(&mut options, "--sha512", CHECKSUMS_USAGE)?;
+    finish(options, CHECKSUMS_USAGE)?;
+    // A name has no date, so the build date that the reader needs is not significant.
+    let application_info = ApplicationInfo::load(&application_info_file, &[], host_application_info_file.as_deref(), 0)?;
+    let name = published_file::NameValues {
+        build_number: &installer::read_build_number(&build_number_file)?,
+        application_info: &application_info,
+    }
+    .resolve(&name)?;
+    let outputs = published_file::Outputs {
+        json: &json,
+        sha256: &sha256,
+        sha512: &sha512,
+    };
+    published_file::write(&file, name, &outputs)
 }
 
 fn required(options: &mut cli::Options, name: &str, usage: &str) -> Result<PathBuf> {

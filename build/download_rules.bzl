@@ -322,6 +322,8 @@ def _extracted_download_repo_impl(repository_ctx):
                 "archiveName": archive_name,
                 "sha256": result.sha256,
                 "sha1": sha1,
+                "url": repository_ctx.attr.url,
+                "version": repository_ctx.attr.archive_version,
             }) + "\n",
             executable = False,
         )
@@ -398,8 +400,10 @@ extracted_download_repo = repository_rule(
     implementation = _extracted_download_repo_impl,
     environ = [DEFAULT_CANONICAL_ID_ENV],
     attrs = {
-        # writes and exports `archive-checksums.json` with the archive name, SHA-256, and SHA-1 of the downloaded archive.
+        # writes and exports `archive-checksums.json` with the name, the SHA-256, the SHA-1, the URL and `archive_version` of the
+        # downloaded archive. The software bill of materials of the installers reads it.
         "archive_checksums": attr.bool(default = False),
+        "archive_version": attr.string(),
         # globs of the extracted files that the `files` filegroup leaves out, beside the BUILD files and the `REPO.bazel`
         # boundary file that Bazel writes into the repository
         "excludes": attr.string_list(),

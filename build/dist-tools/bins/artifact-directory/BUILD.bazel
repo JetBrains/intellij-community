@@ -1,6 +1,15 @@
 load("//build/dist-tools:defs.bzl", "dist_rust_crate")
+load("//build/rust-tools:defs.bzl", "optimized_binary")
 
 dist_rust_crate(
     name = "artifact-directory",
     closure = True,
+)
+
+# The actions that read a whole installer take it.
+optimized_binary(
+    name = "artifact-directory_opt",
+    binary = ":artifact-directory",
+    binary_name = "artifact-directory",
+    visibility = ["//visibility:public"],
 )

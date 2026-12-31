@@ -12,9 +12,11 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 appinfo.workspace = true
+checksums.workspace = true
 cli.workspace = true
 distpath.workspace = true
 fscopy.workspace = true
+serde_json.workspace = true
 walkdir.workspace = true
 
 [dev-dependencies]
