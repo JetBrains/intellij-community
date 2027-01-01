@@ -6,8 +6,12 @@
 #![cfg(unix)]
 #![expect(clippy::tests_outside_test_module, reason = "a Cargo integration test has no #[cfg(test)] module")]
 
+use std::fs::File;
 use std::path::Path;
 use std::process::{Command, Output};
+
+use zip::ZipWriter;
+use zip::write::SimpleFileOptions;
 
 /// The client gets the options in this order: the log format, the output directory, the content type, the extensions
 /// and the file.
@@ -17,7 +21,19 @@ dir=$(dirname "$0")
 echo "$3 $4 $(basename "$5")" > "$dir/call"
 { cat "$5"; printf ' signed'; } > "${2#-signed-files-dir=}/$(basename "$5")"
 "#;
+/// A client whose service returns the archive without a file.
+const DAMAGE: &str = r#"#!/bin/sh
+cp "$(dirname "$0")/damaged.zip" "${2#-signed-files-dir=}/$(basename "$5")"
+"#;
 const FAIL: &str = "#!/bin/sh\necho 'cannot upload the file: status 403 Forbidden' >&2\nexit 1\n";
+
+fn write_zip(path: &Path, files: &[&str]) {
+    let mut zip = ZipWriter::new(File::create(path).unwrap());
+    for file in files {
+        zip.start_file(*file, SimpleFileOptions::default()).unwrap();
+    }
+    zip.finish().unwrap();
+}
 
 fn sign(dir: &Path, client: &str) -> Option<Output> {
     let Some(binary) = std::env::var_os("CARGO_BIN_EXE_archive-signer") else {
@@ -31,7 +47,8 @@ fn sign(dir: &Path, client: &str) -> Option<Output> {
         dir.join("credentials"),
         "SERVICE_ACCOUNT_NAME=robot\nSERVICE_ACCOUNT_TOKEN=account-secret\n",
     );
-    testkit::write_file(dir.join("mac_zip.zip"), "archive");
+    write_zip(&dir.join("mac_zip.zip"), &["A.app/a", "A.app/b"]);
+    write_zip(&dir.join("damaged.zip"), &["A.app/a"]);
     std::fs::create_dir(dir.join("out")).unwrap();
     // The paths are relative, as the ones of a Bazel action are.
     let output = Command::new(binary)
@@ -59,8 +76,12 @@ fn a_signed_archive_gets_the_name_of_the_output() {
     assert!(output.status.success(), "{output:?}");
     assert!(output.stdout.is_empty() && output.stderr.is_empty(), "{output:?}");
     assert_eq!(outputs(dir.path()), ["ide.sit"]);
-    assert_eq!(testkit::read_text(dir.path().join("out/ide.sit")), "archive signed");
-    assert_eq!(testkit::read_text(dir.path().join("mac_zip.zip")), "archive");
+    let archive = std::fs::read(dir.path().join("mac_zip.zip")).unwrap();
+    assert!(!archive.ends_with(b" signed"), "the tool changed its input");
+    assert_eq!(
+        std::fs::read(dir.path().join("out/ide.sit")).unwrap(),
+        [archive.as_slice(), b" signed"].concat()
+    );
     assert_eq!(
         testkit::read_text(dir.path().join("call")),
         "-denoted-content-type=application/x-mac-app-zip -extensions=mac_codesign_force=true ide.sit\n"
@@ -76,5 +97,17 @@ fn a_failed_signing_leaves_no_output() {
     assert!(text.starts_with("ERROR: mac_zip.zip: the signing client exited with "), "{text}");
     assert!(text.contains("status 403 Forbidden"), "{text}");
     assert!(!text.contains("account-secret"), "{text}");
+    assert_eq!(outputs(dir.path()), Vec::<String>::new());
+}
+
+#[test]
+fn a_damaged_archive_leaves_no_output() {
+    let dir = testkit::TempDir::new();
+    let Some(output) = sign(dir.path(), DAMAGE) else { return };
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8(output.stderr).unwrap(),
+        "ERROR: mac_zip.zip: the signing service damaged 1 files of the archive:\nA.app/b is missing\n"
+    );
     assert_eq!(outputs(dir.path()), Vec::<String>::new());
 }

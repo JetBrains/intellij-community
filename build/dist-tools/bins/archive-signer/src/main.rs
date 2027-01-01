@@ -10,6 +10,11 @@
 //! The service signs the application inside the archive, as `codesign` does. `--file-extension` states the content of a
 //! file, such as the entitlements. The service gets the archive under the file name of `--out`. The `codesign` crate
 //! runs the client and retries a transient failure.
+//!
+//! The service writes the archive again, so the tool then checks that the signed archive still has each file of the
+//! application, see [`entries`].
+
+mod entries;
 
 use std::ffi::OsString;
 use std::fs;
@@ -106,6 +111,7 @@ fn sign_in(arguments: &Arguments, credentials: &Credentials, work_dir: &Path, st
         work_dir,
         file: staged,
     })?;
+    entries::check_signed(&arguments.file, &signed)?;
     fs::rename(&signed, &arguments.out).with_context(|| format!("cannot write {}", arguments.out.display()))
 }
 

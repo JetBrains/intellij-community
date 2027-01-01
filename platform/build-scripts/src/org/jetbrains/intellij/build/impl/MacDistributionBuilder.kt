@@ -197,15 +197,13 @@ class MacDistributionBuilder(
         publishBazelSit(
           archive = if (isRuntimeBundled) archive else withoutRuntime(),
           productInfo = if (isRuntimeBundled) export.productInfo else export.productInfoWithoutRuntime,
-          isRuntimeBundled = isRuntimeBundled,
           suffix = suffix,
-          arch = arch,
         )
       }
     }
   }
 
-  private fun publishBazelSit(archive: BazelMacArchive, productInfo: Path, isRuntimeBundled: Boolean, suffix: String, arch: JvmArchitecture) {
+  private fun publishBazelSit(archive: BazelMacArchive, productInfo: Path, suffix: String) {
     val source = archive.installer.file
     check(archive.isSigned == context.isMacCodeSignEnabled) {
       "Bazel ${if (archive.isSigned) "signed" else "did not sign"} $source, and the build scripts expect the opposite. " +
@@ -215,19 +213,6 @@ class MacDistributionBuilder(
     check(!archive.isSigned || (archive.notarySubmission != null) == isNotarizationEnabled) {
       "Bazel ${if (archive.notarySubmission == null) "did not send" else "sent"} $source to Apple, and the build scripts expect the opposite. " +
       "Give Bazel the choice of 'intellij.build.mac.notarize': --@community//build:installer_mac_notarize"
-    }
-
-    // Bazel checks the `.zip`. The signing service writes the archive again, so the check reads the result.
-    if (archive.isSigned) {
-      checkArchiveProductInfoAndExecutablePermissions(
-        distribution = source,
-        root = getMacZipRoot(customizer, context),
-        productInfoPath = productInfoPathPrefix + PRODUCT_INFO_FILE_NAME,
-        includeRuntime = isRuntimeBundled,
-        arch = arch,
-        libc = targetLibcImpl,
-        context = context,
-      )
     }
 
     val sitFile = getSitFile(suffix)

@@ -1,10 +1,16 @@
 use std::ffi::OsString;
+use std::fs::File;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
 use flate2::read::GzDecoder;
 use std::io::Read as _;
+use zip::ZipWriter;
+use zip::write::SimpleFileOptions;
 
+use crate::entries::check_signed;
 use crate::{Arguments, parse};
 
 fn arguments(args: &[String]) -> anyhow::Result<Arguments> {
@@ -62,4 +68,89 @@ fn other_arguments_are_refused() {
         testkit::require_error(arguments(&args), message);
     }
     testkit::require_error(arguments(&required()[1..]), "--client is required");
+}
+
+enum Entry {
+    File(&'static str, u32, &'static str),
+    Link(&'static str, &'static str),
+}
+
+fn archive(dir: &Path, name: &str, entries: &[Entry]) -> PathBuf {
+    let path = dir.join(name);
+    let mut zip = ZipWriter::new(File::create(&path).unwrap());
+    zip.add_directory("A.app/Contents/", SimpleFileOptions::default()).unwrap();
+    for entry in entries {
+        match entry {
+            Entry::File(name, mode, text) => {
+                zip.start_file(*name, SimpleFileOptions::default().unix_permissions(*mode)).unwrap();
+                zip.write_all(text.as_bytes()).unwrap();
+            }
+            Entry::Link(name, target) => zip.add_symlink(*name, *target, SimpleFileOptions::default()).unwrap(),
+        }
+    }
+    zip.finish().unwrap();
+    path
+}
+
+const PRODUCT_INFO: &str = "A.app/Contents/Resources/product-info.json";
+
+#[test]
+fn a_signed_archive_has_other_binaries_and_more_files() {
+    let dir = testkit::TempDir::new();
+    let unsigned = archive(
+        dir.path(),
+        "a.zip",
+        &[
+            Entry::File("A.app/Contents/MacOS/a", 0o755, "binary"),
+            Entry::File(PRODUCT_INFO, 0o644, "{}"),
+            Entry::Link("A.app/Contents/b", "MacOS/a"),
+        ],
+    );
+    let signed = archive(
+        dir.path(),
+        "a.sit",
+        &[
+            Entry::Link("A.app/Contents/b", "MacOS/a"),
+            Entry::File("A.app/Contents/MacOS/a", 0o775, "signed binary"),
+            Entry::File(PRODUCT_INFO, 0o664, "{}"),
+            Entry::File("A.app/Contents/_CodeSignature/CodeResources", 0o644, "signature"),
+        ],
+    );
+    check_signed(&unsigned, &signed).unwrap();
+}
+
+#[test]
+fn a_damaged_file_of_a_signed_archive_is_named() {
+    let dir = testkit::TempDir::new();
+    let unsigned = archive(
+        dir.path(),
+        "a.zip",
+        &[
+            Entry::File("A.app/absent", 0o644, "1"),
+            Entry::File("A.app/executable", 0o755, "1"),
+            Entry::File("A.app/file", 0o644, "1"),
+            Entry::Link("A.app/link", "file"),
+            Entry::Link("A.app/copied", "file"),
+            Entry::File(PRODUCT_INFO, 0o644, "{}"),
+        ],
+    );
+    let signed = archive(
+        dir.path(),
+        "a.sit",
+        &[
+            Entry::File("A.app/executable", 0o644, "1"),
+            Entry::Link("A.app/file", "link"),
+            Entry::Link("A.app/link", "other"),
+            Entry::File("A.app/copied", 0o644, "1"),
+            Entry::File(PRODUCT_INFO, 0o644, "{ }"),
+        ],
+    );
+    testkit::require_error(
+        check_signed(&unsigned, &signed),
+        &format!(
+            "the signing service damaged 6 files of the archive:\nA.app/absent is missing\n\
+             A.app/executable has another executable permission\nA.app/file is a link\nA.app/link has another link target\n\
+             A.app/copied is not a link\n{PRODUCT_INFO} has another content"
+        ),
+    );
 }

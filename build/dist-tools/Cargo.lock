@@ -35,6 +35,8 @@ dependencies = [
  "codesign",
  "flate2",
  "testkit",
+ "zip",
+ "ziparchive",
 ]
 
 [[package]]

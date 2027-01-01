@@ -12,9 +12,11 @@ base64.workspace = true
 cli.workspace = true
 codesign.workspace = true
 flate2.workspace = true
+ziparchive.workspace = true
 
 [dev-dependencies]
 testkit.workspace = true
+zip.workspace = true
 
 [lints]
 workspace = true
