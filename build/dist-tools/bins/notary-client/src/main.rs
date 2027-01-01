@@ -1,14 +1,20 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-//! `notary-client` notarizes one macOS archive with the Notary API of Apple, and writes the log of Apple:
+//! `notary-client` notarizes macOS archives with the Notary API of Apple, and writes the logs of Apple:
 //!
 //! ```text
+//! notary-client submit --credentials=<file> --out=<submission> <file>
+//! notary-client wait --credentials=<file> --log-directory=<directory> <submission>...
 //! notary-client --credentials=<file> --log=<file> <file>
 //! ```
 //!
-//! The tool submits the archive, uploads it to the storage of Apple and waits for the decision. It leaves the archive
-//! unchanged, because Apple keeps the ticket and `stapler` attaches it to a `.dmg`. A refused archive is an error that
-//! states the log. No error states the key, the credentials of the upload or the signed link of the log.
+//! `submit` uploads the archive to the storage of Apple and writes the identifier of the submission. `wait` needs only
+//! that file and waits for the decision, so another build on a small agent can run it, and run it again. The form
+//! without a command does both for one archive.
+//!
+//! The tool leaves the archive unchanged, because Apple keeps the ticket and `stapler` attaches it to a `.dmg`. A refused
+//! archive is an error that states the log. No error states the key, the credentials of the upload or the signed link
+//! of the log.
 
 mod api_key;
 mod notarization;
@@ -26,7 +32,7 @@ use std::time::Duration;
 use anyhow::{Context as _, bail};
 
 use crate::api_key::ApiKey;
-use crate::notarization::{Submission, Timing, notarize};
+use crate::notarization::{Archive, Timing, submit, wait, wait_for_all};
 use crate::service::Service;
 
 const SERVER_URL: &str = "https://appstoreconnect.apple.com";
@@ -48,32 +54,73 @@ fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
             poll_period: POLL_PERIOD,
             sleep: &std::thread::sleep,
         };
-        notarize(&service, &arguments.submission, &timing).with_context(|| arguments.submission.file.display().to_string())
+        execute(&service, &arguments.command, &timing)
     });
     cli::exit_code(errors, result, 1)
+}
+
+fn execute(service: &Service, command: &Command, timing: &Timing<'_>) -> anyhow::Result<()> {
+    match command {
+        Command::Submit { archive, out } => submit(service, archive, timing)
+            .and_then(|submission| submission.write(out))
+            .with_context(|| archive.file.display().to_string()),
+        Command::Wait {
+            submissions,
+            log_directory,
+        } => wait_for_all(service, submissions, log_directory, timing),
+        Command::SubmitAndWait { archive, log } => submit(service, archive, timing)
+            .and_then(|submission| wait(service, &submission, log, timing))
+            .with_context(|| archive.file.display().to_string()),
+    }
 }
 
 #[derive(Debug)]
 struct Arguments {
     credentials: PathBuf,
-    submission: Submission,
+    command: Command,
+}
+
+#[derive(Debug)]
+enum Command {
+    Submit { archive: Archive, out: PathBuf },
+    Wait { submissions: Vec<PathBuf>, log_directory: PathBuf },
+    SubmitAndWait { archive: Archive, log: PathBuf },
 }
 
 fn parse(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Arguments> {
     let mut options = cli::parse(args)?;
     let credentials = PathBuf::from(options.require("--credentials")?);
-    let log = PathBuf::from(options.require("--log")?);
-    let mut files = options.positionals();
+    let positionals = options.positionals();
+    let command = match positionals.split_first() {
+        Some((command, files)) if command == "submit" => Command::Submit {
+            out: PathBuf::from(options.require("--out")?),
+            archive: archive(files)?,
+        },
+        Some((command, files)) if command == "wait" => {
+            if files.is_empty() {
+                bail!("expected the files of `notary-client submit`");
+            }
+            Command::Wait {
+                log_directory: PathBuf::from(options.require("--log-directory")?),
+                submissions: files.iter().map(PathBuf::from).collect(),
+            }
+        }
+        _ => Command::SubmitAndWait {
+            log: PathBuf::from(options.require("--log")?),
+            archive: archive(&positionals)?,
+        },
+    };
     options.finish()?;
-    let (Some(file), true) = (files.pop(), files.is_empty()) else {
+    Ok(Arguments { credentials, command })
+}
+
+fn archive(files: &[String]) -> anyhow::Result<Archive> {
+    let [file] = files else {
         bail!("expected one file to notarize");
     };
     let file = PathBuf::from(file);
     let name = submission_name(&file)?;
-    Ok(Arguments {
-        credentials,
-        submission: Submission { file, name, log },
-    })
+    Ok(Archive { file, name })
 }
 
 /// The name that Apple shows for the submission. Apple accepts only a few file types, so a `.sit` file, which is a zip

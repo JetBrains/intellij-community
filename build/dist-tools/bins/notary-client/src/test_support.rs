@@ -1,5 +1,6 @@
 //! A fake of the notary service and of its storage, and the values that the tests of several modules share.
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -11,7 +12,7 @@ use base64::prelude::BASE64_STANDARD;
 use testkit::http::{Answer, Request, Server};
 
 use crate::api_key::ApiKey;
-use crate::notarization::{Submission, Timing, notarize};
+use crate::notarization::{Archive, Submission, Timing, submit, wait, wait_for_all};
 use crate::service::Service;
 
 /// The secrets of the answers, which no error can state.
@@ -107,8 +108,34 @@ impl Fake {
         }
     }
 
-    /// Notarizes a file, and records the pauses in place of a sleep.
+    /// Notarizes a file.
     pub(crate) fn notarize(&self, max_wait: Duration) -> anyhow::Result<()> {
+        let submission = self.submit()?;
+        self.call(max_wait, |service, timing| {
+            wait(service, &submission, &self.dir.path().join("logs/notarize.log"), timing)
+        })
+    }
+
+    /// Submits a file and uploads it.
+    pub(crate) fn submit(&self) -> anyhow::Result<Submission> {
+        let file = self.dir.path().join("probe.sit");
+        testkit::write_file(&file, CONTENT);
+        let archive = Archive {
+            file,
+            name: "probe.zip".to_owned(),
+        };
+        self.call(Duration::ZERO, |service, timing| submit(service, &archive, timing))
+    }
+
+    /// Waits for the submission files, and writes the logs to `logs`.
+    pub(crate) fn wait_for_all(&self, files: &[PathBuf], max_wait: Duration) -> anyhow::Result<()> {
+        self.call(max_wait, |service, timing| {
+            wait_for_all(service, files, &self.dir.path().join("logs"), timing)
+        })
+    }
+
+    /// Calls the client, and records the pauses in place of a sleep.
+    fn call<T>(&self, max_wait: Duration, task: impl FnOnce(&Service, &Timing<'_>) -> anyhow::Result<T>) -> anyhow::Result<T> {
         let credentials = self.dir.path().join("credentials");
         testkit::write_file(
             &credentials,
@@ -122,19 +149,12 @@ impl Fake {
             Some(format!("{}/storage", self.server.url())),
             ApiKey::read(&credentials).unwrap(),
         );
-        let file = self.dir.path().join("probe.sit");
-        testkit::write_file(&file, CONTENT);
-        let submission = Submission {
-            file,
-            name: "probe.zip".to_owned(),
-            log: self.dir.path().join("logs/notarize.log"),
-        };
         let timing = Timing {
             max_wait,
             poll_period: Duration::from_mins(1),
             sleep: &|pause| self.sleeps.lock().unwrap().push(pause),
         };
-        notarize(&service, &submission, &timing)
+        task(&service, &timing)
     }
 
     /// The text of the failure, without a secret.

@@ -5,4 +5,8 @@ dist_rust_crate(
     closure = True,
 )
 
-dist_tools_archive_binaries(name = "notary-client")
+# An installers build publishes the Linux binary, see `ide_installer_inputs` of `ide_installer_rules.bzl`.
+dist_tools_archive_binaries(
+    name = "notary-client",
+    visibility = ["//build:__pkg__"],
+)

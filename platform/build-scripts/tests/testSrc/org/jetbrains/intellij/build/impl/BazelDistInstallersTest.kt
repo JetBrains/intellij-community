@@ -152,10 +152,11 @@ class BazelDistInstallersTest {
         "artifacts": "_main/build/light_installer_artifacts",
         "crossPlatformZip": "_main/build/light_installer_cross_platform_zip.zip",
         "exports": [
-          {"platform": "darwin_aarch64", "content": "_main/build/darwin.json", "productInfo": "_main/build/darwin-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macArchive": ${installerEntry("darwin.sit", sbom = true)}, "macNotarizationLog": "_main/build/darwin.notarization.log", "macDmgSbom": "_main/build/darwin.dmg-sbom", "macArchiveWithoutRuntime": ${installerEntry("darwin-no-jdk.mac.zip")}},
+          {"platform": "darwin_aarch64", "content": "_main/build/darwin.json", "productInfo": "_main/build/darwin-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macArchive": ${installerEntry("darwin.sit", sbom = true)}, "macNotarizationSubmission": "_main/build/darwin.notarization.json", "macDmgSbom": "_main/build/darwin.dmg-sbom", "macArchiveWithoutRuntime": ${installerEntry("darwin-no-jdk.mac.zip")}},
           {"platform": "linux_x64", "content": "_main/build/linux.json", "productInfo": "_main/build/linux-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": ${installerEntry("linux.tar.gz")}, "snaps": {"ide": ${installerEntry("ide.snap")}, "ide-ultimate": ${installerEntry("ide-ultimate.snap")}}},
           {"platform": "windows_x64", "content": "_main/build/win.json", "productInfo": "_main/build/win-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/win-product-info.json", "windowsZip": ${installerEntry("win.zip")}, "windowsZipWithoutRuntime": ${installerEntry("win-no-jbr.zip")}, "windowsExe": ${installerEntry("win.exe")}, "windowsUninstaller": "_main/build/win.Uninstall.exe"}
         ],
+        "notaryClient": "dist_tools/Linux-X86_64/notary-client",
         "publishedPlugins": "_main/build/light_installer_published_plugins",
         "skippedSteps": ["search_index", "windows_exe_installer"]
       }
@@ -164,6 +165,7 @@ class BazelDistInstallersTest {
     val inputs = readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) }
 
     assertThat(inputs.exports.map { bazelDistPlatform(it.os, it.arch) }).containsExactly("windows_x64", "darwin_aarch64", "linux_x64")
+    assertThat(inputs.notaryClient).isEqualTo(runfiles.resolve("dist_tools/Linux-X86_64/notary-client"))
     val (win, mac, linux) = inputs.exports
     assertThat(mac.productInfo).isEqualTo(runfiles.resolve("_main/build/darwin-product-info-with-runtime.json"))
     assertThat(mac.productInfoWithoutRuntime).isEqualTo(runfiles.resolve("_main/build/darwin-product-info.json"))
@@ -175,13 +177,13 @@ class BazelDistInstallersTest {
     assertThat(signed.installer.sha512).isEqualTo(runfiles.resolve("_main/build/darwin.sit.sha512"))
     assertThat(signed.installer.sbom).isEqualTo(runfiles.resolve("_main/build/darwin.sit.spdx.json"))
     assertThat(signed.isSigned).isTrue()
-    assertThat(signed.notarizationLog).isEqualTo(runfiles.resolve("_main/build/darwin.notarization.log"))
+    assertThat(signed.notarySubmission).isEqualTo(runfiles.resolve("_main/build/darwin.notarization.json"))
     assertThat(signed.dmgSbom).isEqualTo(runfiles.resolve("_main/build/darwin.dmg-sbom"))
     val unsigned = mac.macArchiveWithoutRuntime!!
     assertThat(unsigned.installer.file).isEqualTo(runfiles.resolve("_main/build/darwin-no-jdk.mac.zip"))
     assertThat(unsigned.installer.sbom).isNull()
     assertThat(unsigned.isSigned).isFalse()
-    assertThat(unsigned.notarizationLog).isNull()
+    assertThat(unsigned.notarySubmission).isNull()
     assertThat(unsigned.dmgSbom).isNull()
     assertThat(linux.productInfo).isEqualTo(runfiles.resolve("_main/build/linux-product-info-with-runtime.json"))
     assertThat(linux.linuxArchive!!.file).isEqualTo(runfiles.resolve("_main/build/linux.tar.gz"))

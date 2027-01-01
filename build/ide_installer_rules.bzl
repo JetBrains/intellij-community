@@ -857,8 +857,8 @@ def _ide_installer_inputs_impl(ctx):
             ("windowsUninstaller", info.windows_uninstaller),
             ("macDmgSbom", info.mac_dmg_sbom),
             ("macDmgSbomWithoutRuntime", info.mac_dmg_sbom_without_runtime),
-            ("macNotarizationLog", info.mac_sit and info.mac_sit.notarization_log),
-            ("macNotarizationLogWithoutRuntime", info.mac_sit_without_runtime and info.mac_sit_without_runtime.notarization_log),
+            ("macNotarizationSubmission", info.mac_sit and info.mac_sit.notarization_submission),
+            ("macNotarizationSubmissionWithoutRuntime", info.mac_sit_without_runtime and info.mac_sit_without_runtime.notarization_submission),
         ]:
             if file:
                 export[key] = rlocation_path(ctx, file)
@@ -871,6 +871,9 @@ def _ide_installer_inputs_impl(ctx):
             fail("The Linux platform %s has no linux_archive" % platform, attr = "platforms")
         exports.append(export)
     manifest["exports"] = exports
+    if [key for export in exports for key in export if key.startswith("macNotarizationSubmission")]:
+        manifest["notaryClient"] = rlocation_path(ctx, ctx.executable._notary_client)
+        runfile_files.append(ctx.executable._notary_client)
     if ctx.file.cross_platform_zip:
         manifest["crossPlatformZip"] = rlocation_path(ctx, ctx.file.cross_platform_zip)
         runfile_files.append(ctx.file.cross_platform_zip)
@@ -907,6 +910,12 @@ the file doc. The runfiles hold only the installers with their checksums and the
             providers = [IdeInstallerPlatformInfo],
         ),
         "published_plugins": attr.label(doc = "The layout of the published plugins.", allow_files = True),
+        # The build publishes it with the submissions, and a small Linux agent without a checkout runs it.
+        "_notary_client": attr.label(
+            default = Label("//build/dist-tools/bins/notary-client:Linux-X86_64"),
+            executable = True,
+            cfg = "target",
+        ),
         "_skip_steps": attr.label(default = Label("//build:installer_skip_steps"), providers = [BuildSettingInfo]),
     },
 )

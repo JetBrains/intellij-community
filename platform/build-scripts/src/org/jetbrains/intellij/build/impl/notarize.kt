@@ -10,6 +10,7 @@ import org.jetbrains.intellij.build.io.runProcess
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import kotlin.io.path.name
 import kotlin.time.Duration.Companion.hours
 
@@ -24,7 +25,20 @@ internal fun getNotarizationLogFile(sitFile: Path, context: BuildContext): Path 
   return Files.createDirectories(context.paths.artifactDir.resolve("macos-logs")).resolve("notarize-${sitFile.name}.log")
 }
 
-/** Notarizes [sitFile] with the tool that `ide_mac_sit` of `community/build/ide_mac_archive_rules.bzl` runs in Bazel. */
+/**
+ * Publishes [file] for the TeamCity build that waits for Apple, `MacOsNotarizationBuild` of `.teamcity`. It runs
+ * `notary-client wait` on each `.json` file of this directory. The name of a submission is the name of its `.sit` file with `.json`.
+ */
+internal fun publishForNotarizationBuild(file: Path, name: String, context: BuildContext) {
+  val target = Files.createDirectories(context.paths.artifactDir.resolve("macos-notarization")).resolve(name)
+  Files.copy(file, target, StandardCopyOption.REPLACE_EXISTING)
+  context.notifyArtifactBuilt(target)
+}
+
+/**
+ * Sends [sitFile] to Apple and waits for the decision. Bazel only sends its archives, see `ide_mac_sit` of
+ * `community/build/ide_mac_archive_rules.bzl`.
+ */
 internal fun notarize(sitFile: Path, context: BuildContext) {
   context.executeStep(spanBuilder("Notarizing .sit via Notary REST API").setAttribute("sitFile", "$sitFile"), MAC_NOTARIZE_STEP) {
     val logFile = getNotarizationLogFile(sitFile, context)

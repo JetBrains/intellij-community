@@ -69,13 +69,14 @@ DIST_TOOLS_PLATFORMS = {
     "macOS-X86_64": "@rules_rs//rs/platforms:x86_64-apple-darwin",
 }
 
-def dist_tools_archive_binaries(name):
+def dist_tools_archive_binaries(name, visibility = []):
     """Declares the binary of each platform of the `dist-tools` archive, as `<OS>-<arch>/<name>[.exe]` of the package.
 
     A Windows binary links the C runtime statically. The targets have the names of `DIST_TOOLS_PLATFORMS`.
 
     Args:
       name: the binary target of the package.
+      visibility: the packages outside `dist-tools` that use a binary.
     """
     for directory, platform in DIST_TOOLS_PLATFORMS.items():
         optimized_binary(
@@ -85,7 +86,7 @@ def dist_tools_archive_binaries(name):
             platform = platform,
             static_msvc_crt = True,
             tags = ["manual"],
-            visibility = ["//build/dist-tools:__subpackages__"],
+            visibility = ["//build/dist-tools:__subpackages__"] + visibility,
         )
 
 def dt_crate(name):

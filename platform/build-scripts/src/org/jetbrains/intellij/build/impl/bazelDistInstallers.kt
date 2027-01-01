@@ -87,11 +87,11 @@ internal fun checkBazelInstallerName(installer: BazelInstaller, target: Path) {
 /**
  * A macOS archive of Bazel: the signed `.sit` of `ide_mac_sit` of `community/build/ide_mac_archive_rules.bzl`, or the unsigned `.zip`.
  *
- * [notarizationLog] is the log of Apple, or `null` when Bazel did not notarize the archive. [dmgSbom] is the directory of `dmg_sbom` of
+ * [notarySubmission] is the `submit` output of `notary-client`, or `null` when Bazel did not send the archive to Apple. [dmgSbom] is the directory of `dmg_sbom` of
  * `community/build/ide_published_file_rules.bzl`, or `null` when the build has no software bill of materials or no `.dmg`.
  */
 @ApiStatus.Internal
-class BazelMacArchive(@JvmField val installer: BazelInstaller, @JvmField val notarizationLog: Path?, @JvmField val dmgSbom: Path?) {
+class BazelMacArchive(@JvmField val installer: BazelInstaller, @JvmField val notarySubmission: Path?, @JvmField val dmgSbom: Path?) {
   val isSigned: Boolean
     get() = installer.file.name.endsWith(".sit")
 }
@@ -103,7 +103,7 @@ class BazelMacArchive(@JvmField val installer: BazelInstaller, @JvmField val not
  * [publishedPlugins] is the output directory of `ide_published_plugins` of `build/ide_published_plugins.bzl`, or `null` when
  * the build publishes no plugin. [artifacts] is the artifact directory of Bazel, or `null`: the files that the build
  * publishes beside the installers, with their artifact names. [skippedSteps] are the build steps that Bazel left out, see
- * [checkBazelInstallerSelection].
+ * [checkBazelInstallerSelection]. [notaryClient] is the `notary-client` for Linux, or `null` when Bazel sent no archive to Apple.
  */
 @ApiStatus.Internal
 class BazelDistInstallerInputs(
@@ -112,6 +112,7 @@ class BazelDistInstallerInputs(
   @JvmField val artifacts: Path? = null,
   @JvmField val publishedPlugins: Path? = null,
   @JvmField val skippedSteps: List<String> = emptyList(),
+  @JvmField val notaryClient: Path? = null,
 )
 
 /**
@@ -167,7 +168,7 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
   fun macArchive(export: Map<*, *>, suffix: String): BazelMacArchive? = installer(export, "macArchive$suffix")?.let {
     BazelMacArchive(
       installer = it,
-      notarizationLog = optional(export, "macNotarizationLog$suffix")?.let(resolve),
+      notarySubmission = optional(export, "macNotarizationSubmission$suffix")?.let(resolve),
       dmgSbom = optional(export, "macDmgSbom$suffix")?.let(resolve),
     )
   }
@@ -204,6 +205,7 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
     artifacts = optional(root, "artifacts")?.let(resolve),
     publishedPlugins = optional(root, "publishedPlugins")?.let(resolve),
     skippedSteps = (root.get("skippedSteps") as? List<*>).orEmpty().map { it as String },
+    notaryClient = optional(root, "notaryClient")?.let(resolve),
   )
 }
 
@@ -242,6 +244,8 @@ fun buildDistributionsFromBazelDist(
   val exports = prepareExports(inputs, context)
 
   publishBazelArtifacts(context = context, artifacts = inputs.artifacts)
+  // The build that waits for Apple has no checkout, so it takes the tool from the artifacts.
+  inputs.notaryClient?.let { publishForNotarizationBuild(file = it, name = "notary-client", context) }
 
   buildPublishedPlugins(context = context, inputs = inputs)
 

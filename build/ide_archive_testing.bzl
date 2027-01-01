@@ -21,7 +21,7 @@ def _mac_archive_fixture_impl(ctx):
         ctx.actions.write(file, "")
     return [MacSitInfo(
         mac_zip = mac_zip,
-        notarization_log = None,
+        notarization_submission = None,
         sit = sit if ctx.attr.signed else None,
     )]
 

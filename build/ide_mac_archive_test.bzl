@@ -69,11 +69,11 @@ def ide_mac_archive_test_suite(name):
     )
     ide_mac_sit(name = name + "_sit", mac_zip = name + "_zip", tags = ["manual"])
     for suffix, test, mnemonics in [
-        ("_notarized", _notarized_test, ["DistMacArchiveSign", "DistMacNotarize"]),
+        ("_notarized", _notarized_test, ["DistMacArchiveSign", "DistMacNotarySubmit"]),
         ("_not_notarized", _not_notarized_test, ["DistMacArchiveSign"]),
         ("_notarization_step", _notarization_step_test, ["DistMacArchiveSign"]),
         ("_zip_only", _zip_only_test, []),
-        ("_dmg_only", _dmg_only_test, ["DistMacArchiveSign", "DistMacNotarize"]),
+        ("_dmg_only", _dmg_only_test, ["DistMacArchiveSign", "DistMacNotarySubmit"]),
         ("_sign_step", _sign_step_test, []),
         ("_unsigned", _unsigned_test, []),
     ]:
@@ -85,7 +85,7 @@ def ide_mac_archive_test_suite(name):
                 "--extension=mac_codesign_identity=Test Identity",
                 "--extension=mac_codesign_force=true",
             ],
-            "DistMacNotarize": ["--credentials=/agent/notary"],
+            "DistMacNotarySubmit": ["submit", "--credentials=/agent/notary"],
         }
         test(
             name = name + suffix,

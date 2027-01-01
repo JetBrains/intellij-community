@@ -55,6 +55,11 @@ pub(crate) enum Status {
     Rejected,
 }
 
+/// Whether the text is an identifier of a submission. The identifier becomes a part of a URL.
+pub(crate) fn is_submission_id(id: &str) -> bool {
+    !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+}
+
 /// A submission that waits for its upload.
 pub(crate) struct NewSubmission {
     pub(crate) id: String,
@@ -121,8 +126,7 @@ impl Service {
             .map_err(|error| request_failure(ACTION, &error))?;
         let answer: Answer<NewSubmissionData> = read_json(ACTION, response)?;
         let id = answer.data.id;
-        // The identifier becomes a part of a URL.
-        if id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-') {
+        if !is_submission_id(&id) {
             return Err(Failure::Permanent(anyhow!(
                 "{ACTION}: the notary service returned the submission identifier {id:?}"
             )));

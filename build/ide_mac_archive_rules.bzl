@@ -1,8 +1,9 @@
-"""The signature and the notarization of a macOS archive of the installers.
+"""The signature of a macOS archive of the installers and its submission to the notary service of Apple.
 
 Both are actions, so they run beside the installers of the other platforms, and Apple gets an archive as soon as it is
-signed. The service of Apple answers in about an hour. The rule is apart from `ide_installer_rules.bzl`, because it needs
-the network and accounts, and no other archive does.
+signed. The service of Apple answers in about an hour, so no action waits for it: `notary-client wait` does, in another
+TeamCity build. The rule is apart from `ide_installer_rules.bzl`, because it needs the network and accounts, and no other
+archive does.
 """
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
@@ -13,7 +14,7 @@ MacSitInfo = provider(
     doc = "The signed archive of a macOS platform.",
     fields = {
         "mac_zip": "File: the unsigned `.zip`, from which the build makes the `.sit`.",
-        "notarization_log": "File: the log of Apple about the notarized archive, or `None` when the build does not notarize.",
+        "notarization_submission": "File: the `submit` output of `notary-client` for `sit`, or `None` when the build does not notarize.",
         "sit": "File: the signed `.sit` archive, or `None` when the build does not sign.",
     },
 )
@@ -48,7 +49,7 @@ def _ide_mac_sit_impl(ctx):
 
     # Without the `.sit` and the `.dmg`, the build scripts publish the unsigned `.zip`.
     if not signing or "mac_sign" in skipped or ("mac_sit" in skipped and "mac_dmg" in skipped):
-        return [DefaultInfo(files = depset()), MacSitInfo(mac_zip = ctx.file.mac_zip, sit = None, notarization_log = None)]
+        return [DefaultInfo(files = depset()), MacSitInfo(mac_zip = ctx.file.mac_zip, sit = None, notarization_submission = None)]
 
     sit = ctx.actions.declare_file(ctx.label.name + ".sit")
     args = ctx.actions.args()
@@ -71,31 +72,32 @@ def _ide_mac_sit_impl(ctx):
         progress_message = "Signing the macOS archive %{label}",
     )
 
-    log = None
+    submission = None
     if ctx.attr._notarize[BuildSettingInfo].value and "mac_notarize" not in skipped:
         credentials = ctx.attr._notary_credentials[BuildSettingInfo].value
         if not credentials:
             fail("--@community//build:installer_mac_notarize needs the credentials file in --@community" + _NOTARY_CREDENTIALS_FLAG)
-        log = ctx.actions.declare_file(ctx.label.name + ".notarization.log")
+        submission = ctx.actions.declare_file(ctx.label.name + ".notarization.json")
         args = ctx.actions.args()
+        args.add("submit")
         args.add(credentials, format = "--credentials=%s")
-        args.add(log, format = "--log=%s")
+        args.add(submission, format = "--out=%s")
         args.add(sit)
         ctx.actions.run(
             executable = ctx.executable._notary_client,
             tools = dist_tool_inputs(ctx.attr._notary_client),
             arguments = [args],
             inputs = [sit],
-            outputs = [log],
+            outputs = [submission],
             execution_requirements = _EXECUTION_REQUIREMENTS,
             resource_set = _waiting_resources,
-            mnemonic = "DistMacNotarize",
-            progress_message = "Notarizing the macOS archive %{label}",
+            mnemonic = "DistMacNotarySubmit",
+            progress_message = "Sending the macOS archive %{label} to Apple",
         )
 
     return [
-        DefaultInfo(files = depset([sit] + ([log] if log else []))),
-        MacSitInfo(mac_zip = ctx.file.mac_zip, sit = sit, notarization_log = log),
+        DefaultInfo(files = depset([sit] + ([submission] if submission else []))),
+        MacSitInfo(mac_zip = ctx.file.mac_zip, sit = sit, notarization_submission = submission),
     ]
 
 ide_mac_sit = rule(
@@ -103,9 +105,9 @@ ide_mac_sit = rule(
 
 The flag `native_files_signing` selects the signing, as it does for the native files. Without it, the target is empty. The
 flag `--@community//build:installer_skip_steps` turns off the same steps as in the build scripts.
-With `--@community//build:installer_mac_notarize`, a second action notarizes the archive and gives the log of Apple. The
-archive stays unchanged, because Apple keeps the ticket, and the build of the `.dmg` attaches it. An archive that Apple
-refuses fails the build.""",
+With `--@community//build:installer_mac_notarize`, a second action sends the archive to Apple and gives the identifier
+of the submission. The archive stays unchanged, because Apple keeps the ticket, and the build of the `.dmg` attaches it.
+The build does not know the decision of Apple: `notary-client wait` reads it, and it fails when Apple refuses the archive.""",
     implementation = _ide_mac_sit_impl,
     attrs = {
         "mac_zip": attr.label(allow_single_file = [".zip"], mandatory = True),

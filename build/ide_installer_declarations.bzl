@@ -8,7 +8,7 @@ and the manifest holds the `$(rlocationpath)` of each input:
 
 - `exports`: for each platform (`ide_installer_platform`), the runtime module repository layout, `product-info.json` (with
   and without runtime), and the installers (`.tar.gz`, the snap packages, `.mac.zip` or the signed `.sit` with its
-  notarization log, `.win.zip`, Windows NSIS `.exe` / `Uninstall.exe`). Each installer has its published name, its
+  notarization submission, `.win.zip`, Windows NSIS `.exe` / `Uninstall.exe`). Each installer has its published name, its
   checksums and its software bill of materials, see `ide_published_file_rules.bzl`;
 - `crossPlatformZip`: optional cross-platform portable `.zip` built by `ide_cross_platform_zip` from all six
   `resolved-layout.json` manifests;
