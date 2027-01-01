@@ -135,8 +135,6 @@ internal class GitNewBranchDialog @JvmOverloads constructor(
   private var branchName = initialName.orEmpty()
   private val validator = GitRefNameValidator.getInstance()
 
-  private val localBranchDirectories = collectDirectories(collectLocalBranchNames().asIterable(), false).toSet()
-
   private val allRepositories = GitRepositoryManager.getInstance(project).repositories
   private val initialRepositories = repositories.toList()
 
@@ -182,13 +180,7 @@ internal class GitNewBranchDialog @JvmOverloads constructor(
     row(GitBundle.message("new.branch.dialog.branch.root.name")) {
       cell(repositoriesComboBox)
         .align(AlignX.FILL)
-        .bindItem({ if (repositories.containsAll(allRepositories)) ALL_REPOSITORIES else repositories.firstOrNull() },
-                  { repository ->
-                    when (repository) {
-                      ALL_REPOSITORIES -> repositories = allRepositories
-                      else -> repositories = listOf(repository!!)
-                    }
-                  })
+        .bindItem({ getRepositoriesItem() }, { repositories = getSelectedRepositories(repositoriesComboBox) })
         .whenItemChangedFromUi { repository ->
           warningVisibilityProperty.set(
             GitVcsSettings.getInstance(project).isSyncOptionEnabled()
@@ -207,7 +199,7 @@ internal class GitNewBranchDialog @JvmOverloads constructor(
       if (showResetOption) {
         cell(overwriteCheckbox)
           .bindSelected(::reset)
-          .enabledIf(HasConflictingLocalBranchPredicate(branchNameField))
+          .enabledIf(HasConflictingLocalBranchPredicate(branchNameField, repositoriesComboBox))
           .component
       }
       if (showSetTrackingOption) {
@@ -254,7 +246,7 @@ internal class GitNewBranchDialog @JvmOverloads constructor(
   }
 
   private fun createBranchNameCompletion(): BranchNamesCompletion {
-    val localBranches = collectLocalBranchNames()
+    val localBranches = collectLocalBranchNames(repositories)
     val remoteBranches = collectRemoteBranchNames()
     val localDirectories = collectDirectories(localBranches.asIterable(), true)
     val remoteDirectories = collectDirectories(remoteBranches.asIterable(), true)
@@ -267,14 +259,30 @@ internal class GitNewBranchDialog @JvmOverloads constructor(
     return BranchNamesCompletion(localDirectories.toList(), allSuggestions.toList())
   }
 
-  private fun collectLocalBranchNames() = repositories.asSequence().flatMap { it.branches.localBranches }.map { it.name }
+  private fun collectLocalBranchNames(repositories: Collection<GitRepository>) =
+    repositories.asSequence().flatMap { it.branches.localBranches }.map { it.name }
+
   private fun collectRemoteBranchNames() = repositories.asSequence().flatMap { it.branches.remoteBranches }.map { it.nameForRemoteOperations }
+
+  private fun getRepositoriesItem(): GitRepository? =
+    if (repositories.containsAll(allRepositories)) ALL_REPOSITORIES else repositories.firstOrNull()
+
+  /**
+   * Returns the repositories that the dialog applies for the selected item.
+   * An unchanged item keeps [repositories]. These can be several repositories, although the item is only the first of them.
+   */
+  private fun getSelectedRepositories(repositoriesComboBox: ComboBox<GitRepository?>): Collection<GitRepository> =
+    when (val selectedItem = repositoriesComboBox.selectedItem as GitRepository?) {
+      getRepositoriesItem() -> repositories
+      ALL_REPOSITORIES -> allRepositories
+      else -> listOf(selectedItem!!)
+    }
 
   private fun validateBranchName(onApply: Boolean, overwriteCheckbox: JCheckBox, repositoriesComboBox: ComboBox<GitRepository?>)
     : ValidationInfoBuilder.(TextFieldWithCompletion) -> ValidationInfo? = {
 
-    val selectedRepositories = (repositoriesComboBox.selectedItem as GitRepository?)
-                                                            ?.let(::listOf) ?: allRepositories
+    val selectedRepositories = getSelectedRepositories(repositoriesComboBox)
+    val localBranchDirectories = collectDirectories(collectLocalBranchNames(selectedRepositories).asIterable(), false).toSet()
 
     val branchName = validator.cleanUpBranchName(it.text).trim()
     val errorInfo = (if (onApply) checkRefNameEmptyOrHead(branchName) else null)
@@ -323,18 +331,22 @@ internal class GitNewBranchDialog @JvmOverloads constructor(
     }
   }
 
-  private inner class HasConflictingLocalBranchPredicate(val branchNameField: EditorTextField) : ComponentPredicate() {
+  private inner class HasConflictingLocalBranchPredicate(
+    val branchNameField: EditorTextField,
+    val repositoriesComboBox: ComboBox<GitRepository?>,
+  ) : ComponentPredicate() {
     override fun addListener(listener: (Boolean) -> Unit) {
       branchNameField.addDocumentListener(object : DocumentListener {
         override fun documentChanged(event: DocumentEvent) {
           listener(invoke())
         }
       })
+      repositoriesComboBox.addActionListener { listener(invoke()) }
     }
 
     override fun invoke(): Boolean {
       val branchName = validator.cleanUpBranchName(branchNameField.text).trim()
-      val localBranchConflict = conflictsWithLocalBranch(repositories, branchName)
+      val localBranchConflict = conflictsWithLocalBranch(getSelectedRepositories(repositoriesComboBox), branchName)
       return localBranchConflict != null
     }
   }
