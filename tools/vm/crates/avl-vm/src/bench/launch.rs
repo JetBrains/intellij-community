@@ -269,7 +269,7 @@ pub(crate) fn measure_options(run_dir: &Path, sandbox: &Sandbox, arm: &Arm, prof
     options.extend(MEASURE_PROPERTIES.iter().map(|property| format!("-D{property}")));
     match arm.kind {
         ArmKind::Modal => options.push(format!("-D{FORCE_MODAL_PROPERTY}")),
-        ArmKind::Project | ArmKind::EmptyEditor => options.push(format!("-D{TRUST_PROPERTY}")),
+        ArmKind::Project | ArmKind::EmptyEditor | ArmKind::LoadedEditor => options.push(format!("-D{TRUST_PROPERTY}")),
         ArmKind::CargoSync => {
             options.push(format!("-D{TRUST_PROPERTY}"));
             options.extend(CARGO_SYNC_PROPERTIES.iter().map(|property| format!("-D{property}")));
@@ -368,12 +368,12 @@ impl RunPlan<'_> {
 }
 
 impl RunPlan<'_> {
-    /// The program arguments of the IDE. The prime run of the `project` arm passes the project and its first file, so
-    /// the IDE saves the editor state. A measured run passes the project only, and the IDE restores the editor. Each
+    /// The program arguments of the IDE. The prime run of the `project` arm and of the
+    /// `loaded-editor` arm passes the project and its first file, so the IDE saves the editor state. A measured run passes the project only, and the IDE restores the editor. Each
     /// run of the `empty-editor` arm passes the project only, so the IDE saves and restores no editor.
     pub(crate) fn program_arguments(&self) -> Vec<String> {
         match (&self.project, self.arm.kind, self.kind) {
-            (Some(project), ArmKind::Project, RunKind::Prime) => {
+            (Some(project), ArmKind::Project | ArmKind::LoadedEditor, RunKind::Prime) => {
                 vec![project.dir.display().to_string(), project.file.display().to_string()]
             }
             (Some(project), _, _) => vec![project.dir.display().to_string()],

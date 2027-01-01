@@ -22,6 +22,9 @@ pub(crate) enum ArmKind {
     /// A project that the command line of the IDE names and that restores no editor, so the empty editor area builds
     /// the Air composer.
     EmptyEditor,
+    /// A project that the command line of the IDE names, to the loaded text editor. It measures a product that runs no
+    /// code analysis, such as JetBrains Focus, which never writes the event of the project arm.
+    LoadedEditor,
     /// A Rust project that the command line of the IDE names, to the start of its first Cargo sync, as the perf test
     /// of RustRover measures it.
     CargoSync,
@@ -62,6 +65,7 @@ impl ArmKind {
             Self::OpenProject => "openProject",
             Self::Project => "project",
             Self::EmptyEditor => "emptyEditor",
+            Self::LoadedEditor => "loadedEditor",
             Self::CargoSync => "cargoSync",
             Self::FindInFiles => "findInFiles",
         }
@@ -75,18 +79,25 @@ impl ArmKind {
             Self::OpenProject => "open-project",
             Self::Project => "project",
             Self::EmptyEditor => "empty-editor",
+            Self::LoadedEditor => "loaded-editor",
             Self::CargoSync => "cargo-sync",
             Self::FindInFiles => "find-in-files",
         }
     }
 
+    /// Tells whether a measured run restores the editor that the prime run of its sandbox saved.
+    pub(crate) const fn restores_editor(self) -> bool {
+        matches!(self, Self::Project | Self::LoadedEditor)
+    }
+
     /// Every kind, in the order of the digest.
-    pub(crate) const ALL: [Self; 7] = [
+    pub(crate) const ALL: [Self; 8] = [
         Self::Modal,
         Self::NonModal,
         Self::OpenProject,
         Self::Project,
         Self::EmptyEditor,
+        Self::LoadedEditor,
         Self::CargoSync,
         Self::FindInFiles,
     ];
@@ -179,16 +190,18 @@ impl Arm {
     pub(crate) const OPEN_PROJECT: Self = Self::plain(ArmKind::OpenProject);
     pub(crate) const PROJECT: Self = Self::plain(ArmKind::Project);
     pub(crate) const EMPTY_EDITOR: Self = Self::plain(ArmKind::EmptyEditor);
+    pub(crate) const LOADED_EDITOR: Self = Self::plain(ArmKind::LoadedEditor);
     pub(crate) const CARGO_SYNC: Self = Self::plain(ArmKind::CargoSync);
     pub(crate) const FIND_IN_FILES: Self = Self::plain(ArmKind::FindInFiles);
 
     /// Every plain arm, in the order of the digest. A twin is not in it.
-    pub(crate) const ALL: [Self; 7] = [
+    pub(crate) const ALL: [Self; 8] = [
         Self::MODAL,
         Self::NON_MODAL,
         Self::OPEN_PROJECT,
         Self::PROJECT,
         Self::EMPTY_EDITOR,
+        Self::LOADED_EDITOR,
         Self::CARGO_SYNC,
         Self::FIND_IN_FILES,
     ];
@@ -251,6 +264,7 @@ impl Arm {
             ArmKind::OpenProject => record::OPEN_HIGHLIGHTED,
             ArmKind::Project => record::EDITOR_HIGHLIGHTED,
             ArmKind::EmptyEditor => record::EMPTY_STATE_BUILT,
+            ArmKind::LoadedEditor => record::EDITOR_LOADED,
             ArmKind::CargoSync => record::CARGO_SYNC_STARTED,
             ArmKind::FindInFiles => record::FIND_IN_FILES,
         }
@@ -265,6 +279,7 @@ impl Arm {
             ArmKind::Modal | ArmKind::NonModal | ArmKind::OpenProject => record::WELCOME_BECAME_VISIBLE,
             ArmKind::Project => record::EDITOR_HIGHLIGHTED,
             ArmKind::EmptyEditor => record::EMPTY_STATE_BUILT,
+            ArmKind::LoadedEditor => record::EDITOR_LOADED,
             ArmKind::CargoSync => record::CARGO_SYNC_STARTED,
             ArmKind::FindInFiles => record::FIND_IN_FILES_END,
         }
@@ -279,6 +294,10 @@ impl Arm {
             ArmKind::EmptyEditor => Gate::Span {
                 name: record::EMPTY_STATE_SPAN,
                 missing: "the project restored an editor, or the registry key air.inline.empty.state.prompt is off",
+            },
+            ArmKind::LoadedEditor => Gate::Span {
+                name: record::EDITOR_LOADED_SPAN,
+                missing: "the project restored no text editor",
             },
             ArmKind::CargoSync => Gate::LogLine {
                 line: record::CARGO_SYNC_LOG_LINE,

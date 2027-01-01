@@ -12,11 +12,11 @@ use super::memory::{MEMORY_ALL, MEMORY_METRICS, PROCESS_METRICS};
 use super::profile::{FrameSamples, ProfileEvent, ProfileScope};
 use super::record::{
     CARGO_SYNC_LOG_MS, CARGO_SYNC_STARTED, CLASS_ANCHORS, CLASS_EDT_TIME, CLASS_REQUESTS, CLASS_TIME, CLASSES_HIDDEN, CLASSES_JAR,
-    CLASSES_JDK, CLASSES_NAMED, CLASSES_PLATFORM, CLASSES_PLUGINS, CREATE_CONTENT_PREFIX, EDITOR_HIGHLIGHTED, EMPTY_STATE_BUILT,
-    EMPTY_STATE_PREFIX, EMPTY_STATE_SPANS, END_SPANS, FIND_DIALOG_SPAN, FIND_DIRECTORY_PREFIX, FIND_IN_DIRECTORY, FIND_IN_FILES,
-    FIND_IN_FILES_END, FIND_SEARCH_PREFIX, FRAME_BECAME_INTERACTIVE, FRAME_BECAME_VISIBLE, JVM_LOADING_TIME, JVM_PROCESS_START,
-    MODAL_SPANS, OPEN_EDITOR_PAINT, OPEN_FRAME, OPEN_HIGHLIGHTED, PLATFORM_SPANS, PLUGIN_CLASSES, PLUGIN_LOG_STACK_MS, PLUGIN_LOG_WRITE_MS,
-    TOTAL_DURATION, WELCOME_BECAME_VISIBLE, WELCOME_SPANS, edt_at, named_at, span_end,
+    CLASSES_JDK, CLASSES_NAMED, CLASSES_PLATFORM, CLASSES_PLUGINS, CREATE_CONTENT_PREFIX, EDITOR_HIGHLIGHTED, EDITOR_LOADED,
+    EMPTY_STATE_BUILT, EMPTY_STATE_PREFIX, EMPTY_STATE_SPANS, END_SPANS, FIND_DIALOG_SPAN, FIND_DIRECTORY_PREFIX, FIND_IN_DIRECTORY,
+    FIND_IN_FILES, FIND_IN_FILES_END, FIND_SEARCH_PREFIX, FRAME_BECAME_INTERACTIVE, FRAME_BECAME_VISIBLE, JVM_LOADING_TIME,
+    JVM_PROCESS_START, MODAL_SPANS, OPEN_EDITOR_PAINT, OPEN_FRAME, OPEN_HIGHLIGHTED, PLATFORM_SPANS, PLUGIN_CLASSES, PLUGIN_LOG_STACK_MS,
+    PLUGIN_LOG_WRITE_MS, TOTAL_DURATION, WELCOME_BECAME_VISIBLE, WELCOME_SPANS, edt_at, named_at, span_end,
 };
 use super::session::SUMMARY_FILE;
 use super::summary::{ArmSummary, Summary};
@@ -137,7 +137,8 @@ fn header(text: &mut String, summary: &Summary, arms: &[&ArmSummary]) {
     let _ = writeln!(text, "{}", table_line("metric (ms or count)", &second));
 }
 
-/// The metric groups of a table over `arms`, in order: a title and its rows. The editor needs the project arm, the
+/// The metric groups of a table over `arms`, in order: a title and its rows. The editor needs the project
+/// arm or the loaded-editor arm, the
 /// welcome spans need an arm with the non-modal welcome screen, the modal spans need the modal arm, the find-in-files
 /// group needs the find-in-files arm, and the second project needs the open-project arm. The project arm finds its editor spans in the platform spans. The class group
 /// holds a row of [`named_at`] only for an anchor that an arm has. The cost of the plugin class log needs an arm with
@@ -168,8 +169,8 @@ pub(crate) fn metric_groups(arms: &[&ArmSummary]) -> Vec<(&'static str, Vec<Stri
         groups.push(("memory at the gate (MB)", MEMORY_METRICS.map(str::to_owned).to_vec()));
         groups.push(("processes at the gate (count)", PROCESS_METRICS.map(str::to_owned).to_vec()));
     }
-    if arms.iter().any(|arm| arm.arm.kind == ArmKind::Project) {
-        groups.push(("editor", vec![EDITOR_HIGHLIGHTED.to_owned()]));
+    if arms.iter().any(|arm| arm.arm.kind.restores_editor()) {
+        groups.push(("editor", vec![EDITOR_LOADED.to_owned(), EDITOR_HIGHLIGHTED.to_owned()]));
     }
     if arms.iter().any(|arm| arm.arm.kind == ArmKind::EmptyEditor) {
         groups.push(("empty-state composer", empty_state_rows(arms)));

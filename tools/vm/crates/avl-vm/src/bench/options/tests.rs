@@ -245,6 +245,10 @@ fn project_takes_the_empty_editor_arm_and_cold_for_it_alone() {
     assert_eq!((args.arm, args.measure.cold), (ProjectArmChoice::Project, false));
     assert_eq!(arms(&["project", "markdown"]), Ok(vec![Arm::PROJECT]));
     assert_eq!(arms(&["project", "markdown", "--arm", "empty-editor"]), Ok(vec![Arm::EMPTY_EDITOR]));
+    assert_eq!(
+        arms(&["project", "markdown", "--arm", "loaded-editor"]),
+        Ok(vec![Arm::LOADED_EDITOR])
+    );
     assert_eq!(arms(&["project", "markdown", "--arm", "cargo-sync"]), Ok(vec![Arm::CARGO_SYNC]));
     assert_eq!(
         arms(&[
@@ -279,9 +283,13 @@ fn project_takes_the_empty_editor_arm_and_cold_for_it_alone() {
         arms(&["project", "markdown", "--arm", "empty-editor", "--cold"]),
         Ok(vec![Arm::EMPTY_EDITOR])
     );
-    let refused = "--cold needs --arm empty-editor: the project arm restores the editor that its prime run saved, and a cold session has no prime run";
+    let refused = "--cold needs --arm empty-editor: the project arm and the loaded-editor arm restore the editor that the prime run saved, and a cold session has no prime run";
     assert_eq!(arms(&["project", "markdown", "--cold"]), Err(refused.to_owned()));
     assert_eq!(arms(&["project", "markdown", "--arm", "both", "--cold"]), Err(refused.to_owned()));
+    assert_eq!(
+        arms(&["project", "markdown", "--arm", "loaded-editor", "--cold"]),
+        Err(refused.to_owned())
+    );
 
     let refused = "--suppress-plugin com.intellij.air needs --arm project: the gate of the empty-editor arm is the span of the Air composer, so a run without Air never passes it";
     for arm in ["both", "empty-editor"] {

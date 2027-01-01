@@ -317,8 +317,8 @@ pub(crate) struct ClassesArgs {
     #[arg(long = "plugin", value_name = "ID")]
     pub(crate) plugins: Vec<String>,
     /// The anchor of the plugin table, of the module table and of the last total. The default is the main anchor of the arm:
-    /// welcomeBecameVisible for a welcome arm, `editor highlighting completed` for the project arm and emptyStateBuilt
-    /// for the empty-editor arm. An arm without it takes its last anchor. `quit` is the start of application.exit. A test
+    /// welcomeBecameVisible for a welcome arm, `editor highlighting completed` for the project arm, emptyStateBuilt
+    /// for the empty-editor arm and editorLoaded for the loaded-editor arm. An arm without it takes its last anchor. `quit` is the start of application.exit. A test
     /// that counts when the IDE is idle counts later than the main anchor: for a count near its count, read `quit` of a
     /// session that ran with --hold 15s.
     #[arg(long, value_name = "ANCHOR", value_parser = clap::builder::PossibleValuesParser::new(CLASS_ANCHORS))]
@@ -531,7 +531,8 @@ pub(crate) struct MeasureArgs {
 
 /// The help of `--cold` of `bench project`, which names the arms that take it.
 const PROJECT_COLD_HELP: &str = "Starts each measured run from a fresh copy of the unprimed template, with empty caches, and \
-    skips the prime run. Only the empty-editor arm takes it: the project arm restores the editor of its prime run. The \
+    skips the prime run. Only the empty-editor arm takes it: the project arm and \
+    the loaded-editor arm restore the editor of the prime run. The \
     cargo-sync arm is always cold.";
 
 /// The help of `--profile` of `bench project`, which also names the gate of the empty-editor arm.
@@ -602,7 +603,9 @@ pub(crate) struct ProjectArgs {
     /// The measured runs per arm.
     #[arg(long, value_name = "N", default_value_t = DEFAULT_OPEN_PROJECT_RUNS, value_parser = clap::value_parser!(u32).range(1..=50))]
     pub(crate) runs: u32,
-    /// The arms of the session. `both` interleaves the project arm and the empty-editor arm. `cargo-sync` needs an IDE
+    /// The arms of the session. `both` interleaves the project arm and the empty-editor arm. `loaded-editor` ends at
+    /// the loaded text editor: JetBrains Focus, --target //build:jetbrains_focus_dist, runs no code analysis and never
+    /// reaches the end of the project arm. `cargo-sync` needs an IDE
     /// with the Rust plugin, such as --target //build:rustrover_dist, and a Cargo project. `find-in-files` needs --query
     /// and an IDE with the performance plugin.
     #[arg(long, value_enum, default_value_t = ProjectArmChoice::Project)]
@@ -638,7 +641,7 @@ impl ProjectArgs {
     }
 
     /// The arms of the session, in the interleave order: each arm of --arm, and after it its twins of
-    /// --suppress-plugin and --with-property. A cold session of the project arm is refused: without a prime run, no
+    /// --suppress-plugin and --with-property. A cold session of an arm that restores an editor is refused: without a prime run, no
     /// editor state is there to restore. A twin of the empty-editor arm without Air is refused too: its gate is a span
     /// of the Air composer.
     pub(crate) fn arms(&self) -> Result<Vec<Arm>, String> {
@@ -651,9 +654,9 @@ impl ProjectArgs {
         if self.directory.is_some() && self.arm != ProjectArmChoice::FindInFiles {
             return Err("--directory needs --arm find-in-files".to_owned());
         }
-        if self.measure.cold && arms.iter().any(|arm| arm.kind == ArmKind::Project) {
+        if self.measure.cold && arms.iter().any(|arm| arm.kind.restores_editor()) {
             return Err(
-                "--cold needs --arm empty-editor: the project arm restores the editor that its prime run saved, and a cold session has no prime run"
+                "--cold needs --arm empty-editor: the project arm and the loaded-editor arm restore the editor that the prime run saved, and a cold session has no prime run"
                     .to_owned(),
             );
         }
@@ -709,6 +712,7 @@ impl ArmChoice {
 pub(crate) enum ProjectArmChoice {
     Project,
     EmptyEditor,
+    LoadedEditor,
     Both,
     CargoSync,
     FindInFiles,
@@ -720,6 +724,7 @@ impl ProjectArmChoice {
         match self {
             Self::Project => vec![Arm::PROJECT],
             Self::EmptyEditor => vec![Arm::EMPTY_EDITOR],
+            Self::LoadedEditor => vec![Arm::LOADED_EDITOR],
             Self::Both => vec![Arm::PROJECT, Arm::EMPTY_EDITOR],
             Self::CargoSync => vec![Arm::CARGO_SYNC],
             Self::FindInFiles => vec![Arm::FIND_IN_FILES],

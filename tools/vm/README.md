@@ -206,7 +206,8 @@ states why. The digest group `memory at the gate (MB)` holds the footprint of th
 the IDE and of all. An MB is 2^20 bytes, as Activity Monitor counts it. The group `processes at the gate (count)`
 holds the processes of each group. A failed sample is a note of the run. The empty-editor arm opens no Markdown file,
 so the IDE starts no Markdown preview. The project arm opens a Markdown file of its project, so its memory holds the
-preview when the IDE shows one.
+preview when the IDE shows one. The loaded-editor arm opens the same file and ends at the loaded text editor. It
+measures JetBrains Focus, which runs no code analysis, so the event of the project arm never comes there.
 
 A module is the main module or a content module of a plugin, and each module has its own class loader. The debug log
 `plugin-classes.txt` names the module and the `findClass` nanos of each class. With the first class of a module, it

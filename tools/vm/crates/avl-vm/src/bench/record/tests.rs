@@ -12,6 +12,7 @@ use crate::bench::arm::Arm;
 use crate::bench::testing::{EMPTY_STATE_FIXTURE_SPANS, append_spans, empty_editor_run, fixture_session};
 
 mod empty_editor;
+mod loaded_editor;
 mod loaders;
 mod project;
 mod scenarios;

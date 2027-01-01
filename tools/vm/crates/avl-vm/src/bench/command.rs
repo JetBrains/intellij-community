@@ -410,7 +410,7 @@ impl Bench<'_> {
             },
             project_file: project
                 .as_ref()
-                .filter(|_| plan.arms.iter().any(|arm| arm.kind == ArmKind::Project))
+                .filter(|_| plan.arms.iter().any(|arm| arm.kind.restores_editor()))
                 .map(|project| project.file.display().to_string()),
             additional_modules: generation.config.additional_modules.clone(),
             max_load,

@@ -108,7 +108,7 @@ fn every_arm_is_an_integration_test_and_a_project_start_trusts_its_project() {
             options.contains(&trust),
             matches!(
                 arm.kind,
-                ArmKind::Project | ArmKind::EmptyEditor | ArmKind::CargoSync | ArmKind::FindInFiles
+                ArmKind::Project | ArmKind::EmptyEditor | ArmKind::LoadedEditor | ArmKind::CargoSync | ArmKind::FindInFiles
             ),
             "{arm:?}: {options:?}"
         );
@@ -334,6 +334,34 @@ fn the_prime_run_of_a_project_opens_its_first_file_and_a_measured_run_restores_i
     assert!(!options.contains(&format!("-D{FORCE_MODAL_PROPERTY}")));
     let welcome_options = measure_options(Path::new("/r"), &sandbox, &Arm::NON_MODAL, None).expect("the options");
     assert!(!welcome_options.contains(&format!("-D{TRUST_PROPERTY}")), "{welcome_options:?}");
+}
+
+/// The prime run of an arm that restores an editor opens the file, and a measured run opens the project alone.
+#[test]
+fn only_the_prime_run_of_the_loaded_editor_arm_opens_the_file() {
+    let sandbox = Sandbox::new("/s/loaded-editor-sandbox");
+    let project = Project {
+        name: "markdown".to_owned(),
+        file: "README.md".into(),
+        place: None,
+    };
+    let arguments = |kind| {
+        let plan = RunPlan {
+            arm: Arm::LOADED_EDITOR,
+            kind,
+            project: Some(project.paths(&sandbox)),
+            open_project: None,
+            queries: &[],
+            directory: None,
+        };
+        plan.program_arguments()
+    };
+    let directory = "/s/loaded-editor-sandbox/projects/markdown";
+    assert_eq!(arguments(RunKind::Measured), vec![directory.to_owned()]);
+    assert_eq!(
+        arguments(RunKind::Prime),
+        vec![directory.to_owned(), format!("{directory}/README.md")]
+    );
 }
 
 /// Every run of the empty-editor arm opens the project directory alone, so the IDE neither saves nor restores an

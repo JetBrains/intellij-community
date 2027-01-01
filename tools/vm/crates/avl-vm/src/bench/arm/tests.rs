@@ -53,6 +53,7 @@ fn the_find_in_files_arm_comes_last_and_each_arm_has_its_key_and_its_label() {
             Arm::OPEN_PROJECT,
             Arm::PROJECT,
             Arm::EMPTY_EDITOR,
+            Arm::LOADED_EDITOR,
             Arm::CARGO_SYNC,
             Arm::FIND_IN_FILES
         ]

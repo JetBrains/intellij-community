@@ -71,12 +71,13 @@ pub(crate) const QUIT_ANCHOR: &str = "quit";
 
 /// The anchors of the class counts, in the order of the start-up. Each one except [`QUIT_ANCHOR`] is a metric in
 /// milliseconds from the process start. A run has the metric [`named_at`] for each anchor that it has.
-pub(crate) const CLASS_ANCHORS: [&str; 8] = [
+pub(crate) const CLASS_ANCHORS: [&str; 9] = [
     FRAME_BECAME_VISIBLE,
     EMPTY_STATE_BUILT,
     WELCOME_BECAME_VISIBLE,
     WELCOME_SCREEN_PAINTED,
     CARGO_SYNC_STARTED,
+    EDITOR_LOADED,
     EDITOR_HIGHLIGHTED,
     FIND_IN_FILES_END,
     QUIT_ANCHOR,
@@ -183,6 +184,14 @@ pub(crate) const OPEN_HIGHLIGHTED: &str = "open: editor highlighting completed";
 /// The instant event of the highlighted editor, and the metric key of the project arm: the milliseconds from the
 /// process start to the event.
 pub(crate) const EDITOR_HIGHLIGHTED: &str = "editor highlighting completed";
+
+/// The span that ends when the first text editor has its text, its highlighter and its state. The gate of the
+/// loaded-editor arm. `StartupHighlightingUnifiedIdeTest` measures the start of JetBrains Focus to the same end.
+pub(crate) const EDITOR_LOADED_SPAN: &str = "async editor delayed actions";
+
+/// The metric key of the loaded-editor arm: the milliseconds from the process start to the end of
+/// [`EDITOR_LOADED_SPAN`].
+pub(crate) const EDITOR_LOADED: &str = "editorLoaded";
 
 /// The span of the Air composer that an empty editor area builds, from its start to the built card. The gate of the
 /// empty-editor arm. Air writes it only as a span, because it ends after the start-up report.
@@ -706,6 +715,9 @@ fn measure(run_dir: &Path, record: &mut RunRecord) -> Result<(), String> {
     }
     if let Some(trace) = &trace {
         record.empty_state_order = empty_state_metrics(trace, metrics);
+        if let (Some(origin), Some(span)) = (trace.origin_us(), trace.first(EDITOR_LOADED_SPAN)) {
+            metrics.insert(EDITOR_LOADED.to_owned(), span.end_ms(origin));
+        }
     }
     if let Gate::Span { name, missing } = gate {
         span_gate(trace.as_ref(), name, missing)?;

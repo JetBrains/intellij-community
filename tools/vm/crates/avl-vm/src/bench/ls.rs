@@ -150,11 +150,12 @@ impl Listing {
         );
         let _ = writeln!(
             text,
-            "per arm: the valid/measured runs and the median ms of {}; open-project: \"{}\"; project: \"{}\"; empty-editor: {}",
+            "per arm: the valid/measured runs and the median ms of {}; open-project: \"{}\"; project: \"{}\"; empty-editor: {}; loaded-editor: {}",
             Arm::MODAL.main_metric(),
             Arm::OPEN_PROJECT.main_metric(),
             Arm::PROJECT.main_metric(),
-            Arm::EMPTY_EDITOR.main_metric()
+            Arm::EMPTY_EDITOR.main_metric(),
+            Arm::LOADED_EDITOR.main_metric()
         );
         let name_width = self.sessions.iter().map(|listed| listed.name.chars().count()).max().unwrap_or(0);
         for listed in &self.sessions {
