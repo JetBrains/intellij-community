@@ -880,6 +880,9 @@ def _ide_installer_inputs_impl(ctx):
     if ctx.attr.published_plugins:
         manifest["publishedPlugins"] = rlocation_path(ctx, _single_file(ctx.attr.published_plugins, "published_plugins"))
         targets.append(ctx.attr.published_plugins)
+    if ctx.attr.published_plugin_problems:
+        manifest["publishedPluginProblems"] = rlocation_path(ctx, ctx.file.published_plugin_problems)
+        runfile_files.append(ctx.file.published_plugin_problems)
     manifest["skippedSteps"] = sorted([step for step in ctx.attr._skip_steps[BuildSettingInfo].value if step.strip()])
 
     out = ctx.actions.declare_file(ctx.label.name + ".json")
@@ -908,6 +911,10 @@ the file doc. The runfiles hold only the installers with their checksums and the
             doc = "The `ide_installer_platform` targets keyed by platform.",
             mandatory = True,
             providers = [IdeInstallerPlatformInfo],
+        ),
+        "published_plugin_problems": attr.label(
+            doc = "The report of `published_plugin_problems` on `published_plugins`.",
+            allow_single_file = [".json"],
         ),
         "published_plugins": attr.label(doc = "The layout of the published plugins.", allow_files = True),
         # The build publishes it with the submissions, and a small Linux agent without a checkout runs it.

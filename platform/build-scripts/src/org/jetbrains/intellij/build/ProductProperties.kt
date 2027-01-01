@@ -654,7 +654,12 @@ abstract class ProductProperties {
    * @param pluginId may be null if missing or a plugin descriptor is malformed
    * @return list of plugin validation errors.
    */
-  open fun validatePlugin(pluginId: String?, result: PluginCreationResult<IdePlugin>): List<PluginProblem> = when (result) {
+  open fun validatePlugin(pluginId: String?, result: PluginCreationResult<IdePlugin>): List<PluginProblem> = findPluginProblems(result)
+}
+
+/** The rules of [ProductProperties.validatePlugin] for the plugins of every product. */
+internal fun findPluginProblems(result: PluginCreationResult<IdePlugin>): List<PluginProblem> {
+  return when (result) {
     is PluginCreationSuccess -> buildList {
       addAll(result.unacceptableWarnings)
       if (result.plugin.pluginVersion == null) {

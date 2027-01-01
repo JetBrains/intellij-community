@@ -576,43 +576,20 @@ internal fun chunkBlockMapArguments(files: List<Path>, maxCommandLineLength: Int
 
 /**
  * Validates the archive [file] of the published plugin of [mainModule] with the plugin structure checks and
- * [org.jetbrains.intellij.build.ProductProperties.validatePlugin], and reports each problem as a build problem. The Air
- * plugin is not validated. A missing archive is skipped.
+ * [org.jetbrains.intellij.build.ProductProperties.validatePlugin], and reports each problem as a build problem. A missing
+ * archive is skipped.
  */
-internal fun validatePublishedPlugin(file: Path, mainModule: String, context: BuildContext) {
-  if (mainModule == "intellij.air.plugin") {
+private fun validatePublishedPlugin(file: Path, mainModule: String, context: BuildContext) {
+  if (!isPublishedPluginValidated(mainModule)) {
     return
   }
-  spanBuilder("plugin validation").use { span ->
+  spanBuilder("plugin validation").setAttribute("path", file.invariantSeparatorsPathString).use { span ->
     if (Files.notExists(file)) {
-      span.addEvent("doesn't exist, skipped", Attributes.of(AttributeKey.stringKey("path"), file.invariantSeparatorsPathString))
+      span.addEvent("doesn't exist, skipped")
+      return@use
     }
-    else {
-      validatePlugin(file = file, span = span, context = context)
+    for (problem in findPublishedPluginProblems(file = file, name = file.toString(), rules = context.productProperties::validatePlugin)) {
+      context.messages.reportBuildProblem(description = problem.description, identity = problem.identity)
     }
-  }
-}
-
-private fun validatePlugin(file: Path, span: Span, context: BuildContext) {
-  val pluginManager = IdePluginManager.createManager()
-  val result = pluginManager.createPlugin(pluginFile = file, validateDescriptor = true)
-  // todo fix AddStatisticsEventLogListenerTemporary
-  val id = when (result) {
-    is PluginCreationSuccess -> result.plugin.pluginId
-    is PluginCreationFail -> (pluginManager.createPlugin(pluginFile = file, validateDescriptor = false) as? PluginCreationSuccess)?.plugin?.pluginId
-  }
-  for (problem in context.productProperties.validatePlugin(id, result)) {
-    val problemType = problem::class.java.simpleName
-    span.addEvent(
-      "plugin validation failed", Attributes.of(
-        AttributeKey.stringKey("id"), "$id",
-        AttributeKey.stringKey("path"), "$file",
-        AttributeKey.stringKey("problemType"), problemType,
-      )
-    )
-    context.messages.reportBuildProblem(
-      description = "${id ?: file}, $problemType: $problem",
-      identity = "${id ?: file}$problemType"
-    )
   }
 }

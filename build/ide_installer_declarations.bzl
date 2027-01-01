@@ -14,6 +14,7 @@ and the manifest holds the `$(rlocationpath)` of each input:
   `resolved-layout.json` manifests;
 - `artifacts`: the artifact directory of `ide_installer_artifact_directory`, which the build publishes beside the
   installers;
+- `publishedPluginProblems`: optional, the violations that `published_plugin_problems` finds in the published plugins;
 - `publishedPlugins`: optional, the layout of the published plugins that `published_plugins` gives;
 - `skippedSteps`: the steps that the flag `--//build:installer_skip_steps` skips. The build scripts fail when they do not
   skip a step of this list.
@@ -54,6 +55,7 @@ load(":ide_linux_snap_rules.bzl", "ide_linux_snap")
 load(":ide_mac_archive_rules.bzl", "ide_mac_sit")
 load(":installer_selection.bzl", "MAC_ARCHIVE_PLATFORM_CONDITION", "selected_by_platform", "selected_by_step")
 load(":intellij_dist_declarations.bzl", "expand_launch_model", "jbr_runtime_archive_checksums_label")
+load(":published_plugin_rules.bzl", "published_plugin_problems")
 
 def installer_products(plans):
     """The products of `plans` with installers, each with `target_prefix` of its `installer_artifacts`, the prefix of its targets."""
@@ -514,6 +516,16 @@ def _ide_installer_targets(
         visibility = visibility,
     )
 
+    published_plugin_problems_target = None
+    if published_plugins:
+        published_plugin_problems_target = prefix + "_installer_published_plugin_problems"
+        published_plugin_problems(
+            name = published_plugin_problems_target,
+            published_plugins = published_plugins,
+            tags = ["manual"],
+            visibility = visibility,
+        )
+
     # The inputs of an installer target of the selected platforms with the published plugins, and of a local installer target
     # of the host platform without them.
     ide_installer_inputs(
@@ -524,6 +536,10 @@ def _ide_installer_targets(
             {platform: {platform: ":%s_installer_platform_%s" % (prefix, platform)} for platform in platform_sets},
             empty = {},
         ),
+        published_plugin_problems = selected_by_step(
+            "installer_published_plugin_problems",
+            ":" + published_plugin_problems_target,
+        ) if published_plugin_problems_target else None,
         published_plugins = selected_by_step("installer_published_plugins", published_plugins) if published_plugins else None,
         tags = ["manual"],
         visibility = visibility,

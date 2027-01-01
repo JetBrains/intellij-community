@@ -158,6 +158,7 @@ class BazelDistInstallersTest {
         ],
         "notaryClient": "dist_tools/Linux-X86_64/notary-client",
         "publishedPlugins": "_main/build/light_installer_published_plugins",
+        "publishedPluginProblems": "_main/build/light_installer_published_plugin_problems.json",
         "skippedSteps": ["search_index", "windows_exe_installer"]
       }
     """.trimIndent())
@@ -199,6 +200,7 @@ class BazelDistInstallersTest {
     assertThat(inputs.crossPlatformZip).isEqualTo(runfiles.resolve("_main/build/light_installer_cross_platform_zip.zip"))
     assertThat(inputs.artifacts).isEqualTo(runfiles.resolve("_main/build/light_installer_artifacts"))
     assertThat(inputs.publishedPlugins).isEqualTo(runfiles.resolve("_main/build/light_installer_published_plugins"))
+    assertThat(inputs.publishedPluginProblems).isEqualTo(runfiles.resolve("_main/build/light_installer_published_plugin_problems.json"))
     assertThat(inputs.skippedSteps).containsExactly("search_index", "windows_exe_installer")
 
     manifest.writeText("""{"exports": [{"platform": "linux_x64", "content": "c", "productInfo": "p"}]}""")

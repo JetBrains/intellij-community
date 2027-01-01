@@ -15,7 +15,7 @@ import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.executeStep
-import org.jetbrains.intellij.build.impl.plugins.validatePublishedPlugin
+import org.jetbrains.intellij.build.impl.plugins.reportPublishedPluginProblems
 import org.jetbrains.intellij.build.impl.productInfo.validateProductJson
 import org.jetbrains.intellij.build.io.copyDir
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
@@ -101,7 +101,8 @@ class BazelMacArchive(@JvmField val installer: BazelInstaller, @JvmField val not
  *
  * [crossPlatformZip] is the Bazel-built cross-platform portable `.zip`, or `null` when the product builds none.
  * [publishedPlugins] is the output directory of `ide_published_plugins` of `build/ide_published_plugins.bzl`, or `null` when
- * the build publishes no plugin. [artifacts] is the artifact directory of Bazel, or `null`: the files that the build
+ * the build publishes no plugin. [publishedPluginProblems] is the output of `published_plugin_problems`, or `null` when Bazel
+ * did not validate the plugins. [artifacts] is the artifact directory of Bazel, or `null`: the files that the build
  * publishes beside the installers, with their artifact names. [skippedSteps] are the build steps that Bazel left out, see
  * [checkBazelInstallerSelection]. [notaryClient] is the `notary-client` for Linux, or `null` when Bazel sent no archive to Apple.
  */
@@ -111,6 +112,7 @@ class BazelDistInstallerInputs(
   @JvmField val crossPlatformZip: Path? = null,
   @JvmField val artifacts: Path? = null,
   @JvmField val publishedPlugins: Path? = null,
+  @JvmField val publishedPluginProblems: Path? = null,
   @JvmField val skippedSteps: List<String> = emptyList(),
   @JvmField val notaryClient: Path? = null,
 )
@@ -204,6 +206,7 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
     crossPlatformZip = optional(root, "crossPlatformZip")?.let(resolve),
     artifacts = optional(root, "artifacts")?.let(resolve),
     publishedPlugins = optional(root, "publishedPlugins")?.let(resolve),
+    publishedPluginProblems = optional(root, "publishedPluginProblems")?.let(resolve),
     skippedSteps = (root.get("skippedSteps") as? List<*>).orEmpty().map { it as String },
     notaryClient = optional(root, "notaryClient")?.let(resolve),
   )
@@ -430,18 +433,13 @@ private fun buildPublishedPlugins(context: BuildContext, inputs: BazelDistInstal
     Files.createDirectories(context.nonBundledPlugins.parent)
     copyDir(sourceDir = sourceDir, targetDir = context.nonBundledPlugins)
 
-    val resolvedZips = resolvePublishedPluginZips(repositoryDir = context.nonBundledPlugins, zips = zips)
+    resolvePublishedPluginZips(repositoryDir = context.nonBundledPlugins, zips = zips)
     if (!context.isStepSkipped(BuildOptions.VALIDATE_PLUGINS_TO_BE_PUBLISHED)) {
-      spanBuilder("validate published plugins").setAttribute("count", resolvedZips.size.toLong()).use {
-        taskScope {
-          for ((zip, file) in resolvedZips) {
-            fork("validate published plugin ${zip.module}") {
-              validatePublishedPlugin(file = file, mainModule = zip.module, context = context)
-            }
-          }
-          join()
-        }
+      val problems = checkNotNull(inputs.publishedPluginProblems) {
+        "Bazel did not validate the published plugins. Name the step '${BuildOptions.VALIDATE_PLUGINS_TO_BE_PUBLISHED}' " +
+        "in '${BuildOptions.BUILD_STEPS_TO_SKIP_PROPERTY}' too"
       }
+      reportPublishedPluginProblems(file = problems, messages = context.messages)
     }
   }
 }

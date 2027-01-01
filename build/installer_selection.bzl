@@ -34,13 +34,14 @@ _OS_PREFIXES = {
     "windows": "windows_",
 }
 
-# The condition of each step whose inputs only Bazel makes: the name of the `config_setting` and the step id.
+# The condition of each part whose inputs only Bazel makes: the name of the `config_setting` and the ids of its steps.
 _STEP_CONDITIONS = {
-    "installer_generated_shared_indexes": "prebuild_shared_indexes",
-    "installer_mac_zip": "mac_artifacts",
-    "installer_published_plugins": "non_bundled_plugins",
-    "installer_searchable_options": "search_index",
-    "installer_windows_exe": "windows_exe_installer",
+    "installer_generated_shared_indexes": ["prebuild_shared_indexes"],
+    "installer_mac_zip": ["mac_artifacts"],
+    "installer_published_plugin_problems": ["non_bundled_plugins", "validatePluginsToBePublished"],
+    "installer_published_plugins": ["non_bundled_plugins"],
+    "installer_searchable_options": ["search_index"],
+    "installer_windows_exe": ["windows_exe_installer"],
 }
 
 _PLATFORM_CONDITION = "installer_platform_"
@@ -135,8 +136,8 @@ def installer_selection_settings():
         _condition(_PLATFORM_CONDITION + platform, platforms = [platform])
         if platform.startswith("darwin_"):
             _condition(MAC_ARCHIVE_PLATFORM_CONDITION + platform, platforms = [platform], steps = ["mac_artifacts"])
-    for name, step in _STEP_CONDITIONS.items():
-        _condition(name, steps = [step])
+    for name, steps in _STEP_CONDITIONS.items():
+        _condition(name, steps = steps)
 
     # The cross-platform zip holds the files of every platform.
     _condition("installer_cross_platform_zip", platforms = list(HOST_PLATFORMS), steps = ["cross_platform_dist"])

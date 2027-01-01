@@ -23,6 +23,7 @@ _INPUT_ATTRIBUTES = {
     "platform_pools": "dict_value",
     "platforms": "dict_value",
     "pools": "list_value",
+    "published_plugin_problems": "label_value",
     "published_plugins": "label_value",
     "replacement_trees": "list_value",
     "resource": "label_value",

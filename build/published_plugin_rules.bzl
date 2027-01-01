@@ -180,6 +180,42 @@ zip of each line of the index, so the installer build finds a zip that it signs.
     } | PLUGIN_STAMP_ATTRS,
 )
 
+def _published_plugin_problems_resources(_os, _inputs):
+    """The limits that the JVM flags of `published_plugin_validator` set."""
+    return {"cpu": 8, "memory": 2048}
+
+def _published_plugin_problems_impl(ctx):
+    plugins = ctx.file.published_plugins
+    out = ctx.actions.declare_file(ctx.label.name + ".json")
+    arguments = ctx.actions.args()
+    arguments.add(plugins.path, format = "--published-plugins=%s")
+    arguments.add(out, format = "--out=%s")
+    ctx.actions.run(
+        executable = ctx.executable._validator,
+        arguments = [arguments],
+        inputs = [plugins],
+        outputs = [out],
+        # The input is as large as all published plugins, and only the installer build on this host has it.
+        execution_requirements = {"no-cache": "1", "no-remote-exec": "1", "no-sandbox": "1"},
+        resource_set = _published_plugin_problems_resources,
+        mnemonic = "DistPublishedPluginProblems",
+        progress_message = "Validating the published plugins %{label}",
+    )
+    return [DefaultInfo(files = depset([out]), runfiles = ctx.runfiles(files = [out]))]
+
+published_plugin_problems = rule(
+    doc = """Checks each zip of `ide_published_plugins` with the rules of JetBrains Marketplace and of the product.
+
+The output is a JSON list of the violations. A violation does not fail the action, because the build scripts report it to
+TeamCity as a build problem that a person can mute.""",
+    implementation = _published_plugin_problems_impl,
+    attrs = {
+        "published_plugins": attr.label(doc = "The `ide_published_plugins` target.", mandatory = True, allow_single_file = True),
+        # The installer binary has the same build scripts in this configuration, so the `exec` configuration would compile them again.
+        "_validator": attr.label(default = Label("//platform/build-scripts:published_plugin_validator"), executable = True, cfg = "target"),
+    },
+)
+
 def _ide_plugin_bundles_test_impl(ctx):
     tool = ctx.executable._plugin_repository
     icon_entries = {}

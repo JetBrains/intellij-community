@@ -93,19 +93,24 @@ abstract class JetBrainsProductProperties : ProductProperties() {
   }
 
   final override fun validatePlugin(pluginId: String?, result: PluginCreationResult<IdePlugin>): List<PluginProblem> {
-    return buildList {
-      addAll(super.validatePlugin(pluginId, result).filterNot {
-        isIntentionallyIgnored(it, pluginId) || isApplicableToThirdPartyPluginsOnly(it)
-      })
-      if (result is PluginCreationSuccess) {
-        if (!ALLOWED_PLUGIN_VENDORS.contains(result.plugin.vendor)) {
-          add(
-            InvalidPluginDescriptorError(
-              "${result.plugin.pluginId} is published not by JetBrains: ${result.plugin.vendor}.\n" +
-              "Please use one of the following vendors:\n" + ALLOWED_PLUGIN_VENDORS.joinToString("\n")
-            )
+    return findJetBrainsPluginProblems(pluginId, result)
+  }
+}
+
+/** The rules of [ProductProperties.validatePlugin] for the plugins that JetBrains publishes. [pluginId] is `null` for a malformed descriptor. */
+internal fun findJetBrainsPluginProblems(pluginId: String?, result: PluginCreationResult<IdePlugin>): List<PluginProblem> {
+  return buildList {
+    addAll(findPluginProblems(result).filterNot {
+      isIntentionallyIgnored(it, pluginId) || isApplicableToThirdPartyPluginsOnly(it)
+    })
+    if (result is PluginCreationSuccess) {
+      if (!ALLOWED_PLUGIN_VENDORS.contains(result.plugin.vendor)) {
+        add(
+          InvalidPluginDescriptorError(
+            "${result.plugin.pluginId} is published not by JetBrains: ${result.plugin.vendor}.\n" +
+            "Please use one of the following vendors:\n" + ALLOWED_PLUGIN_VENDORS.joinToString("\n")
           )
-        }
+        )
       }
     }
   }
