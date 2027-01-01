@@ -11,7 +11,7 @@ load("//platform/build-scripts/bazel-rules:dist_tool_info.bzl", "dist_tool_input
 load("//platform/build-scripts/bazel-rules:intellij_dist.bzl", "DistPlacementInfo", "IntellijDevComponentInfo", "IntellijDistInfo", "dist_home_path")
 load("//platform/build-scripts/bazel-rules:native_files_signing.bzl", "NATIVE_FILES_SIGNING_ATTRS", "SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS", "check_native_files_signatures", "native_files_signing_for", "sign_home")
 load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INSTALLER_STAMPS_ATTRS", "installer_stamps_execution_requirements")
-load(":ide_mac_archive_rules.bzl", "MacSitInfo", "mac_zips_for_notarization")
+load(":ide_mac_archive_rules.bzl", "MacSitInfo", "signed_mac_zips")
 load(":ide_published_file_rules.bzl", "DMG_SBOM_ATTRS", "PUBLISHED_FILE_ATTRS", "dmg_sbom", "published_file", "published_file_outputs", "sbom_inputs")
 
 WindowsInstallerInfo = provider(
@@ -365,7 +365,7 @@ The build copies the directory into its artifact directory. The names of the fil
 
 def _mac_zips_first(ctx):
     """The macOS archives that the action of another archive waits for."""
-    return mac_zips_for_notarization([target[MacSitInfo] for target in ctx.attr.mac_archives])
+    return signed_mac_zips([target[MacSitInfo] for target in ctx.attr.mac_archives])
 
 def _linux_archive_resources(_os, _inputs):
     """`dist linux-archive` compresses on eight threads and holds at most sixteen blocks of 1 MiB with their output."""
@@ -431,7 +431,7 @@ A validation action reads the archive back and checks each entry, mode, link, an
             providers = [IntellijDistInfo],
         ),
         "mac_archives": attr.label_list(
-            doc = "The `ide_mac_sit` targets that the action waits for, see `mac_zips_for_notarization`.",
+            doc = "The `ide_mac_sit` targets that the action waits for, see `signed_mac_zips`.",
             providers = [MacSitInfo],
         ),
         "root_directory": attr.string(doc = "The name of the root directory, with `@BUILD_NUMBER@` for the build number.", mandatory = True),
@@ -521,7 +521,7 @@ launch paths.""",
             doc = "For macOS archives, `ApplicationInfo.xml` used to compute `<App>.app/Contents`.",
         ),
         "mac_archives": attr.label_list(
-            doc = "The `ide_mac_sit` targets that the action waits for, see `mac_zips_for_notarization`.",
+            doc = "The `ide_mac_sit` targets that the action waits for, see `signed_mac_zips`.",
             providers = [MacSitInfo],
         ),
         "root_directory": attr.string(
@@ -552,7 +552,7 @@ def _cross_platform_zip_impl(ctx):
         direct_inputs.append(info.resolved_layout)
         direct_inputs.append(info.product_info_without_runtime)
         transitive_inputs.append(info.resolved_files)
-        direct_inputs.extend(mac_zips_for_notarization([sit for sit in [info.mac_sit, info.mac_sit_without_runtime] if sit]))
+        direct_inputs.extend(signed_mac_zips([sit for sit in [info.mac_sit, info.mac_sit_without_runtime] if sit]))
     args.add(ctx.file.launch_model, format = "--launch-model=%s")
     for dep_file in ctx.files.dependencies:
         args.add(dep_file, format = "--dependencies=%s")
@@ -768,7 +768,7 @@ signer certificates against `codesignWindowsCertificate` (`CheckNativeFilesSigna
             mandatory = True,
         ),
         "mac_archives": attr.label_list(
-            doc = "The `ide_mac_sit` targets that the action waits for, see `mac_zips_for_notarization`.",
+            doc = "The `ide_mac_sit` targets that the action waits for, see `signed_mac_zips`.",
             providers = [MacSitInfo],
         ),
         "nsis": attr.label(

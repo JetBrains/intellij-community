@@ -46,13 +46,9 @@ def _ide_linux_snap_impl(ctx):
         transitive = [dist.resolved_files],
     )
 
-    # The tool does not read these files. They only give the order: Apple needs up to an hour for an archive, and the
-    # snaps are ready long before that. Without the order, the snaps take the CPU before the macOS archives.
-    notarized = []
-    for target in ctx.attr.mac_archives:
-        info = target[MacSitInfo]
-        if info.notarization_log:
-            notarized.append(info.sit)
+    # The tool does not read these files. They only give the order: no later action waits for a snap, and the signature
+    # and its check come after an archive of macOS or Windows. Without the order, the snaps take the CPU before them.
+    signed = [target[MacSitInfo].sit for target in ctx.attr.mac_archives if target[MacSitInfo].sit]
 
     snap = ctx.actions.declare_file(ctx.label.name + ".snap")
     ctx.actions.run(
@@ -63,7 +59,7 @@ def _ide_linux_snap_impl(ctx):
             "--processors=%d" % _PROCESSORS,
             "--out=" + snap.path,
         ],
-        inputs = depset(notarized, transitive = [content_inputs]),
+        inputs = depset(signed, transitive = [content_inputs]),
         outputs = [snap],
         execution_requirements = _EXECUTION_REQUIREMENTS,
         resource_set = _snap_resources,
@@ -108,7 +104,7 @@ compares each path, mode, link and size with the resolved layout.""",
             providers = [IntellijDistInfo],
         ),
         "mac_archives": attr.label_list(
-            doc = "The `ide_mac_sit` targets of the build. The snap waits for each archive that the build notarizes.",
+            doc = "The `ide_mac_sit` targets of the build. The snap waits for each archive that the build signs.",
             providers = [MacSitInfo],
         ),
         "platform": attr.string(mandatory = True, values = sorted(_SNAP_ARCHITECTURES)),

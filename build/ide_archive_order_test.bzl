@@ -1,4 +1,4 @@
-"""Checks that the archives of the other platforms wait for the macOS archives that go to Apple.
+"""Checks that the archives of the other platforms wait for the macOS archives that the build signs.
 
 `ide_linux_snap_test.bzl` checks the same for a snap.
 """
@@ -59,10 +59,10 @@ def ide_archive_order_test_suite(name):
     nsis = name + "_nsis"
     native.genrule(name = nsis, outs = [nsis + ".txt"], cmd = "touch $@", tags = ["manual"])
     tests = []
-    for suffix, notarized in [("_notarized", True), ("_not_notarized", False)]:
+    for suffix, signed in [("_signed", True), ("_unsigned", False)]:
         prefix = name + suffix
         mac = prefix + "_mac"
-        mac_archive_fixture(name = mac, notarized = notarized, signed = True, tags = ["manual"])
+        mac_archive_fixture(name = mac, signed = signed, tags = ["manual"])
         ide_linux_archive(
             name = prefix + "_linux_archive",
             dist = dist,
@@ -107,7 +107,7 @@ def ide_archive_order_test_suite(name):
                 size = "small",
                 mnemonic = mnemonic,
                 target_under_test = prefix + target,
-                waits_for = [mac + ".mac.zip"] if notarized else [],
+                waits_for = [mac + ".mac.zip"] if signed else [],
             )
             tests.append(test)
     native.test_suite(name = name, tests = tests)

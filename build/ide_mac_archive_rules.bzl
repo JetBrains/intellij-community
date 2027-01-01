@@ -18,14 +18,14 @@ MacSitInfo = provider(
     },
 )
 
-def mac_zips_for_notarization(infos):
-    """The unsigned `.zip` of each `MacSitInfo` of `infos` whose archive goes to Apple.
+def signed_mac_zips(infos):
+    """The unsigned `.zip` of each `MacSitInfo` of `infos` whose archive the build signs.
 
-    The action of another archive takes them as inputs that its tool does not read. They only give the order: Apple needs up to
-    an hour for an archive, and Bazel has no priority for a local action. An archive reserves half of the CPU of a build
-    agent, so without the order the archives of the other platforms delay the ones of macOS.
+    The action of another archive takes them as inputs that its tool does not read. They only give the order: the service
+    needs minutes for a signature, and Bazel has no priority for a local action. An archive reserves half of the CPU of a
+    build agent, so without the order the archives of the other platforms delay the ones of macOS.
     """
-    return [info.mac_zip for info in infos if info.notarization_log]
+    return [info.mac_zip for info in infos if info.sit]
 
 # The content type of a zip archive with a macOS application, `signAndBuildDmg` of the build scripts.
 _CONTENT_TYPE = "application/x-mac-app-zip"

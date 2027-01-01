@@ -24,9 +24,9 @@ def ide_linux_snap_test_suite(name):
     """Registers the tests of `ide_linux_snap`."""
     dist_fixture(name = name + "_dist", files = ["ide_linux_snap_rules.bzl"], tags = ["manual"])
     tests = []
-    for suffix, signed, notarized in [("_notarized", True, True), ("_not_notarized", True, False), ("_unsigned", False, False)]:
+    for suffix, signed in [("_signed", True), ("_unsigned", False)]:
         test = name + suffix
-        mac_archive_fixture(name = test + "_mac", notarized = notarized, signed = signed, tags = ["manual"])
+        mac_archive_fixture(name = test + "_mac", signed = signed, tags = ["manual"])
         ide_linux_snap(
             name = test + "_snap",
             application_info = "ide_linux_snap_rules.bzl",
@@ -42,7 +42,7 @@ def ide_linux_snap_test_suite(name):
             name = test,
             size = "small",
             target_under_test = ":%s_snap" % test,
-            waits_for = [test + "_mac.sit"] if notarized else [],
+            waits_for = [test + "_mac.sit"] if signed else [],
         )
         tests.append(test)
     native.test_suite(name = name, tests = tests)

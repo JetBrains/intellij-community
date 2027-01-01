@@ -17,17 +17,16 @@ dist_fixture = rule(
 def _mac_archive_fixture_impl(ctx):
     mac_zip = ctx.actions.declare_file(ctx.label.name + ".mac.zip")
     sit = ctx.actions.declare_file(ctx.label.name + ".sit")
-    log = ctx.actions.declare_file(ctx.label.name + ".log")
-    for file in [mac_zip, sit, log]:
+    for file in [mac_zip, sit]:
         ctx.actions.write(file, "")
     return [MacSitInfo(
         mac_zip = mac_zip,
-        notarization_log = log if ctx.attr.notarized else None,
+        notarization_log = None,
         sit = sit if ctx.attr.signed else None,
     )]
 
 mac_archive_fixture = rule(
     doc = "The archive of a macOS platform, as `ide_mac_sit` gives it.",
     implementation = _mac_archive_fixture_impl,
-    attrs = {"notarized": attr.bool(), "signed": attr.bool()},
+    attrs = {"signed": attr.bool()},
 )
