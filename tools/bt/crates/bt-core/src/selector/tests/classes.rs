@@ -12,6 +12,7 @@ fn a_unique_simple_name_resolves_to_label_plus_fqn() {
         Ok(Resolution {
             labels: vec!["//plugins/sample/shared/core:ai-agent-core-tests_test".to_owned()],
             filter: Some("com.intellij.sample.shared.core.AgentThreadIdentityTest".to_owned()),
+            rule: Some("jps_test".to_owned()),
             ..Resolution::default()
         })
     );
@@ -205,6 +206,7 @@ fn a_class_of_a_root_with_several_iml_files_resolves_to_the_target_of_its_module
         Ok(Resolution {
             labels: vec!["@community//platform/util:util-tests_test".to_owned()],
             filter: Some("com.intellij.openapi.util.io.FileUtilLightTest".to_owned()),
+            rule: Some("jps_test".to_owned()),
             ..Resolution::default()
         })
     );

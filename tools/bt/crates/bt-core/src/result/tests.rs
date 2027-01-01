@@ -116,6 +116,23 @@ fn classify_run_maps_every_outcome_to_its_status_and_exit() {
             (RunStatus::NoTests, exit::NO_TESTS),
         ),
         (
+            "a filter that matched nothing in one target, and a failed test in another",
+            classified(
+                3,
+                &empty_bep(),
+                &[
+                    classify_target(|target| {
+                        target.tests = 0;
+                        target.wrapper_exit_code = Some(42);
+                    }),
+                    classify_target(|target| target.failed = 1),
+                ],
+                &[],
+                false,
+            ),
+            (RunStatus::Fail, exit::TEST_FAILED),
+        ),
+        (
             // A lane whose every test skipped for a missing *_BIN asserted nothing, and green would hide it.
             "an entirely skipped run",
             classified(

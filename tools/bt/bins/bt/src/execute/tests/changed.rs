@@ -30,8 +30,8 @@ fn two_targets() -> String {
     .to_string()
 }
 
-/// The classes of accio run as `bt <fqn> <fqn>...` does: the classes of one target in one JVM, each target in a
-/// command of its own, in the test target that the module of each class picks. The dry run names the selection and
+/// The classes of accio run as `bt <fqn> <fqn>...` does: one command for the targets, and each target takes its own
+/// classes, in the test target that the module of each class picks. The dry run names the selection and
 /// says that the list is partial.
 #[test]
 fn a_changed_dry_run_runs_the_classes_of_accio_by_their_targets_and_notes_a_partial_list() {
@@ -41,18 +41,12 @@ fn a_changed_dry_run_runs_the_classes_of_accio_by_their_targets_and_notes_a_part
     assert!(fake.spawned().is_empty(), "{:?}", fake.spawned());
     assert_eq!(fake.accio_calls()[0], ACCIO_CALL);
     let argv: Vec<&str> = outcome.text.lines().filter(|line| line.starts_with("argv    ")).collect();
-    assert_eq!(argv.len(), 2, "{}", outcome.text);
-    assert!(
-        argv[0].contains(
-            "--test_env=JB_TEST_FILTER=com.intellij.sample.shared.core.AgentThreadIdentityTest;com.intellij.sample.shared.core.AgentThreadCliTest"
-        ) && argv[0].contains(CORE_LABEL),
-        "{}",
-        argv[0]
-    );
-    assert!(
-        argv[1].contains("--test_filter=com.intellij.sample.backend.vcs.context.AgentPromptChangesTreeContextContributorTest"),
-        "{}",
-        argv[1]
+    assert_eq!(argv.len(), 1, "{}", outcome.text);
+    assert_mentions(
+        argv[0],
+        &[
+            "--test_env=JB_TEST_FILTER_BY_TARGET=//plugins/sample/shared/core:ai-agent-core-tests_test;com.intellij.sample.shared.core.AgentThreadIdentityTest;com.intellij.sample.shared.core.AgentThreadCliTest;//plugins/sample/backend/vcs:sample-backend-vcs-tests_test;com.intellij.sample.backend.vcs.context.AgentPromptChangesTreeContextContributorTest",
+        ],
     );
     assert_mentions(
         &outcome.text,

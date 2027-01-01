@@ -347,7 +347,8 @@ pub struct ClassifyInput<'a> {
 /// The order of the branches is the table, and it is not arbitrary. Infrastructure comes first because a bazel that
 /// never started says nothing about the tests. Build failures come before the test count because a target that did
 /// not compile has no test count to be zero. `NO_TESTS` comes before failure counting because a runner that matched
-/// nothing exits 3, and reading that as a test failure is a red run nobody can reproduce.
+/// nothing exits 3, and reading that as a test failure is a red run nobody can reproduce. A run of several targets in
+/// which another target failed is a failure, because a target without tests must not hide it.
 pub fn classify_run(input: ClassifyInput<'_>) -> (RunStatus, u8) {
     let sum = totals_of(input.targets);
     // A code that is no verdict says nothing about the tests: see [`is_verdict`].
@@ -362,7 +363,7 @@ pub fn classify_run(input: ClassifyInput<'_>) -> (RunStatus, u8) {
         return (RunStatus::BuildFailed, exit::BUILD_FAILED);
     }
     // Zero tests covers both an all-Bucketing sharding and an entirely assumeTrue-skipped lane.
-    if input.bazel_exit == 4 || filter_matched_no_class(input.targets) || sum.tests == 0 {
+    if input.bazel_exit == 4 || sum.tests == 0 || (filter_matched_no_class(input.targets) && !input.targets.iter().any(failed_with_tests)) {
         return (RunStatus::NoTests, exit::NO_TESTS);
     }
     if sum.failed > 0 || input.bazel_exit == 3 {
@@ -379,6 +380,15 @@ pub fn classify_run(input: ClassifyInput<'_>) -> (RunStatus, u8) {
 /// memory, 127 for a wrapper that did not start, and a signal.
 const fn is_verdict(code: i32) -> bool {
     matches!(code, 0 | 1 | 3 | 4)
+}
+
+/// Whether a target failed for another reason than a filter that matched no test class.
+const fn failed_with_tests(target: &TargetResult) -> bool {
+    match target.wrapper_exit_code {
+        Some(42) => false,
+        Some(code) => code != 0 || target.failed > 0,
+        None => target.failed > 0,
+    }
 }
 
 /// Whether any target's runner exited 42, "the test filter matched no test class". [`classify_run`] turns it into

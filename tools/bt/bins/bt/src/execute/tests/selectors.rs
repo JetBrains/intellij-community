@@ -241,88 +241,139 @@ fn several_classes_of_one_target_run_once_through_the_class_list_of_the_runner()
     assert_eq!(text.matches("argv    ").count(), 1, "one bazel command:\n{text}");
 }
 
-/// Classes of two targets run as two bazel commands, because one `--test_filter` is global to a command. A label
-/// beside them runs first, with its own command, and the classes keep no wildcard guards.
+const VCS_LABEL: &str = "//plugins/sample/backend/vcs:sample-backend-vcs-tests_test";
+const VCS_CLASS: &str = "com.intellij.sample.backend.vcs.context.AgentPromptChangesTreeContextContributorTest";
+
+fn argv_lines(text: &str) -> Vec<&str> {
+    text.lines().filter(|line| line.starts_with("argv    ")).collect()
+}
+
+/// Classes of two targets run as one bazel command, and each target takes its own classes through the value that names
+/// it. A label beside them runs first, with its own command, and the classes keep no wildcard guards.
 #[test]
-fn classes_of_several_targets_run_as_one_command_each_after_the_labels() {
-    let text = dry_run(&[
-        "AgentThreadIdentityTest",
-        "//a:a_test",
-        "com.intellij.sample.backend.vcs.context.AgentPromptChangesTreeContextContributorTest",
-        "AgentThreadCliTest",
-    ]);
-    let argv: Vec<&str> = text.lines().filter(|line| line.starts_with("argv    ")).collect();
-    assert_eq!(argv.len(), 3, "{text}");
-    assert!(argv[0].contains(" //a:a_test") && !argv[0].contains("--test_filter"), "{}", argv[0]);
-    assert!(
-        argv[1].contains(
-            "--test_env=JB_TEST_FILTER=com.intellij.sample.shared.core.AgentThreadIdentityTest;com.intellij.sample.shared.core.AgentThreadCliTest"
-        ) && argv[1].contains("//plugins/sample/shared/core:ai-agent-core-tests_test"),
-        "{}",
-        argv[1]
+fn classes_of_several_targets_share_one_command_after_the_labels() {
+    let text = dry_run(&["AgentThreadIdentityTest", "//a:a_test", VCS_CLASS, "AgentThreadCliTest#works"]);
+    let argv = argv_lines(&text);
+    assert_eq!(argv.len(), 2, "{text}");
+    assert!(argv[0].contains(" //a:a_test") && !argv[0].contains("--test_env"), "{}", argv[0]);
+    assert_mentions(
+        argv[1],
+        &[
+            " -k ",
+            "--test_sharding_strategy=disabled",
+            &format!(
+                "--test_env=JB_TEST_FILTER_BY_TARGET={CORE_LABEL};com.intellij.sample.shared.core.AgentThreadIdentityTest;com.intellij.sample.shared.core.AgentThreadCliTest:works;{VCS_LABEL};{VCS_CLASS}"
+            ),
+            CORE_LABEL,
+            VCS_LABEL,
+        ],
     );
-    assert!(
-        argv[2].contains("--test_filter=com.intellij.sample.backend.vcs.context.AgentPromptChangesTreeContextContributorTest")
-            && argv[2].contains("//plugins/sample/backend/vcs:sample-backend-vcs-tests_test"),
-        "{}",
-        argv[2]
+    assert!(!argv[1].contains("--test_filter="), "{}", argv[1]);
+    assert_mentions(
+        &text,
+        &[
+            &format!(
+                "label   {CORE_LABEL}\nfilter  com.intellij.sample.shared.core.AgentThreadIdentityTest;com.intellij.sample.shared.core.AgentThreadCliTest#works\n"
+            ),
+            &format!("label   {VCS_LABEL}\nfilter  {VCS_CLASS}\n"),
+        ],
     );
     assert!(!text.contains("--build_tests_only"), "{text}");
 }
 
-/// The runs of several targets give one digest: the worst status, and the counts of every run.
+/// A `starter_test` runs an IDE, so it keeps a command of its own beside the shared one.
 #[test]
-fn the_runs_of_several_targets_answer_one_digest() {
+fn a_target_of_another_rule_has_a_command_of_its_own() {
     let fake = fake_sample_tree();
-    let vcs_label = "//plugins/sample/backend/vcs:sample-backend-vcs-tests_test";
-    fake.put_absolute(XML_PATH, &suite_xml(&suite(FAILED_CLASS, vec![case("passes")])));
-    fake.put_absolute(
-        BEP_PATH,
-        &bep_lines(&[test_result_event(&AttemptSpec {
+    let root = "plugins/sample/starter";
+    fake.add_class_source(
+        &format!("{root}/testSrc/StartTest.kt"),
+        "com.intellij.sample.starter.StartTest",
+        "package com.intellij.sample.starter\n\nclass StartTest {\n}\n",
+    );
+    fake.add_module(
+        tests_module_json(root, "intellij.sample.starter", "intellij.sample.starter.tests", "starter_test")
+            .replace("jps_test", "starter_test"),
+    );
+    let text = run(&["StartTest", "AgentThreadIdentityTest", VCS_CLASS, "--dry-run"], &fake).text;
+    let argv = argv_lines(&text);
+    assert_eq!(argv.len(), 2, "{text}");
+    assert!(argv[0].contains(CORE_LABEL) && argv[0].contains(VCS_LABEL), "{}", argv[0]);
+    assert_mentions(
+        argv[1],
+        &[
+            "--test_filter=com.intellij.sample.starter.StartTest",
+            "//plugins/sample/starter:starter_test",
+        ],
+    );
+}
+
+/// One bazel run of two targets gives one digest. A target that does not build leaves the result of the other.
+#[test]
+fn a_shared_run_reports_each_target_also_when_one_does_not_build() {
+    let run_of = |vcs_event: serde_json::Value, exit_code: i32| {
+        let fake = fake_sample_tree();
+        fake.put_absolute(XML_PATH, &suite_xml(&suite(FAILED_CLASS, vec![case("passes")])));
+        let passed = test_result_event(&AttemptSpec {
             status: "PASSED",
             xml: XML_PATH,
             ..attempt(CORE_LABEL)
-        })]),
-    );
-    let vcs_xml = "/exec/testlogs/v/t/test.xml";
-    fake.put_absolute(
-        vcs_xml,
-        &suite_xml(&suite(
-            "com.intellij.sample.backend.vcs.context.AgentPromptChangesTreeContextContributorTest",
-            vec![failing("fails", "E", "boom", "\tat com.intellij.sample.X.y(X.kt:1)")],
-        )),
-    );
-    fake.put_absolute(
-        "/tmp/bt-test-bep-2.json",
-        &bep_lines(&[test_result_event(&AttemptSpec {
+        });
+        fake.put_absolute(
+            "/exec/testlogs/v/t/test.xml",
+            &suite_xml(&suite(
+                VCS_CLASS,
+                vec![failing("fails", "E", "boom", "\tat com.intellij.sample.X.y(X.kt:1)")],
+            )),
+        );
+        fake.put_absolute(BEP_PATH, &bep_lines(&[passed, vcs_event]));
+        spawn_answers(&fake, exit_code, "");
+        let outcome = run(&["AgentThreadIdentityTest", VCS_CLASS], &fake);
+        single_test_command(&fake);
+        outcome
+    };
+
+    let failed = run_of(
+        test_result_event(&AttemptSpec {
             status: "FAILED",
-            xml: vcs_xml,
-            ..attempt(vcs_label)
-        })]),
+            xml: "/exec/testlogs/v/t/test.xml",
+            ..attempt(VCS_LABEL)
+        }),
+        3,
     );
-    fake.state().spawn_results = [(0, ""), (3, "")]
-        .into_iter()
-        .map(|(exit_code, output)| SpawnResult {
-            exit_code,
-            output: output.to_owned(),
-        })
-        .collect();
-    let outcome = run(
-        &[
-            "AgentThreadIdentityTest",
-            "com.intellij.sample.backend.vcs.context.AgentPromptChangesTreeContextContributorTest",
-        ],
-        &fake,
-    );
-    assert_eq!(test_commands(&fake).len(), 2, "{:?}", fake.spawned());
-    assert_eq!(outcome.exit_code, exit::TEST_FAILED, "{}", outcome.text);
+    assert_eq!(failed.exit_code, exit::TEST_FAILED, "{}", failed.text);
     assert_mentions(
-        &outcome.text,
+        &failed.text,
         &[
             "FAIL  1 of 2 tests  2 targets",
             "1) AgentPromptChangesTreeContextContributorTest#fails",
         ],
     );
+
+    let broken = run_of(json!({"id": {"targetCompleted": {"label": VCS_LABEL}}, "completed": {}}), 1);
+    assert_eq!(broken.exit_code, exit::BUILD_FAILED, "{}", broken.text);
+    assert_mentions(&broken.text, &["BUILD FAILED", "1 test", VCS_LABEL]);
+}
+
+/// `cmd.exe` takes a short command line, so a class list that is too long for it leaves each target its own command.
+#[test]
+fn a_class_list_that_is_too_long_for_windows_runs_each_target_on_its_own() {
+    let method = "m".repeat(7000);
+    let selector = format!("AgentThreadIdentityTest#{method}");
+    let argv = [selector.as_str(), VCS_CLASS, "--dry-run"];
+    assert_eq!(argv_lines(&run(&argv, &fake_sample_tree()).text).len(), 1);
+
+    let tree = bt_core::fake::sample_tree();
+    let windows = with_areas(FakeRuntime::on(
+        Platform::Windows,
+        "C:\\repo",
+        tree.iter().map(|(path, text)| (path.as_str(), text.as_str())),
+    ));
+    windows.state().accio = bt_core::fake::sample_accio();
+    let text = run(&argv, &windows).text;
+    let argv = argv_lines(&text);
+    assert_eq!(argv.len(), 2, "{text}");
+    assert!(argv[0].contains("--test_filter=") && argv[1].contains("--test_filter="), "{text}");
 }
 
 #[test]

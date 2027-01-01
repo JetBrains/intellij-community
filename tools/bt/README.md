@@ -41,8 +41,12 @@ tests with `bazel run`, from both roots. `:bt-windows-x86_64` and `:bt-windows-a
 A selector is a class name, `ClassName#method`, an FQN, a directory, a label or a pattern. One call takes several:
 `bt FooTest BarTest`, `bt //a:test //b:test`, `bt //a/... //b/...`, `bt dir1 dir2`, or a mix. The classes of one test
 target run in one JVM: bt passes them to the runner as `JB_TEST_FILTER`, `;`-separated, and disables the sharding of
-the target. The classes of another target run in a `bazel test` of their own after the first, and one digest holds
-every run. A run of several labels, patterns or directories passes `-k` and takes no filter. `wildcard_guards` applies
+the target. The classes of several `jps_test` targets share one `bazel test -k`, so Bazel builds and tests the targets in
+parallel. One `--test_env` is global to a Bazel command, so `JB_TEST_FILTER_BY_TARGET` names the target of each class, and
+the runner takes the classes of its `TEST_TARGET`. A target that the value does not name fails. The value is a part of the
+cache key of each target of the run, so a new class runs all of them again. A `starter_test` starts an IDE, so its classes
+run in a `bazel test` of their own after the shared one. The classes of each target also run on their own when the
+list is too long for the command line, which on Windows takes 8191 characters. One digest holds every run. A run of several labels, patterns or directories passes `-k` and takes no filter. `wildcard_guards` applies
 only when at least one selector is a pattern or a directory, so an explicit label keeps its tags.
 
 `--runs <N>` runs each test N times, without the test cache (`--cache_test_results=no --runs_per_test=N`). The digest

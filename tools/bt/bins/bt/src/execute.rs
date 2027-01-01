@@ -22,13 +22,13 @@ use bt_core::bep::{BepSummary, parse_bep};
 use bt_core::changed_tests::{self, ChangedTests, changed_tests};
 use bt_core::evidence::{keep_bazel_output, keep_digest, keep_failed_evidence};
 use bt_core::lanes::{
-    BEP_FLAG, LaneSpec, RunPlan, TestOutput, bazel_command, bep_override, build_bazel_args, default_local_test_jobs, own_package_tags,
-    test_filter_override, test_output_override, wildcard_guards, without_tag_exclusions,
+    BEP_FLAG, LaneSpec, RunPlan, TestOutput, bazel_command, bep_override, build_bazel_args, default_local_test_jobs, fits_one_command,
+    own_package_tags, test_filter_override, test_output_override, wildcard_guards, without_tag_exclusions,
 };
 use bt_core::modules::{bt_wrapper, resolve_module};
 use bt_core::os_runtime::command_line;
 use bt_core::result::{Failure, FlakyRun, RunResult, RunStatus, ShardTimeout, TargetResult, collect_results, fold_runs};
-use bt_core::runtime::{Runtime, SpawnResult, repo_file};
+use bt_core::runtime::{Platform, Runtime, SpawnResult, repo_file};
 use bt_core::selector::{
     Resolution, Selector, SelectorKind, apparent_label, as_filter_or_package, canonical_filter, filter_class, no_tests_hint,
     resolve_selector,
@@ -376,9 +376,8 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
 
     let mut lane: Option<(&Area, &LaneSpec)> = None;
     let mut extra: Vec<String> = Vec::new();
-    // The classes of each further target of a run of several classes. Each runs after the first bazel run, and the
-    // digest is one for all of them.
-    let mut class_runs: Vec<Resolution> = Vec::new();
+    // The class runs after the first bazel run, see [`class_runs`]. The digest is one for all of them.
+    let mut further_runs: Vec<Resolution> = Vec::new();
     let mut resolution = match selectors.as_slice() {
         [] => {
             // Checked above: a run without a selector names a lane an area declares.
@@ -464,18 +463,22 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
                     }
                 }
             }
-            let mut groups = class_groups.into_iter().map(|(_, group)| Resolution::classes_of_one_target(group));
+            let targets = class_groups
+                .into_iter()
+                .map(|(_, group)| Resolution::classes_of_one_target(group))
+                .collect();
+            let mut groups = class_runs(targets, runtime.platform()).into_iter();
             if labels.is_empty() {
                 let first = groups
                     .next()
                     .ok_or_else(|| fail_usage("Pass a selector, --module or --lane; see --help"))?;
-                class_runs.extend(groups);
+                further_runs.extend(groups);
                 first
             } else {
                 if has_wildcard {
                     extra = wildcard_guards(areas, &labels);
                 }
-                class_runs.extend(groups);
+                further_runs.extend(groups);
                 Resolution {
                     labels,
                     multi_target: true,
@@ -542,7 +545,11 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         path: PathBuf::from(&bep_path),
     });
     let method_filtered = resolution.filter.as_deref().is_some_and(|filter| filter.contains('#'))
-        || resolution.classes.iter().any(|class| class.contains('#'));
+        || resolution
+            .classes
+            .iter()
+            .chain(resolution.classes_by_target.iter().flat_map(|target| &target.classes))
+            .any(|class| class.contains('#'));
     let no_tests_hint = no_tests_hint(explicit_filter);
     let target_pattern_file = affected
         .as_ref()
@@ -580,7 +587,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
             .map_err(|error| bt_core::fail_infra(format!("cannot write the labels of --affected to {file}: {error}")))?;
     }
 
-    // The plan of the classes of one further target: the flags of the run, no guards of a pattern, one shard.
+    // The plan of one further class run: the flags of the run, no guards of a pattern, one shard for each target.
     let class_run_plan = |resolution: Resolution, bep_path: String| RunPlan {
         resolution,
         extra: Vec::new(),
@@ -592,7 +599,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         test_env: args.test_env.clone(),
         passthrough: args.passthrough.clone(),
         target_pattern_file: None,
-        local_test_jobs: None,
+        local_test_jobs,
         runs: args.runs,
     };
 
@@ -605,7 +612,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         if !nothing {
             text.push_str(&dry_run_text(&plan.resolution, &command));
         }
-        for resolution in class_runs {
+        for resolution in further_runs {
             let plan = class_run_plan(resolution, plan.bep_path.clone());
             let command = bazel_command(runtime.repo_root(), runtime.platform(), &build_bazel_args(&plan));
             text.push('\n');
@@ -622,7 +629,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         .resolution
         .notes
         .iter()
-        .chain(class_runs.iter().flat_map(|run| run.notes.iter()))
+        .chain(further_runs.iter().flat_map(|run| run.notes.iter()))
     {
         runtime.write_error(&format!("note: {note}"));
     }
@@ -669,14 +676,13 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         Vec::new()
     };
 
-    // The classes of each further target run after the first run, because one `--test_filter` is global to a bazel
-    // command. Each run keeps its own BEP file and its evidence, and one result holds them all.
+    // Each run keeps its own BEP file and its evidence, and one result holds them all.
     let mut bazel_output = spawned.output;
     let mut analysis_ms = bep.analysis_ms;
     let mut results = vec![result];
     // Each further BEP file goes away with the invocation, as the first one does.
     let mut bep_files: Vec<TempFile<'_>> = Vec::new();
-    for (index, resolution) in class_runs.into_iter().enumerate() {
+    for (index, resolution) in further_runs.into_iter().enumerate() {
         let bep_path = runtime
             .temp_file(&format!("bt-test-bep-{}", index + 2))
             .to_string_lossy()
@@ -789,6 +795,29 @@ const fn is_class_selector(selector: &Selector) -> bool {
     matches!(selector.kind, SelectorKind::SimpleName | SelectorKind::Fqn)
 }
 
+/// The rule whose targets share one bazel run. Its runners take the classes of each target by
+/// [`bt_core::lanes::TARGET_CLASS_LIST_ENV`]. The other rule of a class, `starter_test`, starts a whole IDE, so its
+/// targets run one after another.
+const SHARED_RUN_RULE: &str = "jps_test";
+
+/// The bazel runs of the classes of `targets`, one resolution a target. The targets of [`SHARED_RUN_RULE`] share the
+/// first run, so bazel builds and tests them in parallel. Each other target has a run of its own. A shared command line
+/// that the platform does not take leaves each target its own run.
+fn class_runs(targets: Vec<Resolution>, platform: Platform) -> Vec<Resolution> {
+    let (shared, mut alone): (Vec<_>, Vec<_>) = targets
+        .into_iter()
+        .partition(|target| target.rule.as_deref() == Some(SHARED_RUN_RULE));
+    if shared.len() > 1 {
+        let one_run = Resolution::classes_of_several_targets(shared.clone());
+        if fits_one_command(platform, &one_run) {
+            alone.insert(0, one_run);
+            return alone;
+        }
+    }
+    alone.splice(0..0, shared);
+    alone
+}
+
 /// One bazel spawn, and what it produced.
 pub(crate) struct BazelRun {
     pub(crate) spawned: SpawnResult,
@@ -867,6 +896,7 @@ fn runs_all_classes(plan: &RunPlan) -> bool {
     let resolution = &plan.resolution;
     resolution.filter.is_none()
         && resolution.classes.is_empty()
+        && resolution.classes_by_target.is_empty()
         && resolution.include_package.is_none()
         && test_filter_override(&plan.passthrough).is_none()
         && !plan.test_env.iter().any(|name| name.starts_with("JB_TEST_JUNIT5_FILTERS"))
@@ -946,8 +976,15 @@ fn dry_run_text(resolution: &Resolution, command: &[OsString]) -> String {
         0 | 1 => String::new(),
         count => format!(" (+{} more)", count - 1),
     };
-    let filter = resolution.filter_text().unwrap_or_else(|| "(none)".to_owned());
-    let mut lines = vec![format!("label   {first}{suffix}"), format!("filter  {filter}")];
+    let mut lines = Vec::new();
+    for target in &resolution.classes_by_target {
+        lines.push(format!("label   {}", target.label));
+        lines.push(format!("filter  {}", target.classes.join(";")));
+    }
+    if lines.is_empty() {
+        let filter = resolution.filter_text().unwrap_or_else(|| "(none)".to_owned());
+        lines.extend([format!("label   {first}{suffix}"), format!("filter  {filter}")]);
+    }
     lines.extend(resolution.notes.iter().map(|note| format!("note    {note}")));
     lines.push(format!("argv    {}", command_line(command)));
     lines.join("\n")

@@ -4,7 +4,7 @@ use serde_json::json;
 use super::*;
 use bt_core::fake::{
     AttemptSpec, CaseSpec, FakeRuntime, LANES_FILE, REPO_ROOT, area_files, attempt, bep_lines, build_bazel_text, case, failing, lanes,
-    loading_failure_events, refusal, suite, suite_xml, test_result_event,
+    loading_failure_events, refusal, suite, suite_xml, test_result_event, tests_module_json,
 };
 use bt_core::runtime::SpawnResult;
 

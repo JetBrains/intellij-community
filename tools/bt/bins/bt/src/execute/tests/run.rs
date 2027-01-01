@@ -206,7 +206,7 @@ fn the_bep_file_is_deleted_even_when_the_run_blows_up() {
         fn repo_root(&self) -> &Path {
             self.0.repo_root()
         }
-        fn platform(&self) -> bt_core::runtime::Platform {
+        fn platform(&self) -> Platform {
             self.0.platform()
         }
         fn read_text_file(&self, path: &Path) -> std::io::Result<String> {

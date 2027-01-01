@@ -14,7 +14,7 @@ use crate::areas::Areas;
 use crate::class_time_budget::ClassTimeBudget;
 use crate::exit::fail_infra;
 use crate::runtime::{Platform, Runtime, repo_file};
-use crate::selector::Resolution;
+use crate::selector::{Resolution, TargetClasses, canonical_label};
 
 /// One lane table, a flat object. Only `lanes` is required:
 ///
@@ -512,8 +512,40 @@ pub const CLASS_LIST_ENV: &str = "JB_TEST_FILTER";
 
 /// The `--test_env` value of several classes: each `a.B#method` of bt becomes `a.B:method` of the runner.
 pub fn class_list_env(classes: &[String]) -> String {
-    let list: Vec<String> = classes.iter().map(|class| class.replacen('#', ":", 1)).collect();
+    let list: Vec<String> = classes.iter().map(|class| class_token(class)).collect();
     format!("{CLASS_LIST_ENV}={}", list.join(";"))
+}
+
+/// The variable through which each target of a run of several targets takes its own classes. One `--test_env` is global
+/// to a bazel command, so the value names the target of each list: a token that starts with `//` or `@@` is the
+/// `TEST_TARGET` of the class tokens after it. `BazelTestRun.testFilterOfTarget` reads it, and a target that the value
+/// does not name fails there.
+pub const TARGET_CLASS_LIST_ENV: &str = "JB_TEST_FILTER_BY_TARGET";
+
+/// The `--test_env` value of the classes of several targets.
+pub fn target_class_list_env(targets: &[TargetClasses]) -> String {
+    let tokens: Vec<String> = targets
+        .iter()
+        .flat_map(|target| std::iter::once(canonical_label(&target.label)).chain(target.classes.iter().map(|class| class_token(class))))
+        .collect();
+    format!("{TARGET_CLASS_LIST_ENV}={}", tokens.join(";"))
+}
+
+/// A class of bt as the runner reads it: `a.B#method` becomes `a.B:method`.
+fn class_token(class: &str) -> String {
+    class.replacen('#', ":", 1)
+}
+
+/// Whether the labels and the class lists of one run of several targets fit the command line of the platform. `cmd.exe`
+/// takes 8191 characters, and Linux takes 128 KiB for one argument. The rest of each limit is for the flags of the
+/// run.
+pub fn fits_one_command(platform: Platform, resolution: &Resolution) -> bool {
+    let limit = match platform {
+        Platform::Windows => 7000,
+        Platform::Darwin | Platform::Linux => 120_000,
+    };
+    let labels: usize = resolution.labels.iter().map(|label| label.len() + 1).sum();
+    target_class_list_env(&resolution.classes_by_target).len() + labels <= limit
 }
 
 /// The default `--local_test_jobs` limit for a multi-target run on a host with `host_cpus` logical CPUs.
@@ -610,7 +642,11 @@ pub fn build_bazel_args(plan: &RunPlan) -> Vec<String> {
 
     // A filter pins one class or one method, and the runner never splits a class across JVMs. `disabled` runs it in one
     // JVM, also for a target that declares its own `shard_count`.
-    if resolution.filter.is_some() || !resolution.classes.is_empty() || plan.unsharded || test_filter_override(&plan.passthrough).is_some()
+    if resolution.filter.is_some()
+        || !resolution.classes.is_empty()
+        || !resolution.classes_by_target.is_empty()
+        || plan.unsharded
+        || test_filter_override(&plan.passthrough).is_some()
     {
         args.push("--test_sharding_strategy=disabled".to_owned());
     }
@@ -643,6 +679,9 @@ pub fn build_bazel_args(plan: &RunPlan) -> Vec<String> {
     // `--test_filter`.
     if !resolution.classes.is_empty() {
         args.push(format!("--test_env={}", class_list_env(&resolution.classes)));
+    }
+    if !resolution.classes_by_target.is_empty() {
+        args.push(format!("--test_env={}", target_class_list_env(&resolution.classes_by_target)));
     }
     args.extend(plan.test_env.iter().map(|name| format!("--test_env={name}")));
     match &plan.target_pattern_file {

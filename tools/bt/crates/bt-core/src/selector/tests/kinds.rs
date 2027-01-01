@@ -145,6 +145,18 @@ fn an_apparent_label_drops_the_canonical_spelling_of_its_repository() {
     }
 }
 
+/// `TEST_TARGET` names a repository by its canonical name, and the value of the runner must match it.
+#[test]
+fn a_canonical_label_names_the_repository_as_the_test_target_of_bazel() {
+    for (label, want) in [
+        ("@community//tools/x:x_test", "@@community+//tools/x:x_test"),
+        ("//plugins/sample/x:x_test", "//plugins/sample/x:x_test"),
+        ("@@community+//tools/x:x_test", "@@community+//tools/x:x_test"),
+    ] {
+        assert_eq!(canonical_label(label), want, "{label}");
+    }
+}
+
 fn hint_of(filter: &str) -> String {
     no_tests_hint(Some(filter)).unwrap_or_else(|| panic!("no hint for {filter}"))
 }

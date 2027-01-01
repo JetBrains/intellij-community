@@ -364,7 +364,7 @@ fn chosen_for(targets: &[(&str, Option<&str>)], module: &str, class: Option<&str
     let entry = module_root(&fake, targets);
     let root = ModuleRoot::read(&fake, &entry)?;
     let tags: Vec<String> = tags.iter().map(|tag| (*tag).to_owned()).collect();
-    module_test_target(&root, module, class, &|| Ok(tags.clone())).map(|name| name.map(str::to_owned))
+    module_test_target(&root, module, class, &|| Ok(tags.clone())).map(|target| target.and_then(|target| target.name.clone()))
 }
 
 /// The value of a target whose `env` is a constant of the `BUILD.bazel`, not a literal dict.
@@ -483,12 +483,18 @@ fn the_build_file_and_the_class_are_read_only_when_a_target_needs_them() {
     fake.forbid_file_system();
     let root = ModuleRoot::read(&fake, &entry).unwrap_or_else(|failure| panic!("{failure:?}"));
     let untouched = || -> Result<Vec<String>, Refusal> { panic!("the tags of the class are read") };
-    assert_eq!(module_test_target(&root, "intellij.m", None, &untouched), Ok(Some("m_test")));
+    assert_eq!(
+        module_test_target(&root, "intellij.m", None, &untouched).map(|target| target.and_then(|target| target.name.as_deref())),
+        Ok(Some("m_test"))
+    );
     assert!(fake.reads().is_empty(), "{:?}", fake.reads());
 
     let fake = FakeRuntime::new([]);
     let entry = module_root(&fake, &[("m_test", None), BUDGET]);
     let root = ModuleRoot::read(&fake, &entry).unwrap_or_else(|failure| panic!("{failure:?}"));
-    assert_eq!(module_test_target(&root, "intellij.m", None, &untouched), Ok(Some("m_test")));
+    assert_eq!(
+        module_test_target(&root, "intellij.m", None, &untouched).map(|target| target.and_then(|target| target.name.as_deref())),
+        Ok(Some("m_test"))
+    );
     assert_eq!(fake.reads(), [format!("read {REPO_ROOT}/plugins/m/BUILD.bazel")]);
 }

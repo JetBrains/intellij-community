@@ -24,7 +24,7 @@ fn fake_module_tree() -> FakeRuntime {
         ),
     ] {
         let main = module.strip_suffix(".tests").unwrap_or(module);
-        fake.add_module(bt_core::fake::tests_module_json(dir, main, module, target));
+        fake.add_module(tests_module_json(dir, main, module, target));
     }
     fake.put("community/build/bazel-migrated-test-modules.txt", "intellij.platform.util.tests\n");
     fake

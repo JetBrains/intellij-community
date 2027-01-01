@@ -80,6 +80,9 @@ public final class BazelTestRun {
   public static final String jbEnvIdeSmRun = "JB_IDE_SM_RUN";
   // Allows specifying an unambiguous test filter format that supports, e.g., method names with spaces in them
   private static final String jbEnvTestFilter = "JB_TEST_FILTER";
+  // The form of JB_TEST_FILTER for a run of several targets: each target takes its own classes, see testFilterOfTarget
+  private static final String jbEnvTestFilterByTarget = "JB_TEST_FILTER_BY_TARGET";
+  private static final String bazelEnvTestTarget = "TEST_TARGET";
   // Allow rerun-failed selection via JUnit5 UniqueId list
   private static final String jbEnvTestUniqueIds = "JB_TEST_UNIQUE_IDS";
   // Allow specifying test filter in JUnit5 format. Example: include-package=com.intellij.tests;exclude-classname=com.intellij.tests.IgnoredTest
@@ -343,6 +346,37 @@ public final class BazelTestRun {
     return myListeners;
   }
 
+  /**
+   * The {@code JB_TEST_FILTER} value of one target of a run of several targets, from {@code JB_TEST_FILTER_BY_TARGET}.
+   * <p>
+   * {@code --test_env} gives one value to every target of a Bazel command, so the value names the target of each class.
+   * <br>
+   * <b>Format</b>: target_1;class_1;class_2:method;target_2;class_3
+   * <br>
+   * <b>Example</b>: //a:a_test;com.a.ATest;@@community+//b:b_test;com.b.BTest:works
+   * <p>
+   * A token that starts with {@code /} or {@code @} is a target, and no class name starts so. This fails for a target that the
+   * value does not name: without a selector, the runner would run every test of the target.
+   *
+   * @param target the label of the target as Bazel gives it in {@code TEST_TARGET}
+   */
+  public static String testFilterOfTarget(String filterByTarget, String target) {
+    List<String> classes = new ArrayList<>();
+    boolean ofTarget = false;
+    for (String token : filterByTarget.split(";")) {
+      if (token.startsWith("/") || token.startsWith("@")) {
+        ofTarget = token.equals(target);
+      }
+      else if (ofTarget && !token.isBlank()) {
+        classes.add(token);
+      }
+    }
+    if (classes.isEmpty()) {
+      throw new IllegalArgumentException(jbEnvTestFilterByTarget + " names no class for the target " + target + ": " + filterByTarget);
+    }
+    return String.join(";", classes);
+  }
+
   public static void addSelectorsFromJbEnv(ClassLoader classLoader, List<DiscoverySelector> out) {
     // We can use colons and semicolons as separators because they aren't allowed in identifiers neither in Java nor Kotlin
     // See https://kotlinlang.org/docs/reference/grammar.html
@@ -357,7 +391,10 @@ public final class BazelTestRun {
       }
     }
     // JB_TEST_FILTER: semicolon-separated list of class, class:method, or class:method:comma_separated_parameter_type_names
-    String methods = System.getenv(jbEnvTestFilter);
+    String filterByTarget = System.getenv(jbEnvTestFilterByTarget);
+    String methods = filterByTarget != null && !filterByTarget.isBlank()
+                     ? testFilterOfTarget(filterByTarget, System.getenv(bazelEnvTestTarget))
+                     : System.getenv(jbEnvTestFilter);
     if (methods != null && !methods.isBlank()) {
       for (String token : methods.split(";")) {
         if (token.isEmpty()) continue;
