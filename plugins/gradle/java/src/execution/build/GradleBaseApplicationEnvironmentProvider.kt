@@ -9,6 +9,7 @@ import com.intellij.execution.JavaRunConfigurationBase
 import com.intellij.execution.ShortenCommandLine.ARGS_FILE
 import com.intellij.execution.ShortenCommandLine.MANIFEST
 import com.intellij.execution.configurations.JavaParameters
+import com.intellij.execution.configurations.ParametersList
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.impl.RunManagerImpl
 import com.intellij.execution.runners.ExecutionEnvironment
@@ -29,7 +30,9 @@ import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.task.ExecuteRunConfigurationTask
+import com.intellij.util.lang.JavaVersion
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.jps.model.java.JavaSourceRootType
 import org.jetbrains.plugins.gradle.execution.target.GradleServerEnvironmentSetup
 import org.jetbrains.plugins.gradle.service.execution.GradleRunConfiguration
@@ -40,6 +43,7 @@ import org.jetbrains.plugins.gradle.service.task.GradleTaskManager
 import org.jetbrains.plugins.gradle.settings.GradleSettings
 import org.jetbrains.plugins.gradle.util.GradleBundle
 import org.jetbrains.plugins.gradle.util.GradleConstants
+import java.nio.charset.StandardCharsets
 
 @ApiStatus.Experimental
 abstract class GradleBaseApplicationEnvironmentProvider : GradleExecutionEnvironmentProvider {
@@ -125,6 +129,8 @@ abstract class GradleBaseApplicationEnvironmentProvider : GradleExecutionEnviron
     val workingDir = ProgramParametersUtil.getWorkingDir(runProfile, module.project, module)?.let {
       FileUtil.toSystemIndependentName(it)
     }
+    val (javaExePath, jdkVersion) = resolveJavaConfiguration(project, runProfile)
+    appendConsoleEncodingParameters(params.vmParametersList, jdkVersion)
     val builder = GradleInitScriptParametersBuilder(runProfile, module)
       .withWorkingDirectory(workingDir)
       .withParams(argsString(params))
@@ -134,7 +140,7 @@ abstract class GradleBaseApplicationEnvironmentProvider : GradleExecutionEnviron
       .withMainClass(mainClass)
       .withJavaModuleName(javaModuleName)
       .withSourceSetName(sourceSetName)
-      .withJavaConfiguration(project, runProfile)
+      .withJavaExePath(javaExePath)
 
     val initScript = generateInitScript(builder.build())
     gradleRunConfiguration.putUserData<String>(GradleTaskManager.INIT_SCRIPT_KEY, initScript)
@@ -150,9 +156,14 @@ abstract class GradleBaseApplicationEnvironmentProvider : GradleExecutionEnviron
   private fun isTestModule(module: Module): Boolean = ModuleRootManager.getInstance(module)
     .getSourceRoots(JavaSourceRootType.SOURCE).isEmpty()
 
-  private fun GradleInitScriptParametersBuilder.withJavaConfiguration(project: Project, runProfile: JavaRunConfigurationBase) = apply {
+  private data class JavaConfiguration(
+    val javaExePath: String,
+    val jdkVersion: JavaVersion?,
+  )
+
+  private fun resolveJavaConfiguration(project: Project, runProfile: JavaRunConfigurationBase): JavaConfiguration {
     if (getEffectiveConfiguration(runProfile, project) != null) {
-      withJavaExePath(GradleServerEnvironmentSetup.targetJavaExecutablePathMappingKey)
+      return JavaConfiguration(GradleServerEnvironmentSetup.targetJavaExecutablePathMappingKey, null)
     }
     else {
       val jdk = resolveRunConfigurationJdk(project, runProfile)
@@ -160,7 +171,8 @@ abstract class GradleBaseApplicationEnvironmentProvider : GradleExecutionEnviron
 
       val javaExePath = type.getVMExecutablePath(jdk)
                         ?: throw RuntimeException(ExecutionBundle.message("run.configuration.cannot.find.vm.executable"))
-      withJavaExePath(FileUtil.toSystemIndependentName(javaExePath))
+      val jdkVersion = jdk.versionString?.let { JavaVersion.tryParse(it) }
+      return JavaConfiguration(FileUtil.toSystemIndependentName(javaExePath), jdkVersion)
     }
   }
 
@@ -181,6 +193,11 @@ abstract class GradleBaseApplicationEnvironmentProvider : GradleExecutionEnviron
   protected open fun customiseTaskExecutionsSettings(taskSettings: ExternalSystemTaskExecutionSettings, module: Module) {}
 
   companion object {
+    private const val STDOUT_ENCODING_PROPERTY = "stdout.encoding"
+    private const val STDERR_ENCODING_PROPERTY = "stderr.encoding"
+    private const val SUN_STDOUT_ENCODING_PROPERTY = "sun.stdout.encoding"
+    private const val SUN_STDERR_ENCODING_PROPERTY = "sun.stderr.encoding"
+
     fun createEscapedParameters(parameters: List<String>, prefix: String): String {
       val result = StringBuilder()
       for (parameter in parameters) {
@@ -189,6 +206,46 @@ abstract class GradleBaseApplicationEnvironmentProvider : GradleExecutionEnviron
         result.append(prefix).append(" '").append(escaped).append("'\n")
       }
       return result.toString()
+    }
+
+    @ApiStatus.Internal
+    @VisibleForTesting
+    fun appendConsoleEncodingParameters(vmParameters: ParametersList, jdkVersion: JavaVersion?) {
+      val hasStdoutEncoding = vmParameters.hasProperty(STDOUT_ENCODING_PROPERTY) ||
+                              vmParameters.hasProperty(SUN_STDOUT_ENCODING_PROPERTY)
+      val hasStderrEncoding = vmParameters.hasProperty(STDERR_ENCODING_PROPERTY) ||
+                              vmParameters.hasProperty(SUN_STDERR_ENCODING_PROPERTY)
+      if (hasStdoutEncoding && hasStderrEncoding) {
+        return
+      }
+      val encoding = StandardCharsets.UTF_8.name()
+      if (!hasStdoutEncoding) {
+        addStreamEncodingParameters(vmParameters, STDOUT_ENCODING_PROPERTY, SUN_STDOUT_ENCODING_PROPERTY, encoding, jdkVersion)
+      }
+      if (!hasStderrEncoding) {
+        addStreamEncodingParameters(vmParameters, STDERR_ENCODING_PROPERTY, SUN_STDERR_ENCODING_PROPERTY, encoding, jdkVersion)
+      }
+    }
+
+    private fun addStreamEncodingParameters(
+      vmParameters: ParametersList,
+      standardProperty: String,
+      legacyProperty: String,
+      encoding: String,
+      jdkVersion: JavaVersion?,
+    ) {
+      when {
+        jdkVersion == null -> {
+          vmParameters.addProperty(standardProperty, encoding)
+          vmParameters.addProperty(legacyProperty, encoding)
+        }
+        jdkVersion.isAtLeast(19) -> {
+          vmParameters.addProperty(standardProperty, encoding)
+        }
+        else -> {
+          vmParameters.addProperty(legacyProperty, encoding)
+        }
+      }
     }
   }
 
