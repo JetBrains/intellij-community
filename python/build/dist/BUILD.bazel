@@ -9,6 +9,7 @@ load("//build:installer_selection_testing.bzl", "installer_input_graph")
 ide_installer_targets(
     product = "PyCharmCore",
     publish_plugins = True,
+    sources_archive_attrs = {},
     visibility = ["//visibility:public"],
     windows_installer = {
         "images": "//python/build:win_installer_images",

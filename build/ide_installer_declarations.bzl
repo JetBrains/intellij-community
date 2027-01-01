@@ -56,6 +56,7 @@ load(":ide_mac_archive_rules.bzl", "ide_mac_sit")
 load(":installer_selection.bzl", "MAC_ARCHIVE_PLATFORM_CONDITION", "selected_by_platform", "selected_by_step")
 load(":intellij_dist_declarations.bzl", "expand_launch_model", "jbr_runtime_archive_checksums_label")
 load(":published_plugin_rules.bzl", "published_plugin_problems")
+load(":sources_archive_rules.bzl", "sources_archive")
 
 def installer_products(plans):
     """The products of `plans` with installers, each with `target_prefix` of its `installer_artifacts`, the prefix of its targets."""
@@ -123,6 +124,7 @@ def _ide_installer_targets(
         build_mac_zip_without_runtime,
         build_windows_zip_without_runtime,
         resigned_mac_library_dirs,
+        sources_archive_attrs,
         visibility):
     """Declares the targets of `ide_installer_targets` of `ide_installer_declarations`."""
     if "//" + native.package_name() != tables.product_package(product):
@@ -502,9 +504,28 @@ def _ide_installer_targets(
             launcher = plan.launch.model["baseFileName"],
             product_code = plan.launch.model["productCode"],
         ))
+    sources_archives = {}
+    if sources_archive_attrs != None:
+        sources_archive(
+            name = prefix + "_installer_sources_archive",
+            platforms = selected_by_platform(
+                {platform: {platform: ":%s_installer_platform_%s" % (prefix, platform)} for platform in platform_sets},
+                empty = {},
+            ),
+            tags = ["manual"],
+            visibility = visibility,
+            **sources_archive_attrs
+        )
+        sources_archives = selected_by_step(
+            "installer_sources_archive",
+            {":%s_installer_sources_archive" % prefix: plan.installer_artifacts.base_name + "-sources.zip"},
+            empty = {},
+        )
     ide_installer_artifact_directory(
         name = prefix + "_installer_artifacts",
-        files = host_select(lambda platform: _artifact_files(prefix, plan, ":%s_product_files" % platform_sets[platform]) | published_files),
+        files = host_select(
+            lambda platform: _artifact_files(prefix, plan, ":%s_product_files" % platform_sets[platform]) | published_files,
+        ) | sources_archives,
         trees = extra_artifact_trees,
         tags = ["manual"],
         visibility = visibility,
@@ -559,7 +580,7 @@ def _ide_installer_targets(
             for platform in platform_sets
             if platform.startswith("darwin_")
         ],
-        artifacts = ":%s_installer_artifacts" % prefix,
+        artifacts = ":%s_installer_local_artifacts" % prefix,
         layouts = {platform: ":%s_installer_layout_%s" % (dist_name, platform) for platform in platform_sets},
         product = product,
         published_plugins = published_plugins,
@@ -604,6 +625,7 @@ def ide_installer_declarations(tables):
             build_mac_zip_without_runtime = False,
             build_windows_zip_without_runtime = False,
             resigned_mac_library_dirs = [],
+            sources_archive_attrs = None,
             visibility = None):
         """Declares the inputs of the installers of one product in the package of the product.
 
@@ -665,6 +687,8 @@ def ide_installer_declarations(tables):
             build_windows_zip_without_runtime: whether to also build without-runtime `.win.zip` targets in Bazel.
             resigned_mac_library_dirs: the directories of the macOS home whose libraries get the JetBrains signature even when
                 another signer signed them, as the notarization of such a library needs.
+            sources_archive_attrs: the arguments of `sources_archive` for a product whose build publishes the open sources, `{}` for
+                the community sources alone. The artifact directory with the published plugins then holds the archive.
             visibility: the visibility of the inputs targets and of the targets that they name.
         """
         _ide_installer_targets(
@@ -691,6 +715,7 @@ def ide_installer_declarations(tables):
             build_mac_zip_without_runtime = build_mac_zip_without_runtime,
             build_windows_zip_without_runtime = build_windows_zip_without_runtime,
             resigned_mac_library_dirs = resigned_mac_library_dirs,
+            sources_archive_attrs = sources_archive_attrs,
             visibility = visibility,
         )
 

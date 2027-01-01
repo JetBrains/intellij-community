@@ -8,6 +8,7 @@ load("//build:installer_selection_testing.bzl", "installer_input_graph")
 # publishes no cross-platform zip and no plugin, so the inputs have none.
 ide_installer_targets(
     product = "Idea",
+    sources_archive_attrs = {},
     visibility = ["//visibility:public"],
     windows_installer = {
         "images": "//build:idea_community_win_installer_images",

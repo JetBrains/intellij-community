@@ -33,7 +33,6 @@ class PyCharmCommunityProperties(private val communityHome: Path) : PyCharmPrope
     brandingResourcePaths = listOf(communityHome.resolve("python/resources"))
     customJvmMemoryOptions = persistentMapOf("-Xms" to "256m", "-Xmx" to "1500m")
     scrambleMainJar = false
-    buildSourcesArchive = true
 
     imagesDirectoryPath = communityHome.resolve("python/build/images")
 

@@ -52,7 +52,6 @@ open class IdeaCommunityProperties(private val communityHomeDir: Path) : JetBrai
     scrambleMainJar = false
     useSplash = true
     buildCrossPlatformDistribution = true
-    buildSourcesArchive = true
 
     imagesDirectoryPath = communityHomeDir.resolve("build/idea-community-images")
 

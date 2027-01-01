@@ -41,6 +41,7 @@ _STEP_CONDITIONS = {
     "installer_published_plugin_problems": ["non_bundled_plugins", "validatePluginsToBePublished"],
     "installer_published_plugins": ["non_bundled_plugins"],
     "installer_searchable_options": ["search_index"],
+    "installer_sources_archive": ["sources_archive"],
     "installer_windows_exe": ["windows_exe_installer"],
 }
 

@@ -254,14 +254,6 @@ fun buildDistributionsFromBazelDist(
 
   taskScope {
     createMavenArtifactJob(platformLayout = { context.distributionState().platformLayout }, context = context)
-    if (context.productProperties.buildSourcesArchive) {
-      fork("build sources archive") {
-        context.executeStep(spanBuilder("build sources archive"), BuildOptions.SOURCES_ARCHIVE_STEP) {
-          buildSourcesArchive(modules = exports.asSequence().flatMap { it.content.moduleNames() }.distinct(), context = context)
-        }
-      }
-    }
-
     val distributions = buildArtifactsFromExports(context, exports)
 
     if (context.productProperties.buildCrossPlatformDistribution) {

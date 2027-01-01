@@ -1550,6 +1550,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sources-archive"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cli",
+ "fscopy",
+ "quick-xml",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "testkit",
+ "zip",
+ "ziparchive",
+]
+
+[[package]]
 name = "spdx"
 version = "0.13.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"

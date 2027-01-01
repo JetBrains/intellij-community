@@ -383,6 +383,7 @@ abstract class ProductProperties {
 
   /**
    * If `true`, a .zip archive containing sources of modules included in the product will be produced.
+   * A product whose distributions Bazel builds sets `sources_archive_attrs` of its `ide_installer_targets` instead.
    * See also [includeIntoSourcesArchiveFilter].
    */
   var buildSourcesArchive: Boolean = false
