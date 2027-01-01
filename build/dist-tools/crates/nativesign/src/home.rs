@@ -185,6 +185,12 @@ fn collect_regular_files(directory: &Path, prefix: &str, files: &mut Vec<(String
             collect_regular_files(&path, &relative, files)?;
         } else if file_type.is_file() {
             files.push((relative, path));
+        } else if fs::read_link(&path).with_context(|| path.display().to_string())?.is_absolute() {
+            // A home has only relative links. Without the error, the selection finds no file and nothing gets a signature.
+            bail!(
+                "{} is an absolute link, as the sandbox of Bazel makes; run the selection without the sandbox",
+                path.display()
+            );
         }
     }
     Ok(())

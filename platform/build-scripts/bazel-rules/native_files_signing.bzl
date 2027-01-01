@@ -441,7 +441,10 @@ def sign_home(ctx, signing, home, home_path, prefix, runtime_files = None, resig
         select_args.add(spec, format = "--home-spec=%s")
         materialize_args.add(spec, format = "--home-spec=%s")
         select_inputs = depset([spec, home], transitive = [runtime_files])
+        select_requirements = _LOCAL_HOME_SIGNING_EXECUTION_REQUIREMENTS
     else:
+        # The sandbox replaces each file of a directory with a link, and the selection skips the links of a home.
+        select_requirements = _LOCAL_HOME_SIGNING_EXECUTION_REQUIREMENTS | {"no-sandbox": "1"}
         select_args.add(home_path, format = "--home=%s")
         materialize_args.add(home_path, format = "--home=%s")
         select_inputs = depset([home])
@@ -456,7 +459,7 @@ def sign_home(ctx, signing, home, home_path, prefix, runtime_files = None, resig
         outputs = [stable_candidates, stable_index, bin_candidates, bin_index],
         executable = tool,
         tools = tools,
-        execution_requirements = _LOCAL_HOME_SIGNING_EXECUTION_REQUIREMENTS,
+        execution_requirements = select_requirements,
         arguments = [select_args],
         progress_message = "Selecting the unsigned native files of %{label}",
     )

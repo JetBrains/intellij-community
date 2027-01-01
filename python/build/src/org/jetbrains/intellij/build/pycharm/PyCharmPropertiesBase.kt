@@ -5,8 +5,6 @@ import kotlinx.collections.immutable.plus
 import org.jetbrains.intellij.build.JavaPluginLayout
 import org.jetbrains.intellij.build.JetBrainsProductProperties
 
-const val PYDEVD_PACKAGE: String = "pydevd_package"
-
 abstract class PyCharmPropertiesBase(enlargeWelcomeScreen: Boolean) : JetBrainsProductProperties() {
   override val baseFileName: String
     get() = "pycharm"

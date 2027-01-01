@@ -178,6 +178,26 @@ fn select_and_materialize_compressed_and_distribution_jars() {
     assert_eq!(fs::read(&custom_jar).unwrap(), expected_custom);
 }
 
+/// A sandbox of Bazel makes each file of an input directory such a link, and the selection must not find an empty home.
+#[cfg(unix)]
+#[test]
+fn select_refuses_an_absolute_link() {
+    let dir = TempDir::new();
+    let home = dir.path().join("home");
+    let library = dir.path().join("a.dylib");
+    fs::create_dir_all(home.join("lib")).unwrap();
+    fs::write(&library, mach_o(MH_DYLIB, &MachOSignature::AdHoc)).unwrap();
+    fs::write(home.join("lib/b.txt"), "text").unwrap();
+    std::os::unix::fs::symlink("b.txt", home.join("lib/relative")).unwrap();
+    let out = |name: &str| dir.path().join(name);
+    let run = || select(&home, &[], &out("s.zip"), &out("s.tsv"), &out("b.zip"), &out("b.tsv"));
+    run().unwrap();
+
+    std::os::unix::fs::symlink(&library, home.join("lib/a.dylib")).unwrap();
+    let error = run().unwrap_err().to_string();
+    assert!(error.contains("a.dylib is an absolute link"), "{error}");
+}
+
 #[test]
 fn materialize_with_files_source_and_loose_only_without_source() {
     let dir = TempDir::new();

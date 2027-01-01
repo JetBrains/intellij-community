@@ -119,7 +119,7 @@ fn home_selection_splits_bin_and_stable_buckets_and_selects_unsigned_jar_entries
 
     #[cfg(unix)]
     {
-        std::os::unix::fs::symlink(home.join("plugins/air/bin/helper"), home.join("plugins/air/bin/helper-link")).unwrap();
+        std::os::unix::fs::symlink("helper", home.join("plugins/air/bin/helper-link")).unwrap();
     }
 
     testkit::run_tool(
