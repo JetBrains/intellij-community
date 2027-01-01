@@ -51,7 +51,7 @@ load(
     "ide_zip_archive",
     "is_linux_platform",
 )
-load(":ide_linux_snap_rules.bzl", "ide_linux_snap")
+load(":ide_linux_snap_rules.bzl", "ide_linux_snap", "ide_linux_snaps")
 load(":ide_mac_archive_rules.bzl", "ide_mac_sit")
 load(":installer_selection.bzl", "MAC_ARCHIVE_PLATFORM_CONDITION", "selected_by_platform", "selected_by_step")
 load(":intellij_dist_declarations.bzl", "expand_launch_model", "jbr_runtime_archive_checksums_label")
@@ -294,6 +294,26 @@ def _ide_installer_targets(
 
     # The archives of the other platforms wait for these ones, see `signed_mac_zips`.
     first_mac_archives = selected_by_platform(mac_sit_targets, condition = MAC_ARCHIVE_PLATFORM_CONDITION, empty = [])
+
+    snaps = getattr(plan.installer_artifacts, "snaps", {})
+    if snaps:
+        ide_linux_snaps(
+            name = prefix + "_installer_snaps",
+            application_info = application_info.source,
+            base_file_name = plan.launch.model["baseFileName"],
+            dists = selected_by_platform(
+                {
+                    platform: {platform: ":%s_installer_layout_%s" % (dist_name, platform)}
+                    for platform in platform_sets
+                    if is_linux_platform(platform)
+                },
+                empty = {},
+            ),
+            mac_archives = first_mac_archives,
+            snaps = snaps,
+            tags = ["manual"],
+            visibility = visibility,
+        )
     for platform, platform_set in platform_sets.items():
         platform_extra = extra_platform_components.get(platform, struct(components = [], names = []))
         dist_installer_jars(
@@ -352,18 +372,14 @@ def _ide_installer_targets(
                 tags = ["manual"],
                 visibility = visibility,
             )
-            for snap_name, snap_description in getattr(plan.installer_artifacts, "snaps", {}).items():
+            for snap_name in snaps:
                 snap_target = "%s_installer_snap_%s_%s" % (prefix, snap_name, platform)
                 snap_targets[snap_name] = ":" + snap_target
                 ide_linux_snap(
                     name = snap_target,
-                    application_info = application_info.source,
-                    base_file_name = plan.launch.model["baseFileName"],
-                    description = snap_description,
-                    dist = ":" + layout_target,
-                    mac_archives = first_mac_archives,
                     platform = platform,
                     snap_name = snap_name,
+                    snaps = ":%s_installer_snaps" % prefix,
                     tags = ["manual"],
                     visibility = visibility,
                 )
@@ -647,6 +663,7 @@ def ide_installer_declarations(tables):
           NSIS `.exe` / `Uninstall.exe`).
         - `<prefix>_installer_snap_<name>_<platform>`, a snap package of a Linux platform for each `snaps` in
           `installer_artifacts` of the plan, see `ide_linux_snap`. Only `--//build:installer_snaps` adds it to the installers.
+          One action of `<prefix>_installer_snaps` writes the snaps of every selected platform.
         - `<prefix>_installer_mac_sit_<platform>`, the signed and notarized archive of a macOS platform, see `ide_mac_sit`.
         - `<prefix>_installer_archive_signatures_<platform>`, the check of the archives of a macOS platform for unsigned files.
         - `<prefix>_installer_artifacts` and `<prefix>_installer_local_artifacts`, the artifact directory of the target

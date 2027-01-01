@@ -21,9 +21,13 @@ squashfs_archive(
 squashfs_archive(
     name = "squashfs_tools",
     build_file = "//build/squashfs:squashfs_tools.BUILD.bazel",
-    # The upstream commit fa910ae, which is not in a release yet: the macOS name of the access time.
     patch_strip = 2,
-    patches = ["//build/squashfs:macos-access-time.patch"],
+    patches = [
+        # Our option `-Xblock-store`, with which the snaps of a product compress each block once. It changes no byte of a snap.
+        "//build/squashfs:lzo-block-store.patch",
+        # The upstream commit fa910ae, which is not in a release yet: the macOS name of the access time.
+        "//build/squashfs:macos-access-time.patch",
+    ],
     sha256 = "547b7b7f4d2e44bf91b6fc554664850c69563701deab9fd9cd7e21f694c88ea6",
     strip_prefix = "squashfs-tools-4.7.5/squashfs-tools",
     url = "https://github.com/plougher/squashfs-tools/releases/download/4.7.5/squashfs-tools-4.7.5.tar.gz",

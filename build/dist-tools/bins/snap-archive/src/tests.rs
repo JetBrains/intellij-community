@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-//! The commands of the tool over a small home. Bazel gives the `mksquashfs` and the `unsquashfs` of the build, and
-//! `cargo test` takes them from `PATH`.
+//! The commands of the tool over a small home. Bazel gives the `mksquashfs` and the `unsquashfs` of the build. Only this
+//! `mksquashfs` has a block store, so `cargo test` needs its path in `SNAP_ARCHIVE_MKSQUASHFS`.
 
 use std::env;
 use std::ffi::OsString;
@@ -54,6 +54,7 @@ impl Fixture {
         fixture.file("bin/rider", 0o755, b"launcher");
         fixture.file("bin/rider.png", 0o644, b"icon");
         fixture.file("lib/app.jar", 0o644, &b"0123456789abcdef".repeat(40_000));
+        fixture.file("lib/packed.jar", 0o644, &incompressible(300_000));
         fixture.file("plugins/x/read me.txt", 0o644, b"text");
         fixture.file("core-classpath.txt", 0o644, b"dev");
         if let Some(ResolvedLayoutEntry::File { metadata, .. }) = fixture.layout.entries.last_mut() {
@@ -98,36 +99,53 @@ impl Fixture {
         });
     }
 
-    fn content_options(&self) -> Vec<OsString> {
-        let layout = self.path("resolved-layout.json");
+    fn write_layout(&self, name: &str) -> PathBuf {
+        let layout = self.path(name);
         write_file(&layout, serde_json::to_string(&self.layout).unwrap());
+        layout
+    }
+
+    fn common_options(&self) -> Vec<OsString> {
         let entry = tool(
             "SNAP_ARCHIVE_DESKTOP_ENTRY",
             "../../../../platform/platform-resources/src/entry.desktop",
         );
         vec![
-            option("--resolved-layout", &layout),
             option("--application-info", &self.path("info.xml")),
             option("--desktop-entry", &entry),
             "--base-file-name=rider".into(),
-            "--name=rider".into(),
-            "--description=The IDE".into(),
-            "--arch=amd64".into(),
             format!("--mtime={TIME}").into(),
         ]
     }
 
+    /// Writes one snap with the name `rider` for `amd64`.
     fn write(&self, name: &str, processors: u32) -> Run {
-        let mut arguments = self.content_options();
+        let layout = self.write_layout("resolved-layout.json");
+        self.write_snaps(&[("amd64", &layout)], &[("amd64", "rider", name)], processors)
+    }
+
+    /// Writes each snap of `snaps`: its architecture, its name and its file.
+    fn write_snaps(&self, layouts: &[(&str, &Path)], snaps: &[(&str, &str, &str)], processors: u32) -> Run {
+        let mut arguments = vec!["write".into()];
+        arguments.extend(self.common_options());
+        for (architecture, layout) in layouts {
+            arguments.push(option(&format!("--resolved-layout={architecture}"), layout));
+        }
+        for (architecture, name, out) in snaps {
+            arguments.push(format!("--description={name}=The IDE").into());
+            arguments.push(option(&format!("--snap={architecture}={name}"), &self.path(out)));
+        }
         arguments.push(option("--mksquashfs", &mksquashfs()));
         arguments.push(format!("--processors={processors}").into());
-        arguments.push(option("--out", &self.path(name)));
+        arguments.push(option("--work", &self.path("work")));
         run_tool(run, &arguments)
     }
 
     fn check(&self, name: &str) -> Run {
         let mut arguments = vec!["check".into()];
-        arguments.extend(self.content_options());
+        arguments.extend(self.common_options());
+        arguments.push(option("--resolved-layout", &self.write_layout("resolved-layout.json")));
+        arguments.extend(["--name=rider", "--description=The IDE", "--arch=amd64"].map(OsString::from));
         arguments.push(option("--unsquashfs", &unsquashfs()));
         arguments.push(option("--snap", &self.path(name)));
         arguments.push(option("--stamp", &self.path("stamp")));
@@ -157,6 +175,21 @@ impl Fixture {
     }
 }
 
+/// Bytes that no compression makes smaller.
+fn incompressible(size: usize) -> Vec<u8> {
+    let mut state = 1_u64;
+    std::iter::repeat_with(|| {
+        // The generator `xorshift64`.
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state.to_le_bytes()
+    })
+    .flatten()
+    .take(size)
+    .collect()
+}
+
 fn option(key: &str, path: &Path) -> OsString {
     let mut result = OsString::from(key);
     result.push("=");
@@ -168,7 +201,7 @@ fn option(key: &str, path: &Path) -> OsString {
 fn a_snap_holds_the_home_and_the_metadata() {
     let fixture = Fixture::new();
     fixture.write("a.snap", 2).assert_success();
-    require_absent(fixture.path("a.snap.content"));
+    require_absent(fixture.path("work"));
     fixture.check("a.snap").assert_success();
     assert!(fixture.path("stamp").is_file());
 
@@ -200,6 +233,53 @@ fn the_bytes_do_not_depend_on_the_number_of_the_threads() {
     fixture.write("one.snap", 1).assert_success();
     fixture.write("eight.snap", 8).assert_success();
     assert!(read_bytes(fixture.path("one.snap")) == read_bytes(fixture.path("eight.snap")));
+}
+
+/// The snaps of a product take the compressed blocks of each other, and each one stays equal to a snap that is packed alone.
+#[test]
+fn the_bytes_do_not_depend_on_the_other_snaps_of_the_command() {
+    let mut fixture = Fixture::new();
+    let x64 = fixture.write_layout("x64.json");
+    fixture.file("lib/arm64.jar", 0o644, &b"fedcba9876543210".repeat(40_000));
+    let arm64 = fixture.write_layout("arm64.json");
+
+    let layouts = [("amd64", x64.as_path()), ("arm64", arm64.as_path())];
+    let snaps = [
+        ("amd64", "rider", "1.snap"),
+        ("amd64", "a-rider", "2.snap"),
+        ("arm64", "rider", "3.snap"),
+        ("arm64", "a-rider", "4.snap"),
+    ];
+    fixture.write_snaps(&layouts, &snaps, 4).assert_success();
+    require_absent(fixture.path("work"));
+    for (architecture, name, together) in snaps {
+        let layout = layouts.iter().find(|(key, _)| *key == architecture).unwrap();
+        let alone = format!("alone-{together}");
+        fixture.write_snaps(&[*layout], &[(architecture, name, &alone)], 4).assert_success();
+        assert!(
+            read_bytes(fixture.path(together)) == read_bytes(fixture.path(&alone)),
+            "{architecture} {name}"
+        );
+    }
+}
+
+#[test]
+fn a_snap_without_a_layout_or_a_description_is_an_error() {
+    let fixture = Fixture::new();
+    let layout = fixture.write_layout("resolved-layout.json");
+    fixture
+        .write_snaps(&[("amd64", &layout)], &[("arm64", "rider", "a.snap")], 1)
+        .assert_error("the snap rider has no --resolved-layout for arm64");
+
+    let mut arguments = vec!["write".into()];
+    arguments.extend(fixture.common_options());
+    arguments.push(option("--resolved-layout=amd64", &layout));
+    arguments.push("--description=other=The IDE".into());
+    arguments.push(option("--snap=amd64=rider", &fixture.path("a.snap")));
+    arguments.push(option("--mksquashfs", &mksquashfs()));
+    arguments.push("--processors=1".into());
+    arguments.push(option("--work", &fixture.path("work")));
+    run_tool(run, &arguments).assert_error("the snap rider has no --description");
 }
 
 /// The review of the Snap store: it unpacks the upload, packs it again and compares the two files.
@@ -239,7 +319,7 @@ fn the_check_names_each_entry_that_differs_from_the_plan() {
         .assert_error("/lib/app.jar: -rw-r--r-- 640000, the plan states -rw------- 640000");
     fixture.set_mode_of_layout("lib/app.jar", 0o644);
 
-    let extra = fixture.layout.entries.remove(3);
+    let extra = fixture.layout.entries.remove(4);
     fixture
         .check("a.snap")
         .assert_error("/plugins/x/read me.txt: -rw-r--r-- 4, not in the plan");
@@ -294,10 +374,15 @@ fn a_source_can_be_a_link() {
 #[test]
 fn a_failure_of_mksquashfs_leaves_no_directory() {
     let fixture = Fixture::new();
-    let mut arguments = fixture.content_options();
+    let layout = fixture.write_layout("resolved-layout.json");
+    let mut arguments = vec!["write".into()];
+    arguments.extend(fixture.common_options());
+    arguments.push(option("--resolved-layout=amd64", &layout));
+    arguments.push("--description=rider=The IDE".into());
+    arguments.push(option("--snap=amd64=rider", &fixture.path("a.snap")));
     arguments.push("--mksquashfs=/usr/bin/false".into());
     arguments.push("--processors=1".into());
-    arguments.push(option("--out", &fixture.path("a.snap")));
+    arguments.push(option("--work", &fixture.path("work")));
     run_tool(run, &arguments).assert_error("/usr/bin/false failed with");
-    require_absent(fixture.path("a.snap.content"));
+    require_absent(fixture.path("work"));
 }

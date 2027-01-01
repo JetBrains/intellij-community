@@ -1,0 +1,302 @@
+diff --git a/squashfs-tools/lzo_wrapper.c b/squashfs-tools/lzo_wrapper.c
+index 8be0107..dcdca37 100644
+--- a/squashfs-tools/lzo_wrapper.c
++++ b/squashfs-tools/lzo_wrapper.c
+@@ -24,6 +24,13 @@
+ #include <stdio.h>
+ #include <string.h>
+ #include <stdlib.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <pthread.h>
++#include <stdint.h>
++#include <unistd.h>
++#include <sys/mman.h>
++#include <sys/stat.h>
+ #include <lzo/lzoconf.h>
+ #include <lzo/lzo1x.h>
+ 
+@@ -49,6 +56,176 @@ static int compression_level = SQUASHFS_LZO1X_999_COMP_DEFAULT;
+ /* user specified compression level */
+ static int user_comp_level = -1;
+ 
++/*
++ * The block store (-Xblock-store <file>) keeps the result of each compression
++ * of a data block. A later run with the same file takes the result and does
++ * not compress the block again. So filesystems that share most of their
++ * files, which one caller writes one after the other, compress each block once.
++ *
++ * The store changes no byte of a filesystem. It is a temporary file of one
++ * caller: it has no header, and two processes must not use it at a time.
++ *
++ * The file is a sequence of records. The compressed bytes follow each record.
++ */
++struct store_record {
++	uint64_t	hash;
++	uint32_t	size;
++	/* 0 when the block does not get smaller */
++	uint32_t	compressed;
++};
++
++static char *store_path = NULL;
++static int store_fd = -1;
++static off_t store_end = 0;
++static pthread_mutex_t store_mutex = PTHREAD_MUTEX_INITIALIZER;
++
++/* The records of the earlier runs, and a hash table of their offsets + 1 */
++static unsigned char *store_data = NULL;
++static uint64_t *store_table = NULL;
++static uint64_t store_mask = 0;
++
++
++static uint64_t store_hash(const unsigned char *src, int size)
++{
++	uint64_t word, hash = (uint64_t) size * 0x9E3779B97F4A7C15ULL;
++
++	for(; size > 0; src += sizeof(word), size -= sizeof(word)) {
++		word = 0;
++		memcpy(&word, src, size < sizeof(word) ? size : sizeof(word));
++		hash = (hash ^ word) * 0xFF51AFD7ED558CCDULL;
++		hash ^= hash >> 32;
++	}
++
++	return hash;
++}
++
++
++static int store_open()
++{
++	struct stat buf;
++	struct store_record record;
++	uint64_t offset, slot, count = 0, slots = 1;
++
++	store_fd = open(store_path, O_RDWR | O_CREAT, 0600);
++	if(store_fd == -1 || fstat(store_fd, &buf) == -1)
++		goto failed;
++
++	store_end = buf.st_size;
++	if(store_end == 0)
++		return 0;
++
++	store_data = mmap(NULL, store_end, PROT_READ, MAP_PRIVATE, store_fd, 0);
++	if(store_data == MAP_FAILED)
++		goto failed;
++
++	for(offset = 0; offset < store_end; count ++) {
++		memcpy(&record, store_data + offset, sizeof(record));
++		offset += sizeof(record) + record.compressed;
++	}
++
++	while(slots < count * 2)
++		slots *= 2;
++
++	store_mask = slots - 1;
++	store_table = CALLOC(slots, sizeof(uint64_t));
++	for(offset = 0; offset < store_end;) {
++		memcpy(&record, store_data + offset, sizeof(record));
++		for(slot = record.hash & store_mask; store_table[slot];)
++			slot = (slot + 1) & store_mask;
++		store_table[slot] = offset + 1;
++		offset += sizeof(record) + record.compressed;
++	}
++
++	return 0;
++
++failed:
++	fprintf(stderr, "lzo: cannot open the block store %s: %s\n", store_path,
++		strerror(errno));
++	return -1;
++}
++
++
++/*
++ * Returns the compressed size of the block, 0 when the block does not get
++ * smaller, or -1 when the store does not have the block
++ */
++static int store_find(uint64_t hash, void *dest, void *src, int size,
++	void *buffer)
++{
++	struct store_record record;
++	unsigned char *compressed;
++	uint64_t slot;
++	lzo_uint outlen;
++
++	if(store_table == NULL)
++		return -1;
++
++	for(slot = hash & store_mask; store_table[slot];
++					slot = (slot + 1) & store_mask) {
++		compressed = store_data + store_table[slot] - 1;
++		memcpy(&record, compressed, sizeof(record));
++		if(record.hash != hash || record.size != size)
++			continue;
++
++		if(record.compressed == 0)
++			return 0;
++
++		/* The same hash does not prove the same block */
++		compressed += sizeof(record);
++		outlen = size;
++		if(lzo1x_decompress_safe(compressed, record.compressed, buffer,
++				&outlen, NULL) == LZO_E_OK && outlen == size &&
++				memcmp(buffer, src, size) == 0) {
++			memcpy(dest, compressed, record.compressed);
++			return record.compressed;
++		}
++	}
++
++	return -1;
++}
++
++
++static int store_write(const void *data, size_t size, off_t offset)
++{
++	const char *next = data;
++	ssize_t written;
++
++	while(size > 0) {
++		written = pwrite(store_fd, next, size, offset);
++		if(written == -1 && errno == EINTR)
++			continue;
++		if(written <= 0)
++			return -1;
++		next += written;
++		offset += written;
++		size -= written;
++	}
++
++	return 0;
++}
++
++
++static int store_add(uint64_t hash, void *data, int compressed, int size)
++{
++	struct store_record record = { hash, size, compressed };
++	off_t offset;
++
++	pthread_mutex_lock(&store_mutex);
++	offset = store_end;
++	store_end += sizeof(record) + compressed;
++	pthread_mutex_unlock(&store_mutex);
++
++	if(store_write(&record, sizeof(record), offset) == -1 ||
++			store_write(data, compressed, offset + sizeof(record)) == -1) {
++		fprintf(stderr, "lzo: cannot write the block store %s: %s\n",
++			store_path, strerror(errno));
++		return -1;
++	}
++
++	return 0;
++}
++
++
+ 
+ /*
+  * This function is called by the options parsing code in mksquashfs.c
+@@ -101,6 +278,14 @@ static int lzo_options(char *argv[], int argc)
+ 			goto failed;
+ 		}
+ 
++		return 1;
++	} else if(strcmp(argv[0], "-Xblock-store") == 0) {
++		if(argc < 2) {
++			fprintf(stderr, "lzo: -Xblock-store missing file\n");
++			goto failed;
++		}
++
++		store_path = argv[1];
+ 		return 1;
+ 	}
+ 
+@@ -146,7 +331,7 @@ static int lzo_options_post(int block_size)
+ 		compression_level = user_comp_level;
+ 	}
+ 
+-	return 0;
++	return store_path ? store_open() : 0;
+ 
+ failed:
+ 	return -1;
+@@ -322,11 +507,12 @@ static int squashfs_lzo_init(void **strm, int block_size, int datablock)
+ 	stream = *strm = MALLOC(sizeof(struct lzo_stream));
+ 	stream->workspace = MALLOC(lzo[algorithm].size);
+ 	stream->buffer = MALLOC(LZO_MAX_EXPANSION(block_size));
++	stream->datablock = datablock;
+ 	return 0;
+ }
+ 
+ 
+-static int lzo_compress(void *strm, void *dest, void *src,  int size,
++static int compress_block(void *strm, void *dest, void *src,  int size,
+ 	int block_size, int *error)
+ {
+ 	int res;
+@@ -364,6 +550,38 @@ failed:
+ }
+ 
+ 
++static int lzo_compress(void *strm, void *dest, void *src,  int size,
++	int block_size, int *error)
++{
++	struct lzo_stream *stream = strm;
++	uint64_t hash;
++	int res;
++
++	if(store_path == NULL || !stream->datablock)
++		return compress_block(strm, dest, src, size, block_size, error);
++
++	hash = store_hash(src, size);
++	res = store_find(hash, dest, src, size, stream->buffer);
++	if(res != -1)
++		return res;
++
++	res = compress_block(strm, dest, src, size, block_size, error);
++	if(res == -1)
++		return -1;
++
++	/* The caller stores a block that does not get smaller as it is */
++	if(res >= size)
++		res = 0;
++
++	if(store_add(hash, dest, res, size) == -1) {
++		*error = errno;
++		return -1;
++	}
++
++	return res;
++}
++
++
+ static int lzo_uncompress(void *dest, void *src, int size, int outsize,
+ 	int *error)
+ {
+@@ -396,6 +614,9 @@ static void lzo_usage(FILE *stream, int cols)
+ 	autowrap_printf(stream, cols, "\t\t<compression-level> should be 1 .. "
+ 		"9 (default %d).  Only applies to lzo1x_999 algorithm\n",
+ 		SQUASHFS_LZO1X_999_COMP_DEFAULT);
++	autowrap_print(stream, "\t  -Xblock-store <file>\n", cols);
++	autowrap_print(stream, "\t\tTake the compressed data blocks of the "
++		"earlier runs from <file>, and add the new ones\n", cols);
+ }
+ 
+ 
+@@ -416,6 +637,7 @@ int lzo1x_999_wrapper(const lzo_bytep src, lzo_uint src_len, lzo_bytep dst,
+ static int option_args(char *option)
+ {
+ 	if(strcmp(option, "-Xalgorithm") == 0 ||
++				strcmp(option, "-Xblock-store") == 0 ||
+ 				strcmp(option, "-Xcompression-level") == 0)
+ 		return 1;
+ 
+diff --git a/squashfs-tools/lzo_wrapper.h b/squashfs-tools/lzo_wrapper.h
+index 2b9c974..df7309d 100644
+--- a/squashfs-tools/lzo_wrapper.h
++++ b/squashfs-tools/lzo_wrapper.h
+@@ -62,6 +62,7 @@ struct lzo_algorithm {
+ struct lzo_stream {
+ 	void *workspace;
+ 	void *buffer;
++	int datablock;
+ };
+ 
+ #define LZO_MAX_EXPANSION(size)	(size + (size / 16) + 64 + 3)

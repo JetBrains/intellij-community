@@ -4,6 +4,9 @@
 //!
 //! The Snap store unpacks an upload, packs it again and compares the two files. So the writer passes the options of
 //! `snapcraft pack`, and it sets one time for every file. The bytes do not depend on the number of the threads.
+//!
+//! The compression is almost the whole cost of a snap, and the snaps of a product share most of their files. So the
+//! writer packs them one after the other with one block store, see `lzo-block-store.patch` of `mksquashfs`.
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
@@ -28,20 +31,18 @@ const LISTING_ROOT: &str = "squashfs-root";
 /// The number of the differences that an error of the check shows.
 const SHOWN_DIFFERENCES: usize = 20;
 
-/// The planned content of a snap.
-pub(crate) struct SnapContent {
-    /// The home of the IDE and the icon of the snap.
-    home: ResolvedHomePlan,
-    /// The text of each generated file by its path.
-    metadata: Vec<(String, String)>,
-    /// The seconds since 1970 of every file and of the file system.
-    time: u32,
+/// The text of each generated file of a snap by its path.
+pub(crate) type MetadataFiles = Vec<(String, String)>;
+
+/// The planned files that the snaps of one platform share: the home of the IDE and the icon of the snap.
+pub(crate) struct SnapHome {
+    plan: ResolvedHomePlan,
 }
 
-impl SnapContent {
-    /// Plans the snap of the layout file `resolved_layout`. The launcher and the PNG icon of the home are
+impl SnapHome {
+    /// Plans the home of the layout file `resolved_layout`. The launcher and the PNG icon of the home are
     /// `bin/<base_file_name>` and `bin/<base_file_name>.png`.
-    pub(crate) fn new(resolved_layout: &Path, base_file_name: &str, metadata: Vec<(String, String)>, time: u32) -> Result<Self> {
+    pub(crate) fn new(resolved_layout: &Path, base_file_name: &str) -> Result<Self> {
         let layout = read_resolved_layout(resolved_layout)?;
         if !layout.home_prefix.is_empty() {
             bail!(
@@ -50,13 +51,13 @@ impl SnapContent {
                 layout.home_prefix
             );
         }
-        let mut home = plan_resolved_home(&layout, Metadata::LeaveOutDev)?;
-        let paths = home
+        let mut plan = plan_resolved_home(&layout, Metadata::LeaveOutDev)?;
+        let paths = plan
             .directories
             .iter()
             .map(|(path, _)| path)
-            .chain(home.files.iter().map(|job| &job.path))
-            .chain(home.links.iter().map(|(path, _)| path));
+            .chain(plan.files.iter().map(|job| &job.path))
+            .chain(plan.links.iter().map(|(path, _)| path));
         for path in paths {
             let first = path.split('/').next().unwrap_or_default();
             if RESERVED_DIRECTORIES.contains(&first) {
@@ -65,7 +66,7 @@ impl SnapContent {
         }
 
         let file = |path: &str| {
-            home.files
+            plan.files
                 .iter()
                 .find(|job| job.path == path)
                 .ok_or_else(|| anyhow!("the home has no file {path}, which the snap needs"))
@@ -82,92 +83,127 @@ impl SnapContent {
         ICON.clone_into(&mut icon.path);
         icon.mode = METADATA_FILE_MODE;
 
-        home.files.push(icon);
+        plan.files.push(icon);
         for directory in ["meta", "meta/gui"] {
-            home.directories.push((directory.to_owned(), DIRECTORY_MODE));
+            plan.directories.push((directory.to_owned(), DIRECTORY_MODE));
         }
         // The copy creates the directories in this order and sets their modes in the reverse order.
-        home.directories.sort();
-        Ok(Self { home, metadata, time })
+        plan.directories.sort();
+        Ok(Self { plan })
     }
 
     /// Each path of the snap with its entry in the form of [`read_listing`].
-    fn listing(&self) -> Result<BTreeMap<String, String>> {
+    fn listing(&self, metadata: &MetadataFiles) -> Result<BTreeMap<String, String>> {
         let mut result = BTreeMap::new();
         result.insert(String::new(), format!("d{}", permissions(DIRECTORY_MODE)));
-        for (path, mode) in &self.home.directories {
+        for (path, mode) in &self.plan.directories {
             result.insert(path.clone(), format!("d{}", permissions(*mode)));
         }
-        for job in &self.home.files {
+        for job in &self.plan.files {
             let size = fs::metadata(&job.source)
                 .with_context(|| format!("cannot read {}", job.source.display()))?
                 .len();
             result.insert(job.path.clone(), format!("-{} {size}", permissions(job.mode)));
         }
-        for (path, target) in &self.home.links {
+        for (path, target) in &self.plan.links {
             result.insert(format!("{path} -> {target}"), "l".to_owned());
         }
-        for (path, text) in &self.metadata {
+        for (path, text) in metadata {
             result.insert(path.clone(), format!("-{} {}", permissions(METADATA_FILE_MODE), text.len()));
         }
         Ok(result)
     }
 
-    /// Writes the directory that `mksquashfs` packs.
-    fn write_directory(&self, directory: &Path) -> Result<()> {
-        copy_resolved_plan(&self.home, directory)?;
-        for (path, text) in &self.metadata {
-            let file = join_slash(directory, path);
-            fs::write(&file, text).with_context(|| format!("cannot write {}", file.display()))?;
-            fscopy::set_mode(&file, METADATA_FILE_MODE)?;
-        }
+    /// Writes the directory that `mksquashfs` packs, without the metadata of a snap.
+    fn copy(&self, directory: &Path) -> Result<()> {
+        copy_resolved_plan(&self.plan, directory)?;
         fscopy::set_mode(directory, DIRECTORY_MODE)?;
         Ok(())
     }
 }
 
-/// Writes the snap `out`. The copy of the home is in a directory beside `out`, and the function deletes it.
-pub(crate) fn write_snap(content: &SnapContent, mksquashfs: &Path, processors: u32, out: &Path) -> Result<()> {
-    let directory = WorkDirectory::create(out)?;
-    content.write_directory(&directory.0)?;
-    let time = content.time.to_string();
-    let processors = processors.to_string();
-    run_tool(
-        mksquashfs,
-        [
-            directory.0.as_os_str(),
-            out.as_os_str(),
-            // The options of `snapcraft pack`.
-            "-noappend".as_ref(),
-            "-comp".as_ref(),
-            "lzo".as_ref(),
-            "-no-fragments".as_ref(),
-            "-no-progress".as_ref(),
-            "-all-root".as_ref(),
-            "-no-xattrs".as_ref(),
-            // The options that make the bytes reproducible.
-            "-mkfs-time".as_ref(),
-            time.as_ref(),
-            "-all-time".as_ref(),
-            time.as_ref(),
-            // Without it, `mksquashfs` writes an empty file in place of a file that it cannot read.
-            "-exit-on-error".as_ref(),
-            "-processors".as_ref(),
-            processors.as_ref(),
-            "-mem".as_ref(),
-            MEMORY.as_ref(),
-        ],
-    )?;
-    directory.delete()
+/// The snaps of one home, each with its output file.
+pub(crate) struct HomeSnaps {
+    pub(crate) home: SnapHome,
+    pub(crate) snaps: Vec<(MetadataFiles, PathBuf)>,
 }
 
-/// Checks that the snap `snap` holds exactly the paths of `content`, each with its kind, its mode and its owner, each link
+pub(crate) struct Packer<'a> {
+    pub(crate) mksquashfs: &'a Path,
+    pub(crate) processors: u32,
+    /// The seconds since 1970 of every file and of the file system.
+    pub(crate) time: u32,
+}
+
+impl Packer<'_> {
+    /// Writes every snap of `homes`. The copies of the homes and the block store are in the directory `work`, and the
+    /// function deletes it.
+    pub(crate) fn write(&self, homes: &[HomeSnaps], work: PathBuf) -> Result<()> {
+        let work = WorkDirectory::create(work)?;
+        let directory = work.0.join("home");
+        let block_store = work.0.join("blocks");
+        for HomeSnaps { home, snaps } in homes {
+            fs::create_dir(&directory).with_context(|| format!("cannot create {}", directory.display()))?;
+            home.copy(&directory)?;
+            for (metadata, out) in snaps {
+                for (path, text) in metadata {
+                    let file = join_slash(&directory, path);
+                    fs::write(&file, text).with_context(|| format!("cannot write {}", file.display()))?;
+                    fscopy::set_mode(&file, METADATA_FILE_MODE)?;
+                }
+                self.pack(&directory, &block_store, out)?;
+                for (path, _) in metadata {
+                    let file = join_slash(&directory, path);
+                    fs::remove_file(&file).with_context(|| format!("cannot delete {}", file.display()))?;
+                }
+            }
+            fs::remove_dir_all(&directory).with_context(|| format!("cannot delete {}", directory.display()))?;
+        }
+        work.delete()
+    }
+
+    fn pack(&self, directory: &Path, block_store: &Path, out: &Path) -> Result<()> {
+        let time = self.time.to_string();
+        let processors = self.processors.to_string();
+        run_tool(
+            self.mksquashfs,
+            [
+                directory.as_os_str(),
+                out.as_os_str(),
+                // The options of `snapcraft pack`.
+                "-noappend".as_ref(),
+                "-comp".as_ref(),
+                "lzo".as_ref(),
+                "-no-fragments".as_ref(),
+                "-no-progress".as_ref(),
+                "-all-root".as_ref(),
+                "-no-xattrs".as_ref(),
+                // The options that make the bytes reproducible.
+                "-mkfs-time".as_ref(),
+                time.as_ref(),
+                "-all-time".as_ref(),
+                time.as_ref(),
+                // Without it, `mksquashfs` writes an empty file in place of a file that it cannot read.
+                "-exit-on-error".as_ref(),
+                "-processors".as_ref(),
+                processors.as_ref(),
+                "-mem".as_ref(),
+                MEMORY.as_ref(),
+                "-Xblock-store".as_ref(),
+                block_store.as_os_str(),
+            ],
+        )?;
+        Ok(())
+    }
+}
+
+/// Checks that the snap `snap` holds exactly the paths of `home` and of `metadata`, each with its kind, its mode and its owner, each link
 /// with its target, and each file with its size.
-pub(crate) fn check_snap(content: &SnapContent, unsquashfs: &Path, snap: &Path) -> Result<()> {
+pub(crate) fn check_snap(home: &SnapHome, metadata: &MetadataFiles, unsquashfs: &Path, snap: &Path) -> Result<()> {
     let output = run_tool(unsquashfs, ["-lln".as_ref(), snap.as_os_str()])?;
     let text = String::from_utf8(output.stdout).context("the listing of unsquashfs is not UTF-8")?;
     let found = read_listing(&text)?;
-    let expected = content.listing()?;
+    let expected = home.listing(metadata)?;
 
     let mut differences = Vec::new();
     for (path, entry) in &expected {
@@ -272,14 +308,11 @@ fn run_tool<'a>(tool: &Path, arguments: impl IntoIterator<Item = &'a OsStr>) -> 
     Ok(output)
 }
 
-/// A directory beside the output of the tool. The drop deletes it after a failure.
+/// The temporary directory of the tool. The drop deletes it after a failure.
 struct WorkDirectory(PathBuf);
 
 impl WorkDirectory {
-    fn create(out: &Path) -> Result<Self> {
-        let mut path = out.as_os_str().to_owned();
-        path.push(".content");
-        let path = PathBuf::from(path);
+    fn create(path: PathBuf) -> Result<Self> {
         fs::create_dir(&path).with_context(|| format!("cannot create {}", path.display()))?;
         Ok(Self(path))
     }
