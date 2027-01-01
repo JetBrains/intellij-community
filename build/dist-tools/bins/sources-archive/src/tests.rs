@@ -5,22 +5,6 @@ use std::io::Read as _;
 use std::path::Path;
 
 use super::*;
-use crate::iml::SourceRoot;
-
-const IML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
-<module type="JAVA_MODULE" version="4">
-  <component name="NewModuleRootManager">
-    <content url="file://$MODULE_DIR$">
-      <sourceFolder url="file://$MODULE_DIR$/src" isTestSource="false" packagePrefix="com.sample" />
-      <sourceFolder url="file://$MODULE_DIR$/src/gen" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/testSrc" isTestSource="true" />
-      <sourceFolder url="file://$MODULE_DIR$/resources" type="java-resource" />
-      <sourceFolder url="file://$MODULE_DIR$/testResources" type="java-test-resource" />
-      <sourceFolder url="file://$MODULE_DIR$/../shared/src" isTestSource="false" />
-    </content>
-  </component>
-</module>
-"#;
 
 fn write(path: &Path, text: &str) -> String {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -51,23 +35,6 @@ fn read_archive(path: &Path) -> BTreeMap<String, String> {
 }
 
 #[test]
-fn production_roots_have_their_prefix_and_no_parent_segment() {
-    let root = |path: &str, prefix: &str| SourceRoot {
-        path: path.to_owned(),
-        prefix: prefix.to_owned(),
-    };
-    assert_eq!(
-        iml::source_roots(IML, "external/community+/module").unwrap(),
-        [
-            root("external/community+/module/src", "com/sample"),
-            root("external/community+/module/src/gen", ""),
-            root("external/community+/module/resources", ""),
-            root("external/community+/shared/src", ""),
-        ]
-    );
-}
-
-#[test]
 fn the_archive_holds_the_sources_of_the_modules_of_the_layouts() {
     let dir = tempfile::tempdir().unwrap();
     let at = |path: &str| dir.path().join(path);
@@ -81,13 +48,12 @@ fn the_archive_holds_the_sources_of_the_modules_of_the_layouts() {
           {"descriptorModule": "frontend", "additionalFrontendOnlyPlugin": true, "entries": [
             {"kind": "module", "name": "frontend", "path": "plugins/f/lib/f.jar"}]}]}"#,
     );
-    let iml = write(&at("module/sample.iml"), IML);
     let sources = [
-        write(&at("module/src/A.kt"), "a"),
-        write(&at("module/src/gen/org/B.java"), "b"),
-        write(&at("module/resources/C.form"), "c"),
-        write(&at("module/resources/sample.xml"), "<xml/>"),
-        write(&at("shared/src/D.groovy"), "d"),
+        format!("source={}", write(&at("module/src/A.kt"), "package com.sample")),
+        format!("source={}", write(&at("module/src/gen/org/B.java"), "package org;")),
+        format!("resources={}:", at("module/resources").to_str().unwrap().replace('\\', "/")),
+        format!("resource={}", write(&at("module/resources/C.form"), "c")),
+        format!("resource={}", write(&at("module/resources/sample.xml"), "<xml/>")),
     ];
     let library = source_jar(
         &at("library-sources.jar"),
@@ -102,8 +68,8 @@ fn the_archive_holds_the_sources_of_the_modules_of_the_layouts() {
     let modules = write(
         &at("modules.txt"),
         &format!(
-            "module=sample\niml={iml}\n{}library={library}\nmodule=other\niml={iml}\nsource={other}\nmodule=frontend\niml={iml}\n",
-            sources.iter().map(|source| format!("source={source}\n")).collect::<String>()
+            "module=sample\n{}\nlibrary={library}\nmodule=other\nsource={other}\nmodule=frontend\n",
+            sources.join("\n")
         ),
     );
     let out = at("out/sources.zip");
@@ -121,10 +87,9 @@ fn the_archive_holds_the_sources_of_the_modules_of_the_layouts() {
     result.assert_success();
     let expected = [
         ("C.form", "c"),
-        ("D.groovy", "d"),
-        ("com/sample/A.kt", "a"),
+        ("com/sample/A.kt", "package com.sample"),
         ("lib/L.java", "l"),
-        ("org/B.java", "b"),
+        ("org/B.java", "package org;"),
     ];
     assert_eq!(
         read_archive(&out),
@@ -133,29 +98,4 @@ fn the_archive_holds_the_sources_of_the_modules_of_the_layouts() {
             .map(|(name, text)| (name.to_owned(), text.to_owned()))
             .collect()
     );
-}
-
-#[test]
-fn a_source_file_outside_the_roots_fails() {
-    let dir = tempfile::tempdir().unwrap();
-    let at = |path: &str| dir.path().join(path);
-    let layout = write(
-        &at("layout.json"),
-        r#"{"plugins": [{"entries": [{"kind": "module", "name": "sample"}]}]}"#,
-    );
-    let iml = write(&at("module/sample.iml"), IML);
-    let source = write(&at("module/build/A.kt"), "a");
-    let modules = write(&at("modules.txt"), &format!("module=sample\niml={iml}\nsource={source}\n"));
-
-    let result = testkit::run_tool(
-        run,
-        &[
-            format!("--layout={layout}"),
-            format!("--modules={modules}"),
-            "--mtime=0".to_owned(),
-            format!("--out={}", at("sources.zip").display()),
-        ],
-    );
-
-    result.assert_error(&format!("{source} of the module sample is below no source root of {iml}"));
 }

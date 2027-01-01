@@ -12,8 +12,7 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 cli.workspace = true
-fscopy.workspace = true
-quick-xml.workspace = true
+modulesources.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

@@ -7,16 +7,16 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::{Context as _, Result, anyhow, bail};
+use modulesources::ModuleSources;
 
 #[derive(Default)]
 pub(crate) struct Module {
-    pub(crate) iml: String,
-    pub(crate) sources: Vec<String>,
+    pub(crate) sources: ModuleSources,
     /// The source jars of the libraries that the archive holds for the module.
     pub(crate) libraries: Vec<String>,
 }
 
-/// Reads the lines `module=<name>`, `iml=<path>`, `source=<path>` and `library=<path>`. A line belongs to the last module above it.
+/// Reads the lines `module=<name>`, `library=<path>` and the lines of [`ModuleSources`]. A line belongs to the last module above it.
 pub(crate) fn read(file: &Path) -> Result<HashMap<String, Module>> {
     let text = fs::read_to_string(file).with_context(|| format!("cannot read {}", file.display()))?;
     let mut modules: HashMap<String, Module> = HashMap::new();
@@ -35,11 +35,10 @@ pub(crate) fn read(file: &Path) -> Result<HashMap<String, Module>> {
         let module = current
             .and_then(|name| modules.get_mut(name))
             .ok_or_else(|| anyhow!("the line '{line}' of {} is above the first module", file.display()))?;
-        match key {
-            "iml" => value.clone_into(&mut module.iml),
-            "source" => module.sources.push(value.to_owned()),
-            "library" => module.libraries.push(value.to_owned()),
-            _ => bail!("the line '{line}' of {} has an unknown key", file.display()),
+        if key == "library" {
+            module.libraries.push(value.to_owned());
+        } else if !module.sources.take_line(key, value)? {
+            bail!("the line '{line}' of {} has an unknown key", file.display());
         }
     }
     Ok(modules)

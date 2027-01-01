@@ -12,12 +12,12 @@ equivalent
 fastrand
 flate2
 foldhash
-fscopy
 getrandom
 hashbrown
 indexmap
 itoa
 memchr
+modulesources
 once_cell
 quick_xml
 rayon

@@ -1,9 +1,9 @@
 """The archive of the open sources that an installer build publishes."""
 
 load("@rules_java//java:defs.bzl", "JavaInfo")
-load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
 load("//platform/build-scripts/bazel-rules:dist_build_date.bzl", "DIST_PINNED_BUILD_DATE_IN_SECONDS")
 load(":ide_installer_rules.bzl", "IdeInstallerPlatformInfo")
+load(":module_sources.bzl", "add_module_sources", "module_name", "module_sources")
 
 _ModuleSourcesInfo = provider(
     doc = "The sources of the modules that one target leads to.",
@@ -12,7 +12,7 @@ _ModuleSourcesInfo = provider(
         "exported_libraries": "depset of File: the source jars of the libraries that a module or library target exports.",
         "module": "The module name of a module target, else empty.",
         "records": "depset of struct(name, sources, libraries): the modules of a group of `jps_module` records.",
-        "sources": "tuple of File: the source files of a module target.",
+        "sources": "The result of `module_sources` for a module target, else `None`.",
     },
 )
 
@@ -26,19 +26,18 @@ def _module_sources_aspect_impl(target, ctx):
     if type(module_target) == "Target" and _ModuleSourcesInfo in module_target:
         info = module_target[_ModuleSourcesInfo]
         record = struct(name = info.module, sources = info.sources, libraries = info.compile_libraries)
-        return [_ModuleSourcesInfo(module = "", sources = (), compile_libraries = depset(), exported_libraries = depset(), records = depset([record]))]
+        return [_ModuleSourcesInfo(module = "", sources = None, compile_libraries = depset(), exported_libraries = depset(), records = depset([record]))]
     if JavaInfo not in target:
-        return [_ModuleSourcesInfo(module = "", sources = (), compile_libraries = depset(), exported_libraries = depset(), records = depset(transitive = records))]
+        return [_ModuleSourcesInfo(module = "", sources = None, compile_libraries = depset(), exported_libraries = depset(), records = depset(transitive = records))]
 
-    module = getattr(target[_KtJvmInfo], "module_name", "") if _KtJvmInfo in target else ""
+    module = module_name(target)
     exported = depset(
         [] if module else target[JavaInfo].source_jars,
         transitive = [dependency[_ModuleSourcesInfo].exported_libraries for dependency in _dependencies(ctx, "exports")],
     )
     return [_ModuleSourcesInfo(
-        module = module or "",
-        # A generated source file is in no source root of the module.
-        sources = tuple([file for attribute in ["srcs", "resources"] for file in getattr(ctx.rule.files, attribute, []) if file.is_source]) if module else (),
+        module = module,
+        sources = module_sources(ctx) if module else None,
         compile_libraries = depset(transitive = [exported] + [
             dependency[_ModuleSourcesInfo].exported_libraries
             for dependency in _dependencies(ctx, "deps")
@@ -91,7 +90,6 @@ def _sources_archive_impl(ctx):
     )
     if missing:
         fail("%s: the project has no modules %s" % (ctx.label, missing), attr = "open_source_api_modules")
-    imls = {file.basename: file for file in ctx.files._community_model_files + ctx.files.model_files if file.basename.endswith(".iml")}
 
     modules = ctx.actions.args()
     modules.set_param_file_format("multiline")
@@ -99,15 +97,10 @@ def _sources_archive_impl(ctx):
     inputs = []
     for name in sorted(records):
         record = records[name]
-        if not record.sources and not record.libraries:
+        if not record.sources.sources and not record.sources.resources and not record.libraries:
             continue
-        iml = imls.get(name + ".iml")
-        if not iml:
-            fail("%s: no model file of the module %s" % (ctx.label, name), attr = "model_files")
         modules.add(name, format = "module=%s")
-        modules.add(iml, format = "iml=%s")
-        modules.add_all(record.sources, format_each = "source=%s", expand_directories = False)
-        inputs.append(depset([iml] + list(record.sources)))
+        inputs.append(depset(add_module_sources(modules, record.sources)))
         if record.libraries:
             modules.add_all(record.libraries, format_each = "library=%s")
             inputs.append(record.libraries)
@@ -135,11 +128,10 @@ sources_archive = rule(
     doc = """The `.zip` of the open sources of the installers of `platforms`.
 
 It holds the source files of each open module of their layouts. A module is open in the community half, or when
-`open_source_api_modules` names it. A file lies below the package prefix of its source root, which the `.iml` file states.
+`open_source_api_modules` names it. A file lies below the directory of its package, see `module_sources.bzl`.
 The archive also holds the sources of the libraries that `select_open_modules` keeps. When two files have one name, the first stays.""",
     implementation = _sources_archive_impl,
     attrs = {
-        "model_files": attr.label_list(doc = "The groups of the `.iml` files of `modules`.", allow_files = True),
         "modules": attr.label_list(
             doc = "The groups of the `jps_module` records that hold `open_source_api_modules`.",
             aspects = [_module_sources_aspect],
@@ -150,7 +142,6 @@ The archive also holds the sources of the libraries that `select_open_modules` k
             mandatory = True,
             providers = [IdeInstallerPlatformInfo],
         ),
-        "_community_model_files": attr.label(default = Label("@jps_modules_community//:model_files"), allow_files = True),
         "_community_modules": attr.label(
             default = Label("@jps_modules_community//:production_jars"),
             aspects = [_module_sources_aspect],

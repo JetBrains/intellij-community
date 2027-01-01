@@ -983,6 +983,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "modulesources"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rayon",
+ "testkit",
+ "ziparchive",
+]
+
+[[package]]
 name = "native-files"
 version = "0.1.0"
 dependencies = [
@@ -1557,8 +1567,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "cli",
- "fscopy",
- "quick-xml",
+ "modulesources",
  "serde",
  "serde_json",
  "tempfile",
