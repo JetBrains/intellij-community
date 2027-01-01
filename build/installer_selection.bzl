@@ -38,6 +38,7 @@ _OS_PREFIXES = {
 _STEP_CONDITIONS = {
     "installer_generated_shared_indexes": ["prebuild_shared_indexes"],
     "installer_mac_zip": ["mac_artifacts"],
+    "installer_maven_artifacts": ["maven_artifacts"],
     "installer_published_plugin_problems": ["non_bundled_plugins", "validatePluginsToBePublished"],
     "installer_published_plugins": ["non_bundled_plugins"],
     "installer_pydevd_package": ["pydevd_package"],

@@ -136,13 +136,11 @@ open class MavenArtifactsBuilder(protected val context: BuildContext) {
   companion object {
     /**
      * @param compileOnlyDependenciesToPublish names of `PROVIDED` module dependencies of [module] which must be declared in the generated
-     * pom anyway, see [COMPILE_ONLY_DEPENDENCIES_TO_PUBLISH]. Empty by default, so that [IntellijModulesPublication] keeps skipping
-     * compile-only edges — library wrapper modules aren't published as artifacts, and pulling them into that traversal would produce
-     * "jar is not found" warnings only.
+     * pom anyway, see [COMPILE_ONLY_DEPENDENCIES_TO_PUBLISH].
      */
-    internal fun scopedDependencies(
+    private fun scopedDependencies(
       module: JpsModule,
-      compileOnlyDependenciesToPublish: Set<String> = emptySet(),
+      compileOnlyDependenciesToPublish: Set<String>,
     ): Map<JpsDependencyElement, DependencyScope> {
       val result = LinkedHashMap<JpsDependencyElement, DependencyScope>()
       val javaExtensionService = JpsJavaExtensionService.getInstance()

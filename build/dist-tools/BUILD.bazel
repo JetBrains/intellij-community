@@ -29,6 +29,7 @@ windows_clippy_tests(
         "//build/dist-tools/bins/dist-installer",
         "//build/dist-tools/bins/help-plugin",
         "//build/dist-tools/bins/linux-archive",
+        "//build/dist-tools/bins/maven-artifacts",
         "//build/dist-tools/bins/native-files",
         "//build/dist-tools/bins/notary-client",
         "//build/dist-tools/bins/npm-extract",

@@ -55,6 +55,7 @@ load(":ide_linux_snap_rules.bzl", "ide_linux_snap", "ide_linux_snaps")
 load(":ide_mac_archive_rules.bzl", "ide_mac_sit")
 load(":installer_selection.bzl", "MAC_ARCHIVE_PLATFORM_CONDITION", "selected_by_platform", "selected_by_step")
 load(":intellij_dist_declarations.bzl", "expand_launch_model", "jbr_runtime_archive_checksums_label")
+load(":maven_artifacts_rules.bzl", "maven_artifacts", "maven_artifacts_check")
 load(":published_plugin_rules.bzl", "published_plugin_problems")
 load(":sources_archive_rules.bzl", "sources_archive")
 
@@ -125,6 +126,7 @@ def _ide_installer_targets(
         build_windows_zip_without_runtime,
         resigned_mac_library_dirs,
         sources_archive_attrs,
+        maven_artifacts_attrs,
         step_artifact_files,
         visibility):
     """Declares the targets of `ide_installer_targets` of `ide_installer_declarations`."""
@@ -535,6 +537,25 @@ def _ide_installer_targets(
         step_artifact_files = step_artifact_files | {
             "installer_sources_archive": {":%s_installer_sources_archive" % prefix: plan.installer_artifacts.base_name + "-sources.zip"},
         }
+    artifact_trees = extra_artifact_trees
+    if maven_artifacts_attrs != None:
+        maven_artifacts(
+            name = prefix + "_installer_maven_artifacts",
+            tags = ["manual"],
+            visibility = visibility,
+            **maven_artifacts_attrs
+        )
+        maven_artifacts_check(
+            name = prefix + "_installer_maven_artifacts_check",
+            artifacts = ":%s_installer_maven_artifacts" % prefix,
+            tags = ["manual"],
+            visibility = visibility,
+        )
+        artifact_trees = artifact_trees + selected_by_step(
+            "installer_maven_artifacts",
+            [":%s_installer_maven_artifacts" % prefix],
+            empty = [],
+        )
     selected_files = host_select(
         lambda platform: _artifact_files(prefix, plan, ":%s_product_files" % platform_sets[platform]) | published_files,
     )
@@ -543,7 +564,7 @@ def _ide_installer_targets(
     ide_installer_artifact_directory(
         name = prefix + "_installer_artifacts",
         files = selected_files,
-        trees = extra_artifact_trees,
+        trees = artifact_trees,
         tags = ["manual"],
         visibility = visibility,
     )
@@ -643,6 +664,7 @@ def ide_installer_declarations(tables):
             build_windows_zip_without_runtime = False,
             resigned_mac_library_dirs = [],
             sources_archive_attrs = None,
+            maven_artifacts_attrs = None,
             step_artifact_files = {},
             visibility = None):
         """Declares the inputs of the installers of one product in the package of the product.
@@ -708,6 +730,9 @@ def ide_installer_declarations(tables):
                 another signer signed them, as the notarization of such a library needs.
             sources_archive_attrs: the arguments of `sources_archive` for a product whose build publishes the open sources, `{}` for
                 the community sources alone. The artifact directory with the published plugins then holds the archive.
+            maven_artifacts_attrs: the arguments of `maven_artifacts` for a product whose build publishes its modules. The artifact
+                directory with the published plugins then holds the two repositories. `<prefix>_installer_maven_artifacts_check`
+                finds a module that no repository can have.
             step_artifact_files: more files of the artifact directory with the published plugins for a build that does not
                 skip their step. The keys are conditions of `selected_by_step`, and a value is as in `extra_artifact_files`.
             visibility: the visibility of the inputs targets and of the targets that they name.
@@ -737,6 +762,7 @@ def ide_installer_declarations(tables):
             build_windows_zip_without_runtime = build_windows_zip_without_runtime,
             resigned_mac_library_dirs = resigned_mac_library_dirs,
             sources_archive_attrs = sources_archive_attrs,
+            maven_artifacts_attrs = maven_artifacts_attrs,
             step_artifact_files = step_artifact_files,
             visibility = visibility,
         )

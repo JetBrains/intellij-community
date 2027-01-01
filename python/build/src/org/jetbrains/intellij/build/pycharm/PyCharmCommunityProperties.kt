@@ -55,6 +55,15 @@ class PyCharmCommunityProperties(private val communityHome: Path) : PyCharmPrope
     baseDownloadUrl = "https://download.jetbrains.com/python/"
 
     mavenArtifacts.forIdeModules = true
+    mavenArtifacts.additionalModules = mavenArtifacts.additionalModules.addingAll(listOf(
+      "intellij.java.compiler.antTasks",
+      "intellij.platform.testFramework.common",
+      "intellij.platform.testFramework.junit5",
+      "intellij.platform.testFramework.teamCity",
+      "intellij.platform.testFramework",
+      "intellij.platform.testFramework.structureView",
+      "intellij.platform.testFramework.buildView",
+    ))
     additionalVmOptions = persistentListOf("-Dllm.show.ai.promotion.window.on.start=false")
     qodanaProductProperties = QodanaProductProperties("QDPYC", "Qodana Community for Python")
   }

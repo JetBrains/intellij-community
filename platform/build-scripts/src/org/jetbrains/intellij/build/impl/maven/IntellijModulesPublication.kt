@@ -3,8 +3,6 @@ package org.jetbrains.intellij.build.impl.maven
 
 import org.apache.maven.model.io.xpp3.MavenXpp3Reader
 import org.jetbrains.intellij.build.BuildContext
-import org.jetbrains.jps.model.module.JpsModule
-import org.jetbrains.jps.model.module.JpsModuleDependency
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.file.Files
@@ -52,8 +50,8 @@ class IntellijModulesPublication(
     companion object {
       private fun property(property: String) = System.getProperty(property)
 
-      private fun listProperty(propertyName: String, defaultList: List<String> = listOf()): List<String> {
-        return property(propertyName)?.splitToSequence(',')?.map { it.trim() }?.filter { !it.isEmpty() }?.toList() ?: defaultList
+      private fun listProperty(propertyName: String): List<String> {
+        return property(propertyName)?.splitToSequence(',')?.map { it.trim() }?.filter { !it.isEmpty() }?.toList() ?: emptyList()
       }
     }
 
@@ -77,34 +75,32 @@ class IntellijModulesPublication(
      */
     var checkArtifactExistsUrl: String = property("intellij.modules.publication.repository.existsUrl").trimEnd('/')
 
-    var modulesToExclude: List<String> = listProperty("intellij.modules.publication.excluded", listOf("fleet", "multiplatform-tests"))
+    var modulesToExclude: List<String> = listProperty("intellij.modules.publication.excluded")
   }
 
+  /**
+   * Publishes the artifacts of [Options.modulesToPublish] with each artifact of [Options.outputDir] that their POM files name.
+   * The POM files state what the build published, so this entry point does not read the dependencies of a module again.
+   */
   fun publish() {
-    var modules = LinkedHashSet<JpsModule>()
-    if (options.modulesToPublish == listOf("*")) {
-      modules.addAll(context.project.modules)
+    val builder = MavenArtifactsBuilder(context)
+    val excluded = options.modulesToExclude.mapTo(HashSet()) { builder.generateMavenCoordinates(it, options.version) }
+    val artifacts = if (options.modulesToPublish == listOf("*")) {
+      listMavenArtifacts(options.outputDir)
     }
     else {
-      for (module in options.modulesToPublish) {
-        val module = context.outputProvider.findRequiredModule(module)
-        modules.add(module)
-        transitiveModuleDependencies(module, modules)
-      }
-    }
-    modules = modules.filterTo(LinkedHashSet()) { !options.modulesToExclude.contains(it.name) }
-    if (modules.isEmpty() && options.aggregatorPomsToPublish.isEmpty()) {
+      withArtifactDependencies(options.modulesToPublish.map { builder.generateMavenCoordinates(it, options.version) }, options.outputDir)
+    }.filter { it !in excluded }
+    if (artifacts.isEmpty() && options.aggregatorPomsToPublish.isEmpty()) {
       context.messages.warning("Nothing to publish")
     }
-    val builder = MavenArtifactsBuilder(context)
     val deployedLibraries = LinkedHashSet<MavenCoordinates>()
-    for (module in modules) {
-      val coordinates = builder.generateMavenCoordinates(module.name, options.version)
+    for (coordinates in artifacts) {
       if (deployedLibraries.add(coordinates)) {
         deployModuleArtifact(coordinates)
       }
 
-      val squashedCoordinates = builder.generateMavenCoordinatesSquashed(module.name, options.version)
+      val squashedCoordinates = coordinates.copy(artifactId = "${coordinates.artifactId}-squashed")
       if (Files.exists(options.outputDir.resolve(squashedCoordinates.directoryPath)) && deployedLibraries.add(squashedCoordinates)) {
         deployModuleArtifact(squashedCoordinates)
       }
@@ -128,35 +124,13 @@ class IntellijModulesPublication(
         continue
       }
 
-      val transitiveDependencies = LinkedHashSet<MavenCoordinates>()
-      transitivePomDependencies(pom, transitiveDependencies)
-
-      for (depCoordinates in transitiveDependencies) {
-        if (deployedLibraries.add(depCoordinates)) {
+      for (depCoordinates in withArtifactDependencies(listOf(coordinates), options.outputDir)) {
+        if (depCoordinates != coordinates && deployedLibraries.add(depCoordinates)) {
           deployModuleArtifact(depCoordinates)
         }
       }
 
       deployFile(pom, coordinates, "", "-DpomFile=${pom.absolutePathString()}")
-    }
-  }
-
-  /**
-   * Recursively collects coordinates of every dependency declared in [pomFile]'s `<dependencies>`
-   * whose pom file is present under [Options.outputDir]. Dependencies whose pom is absent locally
-   * (external Maven Central libraries) are skipped — the consumer resolves them from their original
-   * repository. Mirrors [transitiveModuleDependencies] but operates on Maven poms rather than JPS.
-   */
-  private fun transitivePomDependencies(pomFile: Path, result: MutableCollection<MavenCoordinates>) {
-    val model = Files.newInputStream(pomFile).use { MavenXpp3Reader().read(it) }
-    for (dep in model.dependencies) {
-      val depCoordinates = MavenCoordinates(dep.groupId, dep.artifactId, dep.version)
-      val depPom = options.outputDir
-        .resolve(depCoordinates.directoryPath)
-        .resolve(depCoordinates.getFileName(packaging = "pom"))
-      if (!depPom.exists()) continue
-      if (!result.add(depCoordinates)) continue
-      transitivePomDependencies(depPom, result)
     }
   }
 
@@ -192,18 +166,6 @@ class IntellijModulesPublication(
     }
     val model = Files.newInputStream(pom).use { MavenXpp3Reader().read(it) }
     return model.packaging == MavenPackaging.POM.id
-  }
-
-  private fun transitiveModuleDependencies(module: JpsModule, result: MutableCollection<JpsModule>) {
-    MavenArtifactsBuilder.scopedDependencies(module)
-      .filter { it.key is JpsModuleDependency }
-      .forEach {
-        val dependencyModule = (it.key as JpsModuleDependency).module!!
-        if (!result.contains(dependencyModule)) {
-          result.add(dependencyModule)
-          transitiveModuleDependencies(dependencyModule, result)
-        }
-      }
   }
 
   private fun deployJar(jar: Path, pom: Path, coordinates: MavenCoordinates) {
@@ -288,5 +250,46 @@ class IntellijModulesPublication(
        </settings>
         """.trimIndent())
     return file
+  }
+}
+
+/**
+ * Returns [roots] with each artifact that their POM files name directly or through another POM file of [repository].
+ * A dependency without a POM file in [repository] is a library, and its own repository has it.
+ */
+internal fun withArtifactDependencies(roots: List<MavenCoordinates>, repository: Path): Set<MavenCoordinates> {
+  val result = LinkedHashSet<MavenCoordinates>()
+  val queue = ArrayDeque(roots)
+  while (true) {
+    val coordinates = queue.removeFirstOrNull() ?: return result
+    val pomFile = repository.resolve(coordinates.directoryPath).resolve(coordinates.getFileName(packaging = "pom"))
+    if (!pomFile.exists()) {
+      // The upload reports a root without files.
+      if (coordinates in roots) {
+        result.add(coordinates)
+      }
+      continue
+    }
+    if (!result.add(coordinates)) {
+      continue
+    }
+    val model = Files.newInputStream(pomFile).use { MavenXpp3Reader().read(it) }
+    model.dependencies.mapTo(queue) { MavenCoordinates(groupId = it.groupId, artifactId = it.artifactId, version = it.version) }
+  }
+}
+
+/** Returns each artifact of [repository], a directory in the layout of a Maven repository. */
+internal fun listMavenArtifacts(repository: Path): Set<MavenCoordinates> {
+  return Files.walk(repository).use { files ->
+    files.filter { it.name.endsWith(".pom") }
+      .sorted()
+      .map { pomFile ->
+        val version = pomFile.parent
+        val artifact = version.parent
+        val group = repository.relativize(artifact.parent).joinToString(".")
+        MavenCoordinates(groupId = group, artifactId = artifact.name, version = version.name)
+      }
+      .toList()
+      .toCollection(LinkedHashSet())
   }
 }

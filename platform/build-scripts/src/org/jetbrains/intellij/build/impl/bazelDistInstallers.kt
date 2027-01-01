@@ -234,8 +234,9 @@ private class PreparedExport(
  * Bazel builds all platform archives, Windows NSIS installers and the cross-platform portable zip, and runs all validations
  * (junk files, class files, native signatures) directly from zero-copy `resolved-layout.json` manifests. It also signs and
  * notarizes the macOS `.sit` archives, and writes the checksums and the software bill of materials of each installer.
- * This entry point checks the names and runs only the thin agent publishing steps: macOS `.dmg`, GPG signatures, optional
- * sources/Maven artifacts, and TeamCity artifact notifications.
+ * This entry point checks the names and runs only the thin agent publishing steps: macOS `.dmg`, GPG signatures, the
+ * Maven artifacts of a product with `mavenArtifacts`, and TeamCity artifact notifications. Bazel writes the Maven artifacts
+ * of a product with `maven_artifacts_attrs` in its `ide_installer_targets`.
  */
 @ApiStatus.Internal
 fun buildDistributionsFromBazelDist(

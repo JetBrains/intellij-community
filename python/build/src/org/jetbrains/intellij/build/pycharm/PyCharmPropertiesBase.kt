@@ -16,15 +16,6 @@ abstract class PyCharmPropertiesBase(enlargeWelcomeScreen: Boolean) : JetBrainsP
     }
     useSplash = true
     buildCrossPlatformDistribution = true
-    mavenArtifacts.additionalModules = mavenArtifacts.additionalModules.addingAll(listOf(
-      "intellij.java.compiler.antTasks",
-      "intellij.platform.testFramework.common",
-      "intellij.platform.testFramework.junit5",
-      "intellij.platform.testFramework.teamCity",
-      "intellij.platform.testFramework",
-      "intellij.platform.testFramework.structureView",
-      "intellij.platform.testFramework.buildView",
-    ))
 
     productLayout.compatiblePluginsToIgnore = productLayout.compatiblePluginsToIgnore.addingAll(
       //workaround (IJPL-209175) for IDEA-366600

@@ -1,0 +1,14 @@
+load("//build/dist-tools:defs.bzl", "dist_rust_crate")
+load("//build/rust-tools:defs.bzl", "optimized_binary")
+
+dist_rust_crate(
+    name = "maven-artifacts",
+    closure = True,
+)
+
+optimized_binary(
+    name = "maven-artifacts_opt",
+    binary = ":maven-artifacts",
+    binary_name = "maven-artifacts",
+    visibility = ["//visibility:public"],
+)
