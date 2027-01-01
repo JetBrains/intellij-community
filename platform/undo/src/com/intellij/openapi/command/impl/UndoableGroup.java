@@ -24,6 +24,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 final class UndoableGroup implements Dumpable {
   private static final Logger LOG = Logger.getInstance(UndoableGroup.class);
@@ -246,13 +247,13 @@ final class UndoableGroup implements Dumpable {
   }
 
   /**
-   * Drops the editor states of the editors of {@code file}.
+   * Drops the editor states that match {@code filter}.
    */
-  void dropEditorStatesOf(@NotNull VirtualFile file) {
-    if (stateBefore != null && stateBefore.isFor(file)) {
+  void dropEditorStates(@NotNull Predicate<? super EditorAndState> filter) {
+    if (stateBefore != null && filter.test(stateBefore)) {
       stateBefore = null;
     }
-    if (stateAfter != null && stateAfter.isFor(file)) {
+    if (stateAfter != null && filter.test(stateAfter)) {
       stateAfter = null;
     }
   }

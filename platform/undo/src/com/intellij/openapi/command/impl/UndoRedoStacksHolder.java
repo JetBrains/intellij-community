@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /*
@@ -91,7 +92,7 @@ final class UndoRedoStacksHolder {
     });
     VirtualFile file = FileDocumentManager.getInstance().getFile(document);
     if (file != null) {
-      dropEditorStatesOf(file);
+      dropEditorStates(state -> state.isFor(file));
     }
   }
 
@@ -355,13 +356,13 @@ final class UndoRedoStacksHolder {
   }
 
   /**
-   * Drops the editor states of the editors of {@code file} in all stacks.
-   * A group in the stack of another document can keep such a state, so the walk covers every stack.
+   * Drops the editor states that match {@code filter} in all stacks.
+   * A group in the stack of any document can keep the state of an editor of another file, so the walk covers every stack.
    */
-  private void dropEditorStatesOf(@NotNull VirtualFile file) {
+  void dropEditorStates(@NotNull Predicate<? super EditorAndState> filter) {
     for (UndoRedoList<UndoableGroup> stack : getAllStacks()) {
       for (UndoableGroup group : stack) {
-        group.dropEditorStatesOf(file);
+        group.dropEditorStates(filter);
       }
     }
   }

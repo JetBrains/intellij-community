@@ -16,4 +16,8 @@
     <module name="intellij.platform.util.ui"/>
   </dependencies>
   <!-- endregion -->
+  <applicationListeners>
+    <listener class="com.intellij.openapi.command.impl.UndoPluginUnloadListener"
+              topic="com.intellij.ide.plugins.DynamicPluginListener"/>
+  </applicationListeners>
 </idea-plugin>

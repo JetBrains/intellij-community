@@ -11,6 +11,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
+import java.util.function.Predicate;
 
 final class EditorAndState {
 
@@ -44,6 +45,13 @@ final class EditorAndState {
    */
   boolean isFor(@NotNull VirtualFile file) {
     return file.equals(virtualFile);
+  }
+
+  /**
+   * Returns whether the class of the file or the class of the state matches {@code classFilter}.
+   */
+  boolean hasClass(@NotNull Predicate<? super Class<?>> classFilter) {
+    return classFilter.test(editorState.getClass()) || virtualFile != null && classFilter.test(virtualFile.getClass());
   }
 
   @NotNull FileEditorState getState() {

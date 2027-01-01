@@ -26,6 +26,7 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.Predicate;
 
 @ApiStatus.Internal
 public final class CommandMerger {
@@ -189,7 +190,7 @@ public final class CommandMerger {
     additionalAffectedDocuments.removeAffected(refByDoc);
     VirtualFile file = FileDocumentManager.getInstance().getFile(document);
     if (file != null) {
-      dropEditorStatesOf(file);
+      dropEditorStates(state -> state.isFor(file));
     }
   }
 
@@ -259,11 +260,11 @@ public final class CommandMerger {
     return UndoDumpUnit.fromMerger(this).toString();
   }
 
-  private void dropEditorStatesOf(@NotNull VirtualFile file) {
-    if (editorStateBefore != null && editorStateBefore.isFor(file)) {
+  void dropEditorStates(@NotNull Predicate<? super EditorAndState> filter) {
+    if (editorStateBefore != null && filter.test(editorStateBefore)) {
       editorStateBefore = null;
     }
-    if (editorStateAfter != null && editorStateAfter.isFor(file)) {
+    if (editorStateAfter != null && filter.test(editorStateAfter)) {
       editorStateAfter = null;
     }
   }

@@ -38,6 +38,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 
 public class UndoManagerImpl extends UndoManager implements Disposable {
   private static final Logger LOG = Logger.getInstance(UndoManagerImpl.class);
@@ -258,6 +259,16 @@ public class UndoManagerImpl extends UndoManager implements Disposable {
   public void clearDocumentReferences(@NotNull Document document) {
     ThreadingAssertions.assertEventDispatchThread();
     state.clearDocumentReferences(document);
+  }
+
+  /**
+   * Drops the editor states whose file class or state class matches {@code classFilter}.
+   * The groups stay, so each change can still be undone.
+   */
+  @ApiStatus.Internal
+  public void dropEditorStatesOfClasses(@NotNull Predicate<? super Class<?>> classFilter) {
+    ThreadingAssertions.assertEventDispatchThread();
+    state.dropEditorStates(editorState -> editorState.hasClass(classFilter));
   }
 
   @ApiStatus.Internal

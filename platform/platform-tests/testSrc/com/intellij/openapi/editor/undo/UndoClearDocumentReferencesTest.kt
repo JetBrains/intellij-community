@@ -67,6 +67,27 @@ internal class UndoClearDocumentReferencesTest {
     assertCleanupReleasesLightFile("state-cleared-before-flush.txt", false)
   }
 
+  /** A light file of a plugin is current during a change of another document. The unload of the plugin must release it. */
+  @Test
+  fun `a drop by the class releases the light file of an editor state and keeps the change`() {
+    for (flushBeforeDrop in listOf(true, false)) {
+      val lightName = "state-dropped-by-class-$flushBeforeDrop.txt"
+      val physical = timeoutRunBlocking(context = Dispatchers.EDT) {
+        val physical = checkNotNull(FileDocumentManager.getInstance().getDocument(physicalFile.get()))
+        val sizeBefore = stackSize(physical)
+        changeWhileFileIsCurrent(PluginLightFile(lightName), physical)
+        if (flushBeforeDrop) {
+          undoManager(project.get()).flushCurrentCommandMerger()
+        }
+        undoManager(project.get()).dropEditorStatesOfClasses { it == PluginLightFile::class.java }
+        undoManager(project.get()).flushCurrentCommandMerger()
+        assertEquals(sizeBefore + 1, stackSize(physical))
+        physical
+      }
+      assertLightFileNotReachable(lightName, physical)
+    }
+  }
+
   @Test
   fun `a cleanup after the flush releases the light file of a mention`() {
     val lightName = "mention-cleared-after-flush.txt"
@@ -188,6 +209,14 @@ internal class UndoClearDocumentReferencesTest {
     assertLightFileNotReachable(lightName, changed)
   }
 
+  /** Changes [changed] in a command while an editor of [lightFile] is current. */
+  private fun changeWhileFileIsCurrent(lightFile: LightVirtualFile, changed: Document) {
+    val lightDocument = checkNotNull(FileDocumentManager.getInstance().getDocument(lightFile))
+    undoManager(project.get()).withCurrentEditor(StateRecordingEditor(lightFile, lightDocument, 0)) {
+      typeSpace(project.get(), changed)
+    }
+  }
+
   /**
    * Changes [changed] in a command while an editor of a new light file is current, and then clears the light document.
    */
@@ -285,6 +314,9 @@ internal class UndoClearDocumentReferencesTest {
     LeakHunter.checkLeak(roots, VirtualFile::class.java, insideUndo, isFile)
   }
 }
+
+/** Stands for a light file whose class a plugin declares. */
+private class PluginLightFile(name: String) : LightVirtualFile(name, "")
 
 private const val VFS_CACHE_SEGMENT = $$"com.intellij.openapi.vfs.newvfs.impl.VfsData$Segment"
 

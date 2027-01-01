@@ -30,6 +30,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 final class UndoClientState {
@@ -276,6 +277,12 @@ final class UndoClientState {
     undoStacksHolder.clearDocumentReferences(document);
     redoStacksHolder.clearDocumentReferences(document);
     commandMerger.clearDocumentReferences(document);
+  }
+
+  void dropEditorStates(@NotNull Predicate<? super EditorAndState> filter) {
+    undoStacksHolder.dropEditorStates(filter);
+    redoStacksHolder.dropEditorStates(filter);
+    commandMerger.dropEditorStates(filter);
   }
 
   @Nullable LocalUndoRedoSnapshot getUndoRedoSnapshotForDocument(@NotNull DocumentReference reference) {
