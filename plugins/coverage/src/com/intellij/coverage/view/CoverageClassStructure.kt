@@ -16,11 +16,16 @@ import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiClassOwner
+import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiNamedElement
+import com.intellij.psi.PsiQualifiedNamedElement
+import com.intellij.psi.impl.FakePsiElement
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.ui.tree.TreeUtil
+import javax.swing.Icon
 import javax.swing.tree.DefaultMutableTreeNode
 
 
@@ -34,6 +39,28 @@ internal data class CoverageNodeInfo(
   val isClass: Boolean = false,
 ) {
   override fun toString(): String = name
+}
+
+/**
+ * A class that has coverage and a source file, but no declaration in the PSI.
+ * A compiler generates such a class from the code of a file.
+ * For example, the Compose compiler generates `ComposableSingletons$MainKt` for the lambdas of `Main.kt`.
+ * The coverage view shows the class as a row that opens the source file.
+ */
+internal class ClassWithoutDeclaration(
+  private val sourceFile: PsiFile,
+  private val className: String,
+) : FakePsiElement(), PsiQualifiedNamedElement {
+  override fun getParent(): PsiElement = sourceFile
+  override fun getNavigationElement(): PsiElement = sourceFile
+  override fun getName(): String = StringUtil.getShortName(className)
+  override fun getQualifiedName(): String = className
+  override fun getIcon(flags: Int): Icon? = sourceFile.getIcon(flags)
+
+  override fun equals(other: Any?): Boolean =
+    other is ClassWithoutDeclaration && other.sourceFile == sourceFile && other.className == className
+
+  override fun hashCode(): Int = 31 * sourceFile.hashCode() + className.hashCode()
 }
 
 
@@ -170,7 +197,8 @@ internal class CoverageClassStructure(val project: Project, val annotator: JavaC
     DumbService.getInstance(project).runReadActionInSmartMode(Computable {
       val psiFile = sourceFile?.takeIf { it.isValid }?.let { PsiManager.getInstance(project).findFile(it) }
       val sourceClass = (psiFile as? PsiClassOwner)?.classes?.firstOrNull { it.qualifiedName == className }
-      sourceClass ?: JavaPsiFacade.getInstance(project).findClass(className, scope)
+      val psiClass = sourceClass ?: JavaPsiFacade.getInstance(project).findClass(className, scope)
+      psiClass ?: psiFile?.let { ClassWithoutDeclaration(it, className) }
     })
   }
 

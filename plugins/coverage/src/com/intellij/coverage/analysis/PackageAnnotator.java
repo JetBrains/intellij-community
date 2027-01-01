@@ -63,10 +63,12 @@ public final class PackageAnnotator {
   public static @Nullable ClassCoverageInfo getSummaryInfo(@Nullable ClassData classData) {
     if (classData == null || classData.getLines() == null) return null;
     ClassCoverageInfo info = new ClassCoverageInfo();
+    Set<String> methodsWithLines = new HashSet<>();
     Set<String> coveredMethods = new HashSet<>();
     final Object[] lines = classData.getLines();
     for (Object l : lines) {
       if (l instanceof LineData lineData) {
+        methodsWithLines.add(lineData.getMethodSignature());
         int lineStatus = lineData.getStatus();
         if (lineStatus != LineCoverage.NONE) {
           coveredMethods.add(lineData.getMethodSignature());
@@ -89,13 +91,15 @@ public final class PackageAnnotator {
 
     final Collection<String> methodSigs = classData.getMethodSigs();
     for (final String nameAndSig : methodSigs) {
+      // The agent keeps the signature of a method when it moves all lines of the method to another class.
+      if (!methodsWithLines.contains(nameAndSig)) continue;
       if (coveredMethods.contains(nameAndSig)) {
         info.coveredMethodCount++;
       }
       info.totalMethodCount++;
     }
 
-    if (!methodSigs.isEmpty()) {
+    if (info.totalMethodCount > 0) {
       info.totalClassCount = 1;
       if (info.getCoveredLineCount() > 0) {
         info.coveredClassCount = 1;

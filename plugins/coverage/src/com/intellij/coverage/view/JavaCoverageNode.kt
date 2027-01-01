@@ -24,13 +24,13 @@ class JavaCoverageNode(
   private val presentableName: String,
 ) : CoverageListNode(project, classOrPackage, bundle) {
   init {
-    require(classOrPackage is PsiClass || classOrPackage is PsiPackage)
+    require(classOrPackage is PsiClass || classOrPackage is PsiPackage || classOrPackage is ClassWithoutDeclaration)
   }
 
   val qualifiedName: String = ReadAction.compute<String, Throwable> {
     (classOrPackage as? PsiQualifiedNamedElement)?.qualifiedName ?: classOrPackage.name ?: ""
   }
-  private val isLeaf = classOrPackage is PsiClass
+  private val isLeaf = classOrPackage !is PsiPackage
   private val cachedIcon: Icon? by lazy { classOrPackage.getIcon(0) }
 
   override fun getWeight() = if (isLeaf) 40 else 30

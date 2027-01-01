@@ -102,11 +102,11 @@ public class JavaCoverageViewExtension extends CoverageViewExtension {
 
   @Override
   public @Nullable PsiElement getParentElement(PsiElement element) {
-    if (element instanceof PsiClass) {
-      final PsiDirectory containingDirectory = element.getContainingFile().getContainingDirectory();
-      return containingDirectory != null ? JavaDirectoryService.getInstance().getPackage(containingDirectory) : null;
+    if (element instanceof PsiPackage psiPackage) {
+      return psiPackage.getParentPackage();
     }
-    return ((PsiPackage)element).getParentPackage();
+    final PsiDirectory containingDirectory = element.getContainingFile().getContainingDirectory();
+    return containingDirectory != null ? JavaDirectoryService.getInstance().getPackage(containingDirectory) : null;
   }
 
   @Override
