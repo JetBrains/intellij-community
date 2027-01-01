@@ -61,12 +61,15 @@ internal class InputEventsRobot(
   }
 
   override fun moveMouse(component: Component) {
-    moveMouse(component, visibleCenterOf(component))
+    moveMouseTo(component, where = null)
   }
 
   override fun moveMouse(component: Component, point: Point) {
-    val window: Window = component.windowAncestor
-    val relPoint = convertPoint(component, point, window)
+    moveMouseTo(component, where = point)
+  }
+
+  private fun moveMouseTo(component: Component, where: Point?) {
+    val (window, relPoint) = locateInWindow(component, where, ::windowOf)
     val keyboardModifiers = currentModifiers()
 
     // two mouse move events to make selection works with list popups (see com.intellij.ui.popup.list.ListPopupImpl.MyMouseMotionListener#mouseMoved(java.awt.event.MouseEvent))
@@ -149,10 +152,11 @@ internal class InputEventsRobot(
   }
 
   override fun dragAndDrop(fromComponent: Component, fromPoint: Point, toComponent: Component, toPoint: Point) {
-    val fromWindow: Window = fromComponent.windowAncestor
-    val toWindow: Window = toComponent.windowAncestor
-    val fromRel = convertPoint(fromComponent, fromPoint, fromWindow)
-    val toRel = convertPoint(toComponent, toPoint, toWindow)
+    val (from, to) = performOnEdt {
+      locateInWindow(fromComponent, fromPoint, ::windowOf) to locateInWindow(toComponent, toPoint, ::windowOf)
+    }!!
+    val (fromWindow, fromRel) = from
+    val (toWindow, toRel) = to
 
     val fromScreenPos = performOnEdt { fromWindow.locationOnScreen }!!
     val toScreenPos = if (toWindow === fromWindow) fromScreenPos else performOnEdt { toWindow.locationOnScreen }!!
@@ -191,8 +195,7 @@ internal class InputEventsRobot(
       MouseButton.RIGHT_BUTTON -> InputEvent.BUTTON3_MASK
       MouseButton.MIDDLE_BUTTON -> InputEvent.BUTTON2_MASK
     }
-    val window: Window = component.windowAncestor
-    val clickPoint: Point = convertPoint(component, where ?: visibleCenterOf(component), window)
+    val (window, clickPoint) = locateInWindow(component, where, ::windowOf)
     val keyboardModifiers = currentModifiers()
 
     moveMouse(window, clickPoint)
@@ -280,9 +283,6 @@ internal class InputEventsRobot(
     return focusOwner!!
   }
 
-  private fun convertPoint(component: Component, point: Point, window: Window): Point =
-    if (component === window) point else SwingUtilities.convertPoint(component, point, window)
-
   private fun postInputEvent(inputEvent: InputEvent) {
     IdeEventQueue.getInstance().postEvent(inputEvent)
     ApplicationManager.getApplication().invokeAndWait({}, ModalityState.any())
@@ -322,9 +322,25 @@ internal class InputEventsRobot(
     if (modifiers and InputEvent.ALT_GRAPH_MASK != 0) result = result or InputEvent.ALT_GRAPH_DOWN_MASK
     return result
   }
-
-  private val Component.windowAncestor: Window get() = checkNotNull(this as? Window ?: SwingUtilities.getWindowAncestor(this)) { "$this is detached from the window" }
 }
+
+private fun windowOf(component: Component): Window? = component as? Window ?: SwingUtilities.getWindowAncestor(component)
+
+/**
+ * The window of [component] and the point [where] of the component in the coordinates of that window.
+ * A `null` [where] means the visible center.
+ *
+ * One EDT call reads the window and the point, so the component cannot leave the window between the two reads.
+ * A point of a removed component has the coordinates of its removed parent, and a click there hits another place.
+ *
+ * @throws IllegalStateException if [windowOf] finds no window
+ */
+internal fun <W : Component> locateInWindow(component: Component, where: Point?, windowOf: (Component) -> W?): Pair<W, Point> =
+  performOnEdt {
+    val window = checkNotNull(windowOf(component)) { "$component is detached from the window" }
+    val point = where ?: visibleCenterOf(component)
+    window to if (component === window) point else SwingUtilities.convertPoint(component, point, window)
+  }!!
 
 /** The system property that sets the pause between input events in milliseconds. */
 private const val DELAY_BETWEEN_EVENTS_PROPERTY = "driver.robot.input.events.delay.ms"

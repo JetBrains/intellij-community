@@ -201,11 +201,6 @@ internal abstract class AbstractIdeRobot(
 
   protected fun unifyModifiers(vararg modifiers: Int): Int = modifiers.reduceOrNull { acc, i -> acc or i } ?: 0
 
-  protected fun <T> performOnEdt(body: () -> T): T? =
-    execute(object : GuiQuery<T>() {
-      override fun executeInEDT() = body.invoke()
-    })
-
   protected companion object {
     val MouseButton.awtButton
       get() = when (this) {
@@ -228,3 +223,8 @@ internal abstract class AbstractIdeRobot(
     }
   }
 }
+
+internal fun <T> performOnEdt(body: () -> T): T? =
+  execute(object : GuiQuery<T>() {
+    override fun executeInEDT() = body.invoke()
+  })
