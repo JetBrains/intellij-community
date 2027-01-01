@@ -343,6 +343,13 @@ public final class RunConfigurationBeforeRunProvider
              settings.getName().equals(typeNameTarget.getName());
     }
 
+    /**
+     * The next call of {@link #getSettingsWithTarget} finds the settings again by type and name.
+     */
+    void clearResolvedSettings() {
+      mySettingsWithTarget = null;
+    }
+
     private void init(@NotNull RunManagerImpl runManager) {
       if (mySettingsWithTarget != null) {
         return;
