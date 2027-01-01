@@ -503,8 +503,9 @@ public final class VfsData implements Closeable {
 
 
     /**
-     * The reference is synchronized by read-write lock; clients outside read-action deserve to get outdated result
-     * MAYBE RC: use volatile instead of relying to RA/WA somewhere up the stack?
+     * Written under the write lock, but read without any lock too: {@link VirtualFileSystemEntry#getPath()} needs no read action.
+     * Such a reader may get an outdated result, but must not keep it, so the changed parent is recorded before the replacement
+     * is published, see {@link #changeParent}, and the field is volatile.
      * <p/>
      * This replacement serves as a _signal_ for instances of {@link VirtualFileSystemEntry} instances (which could be many!)
      * to check are their parents updated via {@link VfsData#getChangedParent(int)}. The replacement segment is exactly the
@@ -514,7 +515,7 @@ public final class VfsData implements Closeable {
      *
      * @see VirtualFileSystemEntry#updateSegmentAndParent(Segment)
      */
-    @Nullable Segment replacement;
+    volatile @Nullable Segment replacement;
 
     @VisibleForTesting
     public Segment(int segmentIndex,
@@ -639,11 +640,13 @@ public final class VfsData implements Closeable {
       int segmentIndex = segmentIndex(fileId);
 
       assert replacement == null;
-      replacement = new Segment(this.segmentIndex, owningVfsData, objectFieldsArray, intFieldsArray);
-      boolean replaced = owningVfsData.segments.replace(segmentIndex, this, replacement);
-      assert replaced;
-
+      // before the replacement is published: a reader that sees the replacement asks for the changed parent only once
       owningVfsData.changeParent(fileId, directory);
+
+      Segment newSegment = new Segment(this.segmentIndex, owningVfsData, objectFieldsArray, intFieldsArray);
+      replacement = newSegment;
+      boolean replaced = owningVfsData.segments.replace(segmentIndex, this, newSegment);
+      assert replaced;
     }
 
     //@GuardedBy("parent.directoryData")
