@@ -471,6 +471,10 @@ fun waitForAllDocumentsCommitted(timeout: Long, timeUnit: TimeUnit) {
 fun disposeTestApplication() {
   EDT.assertIsEdt()
   val app = ApplicationManager.getApplication() as ApplicationImpl
-  app.disposeContainer() // `ApplicationManager#ourApplication` will be automatically set to `null`
-  appInitResult = null
+  try {
+    app.disposeContainer() // `ApplicationManager#ourApplication` will be automatically set to `null`
+  }
+  finally {
+    appInitResult = null
+  }
 }

@@ -324,6 +324,9 @@ public final class ApplicationImpl extends ClientAwareComponentManager implement
     return requests != null && requests.get() > 0;
   }
 
+  /**
+   * Disposes the application and throws the first failure of the disposal.
+   */
   @VisibleForTesting
   public void disposeContainer() {
     disposeContainer(ThreadContext.currentThreadContext());
@@ -331,15 +334,15 @@ public final class ApplicationImpl extends ClientAwareComponentManager implement
 
   private void disposeContainer(CoroutineContext coroutineContext) {
     try (var ignored = Cancellation.withNonCancelableSection()) {
-      cancelAndJoinBlocking(this, coroutineContext);
-      runWriteAction(() -> Suppressions.runSuppressing(
-        this::startDispose,
-        () -> Disposer.dispose(this)
-      ));
+      // An event that fails while the application waits for its coroutines must not keep the application in the `Disposer` tree.
+      Suppressions.runSuppressing(
+        () -> cancelAndJoinBlocking(this, coroutineContext),
+        () -> runWriteAction(() -> Suppressions.runSuppressing(
+          this::startDispose,
+          () -> Disposer.dispose(this)
+        ))
+      );
       Disposer.assertIsEmpty();
-    }
-    catch (Throwable t) {
-      logErrorDuringExit("Failed to dispose the container", t);
     }
   }
 
@@ -906,7 +909,12 @@ public final class ApplicationImpl extends ClientAwareComponentManager implement
           logErrorDuringExit("Failed to report the telemetry", e);
         }
 
-        disposeContainer(exitContext);
+        try {
+          disposeContainer(exitContext);
+        }
+        catch (Throwable t) {
+          logErrorDuringExit("Failed to dispose the container", t);
+        }
 
         if (isUnitTestMode()) {
           return null;
