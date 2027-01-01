@@ -171,12 +171,18 @@ change and the merge base are the ones of `--affected`.
 
 accio names each test by its file and its declaration, without the FQN. One `accio symbol` call for the class names
 gives the FQN of the class of each file, and the FQN resolves as a class selector does, so a class that several test
-targets of one module run goes to the main one. A test of another framework, such as a Rust test of a crate, is
-counted in the `note` line and not run. The answer of accio is structural and can be partial: a change outside a
+targets of one module run goes to the main one. accio names an abstract test class and not its subclasses, so
+`accio implementations` gives the subclasses that run in its place. A test of another framework, such as a Rust test of
+a crate, is counted in the `note` line and not run.
+
+The edit loop leaves out a slow target: one with a tag that a lane table excludes from broad runs, or with the tag
+`manual`. These are the targets that `--lane fast` leaves out. A class that `bt <fqn>` refuses with exit 2, such as a class
+of a module outside the migrated list, is left out too, and the other classes run. A `note` line names both. When the
+run leaves out every class, the answer is `NOTHING RUN` with exit 0. The answer of accio is structural and can be partial: a change outside a
 declaration is not analysed, and a walk stops at its depth. A partial answer is one `note` line with the first clauses
 of the reason of accio. A change that no test class reaches is `NOTHING CHANGED` with exit 0. `--dry-run` prints the
 classes of each target and the commands. The `--json` payload has `changed`: the base, the merge base, the count of
-the changed paths, the classes, and the reason of a partial list. `--changed` stands alone: a selector, `--lane`,
+the changed paths, the classes, the `skipped` targets, the `refused` classes, and the reason of a partial list. `--changed` stands alone: a selector, `--lane`,
 `--module`, `--filter` and `--affected` beside it are refused. On a host, `bt --host` gives `--base <merge base>` as it
 does for `--affected`.
 

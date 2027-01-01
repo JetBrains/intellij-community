@@ -62,6 +62,9 @@ pub struct SymbolHit {
     /// The FQN of the outermost type, `a.b.Outer`. Only a nested type has one.
     #[serde(default)]
     pub top_level: Option<String>,
+    /// The package of the type. `accio implementations` names a type by it, without an FQN.
+    #[serde(default)]
+    pub package: Option<String>,
 }
 
 impl SymbolHit {
@@ -280,17 +283,26 @@ pub fn parse_files(text: &str) -> Result<Vec<String>, Refusal> {
 /// An answer of another length, an answer that accio marks `available: false`, and a text that is no answer are
 /// refused.
 pub fn parse_symbols(text: &str, names: &[&str]) -> Result<Vec<SymbolAnswer>, Refusal> {
-    let answers: Vec<SymbolAnswer> =
-        serde_json::from_str(text).map_err(|error| accio_failed(format!("accio symbol printed an answer that bt cannot read: {error}")))?;
+    parse_hits("symbol", text, names)
+}
+
+/// The answers of one `accio implementations <name>...` call, one a name: the subtypes of each, at any depth.
+pub fn parse_implementations(text: &str, names: &[&str]) -> Result<Vec<SymbolAnswer>, Refusal> {
+    parse_hits("implementations", text, names)
+}
+
+fn parse_hits(command: &str, text: &str, names: &[&str]) -> Result<Vec<SymbolAnswer>, Refusal> {
+    let answers: Vec<SymbolAnswer> = serde_json::from_str(text)
+        .map_err(|error| accio_failed(format!("accio {command} printed an answer that bt cannot read: {error}")))?;
     if answers.len() != names.len() {
         return Err(accio_failed(format!(
-            "accio symbol answered {} objects for {} names",
+            "accio {command} answered {} objects for {} names",
             answers.len(),
             names.len()
         )));
     }
     if let Some(unavailable) = answers.iter().find(|answer| answer.available == Some(false)) {
-        return Err(unavailable_refusal("symbol", unavailable.note.as_deref()));
+        return Err(unavailable_refusal(command, unavailable.note.as_deref()));
     }
     Ok(answers)
 }

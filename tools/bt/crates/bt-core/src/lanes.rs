@@ -337,6 +337,20 @@ pub fn own_package_tags(areas: &Areas) -> Vec<&str> {
         .collect()
 }
 
+/// The tag of Bazel that keeps a target out of every pattern.
+const MANUAL_TAG: &str = "manual";
+
+/// The tags of the targets that no broad local run takes: the ones that an area excludes from its fast lane, in table
+/// order, and [`MANUAL_TAG`].
+pub fn broad_run_excluded_tags(areas: &Areas) -> Vec<&str> {
+    areas
+        .iter()
+        .flat_map(|area| area.lanes().broad_run_excluded_tags())
+        .map(String::as_str)
+        .chain(std::iter::once(MANUAL_TAG))
+        .collect()
+}
+
 /// `flags` without the exclusion of `tags` in each `--test_tag_filters=`.
 ///
 /// An `--affected` run names each target, and its query keeps a target of an own-package tag only for a changed

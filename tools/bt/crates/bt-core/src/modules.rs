@@ -255,6 +255,34 @@ pub const fn no_class_tags() -> Result<Vec<String>, Refusal> {
     Ok(Vec::new())
 }
 
+/// The rule call that runs the class of a class selector.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TestRule {
+    /// One of [`TEST_RULE_KINDS`].
+    pub kind: String,
+    pub name: String,
+    /// The repo-relative `BUILD.bazel` that holds the call.
+    pub build_file: String,
+}
+
+impl TestRule {
+    pub(crate) fn of(entry: &ModuleEntry, target: &BazelTarget) -> Self {
+        Self {
+            kind: target.kind.clone(),
+            name: target.name.clone().unwrap_or_default(),
+            build_file: file_in(&entry.root, "BUILD.bazel"),
+        }
+    }
+
+    /// The literal `tags` of the call. accio does not answer them, so this reads the `BUILD.bazel`.
+    pub fn tags(&self, runtime: &dyn Runtime) -> Result<Vec<String>, Refusal> {
+        let text = read_text(runtime, &self.build_file)?;
+        Ok(rule_calls(&text)
+            .find(|call| call.name() == Some(self.name.as_str()))
+            .map_or_else(Vec::new, |call| call.strings("tags")))
+    }
+}
+
 /// The test target of a module root that runs the tests of `module`, or `None` when no target runs them.
 ///
 /// A target of [`TEST_RULE_KINDS`] runs the module when its `runtime_deps` name a rule of the root whose `module_name`

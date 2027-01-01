@@ -19,7 +19,7 @@ use crate::remote::{Host, HostLink, run_on_host};
 use crate::shards::execute_shards;
 use bt_core::affected_targets::{DEFAULT_BASE, Scope, Selection, TargetScope, read_change, select};
 use bt_core::bep::{BepSummary, parse_bep};
-use bt_core::changed_tests::{self, ChangedTests, changed_tests};
+use bt_core::changed_tests::{self, ChangedTests, RefusedClass, SkippedTarget, changed_tests};
 use bt_core::evidence::{keep_bazel_output, keep_digest, keep_failed_evidence};
 use bt_core::lanes::{
     BEP_FLAG, LaneSpec, RunPlan, TestOutput, bazel_command, bep_override, build_bazel_args, default_local_test_jobs, fits_one_command,
@@ -119,8 +119,14 @@ pub(crate) struct ChangedPayload {
     pub(crate) base: String,
     pub(crate) merge_base: String,
     pub(crate) changed_paths: usize,
-    /// The FQN of each test class that reaches the change.
+    /// The FQN of each test class that the run takes.
     pub(crate) classes: Vec<String>,
+    /// The targets that the run leaves out, because they are slow or manual.
+    #[serde(default)]
+    pub(crate) skipped: Vec<SkippedTarget>,
+    /// The classes that bt cannot run, each with the reason.
+    #[serde(default)]
+    pub(crate) refused: Vec<RefusedClass>,
     /// Why the list of accio is not complete, when it is not.
     pub(crate) partial: Option<String>,
 }
@@ -132,6 +138,8 @@ impl ChangedPayload {
             merge_base: changed.change.merge_base.clone(),
             changed_paths: changed.change.paths.len(),
             classes: changed.classes.clone(),
+            skipped: changed.skipped.clone(),
+            refused: changed.refused.clone(),
             partial: changed.partial.clone(),
         }
     }
@@ -333,11 +341,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     }
     let selectors: Vec<Selector> = match (&args.module, &changed) {
         (Some(module), _) => vec![Selector::new(SelectorKind::Module, module)],
-        (None, Some(changed)) => changed
-            .classes
-            .iter()
-            .map(|fqn| Selector::classify(fqn))
-            .collect::<Result<_, _>>()?,
+        (None, Some(changed)) => changed.classes.iter().map(|fqn| Selector::new(SelectorKind::Fqn, fqn)).collect(),
         (None, None) => args.selectors.iter().map(|raw| Selector::classify(raw)).collect::<Result<_, _>>()?,
     };
     let lane_name = args.lane.as_deref();
@@ -490,8 +494,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     resolution.notes.extend(filter_form.as_ref().and_then(|form| form.note.clone()));
     if let Some(changed) = &changed {
         resolution.notes.push(changed.summary());
-        resolution.notes.extend(unresolved_note(changed));
-        resolution.notes.extend(changed.partial.as_deref().map(partial_note));
+        resolution.notes.extend(changed.notes());
     }
 
     let affected = if args.affected {
@@ -806,7 +809,7 @@ const SHARED_RUN_RULE: &str = "jps_test";
 fn class_runs(targets: Vec<Resolution>, platform: Platform) -> Vec<Resolution> {
     let (shared, mut alone): (Vec<_>, Vec<_>) = targets
         .into_iter()
-        .partition(|target| target.rule.as_deref() == Some(SHARED_RUN_RULE));
+        .partition(|target| target.rule.as_ref().is_some_and(|rule| rule.kind == SHARED_RUN_RULE));
     if shared.len() > 1 {
         let one_run = Resolution::classes_of_several_targets(shared.clone());
         if fits_one_command(platform, &one_run) {
@@ -1030,32 +1033,19 @@ fn affected_text(selection: &Selection, is_lane: bool) -> String {
     text
 }
 
-/// The note of a `--changed` run with a JVM test file whose class `accio symbol` does not name.
-fn unresolved_note(changed: &ChangedTests) -> Option<String> {
-    (!changed.unresolved.is_empty()).then(|| {
-        format!(
-            "accio names no class for {} test file(s), which --changed does not run: {}",
-            changed.unresolved.len(),
-            changed.unresolved.join(", ")
-        )
-    })
-}
-
-/// The note of a `--changed` run whose list of accio is not complete.
-fn partial_note(reason: &str) -> String {
-    format!(
-        "the list of accio is partial, so a test outside it can reach the change too; the gate before a commit is --affected. accio: {reason}"
-    )
-}
-
-/// The answer of a `--changed` run that reaches no test class. Nothing ran a test, so the run records no tree.
+/// The answer of a `--changed` run without a class to run: no class reaches the change, or the run leaves out every
+/// one.
 fn nothing_changed(args: &Args, changed: &ChangedTests) -> Outcome {
-    let mut lines = vec![format!(
-        "NOTHING CHANGED  no test class reaches the {} changed path(s) since {} ({}), so no test ran.",
+    let since = format!(
+        "the {} changed path(s) since {} ({})",
         changed.change.paths.len(),
         changed.change.short_merge_base(),
         changed.change.base
-    )];
+    );
+    let mut lines = vec![match changed.left_out() {
+        0 => format!("NOTHING CHANGED  no test class reaches {since}, so no test ran."),
+        classes => format!("NOTHING RUN  {classes} test class(es) reach {since}, and the run leaves out every one, so no test ran."),
+    }];
     if !changed.other.is_empty() {
         lines.push(format!(
             "note   {} test file(s) of another framework reach the change, which --changed does not run: {}",
@@ -1063,8 +1053,7 @@ fn nothing_changed(args: &Args, changed: &ChangedTests) -> Outcome {
             changed.other.join(", ")
         ));
     }
-    lines.extend(unresolved_note(changed).map(|note| format!("note   {note}")));
-    lines.extend(changed.partial.as_deref().map(|reason| format!("note   {}", partial_note(reason))));
+    lines.extend(changed.notes().iter().map(|note| format!("note   {note}")));
     let json = args.shared.json.then(|| {
         let mut payload = infra_payload("");
         payload.status = RunStatus::Pass;

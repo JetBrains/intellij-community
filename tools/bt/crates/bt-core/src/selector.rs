@@ -10,7 +10,9 @@ use refusal::Refusal;
 use crate::accio::{ModulesAnswer, SymbolAnswer, SymbolHit, accio_failed, parse_modules, parse_symbols};
 use crate::areas::Areas;
 use crate::exit::fail_usage;
-use crate::modules::{Layout, MODULE_WITHOUT_TEST_TARGET, ModuleRoot, check_migrated, class_tags, module_test_target, resolve_module};
+use crate::modules::{
+    Layout, MODULE_WITHOUT_TEST_TARGET, ModuleRoot, TestRule, check_migrated, class_tags, module_test_target, resolve_module,
+};
 use crate::runtime::{Platform, Runtime, read_dir_or_none};
 use crate::{paths, regex, runtime::repo_file};
 
@@ -196,8 +198,8 @@ pub struct Resolution {
     /// The classes of each target of a run of several targets, in the order of the labels. Each target takes its own
     /// through `JB_TEST_FILTER_BY_TARGET`, see [`crate::lanes::target_class_list_env`]. Empty for every other run.
     pub classes_by_target: Vec<TargetClasses>,
-    /// The rule of the test target that a class resolved to, such as `jps_test`. `None` for every other selector.
-    pub rule: Option<String>,
+    /// The rule call of the test target that a class resolved to. `None` for every other selector.
+    pub rule: Option<TestRule>,
     /// A package. It goes through `--test_filter` too, and unlike [`Resolution::filter`] it keeps the shards of the
     /// target. The runner reads a value whose last part starts with a lower-case letter as a package.
     pub include_package: Option<String>,
@@ -573,7 +575,7 @@ impl<'r> ResolutionInputs<'r> {
 
     /// Asks accio once for the module roots of every path that the memo does not hold yet: one
     /// `modules --paths <path>...` call.
-    fn prefetch_modules(&self, paths: &[&str]) {
+    pub(crate) fn prefetch_modules(&self, paths: &[&str]) {
         let missing: Vec<&str> = {
             let known = lock(&self.modules);
             let mut missing: Vec<&str> = Vec::new();
@@ -634,7 +636,7 @@ struct Candidate {
     fqn: String,
     top_level: Option<String>,
     /// The test label and its rule, or the refusal of the module.
-    target: Result<(String, String), Refusal>,
+    target: Result<(String, TestRule), Refusal>,
 }
 
 /// Resolves a class name or an FQN, in the whole repository.
@@ -682,7 +684,8 @@ fn resolve_class(runtime: &dyn Runtime, selector: &Selector, inputs: &Resolution
         let target = match module_test_target(&root, &owner.name, Some(&fqn), &|| class_tags(runtime, hit))? {
             Some(target) => {
                 let label = layout.label(&entry.root, target.name.as_deref().unwrap_or_default());
-                check_migrated(runtime, inputs.areas(), &owner.name, &entry.root, &label, &fqn).map(|()| (label, target.kind.clone()))
+                check_migrated(runtime, inputs.areas(), &owner.name, &entry.root, &label, &fqn)
+                    .map(|()| (label, TestRule::of(entry, target)))
             }
             None => Err(Refusal::new(
                 MODULE_WITHOUT_TEST_TARGET,
