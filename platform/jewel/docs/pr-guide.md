@@ -90,6 +90,11 @@ These rules should be followed in addition to the rules above:
 7. Ensure the Jewel publishing logic is aware of the new module and its dependencies and that publishing locally creates
    a well-formed POM file
    * See [this guide](RELEASING.md) for more details
+8. If the module has public API, add its path to the `METALAVA_MODULE_PATHS` list in
+   [`MetalavaModules.kt`](../build-scripts/bazel/src/main/kotlin/org/jetbrains/jewel/scripts/bazel/MetalavaModules.kt),
+   then write its first API dumps and baseline files. Without this step, the Bazel Metalava API checks do not include
+   the module. A module with dumps but no list entry makes a Bazel run for all modules fail
+   * See [this guide](api-compatibility.md#run-the-checks-with-bazel) for the commands
 
 ## Adding external dependencies
 

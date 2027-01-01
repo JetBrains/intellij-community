@@ -22,12 +22,6 @@ fun main(args: Array<String>) {
     runBlocking { CheckUpdatedCommand().main(args) }
 }
 
-/**
- * Renders this string as a single-quoted shell literal. Paths embedded in generated shell source must be quoted this
- * way: inside double quotes the shell would still expand `$`, backticks and backslashes.
- */
-internal fun String.asShellLiteral(): String = "'" + replace("'", """'\''""") + "'"
-
 internal fun buildApiCheckCommand(): String = "./tests.cmd --module $TEST_MODULE --test $TEST_CLASS"
 
 /**

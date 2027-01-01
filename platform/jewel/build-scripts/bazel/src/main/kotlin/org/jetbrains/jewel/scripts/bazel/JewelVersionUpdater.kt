@@ -3,7 +3,6 @@
 package org.jetbrains.jewel.scripts.bazel
 
 import java.io.File
-import java.util.Properties
 import kotlin.system.exitProcess
 
 // Run it like: bazel run //platform/jewel/build-scripts/bazel:jewelVersionUpdater
@@ -47,10 +46,9 @@ private fun loadJewelVersionFromProperties(jewelDir: File): String {
         exitProcess(1)
     }
 
-    val properties = Properties().apply { propertiesFile.inputStream().use { load(it) } }
-    val version = properties.getProperty("jewel.release.version")?.trim()
+    val version = readJewelReleaseVersion(jewelDir)
 
-    if (version.isNullOrBlank()) {
+    if (version == null) {
         printlnErr("Could not find the Jewel API version in gradle.properties (jewel.release.version)")
         exitProcess(1)
     }
