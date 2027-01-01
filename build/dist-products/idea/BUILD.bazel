@@ -3,12 +3,14 @@
 
 load("//build:ide_installers.bzl", "ide_installer_targets")
 load("//build:installer_selection_testing.bzl", "installer_input_graph")
+load("//build:standalone_jps.bzl", "standalone_jps")
 
 # The inputs of the installers of the six platforms, cross-built on any host, see `ide_installers.bzl`. The open-source build
 # publishes no cross-platform zip and no plugin, so the inputs have none.
 ide_installer_targets(
     product = "Idea",
     sources_archive_attrs = {},
+    step_artifact_files = {"installer_standalone_jps": {":idea_community_standalone_jps": "jps/standalone-jps-IC-@BUILD_NUMBER@.zip"}},
     visibility = ["//visibility:public"],
     windows_installer = {
         "images": "//build:idea_community_win_installer_images",
@@ -16,6 +18,13 @@ ide_installer_targets(
 )
 
 # The graph of the inputs, for `//build:installer_selection_test`.
+
+# The standalone JPS with the modules of the community half.
+standalone_jps(
+    name = "idea_community_standalone_jps",
+    product_code = "IC",
+)
+
 installer_input_graph(
     name = "idea_community_installer_input_graph",
     root = "idea_community_installer_inputs",

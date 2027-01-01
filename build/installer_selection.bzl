@@ -40,8 +40,10 @@ _STEP_CONDITIONS = {
     "installer_mac_zip": ["mac_artifacts"],
     "installer_published_plugin_problems": ["non_bundled_plugins", "validatePluginsToBePublished"],
     "installer_published_plugins": ["non_bundled_plugins"],
+    "installer_ruby_test_framework": ["ruby_test_framework_dist"],
     "installer_searchable_options": ["search_index"],
     "installer_sources_archive": ["sources_archive"],
+    "installer_standalone_jps": ["standalone_jps_dist"],
     "installer_windows_exe": ["windows_exe_installer"],
 }
 

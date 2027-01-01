@@ -125,6 +125,7 @@ def _ide_installer_targets(
         build_windows_zip_without_runtime,
         resigned_mac_library_dirs,
         sources_archive_attrs,
+        step_artifact_files,
         visibility):
     """Declares the targets of `ide_installer_targets` of `ide_installer_declarations`."""
     if "//" + native.package_name() != tables.product_package(product):
@@ -504,7 +505,6 @@ def _ide_installer_targets(
             launcher = plan.launch.model["baseFileName"],
             product_code = plan.launch.model["productCode"],
         ))
-    sources_archives = {}
     if sources_archive_attrs != None:
         sources_archive(
             name = prefix + "_installer_sources_archive",
@@ -516,16 +516,17 @@ def _ide_installer_targets(
             visibility = visibility,
             **sources_archive_attrs
         )
-        sources_archives = selected_by_step(
-            "installer_sources_archive",
-            {":%s_installer_sources_archive" % prefix: plan.installer_artifacts.base_name + "-sources.zip"},
-            empty = {},
-        )
+        step_artifact_files = step_artifact_files | {
+            "installer_sources_archive": {":%s_installer_sources_archive" % prefix: plan.installer_artifacts.base_name + "-sources.zip"},
+        }
+    selected_files = host_select(
+        lambda platform: _artifact_files(prefix, plan, ":%s_product_files" % platform_sets[platform]) | published_files,
+    )
+    for condition, files in step_artifact_files.items():
+        selected_files = selected_files | selected_by_step(condition, files, empty = {})
     ide_installer_artifact_directory(
         name = prefix + "_installer_artifacts",
-        files = host_select(
-            lambda platform: _artifact_files(prefix, plan, ":%s_product_files" % platform_sets[platform]) | published_files,
-        ) | sources_archives,
+        files = selected_files,
         trees = extra_artifact_trees,
         tags = ["manual"],
         visibility = visibility,
@@ -626,6 +627,7 @@ def ide_installer_declarations(tables):
             build_windows_zip_without_runtime = False,
             resigned_mac_library_dirs = [],
             sources_archive_attrs = None,
+            step_artifact_files = {},
             visibility = None):
         """Declares the inputs of the installers of one product in the package of the product.
 
@@ -689,6 +691,8 @@ def ide_installer_declarations(tables):
                 another signer signed them, as the notarization of such a library needs.
             sources_archive_attrs: the arguments of `sources_archive` for a product whose build publishes the open sources, `{}` for
                 the community sources alone. The artifact directory with the published plugins then holds the archive.
+            step_artifact_files: more files of the artifact directory with the published plugins for a build that does not
+                skip their step. The keys are conditions of `selected_by_step`, and a value is as in `extra_artifact_files`.
             visibility: the visibility of the inputs targets and of the targets that they name.
         """
         _ide_installer_targets(
@@ -716,6 +720,7 @@ def ide_installer_declarations(tables):
             build_windows_zip_without_runtime = build_windows_zip_without_runtime,
             resigned_mac_library_dirs = resigned_mac_library_dirs,
             sources_archive_attrs = sources_archive_attrs,
+            step_artifact_files = step_artifact_files,
             visibility = visibility,
         )
 

@@ -320,29 +320,47 @@ signed loose files and rewritten `.jar` files as a replacement tree for `intelli
     } | NATIVE_FILES_SIGNING_ATTRS,
 )
 
-def _ide_installer_artifact_directory_impl(ctx):
+ARTIFACT_DIRECTORY_ATTRS = {
+    "_artifact_directory": attr.label(default = Label(_ARTIFACT_DIRECTORY_TOOL), executable = True, cfg = "exec"),
+    "_build_number": attr.label(
+        default = Label("//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_build_number_file"),
+        allow_single_file = True,
+    ),
+}
+
+def write_artifact_directory(ctx, files, trees = []):
+    """Declares the directory `<label name>` with `files` and the files of `trees`, and returns it as the default output.
+
+    Args:
+        ctx: the context of a rule with `ARTIFACT_DIRECTORY_ATTRS` and `INSTALLER_STAMPS_ATTRS`.
+        files: the pairs of a path in the directory and a file. `@BUILD_NUMBER@` in a path takes the build number.
+        trees: directories whose files the directory holds at the same paths.
+
+    Returns:
+        The providers of the rule.
+    """
     out = ctx.actions.declare_directory(ctx.label.name)
-    arguments = ["--build-number=" + ctx.file._build_number.path, "--out=" + out.path]
-    inputs = [ctx.file._build_number]
-    for target, destination in ctx.attr.files.items():
-        files = target[DefaultInfo].files.to_list()
-        if len(files) != 1:
-            fail("%s gives %d files, and the artifact %s needs one" % (target.label, len(files), destination), attr = "files")
-        arguments.append("--file=%s=%s" % (destination, files[0].path))
-        inputs.append(files[0])
-    for tree in ctx.files.trees:
-        arguments.append("--tree=" + tree.path)
-        inputs.append(tree)
     ctx.actions.run(
         executable = ctx.executable._artifact_directory,
-        arguments = arguments,
-        inputs = inputs,
+        arguments = ["--build-number=" + ctx.file._build_number.path, "--out=" + out.path] +
+                    ["--file=%s=%s" % (destination, file.path) for destination, file in files] +
+                    ["--tree=" + tree.path for tree in trees],
+        inputs = [ctx.file._build_number] + [file for _, file in files] + trees,
         outputs = [out],
         mnemonic = "DistArtifactDirectory",
         execution_requirements = installer_stamps_execution_requirements(ctx),
         progress_message = "Writing the artifact directory %{label}",
     )
     return [DefaultInfo(files = depset([out]), runfiles = ctx.runfiles(files = [out]))]
+
+def _ide_installer_artifact_directory_impl(ctx):
+    artifacts = []
+    for target, destination in ctx.attr.files.items():
+        files = target[DefaultInfo].files.to_list()
+        if len(files) != 1:
+            fail("%s gives %d files, and the artifact %s needs one" % (target.label, len(files), destination), attr = "files")
+        artifacts.append((destination, files[0]))
+    return write_artifact_directory(ctx, files = artifacts, trees = ctx.files.trees)
 
 ide_installer_artifact_directory = rule(
     doc = """The files that the installer build publishes beside the installers, in one directory.
@@ -355,12 +373,7 @@ The build copies the directory into its artifact directory. The names of the fil
             allow_files = True,
         ),
         "trees": attr.label_list(doc = "Directories whose files the directory holds at the same paths."),
-        "_artifact_directory": attr.label(default = Label(_ARTIFACT_DIRECTORY_TOOL), executable = True, cfg = "exec"),
-        "_build_number": attr.label(
-            default = Label("//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_build_number_file"),
-            allow_single_file = True,
-        ),
-    } | INSTALLER_STAMPS_ATTRS,
+    } | ARTIFACT_DIRECTORY_ATTRS | INSTALLER_STAMPS_ATTRS,
 )
 
 def _mac_zips_first(ctx):
