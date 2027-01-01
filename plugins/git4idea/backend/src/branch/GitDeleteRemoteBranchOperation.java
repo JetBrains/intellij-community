@@ -24,7 +24,9 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 
 import static git4idea.GitNotificationIdsHolder.REMOTE_BRANCH_DELETION_ERROR;
 import static git4idea.GitNotificationIdsHolder.REMOTE_BRANCH_DELETION_SUCCESS;
@@ -33,23 +35,22 @@ import static git4idea.branch.GitBranchUiHandler.DeleteRemoteBranchDecision.CANC
 import static git4idea.branch.GitBranchUiHandler.DeleteRemoteBranchDecision.DELETE_WITH_TRACKING;
 
 class GitDeleteRemoteBranchOperation extends GitBranchOperation {
-  private final List<String> myBranchNames;
+  private final Map<String, List<? extends GitRepository>> myBranchesToRepositories;
 
   GitDeleteRemoteBranchOperation(@NotNull Project project, @NotNull Git git,
-                                 @NotNull GitBranchUiHandler handler, @NotNull List<? extends GitRepository> repositories,
-                                 @NotNull List<String> names) {
+                                 @NotNull GitBranchUiHandler handler, @NotNull Collection<? extends GitRepository> repositories,
+                                 @NotNull Map<String, List<? extends GitRepository>> branchesToRepositories) {
     super(project, git, handler, repositories);
-    myBranchNames = names;
+    myBranchesToRepositories = branchesToRepositories;
   }
 
   @Override
   protected void execute() {
-    Collection<GitRepository> repositories = getRepositories();
-    Collection<String> allTrackingBranches = new ArrayList<>();
+    Collection<String> allTrackingBranches = new LinkedHashSet<>();
     MultiMap<String, String> branchToCommonTrackingBranches = new MultiMap<>();
     Ref<DeleteRemoteBranchDecision> decisionRef = Ref.create();
 
-    for (String branchName : myBranchNames) {
+    myBranchesToRepositories.forEach((branchName, repositories) -> {
       Collection<String> commonTrackingBranches = new ArrayList<>(getCommonTrackingBranches(branchName, repositories));
       // don't propose to remove current branch even if it tracks the remote branch
       for (GitRepository repository : repositories) {
@@ -60,14 +61,15 @@ class GitDeleteRemoteBranchOperation extends GitBranchOperation {
       }
       allTrackingBranches.addAll(commonTrackingBranches);
       branchToCommonTrackingBranches.put(branchName, commonTrackingBranches);
-    }
+    });
 
+    List<String> branchNames = List.copyOf(myBranchesToRepositories.keySet());
     ApplicationManager.getApplication().invokeAndWait(() -> decisionRef.set(
-      myUiHandler.confirmRemoteBranchDeletion(myBranchNames, allTrackingBranches, repositories)));
+      myUiHandler.confirmRemoteBranchDeletion(branchNames, allTrackingBranches, getRepositories())));
     DeleteRemoteBranchDecision decision = decisionRef.get();
     if (decision == CANCEL) return;
 
-    for (String branchName : myBranchNames) {
+    myBranchesToRepositories.forEach((branchName, repositories) -> {
       boolean deletedSuccessfully = doDeleteRemote(branchName, repositories);
       if (deletedSuccessfully) {
         Collection<String> successfullyDeletedLocalBranches = new ArrayList<>(1);
@@ -85,7 +87,7 @@ class GitDeleteRemoteBranchOperation extends GitBranchOperation {
         }
         notifySuccessfulDeletion(branchName, successfullyDeletedLocalBranches);
       }
-    }
+    });
   }
 
   @Override

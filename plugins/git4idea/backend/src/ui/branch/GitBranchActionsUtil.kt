@@ -60,9 +60,14 @@ internal fun createOrCheckoutNewBranch(project: Project,
   GitBranchCheckoutOperation(project, options.repositories).perform(startPoint, options)
 }
 
-internal fun updateBranches(project: Project, repositories: Collection<GitRepository>, localBranchNames: List<String>): Job {
-  val repoToTrackingInfos =
-    repositories.associateWith { it.branchTrackInfos.filter { info -> localBranchNames.contains(info.localBranch.name) } }
+internal fun updateBranches(project: Project, repositories: Collection<GitRepository>, localBranchNames: List<String>): Job =
+  updateBranches(project, repositories.associateWith { localBranchNames })
+
+/** Updates the given local branches of each repository. */
+internal fun updateBranches(project: Project, repoToLocalBranchNames: Map<GitRepository, List<String>>): Job {
+  val repoToTrackingInfos = repoToLocalBranchNames.mapValues { (repo, localBranchNames) ->
+    repo.branchTrackInfos.filter { info -> localBranchNames.contains(info.localBranch.name) }
+  }
   if (repoToTrackingInfos.isEmpty()) return CompletableDeferred(Unit)
 
   return GitDisposable.getInstance(project).coroutineScope.launch {
@@ -132,7 +137,7 @@ internal fun updateBranches(project: Project, repositories: Collection<GitReposi
 
       if (updateProcessTargets.isNotEmpty()) {
         GitUpdateExecutionProcess.update(project,
-                                         repositories,
+                                         repoToLocalBranchNames.keys,
                                          updateProcessTargets,
                                          GitVcsSettings.getInstance(project).updateMethod,
                                          false)

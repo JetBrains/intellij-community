@@ -192,6 +192,17 @@ class GitBrancherImpl implements GitBrancher {
   }
 
   @Override
+  public void deleteRemoteBranches(@NotNull Map<String, List<? extends GitRepository>> branchesToContainingRepositories) {
+    if (branchesToContainingRepositories.isEmpty()) return;
+    new CommonBackgroundTask(myProject, getRefsDeletionProgressMessage(branchesToContainingRepositories.keySet()), null) {
+      @Override
+      public void execute(@NotNull ProgressIndicator indicator) {
+        newWorker(indicator).deleteRemoteBranches(branchesToContainingRepositories);
+      }
+    }.runInBackground();
+  }
+
+  @Override
   public void compare(@NotNull String branchName, @NotNull List<? extends GitRepository> repositories) {
     myProject.getService(GitBranchesUIHandler.class).compareWithCurrent(repositories, branchName);
   }
