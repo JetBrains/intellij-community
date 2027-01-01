@@ -10,6 +10,7 @@ import com.intellij.vcs.git.repo.GitRepositoryModel
 import git4idea.branch.GitBranchType
 import git4idea.branch.GitRefType
 import git4idea.branch.GitTagType
+import git4idea.config.GitVcsSettings
 import javax.swing.tree.TreePath
 
 internal class GitBranchesTreeMultiRepoFilteringModel(
@@ -45,7 +46,7 @@ internal class GitBranchesTreeMultiRepoFilteringModel(
     if (parent == null || !haveFilteredBranches()) return emptyList()
     return when (parent) {
       TreeRoot -> getTopLevelNodes()
-      is GitBranchType -> branchesTreeCache.getOrPut(parent) { getTreeNodes(parent, emptyList()) }
+      is GitRefType -> branchesTreeCache.getOrPut(parent) { getTreeNodes(parent, emptyList()) }
       is BranchesPrefixGroup -> {
         branchesTreeCache
           .getOrPut(parent) {
@@ -127,6 +128,7 @@ internal class GitBranchesTreeMultiRepoFilteringModel(
     || !areRefTreesEmpty()
     || !repositoriesWithBranchesTree.isLocalBranchesEmpty()
     || !repositoriesWithBranchesTree.isRemoteBranchesEmpty()
+    || !repositoriesWithBranchesTree.isTagsEmpty()
 
   private inner class LazyRepositoryBranchesHolder {
     private val repositoryNodes = repositories.map { RepositoryNode(it, isLeaf = false) }
@@ -167,7 +169,7 @@ internal class GitBranchesTreeMultiRepoFilteringModel(
 
     val tags by lazy {
       LazyRefsSubtreeHolder(
-        unsortedRefs = repository.state.tags,
+        unsortedRefs = if (GitVcsSettings.getInstance(project).showTags()) repository.state.tags else emptySet(),
         matcher = nameMatcher,
         isDirectoryGrouping = ::isDirectoryGrouping,
         refComparatorGetter = { getRefComparator(listOf(repository)) })

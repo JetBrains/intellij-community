@@ -12,6 +12,8 @@
   -group [nodes/folder.svg]
    test [vcs/branchNode.svg]
 -Common Tags
+ -group [nodes/folder.svg]
+  v2 [icons/branchLabel.svg]
 -bro-repo
  -Local
   -another [nodes/folder.svg]
