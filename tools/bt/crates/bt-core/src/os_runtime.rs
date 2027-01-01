@@ -19,7 +19,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use refusal::Refusal;
 
 use crate::accio::accio_failed;
-use crate::runtime::{DirEntry, Heartbeat, OutputLine, Platform, Runtime, SpawnResult};
+use crate::runtime::{DirEntry, Heartbeat, OutputLine, Platform, Runtime, Snapshot, SpawnResult};
 
 /// How much of a child's output is kept.
 ///
@@ -550,6 +550,8 @@ impl Tail {
 #[derive(Clone, Copy, Default)]
 struct Git<'a> {
     input: Option<&'a [u8]>,
+    /// The index that the command uses in place of the one of the checkout.
+    index: Option<&'a Path>,
 }
 
 /// The mode of the untracked files for the `git status` of [`local_change_paths`].
@@ -694,6 +696,9 @@ fn git(root: &Path, args: &[&str], with: &Git<'_>) -> io::Result<Vec<u8>> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .env("GIT_OPTIONAL_LOCKS", "0");
+    if let Some(index) = with.index {
+        command.env("GIT_INDEX_FILE", index);
+    }
     let refused = |said: String| io::Error::other(format!("git {} in {}: {said}", args.join(" "), root.display()));
     let mut child = command.spawn().map_err(|error| refused(error.to_string()))?;
     let stdin = child.stdin.take();
@@ -718,6 +723,60 @@ fn git(root: &Path, args: &[&str], with: &Git<'_>) -> io::Result<Vec<u8>> {
 /// [`git`] for a command that answers one line of text.
 fn git_text(root: &Path, args: &[&str], with: &Git<'_>) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&git(root, args, with)?).trim_end().to_owned())
+}
+
+/// The file in the git directory of the work tree that names the last green snapshot.
+///
+/// No ref names the commit. `git gc` of one work tree does not read a `refs/worktree` ref of another one, so it can remove
+/// the commit and leave a broken ref, and a ref outside `refs/worktree` outlives its work tree. Git keeps a new object
+/// without a ref for two weeks.
+const GREEN_FILE: &str = "bt/changed-green";
+
+fn git_dir(root: &Path) -> io::Result<PathBuf> {
+    git_text(root, &["rev-parse", "--absolute-git-dir"], &Git::default()).map(PathBuf::from)
+}
+
+/// The tree of the work tree, through a copy of the index: the index of the checkout stays as it is, also for a commit
+/// that runs at the same time.
+fn work_tree(root: &Path) -> io::Result<String> {
+    let git_dir = git_dir(root)?;
+    let index = git_dir.join("index");
+    // In the directory of the index, so the file system can clone it: the index of the monorepo has over 100 MB.
+    let dir = tempfile::Builder::new().prefix("bt-snapshot-").tempdir_in(&git_dir)?;
+    let copy = dir.path().join("index");
+    std::fs::copy(&index, &copy)?;
+    // Git compares the time of the index with the times of its files to find a file that changed right after the index.
+    File::options()
+        .write(true)
+        .open(&copy)?
+        .set_modified(std::fs::metadata(&index)?.modified()?)?;
+    let mut paths = Vec::new();
+    for path in local_change_paths(root)? {
+        paths.extend(path);
+        paths.push(0);
+    }
+    let with = Git {
+        input: Some(&paths),
+        index: Some(&copy),
+    };
+    // The file system monitor belongs to the index of the checkout.
+    let no_monitor = ["-c", "core.fsmonitor=false"];
+    let update = ["update-index", "--add", "--remove", "--replace", "-z", "--stdin"];
+    git(root, &[&no_monitor[..], &update[..]].concat(), &with)?;
+    let with = Git {
+        index: Some(&copy),
+        ..Git::default()
+    };
+    git_text(root, &[&no_monitor[..], &["write-tree"]].concat(), &with)
+}
+
+/// The NUL-separated paths of a git answer.
+fn nul_paths(answer: &[u8]) -> Vec<String> {
+    answer
+        .split(|byte| *byte == 0)
+        .filter(|path| !path.is_empty())
+        .map(|path| String::from_utf8_lossy(path).into_owned())
+        .collect()
 }
 
 /// The lines of a file, streaming: the file it exists for is bazel's BEP, which is tens of MB on a lane run and holds
@@ -823,11 +882,7 @@ impl Runtime for OsRuntime {
             &["diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", commit, "HEAD", "--"],
             &Git::default(),
         )?;
-        let mut paths: Vec<String> = diff
-            .split(|byte| *byte == 0)
-            .filter(|path| !path.is_empty())
-            .map(|path| String::from_utf8_lossy(path).into_owned())
-            .collect();
+        let mut paths = nul_paths(&diff);
         paths.extend(
             local_change_paths(root)?
                 .iter()
@@ -836,6 +891,46 @@ impl Runtime for OsRuntime {
         paths.sort_unstable();
         paths.dedup();
         Ok(paths)
+    }
+
+    fn snapshot(&self, parent: &str) -> io::Result<String> {
+        let tree = work_tree(&self.repo_root)?;
+        let commit = self.git(&[
+            "-c",
+            "user.name=bt",
+            "-c",
+            "user.email=bt@localhost",
+            "commit-tree",
+            "-p",
+            parent,
+            "-m",
+            "bt --changed: the work tree of a run",
+            &tree,
+        ])?;
+        Ok(commit.trim().to_owned())
+    }
+
+    fn paths_between(&self, from: &str, to: &str) -> io::Result<Vec<String>> {
+        let diff = ["diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", from, to, "--"];
+        Ok(nul_paths(&git(&self.repo_root, &diff, &Git::default())?))
+    }
+
+    /// A commit that a garbage collection removed is no snapshot.
+    fn green_snapshot(&self) -> io::Result<Option<Snapshot>> {
+        let commit = match std::fs::read_to_string(git_dir(&self.repo_root)?.join(GREEN_FILE)) {
+            Ok(text) => text.trim().to_owned(),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let parent = self.git(&["rev-parse", "--verify", "--quiet", &format!("{commit}^")]);
+        Ok(parent.ok().map(|parent| Snapshot {
+            commit,
+            parent: parent.trim().to_owned(),
+        }))
+    }
+
+    fn set_green_snapshot(&self, commit: &str) -> io::Result<()> {
+        self.write_text_file(&git_dir(&self.repo_root)?.join(GREEN_FILE), &format!("{commit}\n"))
     }
 
     fn host_slot(&self) -> bool {

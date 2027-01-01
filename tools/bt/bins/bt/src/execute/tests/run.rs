@@ -230,6 +230,18 @@ fn the_bep_file_is_deleted_even_when_the_run_blows_up() {
         fn changed_paths(&self, commit: &str) -> std::io::Result<Vec<String>> {
             self.0.changed_paths(commit)
         }
+        fn snapshot(&self, parent: &str) -> std::io::Result<String> {
+            self.0.snapshot(parent)
+        }
+        fn paths_between(&self, from: &str, to: &str) -> std::io::Result<Vec<String>> {
+            self.0.paths_between(from, to)
+        }
+        fn green_snapshot(&self) -> std::io::Result<Option<bt_core::runtime::Snapshot>> {
+            self.0.green_snapshot()
+        }
+        fn set_green_snapshot(&self, commit: &str) -> std::io::Result<()> {
+            self.0.set_green_snapshot(commit)
+        }
         fn exists(&self, path: &Path) -> bool {
             self.0.exists(path)
         }

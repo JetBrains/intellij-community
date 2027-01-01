@@ -1,8 +1,9 @@
 use pretty_assertions::assert_eq;
 
 use super::*;
-use crate::fake::{FakeRuntime, areas, build_bazel_text, fake_sample_tree};
+use crate::fake::{FakeRuntime, SNAPSHOT, areas, build_bazel_text, fake_sample_tree};
 use crate::modules::MODULE_WITHOUT_TEST_TARGET;
+use crate::runtime::Snapshot;
 
 /// An answer of accio: two methods of one class, a class of the same name in two files, and a Rust test.
 fn answer(complete: bool) -> String {
@@ -199,7 +200,7 @@ fn a_failed_call_of_accio_stops_the_run() {
         "modules --paths plugins/sample/shared/core/testSrc/AgentThreadIdentityTest.kt",
         Err(accio_failed("boom")),
     );
-    fake.set_changed("master", "base0123456789", &[]);
+    fake.set_changed("master", "base0123456789", &["a.kt"]);
     fake.answer_accio(
         &format!("tests --changed --base base0123456789 --limit {TEST_LIMIT} --budget {BUDGET}"),
         Ok(serde_json::json!({"complete": true, "tests": [{"file": CORE_TEST.0, "declaration": "AgentThreadIdentityTest.a"}]}).to_string()),
@@ -247,5 +248,122 @@ fn the_subclasses_of_an_abstract_test_class_take_its_place() {
         [
             "--changed cannot run 1 class(es): com.intellij.sample.shared.core.LonelyTest is abstract, and accio names no subclass that runs its tests"
         ]
+    );
+}
+
+fn tests_call(base: &str) -> String {
+    format!("tests --changed --base {base} --limit {TEST_LIMIT} --budget {BUDGET}")
+}
+
+/// An answer of accio for the core test, with more fields.
+fn core_answer(fields: &serde_json::Value) -> String {
+    let mut answer = serde_json::json!({
+        "complete": false,
+        "tests": [{"file": CORE_TEST.0, "declaration": "AgentThreadIdentityTest.a"}],
+        "changes": [{}],
+        "total_changes": 1,
+        "total_tests": 1,
+        "note": "incomplete: callers 3 calls away were not walked further",
+    });
+    for (key, value) in fields.as_object().expect("an object") {
+        answer[key] = value.clone();
+    }
+    answer.to_string()
+}
+
+fn green_since(parent: &str) -> Snapshot {
+    Snapshot {
+        commit: "green0123456789".to_owned(),
+        parent: parent.to_owned(),
+    }
+}
+
+/// After a green run, the next run takes only what changed since, and says so. Another merge base, as after a rebase,
+/// drops the green run.
+#[test]
+fn a_green_run_is_the_base_of_the_next_one_until_the_merge_base_moves() {
+    let fake = fake_sample_tree();
+    fake.set_changed("master", "base0123456789", &["a.kt", "b.kt"]);
+    fake.state()
+        .changed_paths
+        .insert("green0123456789".to_owned(), vec!["b.kt".to_owned()]);
+    for base in ["base0123456789", "green0123456789"] {
+        fake.answer_accio(&tests_call(base), Ok(core_answer(&serde_json::json!({}))));
+    }
+    fake.state().green_snapshot = Some(green_since("base0123456789"));
+    let changed = changed_tests(&fake, None, &ResolutionInputs::new(&fake, areas())).expect("the change reads");
+    assert_eq!(fake.accio_calls()[0], tests_call("green0123456789"));
+    assert_eq!(changed.change.paths, ["b.kt"]);
+    assert_eq!(
+        changed.summary(),
+        "--changed runs 1 test class(es) that reach the change since the last green --changed run (green0123456)"
+    );
+    assert_eq!(
+        changed.notes()[0],
+        "an earlier green run took the rest of the change; --changed --base master takes all of it"
+    );
+    assert_eq!(changed.green_candidate(), Some(SNAPSHOT));
+
+    fake.state().green_snapshot = Some(green_since("before-the-rebase"));
+    fake.state().accio_calls.clear();
+    let changed = changed_tests(&fake, None, &ResolutionInputs::new(&fake, areas())).expect("the change reads");
+    assert_eq!(fake.accio_calls()[0], tests_call("base0123456789"));
+    assert_eq!(changed.change.paths, ["a.kt", "b.kt"]);
+    assert_eq!(changed.green, None);
+    assert_eq!(fake.state().snapshot_parents, ["base0123456789", "base0123456789"]);
+}
+
+/// A tree that equals the last green one needs no answer of accio.
+#[test]
+fn a_tree_without_a_change_since_the_green_run_asks_nothing() {
+    let fake = fake_sample_tree();
+    fake.set_changed("master", "base0123456789", &["a.kt"]);
+    fake.state().changed_paths.insert("green0123456789".to_owned(), Vec::new());
+    fake.state().green_snapshot = Some(green_since("base0123456789"));
+    let changed = changed_tests(&fake, None, &ResolutionInputs::new(&fake, areas())).expect("the change reads");
+    assert_eq!(changed.classes, Vec::<String>::new());
+    assert_eq!(fake.accio_calls(), Vec::<String>::new());
+}
+
+/// A list that the depth of the walk makes partial is the base of the next run. A list that the time or a limit cut
+/// short is not, because the next call can name more tests.
+#[test]
+fn an_answer_that_accio_cut_short_gives_no_green_run() {
+    for (fields, want) in [
+        (serde_json::json!({}), Some(SNAPSHOT)),
+        (serde_json::json!({"total_changes": 2}), None),
+        (serde_json::json!({"total_tests": 2}), None),
+        (
+            serde_json::json!({"note": "incomplete: the budget of the clock ran out before the walk read every caller (from 9 of the changes)"}),
+            None,
+        ),
+    ] {
+        let fake = fake_sample_tree();
+        fake.set_changed("master", "base0123456789", &["a.kt"]);
+        fake.answer_accio(&tests_call("base0123456789"), Ok(core_answer(&fields)));
+        let changed = changed_tests(&fake, None, &ResolutionInputs::new(&fake, areas())).expect("the change reads");
+        assert_eq!(changed.green_candidate(), want, "{fields}");
+    }
+}
+
+/// `--base` names the change of the caller, so the green run neither shortens it nor moves. A snapshot that git cannot
+/// write leaves the whole change and a note.
+#[test]
+fn a_base_of_the_caller_and_a_failed_snapshot_take_the_whole_change() {
+    let fake = fake_sample_tree();
+    fake.set_changed("master", "base0123456789", &["a.kt"]);
+    fake.answer_accio(&tests_call("base0123456789"), Ok(core_answer(&serde_json::json!({}))));
+    fake.state().green_snapshot = Some(green_since("base0123456789"));
+    let changed = changed_tests(&fake, Some("master"), &ResolutionInputs::new(&fake, areas())).expect("the change reads");
+    assert_eq!((changed.green.as_deref(), changed.green_candidate()), (None, None));
+    assert_eq!(fake.state().snapshot_parents, Vec::<String>::new());
+
+    fake.state().snapshot_error = Some("disk full".to_owned());
+    let changed = changed_tests(&fake, None, &ResolutionInputs::new(&fake, areas())).expect("the change reads");
+    assert_eq!((changed.green.as_deref(), changed.green_candidate()), (None, None));
+    assert_eq!(changed.change.paths, ["a.kt"]);
+    assert_eq!(
+        changed.notes()[0],
+        "the next --changed run takes the whole change again, because git cannot write the work tree: disk full"
     );
 }

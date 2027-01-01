@@ -17,7 +17,7 @@ use refusal::Refusal;
 
 use crate::areas::{AREAS_FILE, Area, Areas};
 use crate::lanes::Lanes;
-use crate::runtime::{DirEntry, Heartbeat, Platform, Runtime, SpawnResult};
+use crate::runtime::{DirEntry, Heartbeat, Platform, Runtime, Snapshot, SpawnResult};
 
 pub const REPO_ROOT: &str = "/repo";
 
@@ -139,6 +139,12 @@ pub struct State {
     pub merge_bases: BTreeMap<String, String>,
     /// The answer of [`Runtime::changed_paths`] by its commit. A commit without one is one the checkout does not hold.
     pub changed_paths: BTreeMap<String, Vec<String>>,
+    /// The answer of [`Runtime::green_snapshot`], which [`Runtime::set_green_snapshot`] writes.
+    pub green_snapshot: Option<Snapshot>,
+    /// The parent of each [`Runtime::snapshot`], in order.
+    pub snapshot_parents: Vec<String>,
+    /// The error of each [`Runtime::snapshot`], when a test scripts one.
+    pub snapshot_error: Option<String>,
     /// The answer of [`Runtime::host_slot`].
     pub host_slot: bool,
     /// The answer of [`Runtime::host_cpus`].
@@ -290,6 +296,9 @@ fn class_hit(file: &str, fqn: &str, line: u32) -> serde_json::Value {
     }
     hit
 }
+
+/// The commit of each [`Runtime::snapshot`] of the fake.
+pub const SNAPSHOT: &str = "snapshot0123456789";
 
 pub struct FakeRuntime {
     root: PathBuf,
@@ -535,6 +544,36 @@ impl Runtime for FakeRuntime {
             .get(commit)
             .cloned()
             .ok_or_else(|| io::Error::other(format!("fatal: bad revision '{commit}'")))
+    }
+
+    /// [`SNAPSHOT`], or the scripted error.
+    fn snapshot(&self, parent: &str) -> io::Result<String> {
+        let mut state = self.state();
+        state.snapshot_parents.push(parent.to_owned());
+        match &state.snapshot_error {
+            Some(error) => Err(io::Error::other(error.clone())),
+            None => Ok(SNAPSHOT.to_owned()),
+        }
+    }
+
+    /// The paths of [`State::changed_paths`] of `from`: the work tree of the fake is its snapshot.
+    fn paths_between(&self, from: &str, to: &str) -> io::Result<Vec<String>> {
+        assert_eq!(to, SNAPSHOT, "a change goes up to the snapshot of the work tree");
+        self.changed_paths(from)
+    }
+
+    fn green_snapshot(&self) -> io::Result<Option<Snapshot>> {
+        Ok(self.state().green_snapshot.clone())
+    }
+
+    fn set_green_snapshot(&self, commit: &str) -> io::Result<()> {
+        let mut state = self.state();
+        let parent = state.snapshot_parents.last().cloned().unwrap_or_default();
+        state.green_snapshot = Some(Snapshot {
+            commit: commit.to_owned(),
+            parent,
+        });
+        Ok(())
     }
 
     fn host_slot(&self) -> bool {

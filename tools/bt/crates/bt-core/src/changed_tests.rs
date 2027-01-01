@@ -14,6 +14,12 @@
 //! `manual`, is skipped. A class that `bt <fqn>` refuses, such as one of a module that only `tests.cmd` runs, is left
 //! out too, because one such class must not stop the run of the others. The caller reads both in a note.
 //!
+//! After a green run, the next run without `--base` takes only what changed since. The state of a green run is a commit of
+//! the work tree, made before accio selects the tests, so an edit during the run is not a part of it. Its parent is
+//! the merge base. A rebase gives another merge base, and then the run takes the whole change again. A failed run and an
+//! answer that accio cut short keep the earlier state. A list that is partial for another reason does not: the earlier
+//! state would give the same list again.
+//!
 //! accio names an abstract test class and not its subclasses, and no runner finds a test in an abstract class. So its
 //! subclasses, from `accio implementations`, take its place.
 
@@ -21,8 +27,8 @@ use refusal::Refusal;
 use serde::{Deserialize, Serialize};
 
 use crate::accio::{SymbolHit, accio_failed, parse_implementations};
-use crate::affected_targets::{Change, read_change};
-use crate::exit;
+use crate::affected_targets::{Change, read_change, read_merge_base};
+use crate::exit::{self, fail_infra};
 use crate::lanes::broad_run_excluded_tags;
 use crate::regex;
 use crate::runtime::{Runtime, read_text_or_none};
@@ -40,7 +46,16 @@ pub const FLAG: &str = "--changed";
 /// The test classes that reach the change.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChangedTests {
+    /// The change of the run. With [`Self::green`], the paths are the ones that changed since that snapshot.
     pub change: Change,
+    /// The snapshot of the last green run, when the run takes only what changed since.
+    pub green: Option<String>,
+    /// The snapshot of the work tree that a green run records, see [`Self::green_candidate`].
+    snapshot: Option<String>,
+    /// Whether accio cut its answer short, by the time or by a limit.
+    cut: bool,
+    /// Why no later run can count from this one, when git cannot write the work tree.
+    snapshot_error: Option<String>,
     /// The FQN of each class that the run takes: a class of a JVM test that reaches the change and that is neither
     /// skipped nor refused. In the order of accio, each once.
     pub classes: Vec<String>,
@@ -75,6 +90,24 @@ pub struct RefusedClass {
 }
 
 impl ChangedTests {
+    /// The snapshot that [`Runtime::set_green_snapshot`] keeps when every test of the run passed. `None` for a run with
+    /// `--base`, whose change is not the whole one, and for an answer that accio cut short.
+    pub fn green_candidate(&self) -> Option<&str> {
+        self.snapshot.as_deref().filter(|_| !self.cut)
+    }
+
+    /// The state that the change is counted from.
+    pub fn since(&self) -> String {
+        match &self.green {
+            Some(green) => format!("the last green {FLAG} run ({})", green.get(..12).unwrap_or(green)),
+            None => format!(
+                "{} (the merge base of HEAD and {})",
+                self.change.short_merge_base(),
+                self.change.base
+            ),
+        }
+    }
+
     /// How many classes reach the change and are left out of the run.
     pub fn left_out(&self) -> usize {
         self.refused.len() + self.skipped_classes()
@@ -87,6 +120,17 @@ impl ChangedTests {
     /// What the run leaves out and what accio does not know, one line each.
     pub fn notes(&self) -> Vec<String> {
         let mut notes = Vec::new();
+        if self.green.is_some() {
+            notes.push(format!(
+                "an earlier green run took the rest of the change; {FLAG} --base {} takes all of it",
+                self.change.base
+            ));
+        }
+        if let Some(error) = &self.snapshot_error {
+            notes.push(format!(
+                "the next {FLAG} run takes the whole change again, because git cannot write the work tree: {error}"
+            ));
+        }
         if !self.skipped.is_empty() {
             let targets = self
                 .skipped
@@ -127,11 +171,9 @@ impl ChangedTests {
     /// One sentence on the selection: the classes, since which commit, and what the flag does not run.
     pub fn summary(&self) -> String {
         let mut text = format!(
-            "{} runs {} test class(es) that reach the change since {} (the merge base of HEAD and {})",
-            FLAG,
+            "{FLAG} runs {} test class(es) that reach the change since {}",
             self.classes.len(),
-            self.change.short_merge_base(),
-            self.change.base
+            self.since()
         );
         if !self.other.is_empty() {
             text.push_str(&format!(
@@ -159,14 +201,71 @@ fn listed(items: impl ExactSizeIterator<Item = String>, limit: usize) -> String 
     text
 }
 
-/// Reads the change against `base`, asks accio for the tests that reach it, and names the class of each JVM test.
+/// Reads the change that the run takes: since `base`, or without it since the last green run.
+///
+/// Two snapshots compare as trees. A diff of a snapshot with the work tree would read an untracked file of the
+/// snapshot as deleted.
+fn read_changed(runtime: &dyn Runtime, base: Option<&str>) -> Result<ChangedTests, Refusal> {
+    let of = |change: Change| ChangedTests {
+        change,
+        green: None,
+        snapshot: None,
+        cut: false,
+        snapshot_error: None,
+        classes: Vec::new(),
+        skipped: Vec::new(),
+        refused: Vec::new(),
+        other: Vec::new(),
+        unresolved: Vec::new(),
+        partial: None,
+    };
+    if base.is_some() {
+        return Ok(of(read_change(runtime, base, FLAG)?));
+    }
+    let (base, merge_base) = read_merge_base(runtime, None, FLAG)?;
+    let snapshot = match runtime.snapshot(&merge_base) {
+        Ok(snapshot) => snapshot,
+        Err(error) => {
+            return Ok(ChangedTests {
+                snapshot_error: Some(error.to_string()),
+                ..of(read_change(runtime, None, FLAG)?)
+            });
+        }
+    };
+    // A green run that git cannot read any more only costs its tests once more.
+    let since_green = runtime
+        .green_snapshot()
+        .ok()
+        .flatten()
+        .filter(|green| green.parent == merge_base)
+        .and_then(|green| Some((runtime.paths_between(&green.commit, &snapshot).ok()?, green.commit)));
+    let (paths, green) = if let Some((paths, green)) = since_green {
+        (paths, Some(green))
+    } else {
+        let paths = runtime
+            .paths_between(&merge_base, &snapshot)
+            .map_err(|error| fail_infra(format!("{FLAG} cannot list the paths changed since {merge_base}: {error}")))?;
+        (paths, None)
+    };
+    Ok(ChangedTests {
+        green,
+        snapshot: Some(snapshot),
+        ..of(Change { base, merge_base, paths })
+    })
+}
+
+/// Reads the change, asks accio for the tests that reach it, and names the class of each JVM test. A change without a
+/// path asks nothing.
 pub fn changed_tests(runtime: &dyn Runtime, base: Option<&str>, inputs: &ResolutionInputs<'_>) -> Result<ChangedTests, Refusal> {
-    let change = read_change(runtime, base, FLAG)?;
+    let mut changed = read_changed(runtime, base)?;
+    if changed.change.paths.is_empty() {
+        return Ok(changed);
+    }
     let answer = runtime.accio(&[
         "tests",
         "--changed",
         "--base",
-        &change.merge_base,
+        changed.green.as_deref().unwrap_or(&changed.change.merge_base),
         "--limit",
         TEST_LIMIT,
         "--budget",
@@ -197,15 +296,10 @@ pub fn changed_tests(runtime: &dyn Runtime, base: Option<&str>, inputs: &Resolut
             }
         }
     }
-    let mut changed = ChangedTests {
-        change,
-        classes: Vec::new(),
-        skipped: Vec::new(),
-        refused: Vec::new(),
-        other: parsed.other,
-        unresolved,
-        partial: parsed.partial,
-    };
+    changed.cut = parsed.cut;
+    changed.other = parsed.other;
+    changed.unresolved = unresolved;
+    changed.partial = parsed.partial;
     let concrete = concrete_classes(runtime, named, &mut changed)?;
     sort_classes(runtime, inputs, &concrete, &mut changed)?;
     Ok(changed)
@@ -341,6 +435,8 @@ pub struct ParsedAnswer {
     /// The files of the other tests, each once.
     pub other: Vec<String>,
     pub partial: Option<String>,
+    /// Whether the time or a limit cut the answer short. Another call can then name more tests.
+    pub cut: bool,
 }
 
 /// The JSON answer of `accio tests --changed`, the fields that bt reads.
@@ -348,6 +444,13 @@ pub struct ParsedAnswer {
 struct Answer {
     #[serde(default)]
     tests: Vec<ListedTest>,
+    #[serde(default)]
+    changes: Vec<serde::de::IgnoredAny>,
+    /// The changes and the tests that accio found. The lists hold fewer when `--limit` cut them.
+    #[serde(default)]
+    total_changes: usize,
+    #[serde(default)]
+    total_tests: usize,
     #[serde(default)]
     complete: bool,
     #[serde(default)]
@@ -375,6 +478,9 @@ pub fn parse_answer(text: &str) -> Result<ParsedAnswer, Refusal> {
         )));
     }
     let mut parsed = ParsedAnswer {
+        cut: answer.total_changes > answer.changes.len()
+            || answer.total_tests > answer.tests.len()
+            || answer.note.as_deref().is_some_and(|note| note.contains(OUT_OF_TIME)),
         partial: (!answer.complete).then(|| {
             answer
                 .note
@@ -396,6 +502,9 @@ pub fn parse_answer(text: &str) -> Result<ParsedAnswer, Refusal> {
     }
     Ok(parsed)
 }
+
+/// The words of accio for a walk that `--budget` ended. No field of the answer says so.
+const OUT_OF_TIME: &str = "the budget of the clock ran out";
 
 /// The characters of the note of accio that a `note` line of bt keeps.
 const REASON_CHARS: usize = 200;

@@ -51,6 +51,13 @@ pub struct SpawnResult {
     pub output: String,
 }
 
+/// A commit of [`Runtime::snapshot`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Snapshot {
+    pub commit: String,
+    pub parent: String,
+}
+
 /// Called with the elapsed milliseconds every 30 s while a child runs, so a long bazel run does not look hung.
 pub type Heartbeat<'a> = &'a (dyn Fn(u64) + Sync);
 
@@ -95,6 +102,19 @@ pub trait Runtime: Sync {
     /// `commit`, the index, the work tree, and each untracked file that the checkout does not ignore. A deleted file is
     /// listed too. The paths are sorted and unique.
     fn changed_paths(&self, commit: &str) -> io::Result<Vec<String>>;
+
+    /// Writes the work tree as a commit with the one parent `parent`, and answers the commit. It holds the local changes
+    /// and each untracked file that the checkout does not ignore. No branch, index or file of the checkout changes.
+    fn snapshot(&self, parent: &str) -> io::Result<String>;
+
+    /// Every repo-relative path, with `/`, whose file differs between two commits, sorted.
+    fn paths_between(&self, from: &str, to: &str) -> io::Result<Vec<String>>;
+
+    /// The snapshot that [`Runtime::set_green_snapshot`] kept last in this checkout, or `None`.
+    fn green_snapshot(&self) -> io::Result<Option<Snapshot>>;
+
+    /// Keeps a commit of [`Runtime::snapshot`] as the tree of the last green `--changed` run of this checkout.
+    fn set_green_snapshot(&self, commit: &str) -> io::Result<()>;
 
     /// Whether the checkout is a host slot of `brd-host`. The `master` of a host slot is not the `master` of the
     /// client, so a selection by changed paths there needs the base that the client names.

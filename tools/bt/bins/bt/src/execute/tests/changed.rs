@@ -72,7 +72,7 @@ fn a_change_that_no_test_class_reaches_runs_nothing() {
     assert_mentions(
         &outcome.text,
         &[
-            "NOTHING CHANGED  no test class reaches the 1 changed path(s) since base01234567 (master), so no test ran.",
+            "NOTHING CHANGED  no test class reaches the 1 changed path(s) since base01234567 (the merge base of HEAD and master), so no test ran.",
             "note   1 test file(s) of another framework reach the change, which --changed does not run: tools/x/src/a.rs",
         ],
     );
@@ -106,7 +106,7 @@ fn a_change_whose_every_class_is_left_out_says_that_no_test_ran() {
     assert_mentions(
         &outcome.text,
         &[
-            "NOTHING RUN  2 test class(es) reach the 1 changed path(s) since base01234567 (master), and the run leaves out every one, so no test ran.",
+            "NOTHING RUN  2 test class(es) reach the 1 changed path(s) since base01234567 (the merge base of HEAD and master), and the run leaves out every one, so no test ran.",
             &format!(
                 "note   --changed leaves out 1 class(es) of slow or manual targets; pass the label of one to run it: {CORE_LABEL} (manual, 1 class(es))"
             ),
@@ -152,6 +152,48 @@ fn a_changed_run_answers_the_digest_of_its_classes_and_names_them_in_the_payload
         "{:?}",
         fake.state().stderr
     );
+}
+
+/// Only a run whose every test passed is the base of the next one. A failed run keeps the earlier base, so its tests run
+/// again. A flag for bazel can narrow the tests, and a dry run has none.
+#[test]
+fn only_a_green_run_is_the_base_of_the_next_one() {
+    let answer = serde_json::json!({
+        "complete": true,
+        "tests": [{"file": "plugins/sample/shared/core/testSrc/AgentThreadIdentityTest.kt", "declaration": "AgentThreadIdentityTest.aThread"}],
+    })
+    .to_string();
+    for (argv, status, exit_code, recorded) in [
+        (&["--changed"][..], "PASSED", 0, true),
+        (&["--changed"][..], "FAILED", 3, false),
+        (&["--changed", "--base", "master"][..], "PASSED", 0, false),
+        (&["--changed", "--", "--test_tag_filters=x"][..], "PASSED", 0, false),
+        (&["--changed", "--dry-run"][..], "PASSED", 0, false),
+    ] {
+        let fake = changed_checkout(&["plugins/sample/shared/core/src/Thread.kt"], &answer);
+        let case = if status == "PASSED" {
+            case("a")
+        } else {
+            failing("a", "E", "boom", "")
+        };
+        one_attempt(&fake, status, &suite_xml(&suite("AgentThreadIdentityTest", vec![case])));
+        spawn_answers(&fake, exit_code, "");
+        run(argv, &fake);
+        let green = fake.state().green_snapshot.clone().map(|green| green.commit);
+        assert_eq!(green.is_some(), recorded, "{argv:?} {status}");
+
+        if recorded {
+            fake.state().changed_paths.insert(SNAPSHOT.to_owned(), Vec::new());
+            let again = run(argv, &fake);
+            assert_eq!(again.exit_code, exit::GREEN);
+            assert_eq!(
+                again.text,
+                "NOTHING CHANGED  no test class reaches the 0 changed path(s) since the last green --changed run (snapshot0123), so no test ran.\n\
+                 note   an earlier green run took the rest of the change; --changed --base master takes all of it"
+            );
+            single_test_command(&fake);
+        }
+    }
 }
 
 /// `--changed` stands alone: a selector, a lane, a module, a filter or `--affected` beside it is refused, and `--base`

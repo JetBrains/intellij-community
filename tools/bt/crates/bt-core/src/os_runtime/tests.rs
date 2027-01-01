@@ -411,6 +411,96 @@ fn the_changed_paths_hold_the_commits_and_the_local_changes() {
     host.merge_base("no-such-branch").expect_err("the checkout holds no such branch");
 }
 
+/// A snapshot holds the whole work tree and changes nothing of the checkout. Two snapshots differ only in what changed
+/// between them, also for a file that git does not track.
+#[test]
+fn a_snapshot_holds_the_work_tree_and_leaves_the_checkout_as_it_is() {
+    let Some(dir) = repository_dir() else {
+        return;
+    };
+    let repo = dir.path().join("main");
+    for path in ["a/Edited.kt", "a/Deleted.kt", "a/Same.kt", "a/Kind"] {
+        write_in(&repo, path, "first\n");
+    }
+    write_in(&repo, ".gitignore", "out/\n");
+    commit_everything(&repo);
+    write_in(&repo, "a/Edited.kt", "local\n");
+    write_in(&repo, "a/Staged.kt", "new\n");
+    git_in(&repo, &["add", "a/Staged.kt"]);
+    std::fs::remove_file(repo.join("a/Deleted.kt")).expect("delete");
+    std::fs::remove_file(repo.join("a/Kind")).expect("delete");
+    write_in(&repo, "a/Kind/Nested.kt", "a directory now\n");
+    write_in(&repo, "b/c/Untracked.kt", "new\n");
+    write_in(&repo, "out/Ignored.kt", "new\n");
+    let status = || git_in(&repo, &["status", "--porcelain", "--untracked-files=all"]);
+    let before = (
+        status(),
+        git_in(&repo, &["rev-parse", "HEAD"]),
+        git_in(&repo, &["ls-files", "--stage"]),
+    );
+
+    let host = OsRuntime::builder(&repo).build();
+    let head = before.1.clone();
+    let first = host.snapshot(&head).expect("git writes the work tree");
+    assert_eq!(
+        (
+            status(),
+            git_in(&repo, &["rev-parse", "HEAD"]),
+            git_in(&repo, &["ls-files", "--stage"])
+        ),
+        before
+    );
+    assert_eq!(git_in(&repo, &["rev-parse", &format!("{first}^")]), head);
+    assert_eq!(
+        host.paths_between(&head, &first).expect("git compares the trees"),
+        host.changed_paths(&head).expect("git lists the paths")
+    );
+    assert_eq!(git_in(&repo, &["show", &format!("{first}:b/c/Untracked.kt")]), "new");
+
+    write_in(&repo, "b/c/Untracked.kt", "edited\n");
+    write_in(&repo, "b/c/Second.kt", "new\n");
+    let second = host.snapshot(&head).expect("git writes the work tree");
+    assert_eq!(
+        host.paths_between(&first, &second).expect("git compares the trees"),
+        ["b/c/Second.kt", "b/c/Untracked.kt"]
+    );
+    let leftovers: Vec<String> = std::fs::read_dir(repo.join(".git"))
+        .expect("the git directory")
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| name.starts_with("bt-snapshot-"))
+        .collect();
+    assert_eq!(leftovers, Vec::<String>::new());
+}
+
+/// Each work tree keeps its own last green snapshot. A garbage collection that removed the commit leaves no snapshot
+/// and no broken checkout.
+#[test]
+fn a_green_snapshot_belongs_to_its_work_tree_and_can_go_with_a_garbage_collection() {
+    let Some(dir) = repository_dir() else {
+        return;
+    };
+    let repo = dir.path().join("main");
+    write_in(&repo, "a.txt", "first\n");
+    commit_everything(&repo);
+    let lease = OsRuntime::builder(add_lease(&repo)).build();
+    let main = OsRuntime::builder(&repo).build();
+    let head = git_in(&repo, &["rev-parse", "HEAD"]);
+    assert_eq!(lease.green_snapshot().expect("git reads the file"), None);
+
+    write_in(&dir.path().join("lease"), "b.txt", "new\n");
+    let commit = lease.snapshot(&head).expect("git writes the work tree");
+    lease.set_green_snapshot(&commit).expect("git writes the file");
+    git_in(&repo, &["gc", "-q"]);
+    assert_eq!(
+        lease.green_snapshot().expect("git reads the file"),
+        Some(Snapshot { commit, parent: head })
+    );
+    assert_eq!(main.green_snapshot().expect("git reads the file"), None);
+    git_in(&repo, &["gc", "-q", "--prune=now"]);
+    assert_eq!(lease.green_snapshot().expect("git reads the file"), None);
+    git_in(&dir.path().join("lease"), &["fsck", "--full"]);
+}
+
 /// A rebase of the base branch rewrites the commits that `HEAD` started from. They stay outside the change of `HEAD`.
 #[test]
 fn a_rebase_of_the_base_branch_keeps_its_commits_outside_the_change() {

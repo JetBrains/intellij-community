@@ -175,13 +175,24 @@ targets of one module run goes to the main one. accio names an abstract test cla
 `accio implementations` gives the subclasses that run in its place. A test of another framework, such as a Rust test of
 a crate, is counted in the `note` line and not run.
 
+After a green run, the next `--changed` takes only what changed since, and its `note` line says so. bt writes the work
+tree as a commit before accio selects the tests, through a copy of the index, and untracked files are a part of it. An edit
+during the run is then a change of the next run. When every test passed, the file `bt/changed-green` in the git directory
+of the work tree names the commit. Its parent is the merge base, so a rebase makes the next run take the whole
+change again. These runs keep the earlier state: a run that is not `PASS`, a run with a flag after `--`, which can narrow
+its tests, and a run whose accio answer the time or a limit cut short. An answer that is partial only by the depth of the
+walk is enough, because the earlier state would give the same answer again. Almost every answer is. `--base <rev>` turns
+this off: `--changed --base master` runs the tests of the whole change. A run that leaves a class out names it once, and the
+next run does not repeat it. No ref names the commit, so `git gc` can remove it after two weeks, and the next run then
+takes the whole change.
+
 The edit loop leaves out a slow target: one with a tag that a lane table excludes from broad runs, or with the tag
 `manual`. These are the targets that `--lane fast` leaves out. A class that `bt <fqn>` refuses with exit 2, such as a class
 of a module outside the migrated list, is left out too, and the other classes run. A `note` line names both. When the
 run leaves out every class, the answer is `NOTHING RUN` with exit 0. The answer of accio is structural and can be partial: a change outside a
 declaration is not analysed, and a walk stops at its depth. A partial answer is one `note` line with the first clauses
 of the reason of accio. A change that no test class reaches is `NOTHING CHANGED` with exit 0. `--dry-run` prints the
-classes of each target and the commands. The `--json` payload has `changed`: the base, the merge base, the count of
+classes of each target and the commands. The `--json` payload has `changed`: the base, the merge base, `green` for a run since the last green one, the count of
 the changed paths, the classes, the `skipped` targets, the `refused` classes, and the reason of a partial list. `--changed` stands alone: a selector, `--lane`,
 `--module`, `--filter` and `--affected` beside it are refused. On a host, `bt --host` gives `--base <merge base>` as it
 does for `--affected`.

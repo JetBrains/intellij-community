@@ -118,6 +118,9 @@ pub(crate) struct ChangedPayload {
     /// The revision that the run compared with: `--base`, or `master`.
     pub(crate) base: String,
     pub(crate) merge_base: String,
+    /// The snapshot of the last green run, when the run takes only what changed since. `changedPaths` then counts from it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) green: Option<String>,
     pub(crate) changed_paths: usize,
     /// The FQN of each test class that the run takes.
     pub(crate) classes: Vec<String>,
@@ -136,6 +139,7 @@ impl ChangedPayload {
         Self {
             base: changed.change.base.clone(),
             merge_base: changed.change.merge_base.clone(),
+            green: changed.green.clone(),
             changed_paths: changed.change.paths.len(),
             classes: changed.classes.clone(),
             skipped: changed.skipped.clone(),
@@ -727,6 +731,14 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     {
         runtime.write_error(&tail_lines(&bazel_output, DIGEST_TAIL_LINES));
     }
+    // The flags of the caller after `--` can narrow the tests of the run, so such a run proves less.
+    if let Some(commit) = changed.as_ref().and_then(ChangedTests::green_candidate)
+        && result.status == RunStatus::Pass
+        && args.passthrough.is_empty()
+        && let Err(error) = runtime.set_green_snapshot(commit)
+    {
+        runtime.write_error(&format!("note: the next --changed run takes the whole change again: {error}"));
+    }
     let time = RunTime {
         self_build_ms: runtime.self_build_ms(),
         bazel_ms: result.duration_ms,
@@ -1036,12 +1048,7 @@ fn affected_text(selection: &Selection, is_lane: bool) -> String {
 /// The answer of a `--changed` run without a class to run: no class reaches the change, or the run leaves out every
 /// one.
 fn nothing_changed(args: &Args, changed: &ChangedTests) -> Outcome {
-    let since = format!(
-        "the {} changed path(s) since {} ({})",
-        changed.change.paths.len(),
-        changed.change.short_merge_base(),
-        changed.change.base
-    );
+    let since = format!("the {} changed path(s) since {}", changed.change.paths.len(), changed.since());
     let mut lines = vec![match changed.left_out() {
         0 => format!("NOTHING CHANGED  no test class reaches {since}, so no test ran."),
         classes => format!("NOTHING RUN  {classes} test class(es) reach {since}, and the run leaves out every one, so no test ran."),

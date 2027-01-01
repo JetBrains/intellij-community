@@ -109,6 +109,15 @@ impl Change {
 /// A host slot of `brd-host` has another `master` than the client, so a run there without `base` is refused: the
 /// `bt --host` client names the merge base of its own checkout.
 pub fn read_change(runtime: &dyn Runtime, base: Option<&str>, flag: &str) -> Result<Change, Refusal> {
+    let (base, merge_base) = read_merge_base(runtime, base, flag)?;
+    let paths = runtime
+        .changed_paths(&merge_base)
+        .map_err(|error| fail_infra(format!("{flag} cannot list the paths changed since {merge_base}: {error}")))?;
+    Ok(Change { base, merge_base, paths })
+}
+
+/// The base of a change, and the merge base of HEAD and it, with the refusals of [`read_change`].
+pub(crate) fn read_merge_base(runtime: &dyn Runtime, base: Option<&str>, flag: &str) -> Result<(String, String), Refusal> {
     if base.is_none() && runtime.host_slot() {
         return Err(fail_usage(format!(
             "{flag} in a host slot of brd-host needs --base <rev>: the master of the slot is not the master of the client. \
@@ -119,14 +128,7 @@ pub fn read_change(runtime: &dyn Runtime, base: Option<&str>, flag: &str) -> Res
     let merge_base = runtime
         .merge_base(base)
         .map_err(|error| fail_usage(format!("{flag} finds no merge base of HEAD and {base}: {error}. Pass --base <rev>")))?;
-    let paths = runtime
-        .changed_paths(&merge_base)
-        .map_err(|error| fail_infra(format!("{flag} cannot list the paths changed since {merge_base}: {error}")))?;
-    Ok(Change {
-        base: base.to_owned(),
-        merge_base,
-        paths,
-    })
+    Ok((base.to_owned(), merge_base))
 }
 
 /// What `--affected` selects within: target patterns, the Bazel flags that carry `--test_tag_filters`, and the optional
