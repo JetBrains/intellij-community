@@ -8,14 +8,17 @@ import org.jetbrains.annotations.ApiStatus
 /**
  * A saved tab of a member whose restore did not run, kept for the save and the next restore.
  *
- * [element] is the `file` element of the tab. The save writes it back with no change, at [index] of the window.
+ * [element] is the `file` element of the tab. The save writes it back with no change, at its place in the [SavedTabOrder] of the window.
  */
 @ApiStatus.Internal
 class PendingTabEntry(
   /** The key of the project of the tab, `Workspace.memberKey`. */
   val memberKey: String,
-  /** The index of the tab among the saved tabs of its window. */
-  val index: Int,
+  index: Int,
   val element: Element,
   val fileEntry: FileEntry,
-)
+) {
+  /** The index of the tab among the saved tabs of its window. Only [SavedTabOrder] changes it. */
+  var index: Int = index
+    internal set
+}

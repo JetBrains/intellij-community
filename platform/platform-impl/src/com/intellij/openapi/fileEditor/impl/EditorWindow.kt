@@ -35,6 +35,8 @@ import com.intellij.openapi.fileEditor.workspace.EditorWindowTabPlace
 import com.intellij.openapi.fileEditor.workspace.WorkspaceFileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.EditorTabKeyImpl
 import com.intellij.openapi.fileEditor.workspace.impl.PendingTabEntry
+import com.intellij.openapi.fileEditor.workspace.impl.SavedTabOrder
+import com.intellij.openapi.fileEditor.workspace.impl.SavedTabPlace
 import com.intellij.openapi.fileEditor.workspace.impl.fileEditorManager
 import com.intellij.openapi.fileEditor.workspace.impl.refreshTabPresentation
 import com.intellij.openapi.options.advanced.AdvancedSettings
@@ -143,8 +145,12 @@ class EditorWindow internal constructor(
 
   private val removedTabs = ArrayDeque<RemovedTabInfo>()
 
-  /** The pending tabs of this window. The save writes them at their index. Use it only on the EDT. */
-  internal val pendingTabs: MutableList<PendingTabEntry> = ArrayList()
+  /** The order of the live and the pending tabs of this window. Use it only on the EDT. */
+  internal val savedTabOrder: SavedTabOrder = SavedTabOrder()
+
+  /** The pending tabs of this window. The save writes them at their place. Use it only on the EDT. */
+  internal val pendingTabs: List<PendingTabEntry>
+    get() = savedTabOrder.pendingTabs
 
   /** The composite that the startup restore selected while the saved current tab was still pending. Use it only on the EDT. */
   internal var startupFallbackSelection: EditorComposite? = null
@@ -948,11 +954,8 @@ class EditorWindow internal constructor(
     if (window === this || window.pendingTabs.isEmpty()) {
       return
     }
-    var index = tabCount + pendingTabs.size
-    for (pendingTab in window.pendingTabs.sortedBy { it.index }) {
-      pendingTabs.add(PendingTabEntry(memberKey = pendingTab.memberKey, index = index++, element = pendingTab.element, fileEntry = pendingTab.fileEntry))
-    }
-    window.pendingTabs.clear()
+    savedTabOrder.replace(savedTabOrder.places(tabbedPane.tabs.tabs) + window.pendingTabs.map { SavedTabPlace.Pending(it) })
+    window.savedTabOrder.clear()
   }
 
   // the statistics event takes a project, and the empty state belongs to the frame of the host project

@@ -14,6 +14,7 @@ import com.intellij.openapi.fileEditor.impl.EditorAutoClosingHandler
 import com.intellij.openapi.fileEditor.impl.EditorComposite
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.composite
+import com.intellij.openapi.fileEditor.workspace.impl.SavedTabPlace
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.vfs.FileIdAdapter
@@ -153,30 +154,28 @@ private fun memberKeyOf(project: Project): String? {
   return project.workspaceOrNull?.memberKey(project)
 }
 
-private fun writeWindowEntries(window: EditorWindow, delayedStates: Map<EditorComposite, FileEntry>): List<Element> {
-  val selectedComposite = window.selectedComposite
-
-  return window.tabbedPane.tabs.tabs
-    .filter { tab -> FileIdAdapter.getInstance().shouldSaveEditorState(tab.composite.file) }
-    .map { tab -> writeFileEntry(tab.composite.project, tab, tab.composite === selectedComposite, delayedStates) }
+/** The tabs of [window] that the save writes. */
+private fun savedTabs(window: EditorWindow): List<TabInfo> {
+  return window.tabbedPane.tabs.tabs.filter { tab -> FileIdAdapter.getInstance().shouldSaveEditorState(tab.composite.file) }
 }
 
-/** Writes the tabs of [window] into [result]. Each pending tab of the window goes back to its saved index. */
+private fun writeWindowEntry(window: EditorWindow, tab: TabInfo, delayedStates: Map<EditorComposite, FileEntry>): Element {
+  return writeFileEntry(tab.composite.project, tab, tab.composite === window.selectedComposite, delayedStates)
+}
+
+/** Writes the tabs of [window] into [result]. Each pending tab of the window goes back to its place. */
 internal fun writeWindow(result: Element, window: EditorWindow, delayedStates: Map<EditorComposite, FileEntry>) {
-  val fileElements = writeWindowEntries(window, delayedStates).toMutableList()
-  for (pendingTab in window.pendingTabs.sortedBy { it.index }) {
-    // the window keeps the element for the next save, so the result gets a copy
-    fileElements.add(pendingTab.index.coerceIn(0, fileElements.size), pendingTab.element.clone())
-  }
-  for (element in fileElements) {
-    result.addContent(element)
+  for (place in window.savedTabOrder.places(savedTabs(window))) {
+    result.addContent(when (place) {
+      is SavedTabPlace.Live -> writeWindowEntry(window, place.tab, delayedStates)
+      // the window keeps the element for the next save, so the result gets a copy
+      is SavedTabPlace.Pending -> place.tab.element.clone()
+    })
   }
 }
 
 @Internal
 fun createFileEntriesForWindow(window: EditorWindow): List<FileEntry> {
-  val fileElements = writeWindowEntries(window, emptyMap())
-
   val ideFingerprint = ideFingerprint()
-  return fileElements.map { parseFileEntry(it, ideFingerprint) }
+  return savedTabs(window).map { parseFileEntry(writeWindowEntry(window, it, emptyMap()), ideFingerprint) }
 }

@@ -94,7 +94,7 @@ private suspend fun ProjectEditorTree.restorePendingTabsOfWindow(
   isReady: () -> Boolean,
 ) {
   val entries = withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
-    window.pendingTabs.filter { it.memberKey == memberKey }.sortedBy { it.index }
+    window.pendingTabs.filter { it.memberKey == memberKey }
   }
   // the window exists, so the delayed tab tasks and the content preload start when the tabs are in the window
   val windowAdded = CompletableDeferred<Unit>()
@@ -106,19 +106,24 @@ private suspend fun ProjectEditorTree.restorePendingTabsOfWindow(
       if (window.isDisposed || !isReady()) {
         return@withContext
       }
-      // a tab with no composite is dropped, as the startup restore drops it
-      window.pendingTabs.removeAll(entries.toSet())
       for ((entry, restoredTab) in preparedTabs) {
-        if (restoredTab == null) {
+        if (entry !in window.pendingTabs) {
+          // another window took the tab during the preparation
           continue
         }
-        val tabToOpen = createRestoredTab(window, restoredTab, isLazyComposite, editorActionGroup, createdComposites) ?: continue
+        val tabToOpen = restoredTab?.let { createRestoredTab(window, it, isLazyComposite, editorActionGroup, createdComposites) }
+        val index = window.savedTabOrder.liveIndexOf(entry, window.tabbedPane.tabs.tabs)
+        window.savedTabOrder.opened(entry, tabToOpen?.composite)
+        if (tabToOpen == null) {
+          // a tab with no composite is dropped, as the startup restore drops it
+          continue
+        }
         // a host restore with no live tab in this window chose no current window, and the empty state shows until one is chosen
         if (window.owner.currentWindow == null) {
           window.owner.setCurrentWindow(window)
         }
         val selectedBeforeAdd = window.selectedComposite
-        window.tabbedPane.addRestoredTab(tabToOpen.tab, entry.index.coerceAtMost(window.tabCount))
+        window.tabbedPane.addRestoredTab(tabToOpen.tab, index)
         restoredTabAdded(window, tabToOpen.tab)
         if (tabToOpen.isCurrentTab) {
           // the restore selected a fallback tab while this tab was pending, so the saved current tab takes the selection back
@@ -149,25 +154,6 @@ private suspend fun ProjectEditorTree.restorePendingTabsOfWindow(
       }
     }
   }
-}
-
-/**
- * Creates the composite and the tab of each of [restoredTabs] for [window], in their order. A tab with no composite is not
- * in the result. [createdComposites] gets each new composite, so a failed restore can release it.
- */
-@RequiresEdt
-internal fun createRestoredTabs(
-  window: EditorWindow,
-  restoredTabs: List<RestoredTab>,
-  isLazyComposite: Boolean,
-  editorActionGroup: AnAction,
-  createdComposites: MutableList<EditorComposite>,
-): List<TabToOpenOnStartup> {
-  val result = ArrayList<TabToOpenOnStartup>(restoredTabs.size)
-  for (restoredTab in restoredTabs) {
-    createRestoredTab(window, restoredTab, isLazyComposite, editorActionGroup, createdComposites)?.let(result::add)
-  }
-  return result
 }
 
 /**

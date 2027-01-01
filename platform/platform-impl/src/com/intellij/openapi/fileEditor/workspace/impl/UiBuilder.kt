@@ -63,6 +63,7 @@ internal class UiBuilder(
       val leaf = state.leaf
       val pendingTabs = ArrayList<PendingTabEntry>()
       val liveEntries = ArrayList<FileEntry>()
+      val savedIndexes = IdentityHashMap<FileEntry, Int>()
       val preparations = IdentityHashMap<FileEntry, suspend (FileEntry, Deferred<Unit>) -> RestoredTab?>()
       if (leaf != null) {
         for ((index, fileEntry) in leaf.files.withIndex()) {
@@ -78,12 +79,14 @@ internal class UiBuilder(
           }
           else {
             liveEntries.add(fileEntry)
+            savedIndexes[fileEntry] = index
             preparations[fileEntry] = preparation
           }
         }
       }
       processFiles(
         fileEntries = trimToTabLimit(liveEntries).map { it to preparations.getValue(it) },
+        savedIndexes = savedIndexes,
         pendingTabs = pendingTabs,
         tabSizeLimit = leaf?.tabSizeLimit ?: Int.MAX_VALUE,
         addChild = addChild,
@@ -120,6 +123,7 @@ internal class UiBuilder(
   @OptIn(ExperimentalCoroutinesApi::class)
   private suspend fun processFiles(
     fileEntries: List<kotlin.Pair<FileEntry, suspend (FileEntry, Deferred<Unit>) -> RestoredTab?>>,
+    savedIndexes: Map<FileEntry, Int>,
     pendingTabs: List<PendingTabEntry>,
     tabSizeLimit: Int,
     addChild: (child: JComponent) -> Unit,
@@ -161,20 +165,20 @@ internal class UiBuilder(
           if (items.isEmpty()) {
             LOG.info("no files to reopen")
           }
-          val openedFiles = createRestoredTabs(
-            window = window,
-            restoredTabs = items,
-            isLazyComposite = isLazyComposite,
-            editorActionGroup = editorActionGroup,
-            createdComposites = createdComposites,
-          )
+          val liveIndexes = HashMap<EditorComposite, Int>()
+          // a tab with no composite is dropped
+          val openedFiles = items.mapNotNull { item ->
+            createRestoredTab(window, item, isLazyComposite, editorActionGroup, createdComposites)?.also {
+              liveIndexes[it.composite] = savedIndexes.getValue(item.fileEntry)
+            }
+          }
           tree.openTabsOnStartup(
             window = window,
             requestFocus = requestFocus,
             windowAdded = suspend { windowAddedDeferred.await() },
             openedFiles = openedFiles,
           )
-          window.pendingTabs.addAll(pendingTabs)
+          window.savedTabOrder.restored(pendingTabs, liveIndexes)
           if (openedFiles.none { it.isCurrentTab } && pendingTabs.any { it.fileEntry.currentInTab }) {
             window.startupFallbackSelection = window.selectedComposite
           }

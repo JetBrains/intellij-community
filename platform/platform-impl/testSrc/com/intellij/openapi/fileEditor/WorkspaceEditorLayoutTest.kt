@@ -32,12 +32,15 @@ import kotlinx.coroutines.yield
 import org.assertj.core.api.Assertions.assertThat
 import org.jdom.Element
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import javax.swing.JSplitPane
 
-/** The saved layout of a workspace with two members. */
+/** The saved layout of a workspace with a host and one member, and with a host and three members. */
 @TestApplication
 internal class WorkspaceEditorLayoutTest {
   private val fixture = projectWorkspaceFixture("lib")
+  private val severalMembersFixture = projectWorkspaceFixture("first", "second", "third", hostName = "severalHost")
 
   @Test
   fun fileEntryWritesTheMemberKey(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
@@ -160,6 +163,69 @@ internal class WorkspaceEditorLayoutTest {
     assertLiveTabsInOneWindow(setup, a1, b, a2)
   }
 
+  /** [restoreOrder] holds the indexes of the members in the order of their restores. */
+  @ParameterizedTest
+  @ValueSource(strings = ["012", "021", "102", "120", "201", "210"])
+  fun tabsOfSeveralMembersKeepTheSavedOrder(restoreOrder: String): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = severalMembersFixture.get()
+    val files = ArrayList<VirtualFile>()
+    val elements = ArrayList<Element>()
+    for (round in 0..1) {
+      for (member in listOf(2, 0, 1)) {
+        files.add(setup.createFile(setup.members[member], "$round.txt"))
+        elements.add(savedFileElement(files.last(), memberKeyOf(setup, member)))
+      }
+      files.add(setup.createFile(setup.hostProject, "$round.txt"))
+      elements.add(savedFileElement(files.last(), memberKey = null))
+    }
+    loadLeaf(setup, elements)
+
+    setup.hostFileEditorManager.restoreTabs(requestFocus = false, isLazyComposite = false)
+    for (member in restoreOrder.map(Char::digitToInt)) {
+      setup.memberFileEditorManagers[member].restoreTabs(requestFocus = false, isLazyComposite = false)
+      // a save between two restores keeps the order too
+      assertSavedLeaf(setup, *files.toTypedArray())
+    }
+    assertThat(liveFiles(setup)).containsExactlyElementsOf(files)
+
+    for (member in restoreOrder.map(Char::digitToInt)) {
+      workspaceManagerImpl(setup).memberClosing(setup.members[member])
+      assertSavedLeaf(setup, *files.toTypedArray())
+    }
+  }
+
+  @Test
+  fun pendingTabKeepsItsPlaceWhenAnEarlierTabIsGone(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = fixture.get()
+    val closed = setup.createFile(setup.hostProject, "closed.txt")
+    val b = setup.createFile(setup.members[0], "b.txt")
+    val a1 = setup.createFile(setup.hostProject, "a1.txt")
+    val a2 = setup.createFile(setup.hostProject, "a2.txt")
+    loadLeaf(setup, listOf(closed to null, b to memberKeyOf(setup), a1 to null, a2 to null).map { (file, memberKey) -> savedFileElement(file, memberKey) })
+
+    assertThat(setup.hostFileEditorManager.restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
+    setup.hostFileEditorManager.close(EditorCloseRequest.File(closed, EditorClosePurpose.PROGRAM, moveFocus = true))
+    assertSavedLeaf(setup, b, a1, a2)
+    assertThat(setup.memberFileEditorManagers[0].restoreTabs(requestFocus = false, isLazyComposite = false)).isTrue()
+
+    assertThat(liveFiles(setup)).containsExactly(b, a1, a2)
+  }
+
+  @Test
+  fun pendingTabFollowsItsSavedNeighbourWhenTheTabsChange(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val setup = fixture.get()
+    val (a1, b, a2) = loadStateWithAMemberTabInTheMiddle(setup)
+    setup.hostFileEditorManager.restoreTabs(requestFocus = false, isLazyComposite = false)
+    val window = setup.workspaceFileEditorManager.windows.single()
+    val added = setup.createFile(setup.hostProject, "added.txt")
+    setup.hostFileEditorManager.open(EditorOpenRequest(added, EditorTabActivation.BACKGROUND, place = window.tabPlace(index = 0)))
+
+    assertSavedLeaf(setup, added, a1, b, a2)
+    setup.memberFileEditorManagers[0].restoreTabs(requestFocus = false, isLazyComposite = false)
+
+    assertThat(liveFiles(setup)).containsExactly(added, a1, b, a2)
+  }
+
   @Test
   fun restoredPendingTabCanBeDraggedOut(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val setup = fixture.get()
@@ -256,6 +322,18 @@ internal class WorkspaceEditorLayoutTest {
     assertThat(fileElements[1].getAttributeValue("member")).isEqualTo(memberKeyOf(setup))
   }
 
+  /** Loads a saved layout of one window with the tabs [fileElements]. */
+  private fun loadLeaf(setup: ProjectWorkspaceFixture, fileElements: List<Element>) {
+    val leaf = Element("leaf")
+    fileElements.forEach { leaf.addContent(it) }
+    workspaceManagerImpl(setup).loadState(Element("state").addContent(leaf))
+  }
+
+  /** The files of the live tabs of the one window, in the order of the tabs. */
+  private fun liveFiles(setup: ProjectWorkspaceFixture): List<VirtualFile> {
+    return setup.workspaceFileEditorManager.windows.single().composites().map { it.file }.toList()
+  }
+
   /** Loads a saved layout of one window with the tabs a1 of the host, b of the member and a2 of the host. */
   private suspend fun loadStateWithAMemberTabInTheMiddle(setup: ProjectWorkspaceFixture): List<VirtualFile> {
     val a1 = setup.createFile(setup.hostProject, "a1.txt")
@@ -287,9 +365,9 @@ internal class WorkspaceEditorLayoutTest {
     return setup.workspaceFileEditorManager as WorkspaceFileEditorManagerImpl
   }
 
-  /** The key of the member project in the saved layout. */
-  private fun memberKeyOf(setup: ProjectWorkspaceFixture): String {
-    return FileUtil.toSystemIndependentName(checkNotNull(setup.members[0].basePath))
+  /** The key of the [member] of [setup] in the saved layout. */
+  private fun memberKeyOf(setup: ProjectWorkspaceFixture, member: Int = 0): String {
+    return FileUtil.toSystemIndependentName(checkNotNull(setup.members[member].basePath))
   }
 
   /** A saved `file` element of [file] with no editor state. */

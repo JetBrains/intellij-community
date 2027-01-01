@@ -45,7 +45,6 @@ import com.intellij.platform.fileEditor.writeFileEntry
 import com.intellij.platform.ide.ideFingerprint
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.docking.DockContainer
-import com.intellij.ui.tabs.TabInfo
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.messages.MessageBus
 import com.intellij.util.ui.EDT
@@ -498,23 +497,21 @@ internal class WorkspaceFileEditorManagerImpl(
       if (closingTabs.isEmpty()) {
         continue
       }
-      // the saved tabs of the window in the order of the save, see `writeWindow`
-      val places = ArrayList<Any>(window.tabbedPane.tabs.tabs)
-      for (pendingTab in window.pendingTabs.sortedBy { it.index }) {
-        places.add(pendingTab.index.coerceIn(0, places.size), pendingTab)
-      }
-      val pendingTabs = ArrayList<PendingTabEntry>()
-      for ((index, place) in places.withIndex()) {
-        if (place is PendingTabEntry) {
-          pendingTabs.add(PendingTabEntry(memberKey = place.memberKey, index = index, element = place.element, fileEntry = place.fileEntry))
+      window.savedTabOrder.replace(window.savedTabOrder.places(window.tabbedPane.tabs.tabs).mapIndexed { index, place ->
+        when (place) {
+          is SavedTabPlace.Pending -> place
+          is SavedTabPlace.Live -> {
+            val tab = place.tab
+            if (tab in closingTabs) {
+              val element = writeFileEntry(project = project, tab = tab, isSelected = tab.composite === window.selectedComposite, delayedStates = delayedStates)
+              SavedTabPlace.Pending(PendingTabEntry(memberKey = memberKey, index = index, element = element, fileEntry = parseFileEntry(element, ideFingerprint())))
+            }
+            else {
+              place
+            }
+          }
         }
-        else if (place is TabInfo && place in closingTabs) {
-          val element = writeFileEntry(project = project, tab = place, isSelected = place.composite === window.selectedComposite, delayedStates = delayedStates)
-          pendingTabs.add(PendingTabEntry(memberKey = memberKey, index = index, element = element, fileEntry = parseFileEntry(element, ideFingerprint())))
-        }
-      }
-      window.pendingTabs.clear()
-      window.pendingTabs.addAll(pendingTabs)
+      })
     }
   }
 
