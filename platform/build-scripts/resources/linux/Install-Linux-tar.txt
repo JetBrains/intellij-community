@@ -4,8 +4,8 @@ INSTALLATION INSTRUCTIONS
 ===============================================================================
 
   1. Unpack the @@product_full@@ distribution archive that you downloaded
-     where you wish to install the program. We will refer to this
-     location as your {installation home}.
+     where you wish to install the program. We will refer to the
+     resulting extracted directory as your {installation home}.
 
   2. To start the application, open a console, cd into "{installation home}/bin" and type:
 
