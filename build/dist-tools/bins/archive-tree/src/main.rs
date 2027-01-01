@@ -3,6 +3,7 @@
 //! `archive-tree` extracts archive-tree assets into a directory artifact and writes its `filemeta` inventory.
 
 mod archive;
+mod deps_json;
 mod extract;
 mod gzip_resources;
 

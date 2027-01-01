@@ -17,7 +17,8 @@ use zip::CompressionMethod;
 use zip::write::SimpleFileOptions;
 
 use crate::archive::GZIP_MEMBER_HEADER;
-use crate::extract::{ArchiveItem, Mapping, Spec};
+use crate::deps_json::DepsJson;
+use crate::extract::{ArchiveItem, ExtraFile, Mapping, Spec};
 
 struct ZipFixture<'a> {
     name: &'a str,
@@ -237,6 +238,7 @@ fn extracts_zip_jar_tar_gz_and_zip_zst_and_rejects_plain_tar() {
     let metadata = dir.path().join("meta.json");
     let spec = Spec {
         items: vec![item(&zip_path), item(&jar_path), item(&targz_path), item(&zipzst_path)],
+        ..Spec::default()
     };
     crate::extract::run(&spec, &output, &metadata).unwrap();
 
@@ -257,6 +259,7 @@ fn extracts_zip_jar_tar_gz_and_zip_zst_and_rejects_plain_tar() {
     let error = crate::extract::run(
         &Spec {
             items: vec![item(&plain_tar)],
+            ..Spec::default()
         },
         &dir.path().join("t2"),
         &dir.path().join("m2.json"),
@@ -290,6 +293,7 @@ fn strip_components_includes_excludes_and_executables() {
             executables: vec!["bin/*.sh".to_owned()],
             ..item(&archive)
         }],
+        ..Spec::default()
     };
     crate::extract::run(&spec, &output, &metadata).unwrap();
 
@@ -334,6 +338,7 @@ fn mappings_select_first_matching_rule_and_rewrite_destination() {
             ],
             ..item(&archive)
         }],
+        ..Spec::default()
     };
     crate::extract::run(&spec, &output, &metadata).unwrap();
 
@@ -366,6 +371,7 @@ fn overlay_replaces_archive_entry_bytes_and_rejects_missing_overlay_file() {
             overlay: Some(overlay.to_string_lossy().into_owned()),
             ..item(&archive)
         }],
+        ..Spec::default()
     };
     crate::extract::run(&spec, &output, &metadata).unwrap();
     assert_eq!(fs::read_to_string(output.join("lib/native.so")).unwrap(), "signed-bytes");
@@ -377,6 +383,7 @@ fn overlay_replaces_archive_entry_bytes_and_rejects_missing_overlay_file() {
             overlay: Some(missing_overlay.to_string_lossy().into_owned()),
             ..item(&archive)
         }],
+        ..Spec::default()
     };
     let error = crate::extract::run(&bad_spec, &dir.path().join("tree2"), &dir.path().join("meta2.json")).unwrap_err();
     assert!(format!("{error:#}").contains("missing-overlay.zip"), "{error:#}");
@@ -397,7 +404,15 @@ fn symlinks_are_extracted_and_link_graph_is_validated() {
     );
     let output = dir.path().join("tree");
     let metadata = dir.path().join("meta.json");
-    crate::extract::run(&Spec { items: vec![item(&valid)] }, &output, &metadata).unwrap();
+    crate::extract::run(
+        &Spec {
+            items: vec![item(&valid)],
+            ..Spec::default()
+        },
+        &output,
+        &metadata,
+    )
+    .unwrap();
     let entries = read_metadata(&metadata);
     assert_eq!(entries["tree/Versions/Current"].entry_type, filemeta::EntryType::Symlink);
     assert_eq!(entries["tree/Versions/Current"].symlink_target, "A");
@@ -407,6 +422,7 @@ fn symlinks_are_extracted_and_link_graph_is_validated() {
     let error = crate::extract::run(
         &Spec {
             items: vec![item(&escaping)],
+            ..Spec::default()
         },
         &dir.path().join("bad1"),
         &dir.path().join("bad1.json"),
@@ -419,6 +435,7 @@ fn symlinks_are_extracted_and_link_graph_is_validated() {
     let error = crate::extract::run(
         &Spec {
             items: vec![item(&broken)],
+            ..Spec::default()
         },
         &dir.path().join("bad2"),
         &dir.path().join("bad2.json"),
@@ -429,7 +446,10 @@ fn symlinks_are_extracted_and_link_graph_is_validated() {
     let cycle = dir.path().join("cycle.tar.gz");
     write_tar_gz(&cycle, &[TarFixture::dir("a/"), TarFixture::symlink("a/up", "..")]);
     let error = crate::extract::run(
-        &Spec { items: vec![item(&cycle)] },
+        &Spec {
+            items: vec![item(&cycle)],
+            ..Spec::default()
+        },
         &dir.path().join("bad3"),
         &dir.path().join("bad3.json"),
     )
@@ -536,7 +556,7 @@ fn gzip_resources_rejects_non_zip_and_non_xml_entries() {
 fn extract(root: &TempDir, items: Vec<ArchiveItem>) -> anyhow::Result<(std::path::PathBuf, BTreeMap<String, filemeta::Entry>)> {
     let output = root.path().join("tree");
     let metadata = root.path().join("meta.json");
-    crate::extract::run(&Spec { items }, &output, &metadata)?;
+    crate::extract::run(&Spec { items, ..Spec::default() }, &output, &metadata)?;
     Ok((output, read_metadata(&metadata)))
 }
 
@@ -798,4 +818,98 @@ fn a_declared_mode_replaces_the_modes_of_the_archive() {
             assert_eq!(entries[name].mode, filemeta::file_mode(executable), "{name} with the mode {mode:o}");
         }
     }
+}
+
+fn profiler_spec(backend: &Path, profiler: &Path) -> Spec {
+    Spec {
+        items: vec![item(profiler)],
+        deps_json: Some(DepsJson {
+            backend_archives: vec![backend.to_string_lossy().into_owned()],
+            backend_path: "../../DotFiles".to_owned(),
+        }),
+        ..Spec::default()
+    }
+}
+
+#[test]
+fn deps_json_takes_the_libraries_of_the_backend() {
+    let dir = TempDir::new().unwrap();
+    let backend = dir.path().join("backend.zip");
+    let profiler = dir.path().join("profiler.zip");
+    write_zip(
+        &backend,
+        &[
+            ZipFixture::file("NetCore/Shared.dll", "shared"),
+            ZipFixture::file("NetCore/Both.dll", "both"),
+        ],
+    );
+    let deps_json = "{\n  \"NetCore/Shared.dll\": {},\n  \"NetCore/Both.dll\": {},\n  \"NetCore/Own.dll\": {}\n}";
+    write_zip(
+        &profiler,
+        &[
+            ZipFixture::file("NetCore/Both.dll", "both"),
+            ZipFixture::file("NetCore/Own.dll", "own"),
+            ZipFixture::file("tool.deps.json", deps_json),
+            ZipFixture::file("nested/tool.deps.json", deps_json),
+        ],
+    );
+
+    let output = dir.path().join("tree");
+    let metadata = dir.path().join("meta.json");
+    crate::extract::run(&profiler_spec(&backend, &profiler), &output, &metadata).unwrap();
+
+    let patched = fs::read_to_string(output.join("tool.deps.json")).unwrap();
+    assert_eq!(
+        patched,
+        "{\n  \"../../DotFiles/NetCore/Shared.dll\": {},\n  \"../../DotFiles/NetCore/Both.dll\": {},\n  \"NetCore/Own.dll\": {}\n}"
+    );
+    assert_eq!(fs::read_to_string(output.join("nested/tool.deps.json")).unwrap(), deps_json);
+    assert_eq!(read_metadata(&metadata)["tree/tool.deps.json"].size, patched.len() as u64);
+}
+
+#[test]
+fn deps_json_rejects_a_library_that_nothing_holds() {
+    let dir = TempDir::new().unwrap();
+    let backend = dir.path().join("backend.zip");
+    let profiler = dir.path().join("profiler.zip");
+    write_zip(&backend, &[ZipFixture::file("Rider.Backend.dll", "backend")]);
+    write_zip(&profiler, &[ZipFixture::file("tool.deps.json", "{\"NetCore/Absent.dll\": {}}")]);
+
+    let error = crate::extract::run(
+        &profiler_spec(&backend, &profiler),
+        &dir.path().join("tree"),
+        &dir.path().join("meta.json"),
+    )
+    .unwrap_err();
+    let message = format!("{error:#}");
+    assert!(
+        message.contains("tool.deps.json") && message.contains("NetCore/Absent.dll"),
+        "{message}"
+    );
+}
+
+#[test]
+fn an_extra_file_joins_the_tree_and_replaces_no_file() {
+    let dir = TempDir::new().unwrap();
+    let archive = dir.path().join("a.zip");
+    write_zip(&archive, &[ZipFixture::file("a.txt", "archive")]);
+    let log = dir.path().join("source.xml");
+    fs::write(&log, "log").unwrap();
+    let spec = |destination: &str| Spec {
+        items: vec![item(&archive)],
+        files: vec![ExtraFile {
+            source: log.to_string_lossy().into_owned(),
+            destination: destination.to_owned(),
+        }],
+        ..Spec::default()
+    };
+
+    let output = dir.path().join("tree");
+    let metadata = dir.path().join("meta.json");
+    crate::extract::run(&spec("conf/log.xml"), &output, &metadata).unwrap();
+    assert_eq!(fs::read_to_string(output.join("conf/log.xml")).unwrap(), "log");
+    assert!(read_metadata(&metadata).contains_key("tree/conf/log.xml"));
+
+    let error = crate::extract::run(&spec("a.txt"), &dir.path().join("t2"), &dir.path().join("m2.json")).unwrap_err();
+    assert!(format!("{error:#}").contains("an archive also gives"), "{error:#}");
 }

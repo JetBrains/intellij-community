@@ -13,11 +13,24 @@ use serde::Deserialize;
 use zip::ZipArchive;
 
 use crate::archive::{EntryKind, LayoutArchive};
+use crate::deps_json::{self, DepsJson};
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub(crate) struct Spec {
     pub(crate) items: Vec<ArchiveItem>,
+    /// The files that no archive gives.
+    #[serde(default)]
+    pub(crate) files: Vec<ExtraFile>,
+    #[serde(default)]
+    pub(crate) deps_json: Option<DepsJson>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub(crate) struct ExtraFile {
+    pub(crate) source: String,
+    pub(crate) destination: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -463,6 +476,12 @@ pub(crate) fn run(spec: &Spec, output_dir: &Path, metadata_file: &Path) -> Resul
         compiled_executables.push(executables);
     }
 
+    for file in &spec.files {
+        if !planner.claim(&file.destination, TreeNode::File { executable: false })? {
+            bail!("an archive also gives {:?}", file.destination);
+        }
+    }
+
     planner.shorten_links(&long_links)?;
     let copies = planner.copy_links(&copied_links)?;
     let entries = planner.into_entries();
@@ -550,6 +569,15 @@ pub(crate) fn run(spec: &Spec, output_dir: &Path, metadata_file: &Path) -> Resul
     for (source, destination) in &copies {
         let destination = host_path(output_dir, destination);
         fs::copy(host_path(output_dir, source), &destination).with_context(|| destination.display().to_string())?;
+    }
+
+    for file in &spec.files {
+        let destination = host_path(output_dir, &file.destination);
+        fs::copy(&file.source, &destination).with_context(|| file.source.clone())?;
+        fscopy::set_mode(&destination, filemeta::file_mode(false))?;
+    }
+    if let Some(deps_json) = &spec.deps_json {
+        deps_json::patch(deps_json, output_dir)?;
     }
 
     let mut inventory = Vec::with_capacity(entries.len() + 1);
