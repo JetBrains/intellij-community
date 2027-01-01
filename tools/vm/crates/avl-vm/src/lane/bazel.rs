@@ -131,8 +131,8 @@ pub(crate) fn guest_boot_targets(guest_os: GuestOs, guest_arch: GuestArch) -> Ve
 /// `flake` fan out over workers of one guest, and a memo published after the call would let N tasks each pay the
 /// 7.3 s the pair costs. Two Bazel invocations of one server serialize behind its own lock anyway.
 ///
-/// After a build of this process, the descriptor memo asks Bazel nothing. The event file of the build names the
-/// descriptor ([`Bazel::built_files`]).
+/// After a build of this process, neither the descriptor memo nor the install of the guest agent asks Bazel. The event
+/// file of the build names both files ([`Bazel::built_files`]).
 pub(crate) struct Bazel {
     settings: Arc<Config>,
     runner: Runner,
@@ -436,6 +436,14 @@ impl BazelHost for Bazel {
             })
             .await
             .cloned()
+    }
+
+    fn built_file(&self, label: &str) -> Option<PathBuf> {
+        let (_, target) = label.split_once("//")?;
+        let suffix = format!("/{}", target.replace(':', "/"));
+        self.built_files()
+            .into_iter()
+            .find(|path| path.to_string_lossy().ends_with(&suffix))
     }
 }
 

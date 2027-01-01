@@ -212,6 +212,26 @@ async fn resolving_the_agent_takes_the_last_cquery_line() {
     assert_eq!((state.queries, state.root_requests), (1, 1));
 }
 
+/// A run builds the agent, so the digest of the build asks Bazel nothing. A built file that is gone goes to the query.
+#[tokio::test]
+async fn the_agent_of_a_build_needs_no_query() {
+    let root = tempfile::tempdir().unwrap();
+    let built = root.path().join("vm-guest-agent-linux-arm64");
+    let host = Host::new(GuestOs::Linux);
+    let channel = FakeChannel::new("air-docker-1");
+    let guest = host.guest(&channel);
+    let bazel = FakeBazel {
+        built: Some(built.clone()),
+        ..FakeBazel::default()
+    };
+    let gone = guest.built_agent_digest(&bazel).await.unwrap_err();
+    assert_eq!((gone.code.as_ref(), bazel.state().queries), ("guest_agent_unresolved", 1));
+
+    std::fs::write(&built, "cross built").unwrap();
+    assert_eq!(guest.built_agent_digest(&bazel).await.unwrap(), agent_digest(b"cross built"));
+    assert_eq!(bazel.state().queries, 1);
+}
+
 /// Installs the agent on the guest of `host` with a Bazel whose cquery prints `stdout` under `root`, and answers the
 /// refusal of the install.
 async fn install_refusal(host: &Host, stdout: &str, root: &Path) -> Refusal {

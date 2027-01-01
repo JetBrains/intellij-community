@@ -38,6 +38,26 @@ async fn a_warm_iteration_reuses_the_daemon() {
     assert_eq!(recorded.last_mount_digest, prep.mount_digest);
 }
 
+/// The time between the lease and the run is the phase `worker`, and its progress names the time of each step.
+#[tokio::test]
+async fn a_warm_iteration_times_the_steps_before_the_run() {
+    let (fixture, _, _) = iteration_fixture("it-10w").await;
+    fixture.daemon.script().ide_running = true;
+    let recorded = Recorded::start(&fixture.host.reporter);
+    report_of(&run_warm_iteration(&fixture, false).await);
+    let mut changes = recorded.data_of::<PhaseChange>(Kind::Phase);
+    changes.retain(|change| matches!(change.phase, Phase::Worker | Phase::Iteration));
+    let order: Vec<String> = changes.iter().map(|change| format!("{}:{}", change.phase, change.state)).collect();
+    assert_eq!(
+        order[..4],
+        ["worker:started", "worker:progress", "worker:finished", "iteration:started"],
+        "{order:?}"
+    );
+    let steps = Regex::new(r"^container \d+\.\ds {2}daemon status \d+\.\ds {2}agent \d+\.\ds {2}free space \d+\.\ds {2}push \d+\.\ds$");
+    let detail = changes[1].detail.as_deref().unwrap_or_default();
+    assert!(steps.unwrap().is_match(detail), "{detail:?}");
+}
+
 /// The remount script *executions* the scripted guest saw.
 fn remounts(fixture: &Fixture) -> usize {
     fixture.channel().calls_containing("/bin/sh /vm/data/state/remount-shares.sh").len()

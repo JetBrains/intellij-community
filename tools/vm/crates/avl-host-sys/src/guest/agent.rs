@@ -27,7 +27,7 @@ mod tests;
 /// The timeout of the `contract` verb, which prints the digest of the agent itself: a read of its own binary.
 const CONTRACT_TIMEOUT: Duration = Duration::from_mins(1);
 
-/// What this crate needs of the host's Bazel: two questions, neither of which builds anything.
+/// What this crate needs of the host's Bazel: three questions, none of which builds anything.
 ///
 /// A trait and not a dependency on the lane's Bazel helpers, for two reasons that point the same way. The
 /// controller-wide Bazel argv - the `--config` flags a `cquery` must repeat or it discards the analysis of every
@@ -42,6 +42,12 @@ pub trait BazelHost: Send + Sync {
     /// a running controller, because a different output base means a different server than the one this process
     /// has been talking to.
     async fn execution_root(&self, ctx: &Ctx) -> Result<PathBuf, Refusal>;
+
+    /// The file of the target `label` that the last build of this process named. `None` without such a build. It asks
+    /// Bazel nothing.
+    fn built_file(&self, _label: &str) -> Option<PathBuf> {
+        None
+    }
 }
 
 /// The target that builds the guest agent for one guest.
@@ -432,7 +438,8 @@ fn read_agent_source(source: &Path) -> Result<Vec<u8>, Refusal> {
 
 /// Where on the host the guest agent for this guest's platform is, or a refusal naming the build to run.
 ///
-/// Asked of Bazel rather than assembled by hand: the binary reaches its target through a platform transition, so
+/// A build of this process names the file, and then no query runs. Each other command asks Bazel, rather than assembling
+/// the path by hand: the binary reaches its target through a platform transition, so
 /// its output lands in a configuration directory of its own that the `out/bazel-bin` convenience symlink never
 /// contains. What `cquery` prints is relative to the execution root, which is why the second question is needed.
 ///
@@ -456,6 +463,10 @@ async fn resolve_agent_binary(ctx: &Ctx, settings: &Config, bazel: &dyn BazelHos
     let repo = settings.host_repo()?;
     if let Some(known) = RESOLVED_AGENT_BINARIES.get(repo, label) {
         return Ok(known);
+    }
+    if let Some(built) = bazel.built_file(label).filter(|path| path.is_file()) {
+        RESOLVED_AGENT_BINARIES.remember(repo, label, &built);
+        return Ok(built);
     }
     let stdout = bazel.query(ctx, "cquery", &cquery_output_file(label)).await?;
     // A single label resolves to one configured target, so stdout is one path and a newline.

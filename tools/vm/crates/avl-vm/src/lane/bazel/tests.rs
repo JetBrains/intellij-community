@@ -34,6 +34,8 @@ struct FakeBazelCmd {
     execution_root: PathBuf,
     /// The absolute path the fake's own `cquery` answer resolves to.
     descriptor: PathBuf,
+    /// The guest agent for an arm64 Linux guest, which the event file of a build names beside the descriptor.
+    agent: PathBuf,
     /// Every invocation, which is the only way to see a memo from outside.
     calls: PathBuf,
     /// The controller's own state directory. A real one is under the operator's `HOME`, which a suite may not write
@@ -49,6 +51,7 @@ impl FakeBazelCmd {
         let bazel_user_root = root.path().join("bazel-user-root");
         let execution_root = bazel_user_root.join("fakehash/execroot/_main");
         let descriptor = execution_root.join(DAEMON_RELATIVE);
+        let agent = execution_root.join("bazel-out/bin/external/community+/tools/vm/vm-guest-agent-linux-arm64");
         let fake = Self {
             repo: root.path().join("source"),
             calls: root.path().join("bazel-calls.txt"),
@@ -56,6 +59,7 @@ impl FakeBazelCmd {
             bazel_user_root,
             execution_root,
             descriptor,
+            agent,
             _root: root,
         };
         // The descriptor's *content* is `avl_wire::runtime`'s business; what this half decides is only the path,
@@ -65,6 +69,8 @@ impl FakeBazelCmd {
         // A tree holds a runfile: Windows Bazel leaves an empty `_main` beside a MANIFEST, and that is no tree.
         fs::create_dir_all(runfiles_root(&fake.descriptor).join("_main")).unwrap();
         fs::write(runfiles_root(&fake.descriptor).join("_main/daemon.jar"), b"jar").unwrap();
+        fs::create_dir_all(fake.agent.parent().unwrap()).unwrap();
+        fs::write(&fake.agent, b"agent").unwrap();
         fs::create_dir_all(&fake.repo).unwrap();
         let script = format!(
             r#"command="$1"
@@ -95,7 +101,7 @@ case "$command" in
     if [ -n "$fail" ]; then echo "fake build failed for //fail:me" >&2; exit 1; fi
     if [ -n "$events" ]; then
       echo '{{"id":{{"started":{{}}}},"started":{{"uuid":"fake"}}}}' > "$events"
-      echo '{{"id":{{"namedSet":{{"id":"0"}}}},"namedSetOfFiles":{{"files":[{{"name":"ui_daemon.runtime.json","uri":"file://{descriptor}"}}]}}}}' >> "$events"
+      echo '{{"id":{{"namedSet":{{"id":"0"}}}},"namedSetOfFiles":{{"files":[{{"name":"ui_daemon.runtime.json","uri":"file://{descriptor}"}},{{"name":"agent","uri":"file://{agent}"}}]}}}}' >> "$events"
     fi
     exit 0;;
   cquery) echo "{DAEMON_RELATIVE}";;
@@ -106,6 +112,7 @@ esac
             calls = fake.calls.display(),
             execution_root = fake.execution_root.display(),
             descriptor = fake.descriptor.display(),
+            agent = fake.agent.display(),
         );
         avl_testkit::fake_executable(&fake.repo, "bazel.cmd", &script).unwrap();
         fake
@@ -574,10 +581,10 @@ fn the_last_log_line_is_the_last_non_empty_one() {
     assert_eq!(last_log_line(&log).as_deref(), Some("[1 / 2] compiling"));
 }
 
-/// The build names its own top-level outputs in its event file, so the descriptor after a build costs no `cquery` and
-/// no `info`. On this checkout the pair cost 7.1 s of every warm iteration on 2026-10-10.
+/// The build names its own top-level outputs in its event file, so the descriptor and the guest agent after a build cost
+/// no `cquery` and no `info`. On this checkout the pair cost 7.1 s of every warm iteration on 2026-10-10.
 #[tokio::test]
-async fn a_lane_build_names_the_descriptor_and_no_query_follows() {
+async fn a_lane_build_names_the_descriptor_and_the_agent_and_no_query_follows() {
     let fake = FakeBazelCmd::new();
     let bazel = fake.bazel(GuestOs::Linux);
     let ctx = Ctx::background();
@@ -587,11 +594,16 @@ async fn a_lane_build_names_the_descriptor_and_no_query_follows() {
     bazel.build(&ctx, &log, DAEMON_LABEL).await.unwrap();
 
     assert_eq!(bazel.runtime_descriptor(&ctx, DAEMON_LABEL).await.unwrap(), fake.descriptor);
+    assert_eq!(
+        bazel.built_file(agent_label(GuestOs::Linux, GuestArch::Arm64)).as_ref(),
+        Some(&fake.agent)
+    );
+    assert_eq!(bazel.built_file(agent_label(GuestOs::Macos, GuestArch::Arm64)), None);
     assert_eq!(fake.commands(), ["build"]);
     let build = &fake.invocations()[0];
     assert!(!event_file(build).exists(), "the event file outlived its build: {build}");
     assert!(build.contains("--nobuild_event_json_file_path_conversion"), "{build}");
-    assert_eq!(bazel.built_files(), std::slice::from_ref(&fake.descriptor));
+    assert_eq!(bazel.built_files(), [fake.descriptor.clone(), fake.agent.clone()]);
 }
 
 /// A failed build leaves no answer behind: the paths of an earlier build may name outputs that this build no longer
@@ -602,7 +614,7 @@ async fn a_failed_build_forgets_the_files_of_the_build_before_it() {
     let log = fake.repo.join("build.log");
     let bazel = fake.bazel(GuestOs::Macos);
     bazel.build(&Ctx::background(), &log, DAEMON_LABEL).await.unwrap();
-    assert_eq!(bazel.built_files(), std::slice::from_ref(&fake.descriptor));
+    assert_eq!(bazel.built_files(), [fake.descriptor.clone(), fake.agent.clone()]);
 
     refusal(bazel.build(&Ctx::background(), &log, "//fail:me").await);
 

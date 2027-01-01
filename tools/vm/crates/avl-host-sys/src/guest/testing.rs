@@ -146,6 +146,8 @@ pub(crate) struct FakeBazel {
     /// What `bazel info output_base` answers: a different directory from the execution root, and the one an
     /// external file is joined onto.
     pub output_base: String,
+    /// The file that a build of this process named, for each label.
+    pub built: Option<PathBuf>,
     pub state: Mutex<BazelState>,
 }
 
@@ -178,6 +180,10 @@ impl BazelHost for FakeBazel {
     async fn execution_root(&self, _ctx: &Ctx) -> Result<PathBuf, Refusal> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner).root_requests += 1;
         Ok(self.root.clone())
+    }
+
+    fn built_file(&self, _label: &str) -> Option<PathBuf> {
+        self.built.clone()
     }
 }
 

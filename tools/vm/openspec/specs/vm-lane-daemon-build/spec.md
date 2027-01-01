@@ -350,16 +350,18 @@ A changed value of the daemon environment MUST restart the daemon.
 - **THEN** the daemon environment is part of the launch identity. A changed value restarts the daemon.
   [@test] community/tools/vm/crates/avl-vm/src/daemon/build/tests.rs
 
-### Requirement: The daemon build and the launch identity: The event file names the descriptor
+### Requirement: The daemon build and the launch identity: The event file names the descriptor and the agent
 
 The controller MUST ask Bazel nothing after the lane build.
 
 #### Scenario: The event file names the descriptor, or does not
 - **WHEN** the event file names the descriptor, or does not
-- **THEN** the event file of the lane build names the runtime descriptor. So the controller asks Bazel nothing between
-  the build and the decision about the IDE. A build whose event file names no descriptor makes the controller ask Bazel,
-  and a note says so. The lane build builds no pinned tool.
-  [@test] community/tools/vm/crates/avl-vm/src/lane/bazel/tests.rs (`a_lane_build_names_the_descriptor_and_no_query_follows`)
+- **THEN** the event file of the lane build names the runtime descriptor and the guest agent. So the controller asks
+  Bazel nothing between the build and the iteration. A build whose event file names no descriptor makes the controller
+  ask Bazel, and a note says so. A command without a build asks Bazel where the agent is. The lane build builds no pinned
+  tool.
+  [@test] community/tools/vm/crates/avl-host-sys/src/guest/agent/tests.rs (`the_agent_of_a_build_needs_no_query`)
+  [@test] community/tools/vm/crates/avl-vm/src/lane/bazel/tests.rs (`a_lane_build_names_the_descriptor_and_the_agent_and_no_query_follows`)
   [@test] community/tools/vm/crates/avl-vm/src/lane/bazel/tests.rs (`a_failed_build_forgets_the_files_of_the_build_before_it`)
   [@test] community/tools/vm/crates/avl-vm/src/lane/bazel/tests.rs (`the_lane_build_builds_this_guests_agent`)
 
@@ -402,6 +404,17 @@ The journal MUST have the phase `prepare` after the host build.
   it.
   [@test] community/tools/vm/crates/avl-vm/src/daemon/leased/tests.rs (`the_build_comes_before_the_lease`)
   [@test] community/tools/vm/crates/avl-vm/src/daemon/leased/tests.rs (`a_process_start_reads_as_rfc3339_in_utc`)
+
+### Requirement: The daemon build and the launch identity: The journal has the worker phase
+
+The journal MUST have the phase `worker` between the lease and the iteration.
+
+#### Scenario: An iteration starts on a leased worker
+- **WHEN** an iteration starts on a leased worker
+- **THEN** the journal has the phase `worker`, from the lease to the start of the iteration. Its progress names the time
+  of the container check, the daemon status, the agent digests, the free space check and the push.
+- **AND** it holds the phase `daemon-start` when the daemon starts
+  [@test] community/tools/vm/crates/avl-vm/src/daemon/iterate/tests/warm.rs (`a_warm_iteration_times_the_steps_before_the_run`)
 
 ### Requirement: The daemon build and the launch identity: The IDE has its own JBR
 

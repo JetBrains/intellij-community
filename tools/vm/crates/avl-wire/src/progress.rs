@@ -65,6 +65,9 @@ vocabulary! {
         Prepare = "prepare",
         /// Taking a worker. A worker that is not warm is cloned, booted and provisioned here.
         Lease = "lease",
+        /// Bringing the leased worker to this iteration: its container, its daemon and the files of the push. It holds the
+        /// phase `daemon-start` when the daemon starts.
+        Worker = "worker",
         /// Checking the guest and starting the daemon and its IDE.
         DaemonStart = "daemon-start",
         /// The daemon running the selected tests.
@@ -83,6 +86,7 @@ impl Phase {
             Self::HostBuild => "building on the host",
             Self::Prepare => "hashing the build",
             Self::Lease => "leasing a worker",
+            Self::Worker => "preparing the worker",
             Self::DaemonStart => "starting the daemon",
             Self::Iteration => "running the tests",
             Self::Traces => "pulling the traces",

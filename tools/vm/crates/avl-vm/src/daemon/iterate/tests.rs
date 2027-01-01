@@ -11,7 +11,7 @@ use avl_trace::bundle::{ROOT_DIR_NAME, SPANS_FILE, VIDEO_FILE};
 use avl_trace_tools::discover::{SourceKind, bundle_id};
 use avl_trace_tools::pack::Report;
 use avl_wire::daemon::{RunEventKind, WatchdogExpired};
-use avl_wire::progress::Kind;
+use avl_wire::progress::{Kind, PhaseChange};
 use avl_wire::report::{Status, decode_run_report};
 use avl_wire::verb::AgentVerb;
 use regex::Regex;

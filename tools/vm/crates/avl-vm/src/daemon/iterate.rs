@@ -8,11 +8,12 @@ use crate::worker::worker::Lease;
 use avl_base::clock::stamp;
 use avl_base::format::{clip, seconds};
 use avl_base::fs::create_private_dir;
-use avl_base::{Exit, Refusal, Scope};
+use avl_base::{Exit, PhaseRun, Refusal, Scope};
 use avl_host_sys::{Channel, Ctx};
 use avl_report::report::{self as run_report, Input};
-use avl_wire::daemon::{self as wire, RunEvent, RunEventKind};
+use avl_wire::daemon::{self as wire, RunEvent, RunEventKind, SessionLog};
 use avl_wire::progress::{Decision, Event, IterationReported, Phase, Subject};
+use avl_wire::remote_container::RemoteAccess;
 use avl_wire::report::{EvidenceArtifact, RunReport, safe_evidence_paths};
 use jiff::Timestamp;
 use serde::Serialize;
@@ -297,6 +298,48 @@ impl PreparedBuild {
     }
 }
 
+/// What [`Host::prepare_worker`] gives the run.
+struct PreparedWorker {
+    state: HostState,
+    ide_action: IdeAction,
+    /// How many files the daemon did not have, and how long their push took.
+    pushed: usize,
+    push_ms: f64,
+    session_logs: Vec<SessionLog>,
+    remote: Option<RemoteAccess>,
+}
+
+/// The steps of the phase [`Phase::Worker`] with their times, for its progress.
+struct Steps<'a> {
+    phase: &'a PhaseRun,
+    started: Instant,
+    times: Vec<String>,
+}
+
+impl<'a> Steps<'a> {
+    fn of(phase: &'a PhaseRun) -> Self {
+        Self {
+            phase,
+            started: Instant::now(),
+            times: Vec::new(),
+        }
+    }
+
+    /// The step `name` ended, and the next one starts.
+    fn done(&mut self, name: &str) {
+        self.times
+            .push(format!("{name} {}", seconds(self.started.elapsed().as_secs_f64() * 1000.0)));
+        self.started = Instant::now();
+    }
+
+    /// Publishes the time of each step that ended, also when a later step failed.
+    fn report(&self) {
+        if !self.times.is_empty() {
+            self.phase.progress(&self.times.join("  "));
+        }
+    }
+}
+
 /// What one iteration runs, and on which worker: the inputs [`Host::run_one_iteration`] hands down unchanged.
 #[derive(Clone, Copy)]
 struct IterationInputs<'a> {
@@ -458,67 +501,24 @@ impl Host {
             prep,
             selection,
             policy,
-            fresh_ide,
-            remote_project,
+            ..
         } = *iteration;
         let worker = lease.worker.as_str();
         let scope = Scope::worker(worker);
-        let recreated = self.gate_iteration(ctx, lease, &scope).await?;
-        let (mut state, ide_action) = self.prepare_daemon(ctx, lease, prep, fresh_ide, recreated, &scope).await?;
+        let phase = self.reporter.start_phase(Phase::Worker, "prepare the worker", Some(&scope));
+        let mut steps = Steps::of(&phase);
+        let prepared = self.prepare_worker(ctx, iteration, secrets, &mut steps).await;
+        steps.report();
+        phase.finish(&prepared);
+        let PreparedWorker {
+            mut state,
+            ide_action,
+            pushed,
+            push_ms,
+            session_logs,
+            remote,
+        } = prepared?;
         attempt.ide_action = ide_action;
-
-        // A worker that never needed a restart would otherwise run unbounded until a lane died of `ENOSPC`. The
-        // `free-space` phase of a start is the only other free-space check, and a warm iteration starts no daemon.
-        // One `df` against a 200 s lane is free.
-        let channel = self.channel(worker);
-        self.require_guest_free_space(&self.guest(ctx, channel.as_ref())).await?;
-
-        // The lane daemon decides about its IDE itself, and its `decision` record reaches the journal as one.
-        let packed = session_logs::pack(&self.environment, &self.settings.runtime_root)?;
-        let push_started = Instant::now();
-        let pushed = push_jars(ctx, &self.daemon, &state, prep, &packed.files).await?;
-        let push_ms = push_started.elapsed().as_secs_f64() * 1000.0;
-        let session_logs = packed.into_logs();
-        if !session_logs.is_empty() {
-            let labels: Vec<&str> = session_logs.iter().map(|log| log.label.as_str()).collect();
-            self.reporter
-                .note(format!("recorded sessions: {}", labels.join(", ")), Some(&scope));
-        }
-        if let Some(reason) = jar_push_reason(pushed) {
-            self.decide(Subject::Jars, "push", &reason, &scope);
-        }
-        self.reporter.note(lane_inputs_note(&prep.lane_inputs), Some(&scope));
-        self.reporter.note(plugin_directories_note(&prep.plugin_directories), Some(&scope));
-        if let Some(lane) = &selection.lane {
-            self.publish_performance_plan(prep, lane, &scope);
-        }
-        if !secrets.is_empty() {
-            // The names and never the files: a path a caller made with `mktemp` says nothing a reader needs.
-            self.reporter
-                .note(format!("run secrets: {}", secrets.names().join(", ")), Some(&scope));
-            let (step, _phase) = ctx.begin("run-secrets");
-            stage_run_secrets(&self.guest(&step, channel.as_ref()), secrets).await?;
-        }
-
-        // After the gates, so the worker runs and declares the current image. The address of the remote container is
-        // new at each of its starts, so each iteration with the flag reads the access again and sends it with the run.
-        // An iteration without the flag sends none, and the guest agent then takes the remote container of an earlier
-        // run out of the context of the IDE.
-        let remote = if remote_project {
-            let (step, _phase) = ctx.begin("remote-container");
-            let remote = self.manager.ensure_remote_container(&step, lease).await?;
-            self.reporter.note(
-                format!(
-                    "remote project: the container {} at {}",
-                    remote.host_name,
-                    remote.container().address
-                ),
-                Some(&scope),
-            );
-            Some(remote)
-        } else {
-            None
-        };
 
         let run_started = Instant::now();
         let controller_started_at = stamp(Timestamp::now());
@@ -615,6 +615,95 @@ impl Host {
         Ok(())
     }
 
+    /// The worker, its daemon and its files as this iteration needs them: everything between the lease and the run. Each
+    /// part is one of `steps`.
+    async fn prepare_worker(
+        &self,
+        ctx: &Ctx,
+        iteration: &IterationInputs<'_>,
+        secrets: &RunSecrets,
+        steps: &mut Steps<'_>,
+    ) -> Result<PreparedWorker, Refusal> {
+        let IterationInputs {
+            lease,
+            prep,
+            selection,
+            fresh_ide,
+            remote_project,
+            ..
+        } = *iteration;
+        let worker = lease.worker.as_str();
+        let scope = Scope::worker(worker);
+        let recreated = self.gate_iteration(ctx, lease, &scope).await?;
+        steps.done("container");
+        let (state, ide_action) = self.prepare_daemon(ctx, lease, prep, fresh_ide, recreated, &scope, steps).await?;
+
+        // A worker that never needed a restart would otherwise run unbounded until a lane died of `ENOSPC`. The
+        // `free-space` phase of a start is the only other free-space check, and a warm iteration starts no daemon.
+        // One `df` against a 200 s lane is free.
+        let channel = self.channel(worker);
+        self.require_guest_free_space(&self.guest(ctx, channel.as_ref())).await?;
+        steps.done("free space");
+
+        // The lane daemon decides about its IDE itself, and its `decision` record reaches the journal as one.
+        let packed = session_logs::pack(&self.environment, &self.settings.runtime_root)?;
+        let push_started = Instant::now();
+        let pushed = push_jars(ctx, &self.daemon, &state, prep, &packed.files).await?;
+        let push_ms = push_started.elapsed().as_secs_f64() * 1000.0;
+        steps.done("push");
+        let session_logs = packed.into_logs();
+        if !session_logs.is_empty() {
+            let labels: Vec<&str> = session_logs.iter().map(|log| log.label.as_str()).collect();
+            self.reporter
+                .note(format!("recorded sessions: {}", labels.join(", ")), Some(&scope));
+        }
+        if let Some(reason) = jar_push_reason(pushed) {
+            self.decide(Subject::Jars, "push", &reason, &scope);
+        }
+        self.reporter.note(lane_inputs_note(&prep.lane_inputs), Some(&scope));
+        self.reporter.note(plugin_directories_note(&prep.plugin_directories), Some(&scope));
+        if let Some(lane) = &selection.lane {
+            self.publish_performance_plan(prep, lane, &scope);
+        }
+        if !secrets.is_empty() {
+            // The names and never the files: a path a caller made with `mktemp` says nothing a reader needs.
+            self.reporter
+                .note(format!("run secrets: {}", secrets.names().join(", ")), Some(&scope));
+            let (step, _phase) = ctx.begin("run-secrets");
+            stage_run_secrets(&self.guest(&step, channel.as_ref()), secrets).await?;
+            steps.done("secrets");
+        }
+
+        // After the gates, so the worker runs and declares the current image. The address of the remote container is
+        // new at each of its starts, so each iteration with the flag reads the access again and sends it with the run.
+        // An iteration without the flag sends none, and the guest agent then takes the remote container of an earlier
+        // run out of the context of the IDE.
+        let remote = if remote_project {
+            let (step, _phase) = ctx.begin("remote-container");
+            let remote = self.manager.ensure_remote_container(&step, lease).await?;
+            self.reporter.note(
+                format!(
+                    "remote project: the container {} at {}",
+                    remote.host_name,
+                    remote.container().address
+                ),
+                Some(&scope),
+            );
+            steps.done("remote container");
+            Some(remote)
+        } else {
+            None
+        };
+        Ok(PreparedWorker {
+            state,
+            ide_action,
+            pushed,
+            push_ms,
+            session_logs,
+            remote,
+        })
+    }
+
     /// The gates a warm iteration would otherwise skip, because it skips `require_ready` while a healthy daemon
     /// answers. Answers whether the worker was made again.
     ///
@@ -645,6 +734,7 @@ impl Host {
         fresh_ide: bool,
         recreated: bool,
         scope: &Scope,
+        steps: &mut Steps<'_>,
     ) -> Result<(HostState, IdeAction), Refusal> {
         let worker = lease.worker.as_str();
         let recorded = HostState::read(&self.settings, worker);
@@ -652,6 +742,7 @@ impl Host {
             Some(state) => self.daemon.status(ctx, state).await?,
             None => None,
         };
+        steps.done("daemon status");
         let (installed_agent, built_agent) = match (&recorded, &status) {
             (Some(state), Some(_)) => (
                 self.installed_agent(ctx, state, scope).await,
@@ -659,6 +750,7 @@ impl Host {
             ),
             _ => (None, None),
         };
+        steps.done("agent");
         let healthy = recorded.as_ref().zip(status.as_ref()).map(|(state, status)| HealthyDaemon {
             recorded: state.daemon_digests(),
             ide_running: status.ide_running,
@@ -684,6 +776,7 @@ impl Host {
                     IdeRetention::StopAll
                 };
                 let (state, ides) = self.start_daemon_keeping(ctx, worker, prep, retention).await?;
+                steps.done("daemon start");
                 if ides.kept.is_empty() {
                     return Ok((state, IdeAction::DaemonRestart));
                 }

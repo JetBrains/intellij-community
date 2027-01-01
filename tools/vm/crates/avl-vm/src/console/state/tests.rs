@@ -204,7 +204,15 @@ fn the_checklist_shows_the_plan_and_the_usual_times() {
     run.publish(&run_started(&["flow-new-session"]), "");
     run.publish(&expected_lane(), "");
     let live = run.live(120);
-    for fragment in ["○ host build", "○ lease", "○ daemon start", "○ tests", "○ traces", "○ release"] {
+    for fragment in [
+        "○ host build",
+        "○ lease",
+        "○ worker",
+        "○ daemon start",
+        "○ tests",
+        "○ traces",
+        "○ release",
+    ] {
         assert!(live.contains(fragment), "the plan has no {fragment:?}:\n{live}");
     }
 
@@ -217,6 +225,7 @@ fn the_checklist_shows_the_plan_and_the_usual_times() {
         |  ⠦ host build         12s  usual 40s    [12 / 90] Compiling Kotlin
         |  ○ prepare
         |  ○ lease
+        |  ○ worker
         |  ○ daemon start
         |  ○ tests
         |  ○ traces
@@ -296,6 +305,7 @@ fn the_tests_line_counts_and_estimates() {
         |  – host build     skipped
         |  – prepare        skipped
         |  – lease          skipped
+        |  – worker         skipped
         |  – daemon start   skipped
         |  ⠋ tests              10s  usual 2m00s  flow flow-new-session
         |  ○ traces

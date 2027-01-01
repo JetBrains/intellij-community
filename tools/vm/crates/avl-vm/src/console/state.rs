@@ -23,10 +23,11 @@ pub(crate) mod tests;
 
 /// The order a run goes through its phases. Before the first phase starts, the dashboard shows each of them as
 /// pending, so a person sees the whole plan.
-const CANONICAL_PHASES: [Phase; 7] = [
+const CANONICAL_PHASES: [Phase; 8] = [
     Phase::HostBuild,
     Phase::Prepare,
     Phase::Lease,
+    Phase::Worker,
     Phase::DaemonStart,
     Phase::Iteration,
     Phase::Traces,
@@ -834,6 +835,7 @@ pub(crate) const fn phase_label(phase: Phase) -> &'static str {
         Phase::HostBuild => "host build",
         Phase::Prepare => "prepare",
         Phase::Lease => "lease",
+        Phase::Worker => "worker",
         Phase::DaemonStart => "daemon start",
         Phase::Iteration => "tests",
         Phase::Traces => "traces",
