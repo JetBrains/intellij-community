@@ -132,7 +132,7 @@ Date: 2026-12-29
 
 ## Purpose
 
-A run leases a worker, and a release keeps the warm daemon for the next run. The controller restarts the daemon and the
+A run leases a worker, and a release keeps the warm daemon and its IDE for the next run. The controller restarts the daemon and the
 lane IDE only when an input of them changed. A recycle repairs a worker.
 [Daemon build](../vm-lane-daemon-build/spec.md#the-daemon-build-and-the-launch-identity) states the identities of the
 inputs.
@@ -149,6 +149,20 @@ A release of a lease MUST keep the warm daemon of the worker.
   supervisor for the whole life of the daemon. A release that read only that slot could never give back a worker that
   has a warm daemon.
   [@test] community/tools/vm/crates/avl-vm/src/worker/lease/tests.rs
+
+### Requirement: The worker lease and the warm daemon: A release keeps the IDE of the last product
+
+A release MUST keep each live IDE of the product of the last iteration. It MUST stop each other lane IDE.
+
+#### Scenario: The next run has the same product
+- **WHEN** a run ends, its lease goes back, and the next run has the same product
+- **THEN** the next run takes the live IDE. The lane daemon resets the state of that IDE before the first scenario.
+  [@test] community/tools/vm/crates/avl-vm/src/worker/lease/tests/release.rs (`a_release_keeps_the_ide_of_the_product_of_the_last_iteration`)
+
+#### Scenario: No daemon record names a product
+- **WHEN** the worker has no daemon record, or the record names no product
+- **THEN** the release stops every lane IDE of the worker
+  [@test] community/tools/vm/crates/avl-vm/src/worker/lease/tests/release.rs (`a_release_succeeds_while_a_warm_daemon_holds_the_slot`)
 
 ### Requirement: The worker lease and the warm daemon: An idle worker has a deadline
 
@@ -455,10 +469,9 @@ A restart for another launch digest MUST keep each live IDE of the same product.
 
 A run on a daemon without an IDE MUST launch the IDE again.
 
-#### Scenario: A release stopped the IDE
-- **WHEN** a release stopped the IDE
-- **THEN** a run on a healthy daemon that holds no running lane IDE launches the IDE again. A lease release causes this
-  state. The decision and the timing line say `relaunch`.
+#### Scenario: The IDE exited
+- **WHEN** the IDE of a healthy daemon exited
+- **THEN** a run on a healthy daemon that holds no running lane IDE launches the IDE again. The decision and the timing line say `relaunch`.
   [@test] community/tools/vm/crates/avl-vm/src/daemon/iterate/tests.rs
 
 ### Requirement: The worker lease and the warm daemon: A push sends the missing files
@@ -488,16 +501,15 @@ Each context plugin directory MUST have a digest of its own.
   [@test] community/tools/vm/crates/avl-vm/src/daemon/iterate/tests/warm.rs (`a_change_of_the_context_plugins_alone_leaves_the_ide_to_the_lane_daemon`)
   [@test] community/tools/vm/crates/avl-vm/src/daemon/iterate/tests/decisions.rs (`the_ide_action_of_the_lane_daemon_is_its_last_decision_about_the_ide`)
 
-### Requirement: The worker lease and the warm daemon: A new holder gets no old IDE
+### Requirement: The worker lease and the warm daemon: A stop of the worker stops every IDE
 
-A daemon stop, a release and a recycle MUST stop every lane IDE of the worker.
+A daemon stop and a recycle MUST stop every lane IDE of the worker.
 
-#### Scenario: The worker goes to another holder
-- **WHEN** the worker goes to another holder
+#### Scenario: The daemon starts for another product
+- **WHEN** the daemon starts for another product
 - **THEN** every other daemon start stops every lane IDE of the worker. A restart that remounts a VirtioFS share also
   stops them, because each IDE runs from the share.
-- **AND** `daemon stop` and a lease release stop every lane IDE of the worker. The next holder gets no IDE of the
-  previous runs. A pool recycle stops them too, before it unmakes the worker.
+- **AND** `daemon stop` stops every lane IDE of the worker. A pool recycle stops them too, before it unmakes the worker.
   [@test] community/tools/vm/crates/avl-vm/src/daemon/start/tests.rs
   [@test] community/tools/vm/crates/avl-vm/src/daemon/command/tests.rs
   [@test] community/tools/vm/crates/avl-vm/src/worker/lease/tests.rs

@@ -49,6 +49,12 @@ The contract is in
    - `daemon stop` keeps a record while its run still holds the slot after a failed cancel, and refuses
      `daemon_retire_failed`.
 
+8. **A release keeps the IDE of the last product** (`IdeRetention::after_release`). The launch of an IDE costs about
+   10 s of a run, and a live IDE keeps its loaded classes. The lane daemon decides whether the IDE fits the run: the
+   process, the bridge, the product and the plugins. It resets the state of the IDE before the first scenario, as
+   between two scenarios of one run. A reset that misses a state is a defect of its owner, and a new IDE for each run
+   would hide it.
+
 A run in flight is kept away from a release by its run marker, not by the run slot. The slot check covers an
 iteration that a dead controller left in the guest. See
 [a run marks its worker](../2026-10-13-a-run-marks-its-worker-and-holds-the-lock-at-its-ends/design.md).
@@ -72,6 +78,8 @@ iteration that a dead controller left in the guest. See
 
 ## Consequences
 
+- An unleased worker holds the memory of its IDE. On Tart, Parallels and the Docker engine, that lasts until
+  `daemon stop` or `pool recycle`.
 - A lane ends without giving up its warm daemon. `daemon stop` before `lease release` is no release procedure.
 - On Apple `container` a released worker keeps its daemon only until the idle deadline. See
   [an idle container worker stops itself](../2026-10-10-an-idle-container-worker-stops-itself/design.md).

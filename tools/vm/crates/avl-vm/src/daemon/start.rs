@@ -140,8 +140,8 @@ impl Host {
     /// stop is refused.
     ///
     /// It stops no lane IDE. Each IDE is a supervisor run of its own, so it survives the daemon run. The callers that
-    /// must not keep an IDE stop it through [`gc_guest_ides`]: `daemon stop`, a lease release, a pool recycle and a
-    /// daemon start.
+    /// must not keep an IDE stop it through [`gc_guest_ides`]: `daemon stop`, a pool recycle and a daemon start. A
+    /// lease release stops only the IDEs of other products.
     pub(crate) async fn stop_daemon(&self, ctx: &Ctx, worker: &str, state: Option<&HostState>) -> Result<(), Refusal> {
         let Some(state) = state else {
             return Ok(());

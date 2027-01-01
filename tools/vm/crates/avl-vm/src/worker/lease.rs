@@ -682,9 +682,11 @@ async fn release_one_lease(ctx: &Ctx, manager: &Manager, lease: &Lease, probe: &
     // slot's remaining job is a controller that crashed and left a run behind. So the probe answers "executing" for
     // everything it cannot prove idle.
     guest.reject_executing_run(probe, "release the lease").await?;
-    // The warm daemon survives the release, and its lane IDEs do not: the next holder gets no IDE of this one's runs.
-    // The daemon launches a new IDE on its next run.
-    let ides = crate::lane::ide::gc_guest_ides(&guest, crate::lane::ide::IdeRetention::StopAll).await?;
+    // The warm daemon survives the release, and so does its lane IDE. The next run of the same product resets that IDE
+    // and takes it, and the lane daemon decides whether the IDE fits the run.
+    let daemon = crate::daemon::state::HostState::read(settings, worker);
+    let retention = crate::lane::ide::IdeRetention::after_release(daemon.as_ref());
+    let ides = crate::lane::ide::gc_guest_ides(&guest, retention).await?;
     if let Some(note) = crate::lane::ide::gc_note(&ides) {
         manager.reporter().note(format!("{note} on {worker}"), Some(&Scope::worker(worker)));
     }

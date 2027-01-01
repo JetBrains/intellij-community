@@ -157,7 +157,7 @@ async fn a_warm_iteration_on_docker_keeps_a_current_container() {
     );
 }
 
-// A healthy daemon that holds no running IDE, as after a lease release, launches the IDE again: the timing line says
+// A healthy daemon that holds no running IDE, as after an exit of the IDE, launches the IDE again: the timing line says
 // `relaunch`, the decision names the reason, and no stop is sent.
 #[tokio::test]
 async fn a_daemon_without_a_running_ide_relaunches_it() {

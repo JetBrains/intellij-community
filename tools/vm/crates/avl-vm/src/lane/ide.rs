@@ -16,6 +16,8 @@ use avl_wire::ide::IdeGcResult;
 use avl_wire::supervisor::RunState;
 use avl_wire::verb::AgentVerb;
 
+use crate::daemon::state::HostState;
+
 /// The timeout of `ide-gc`. Each stop is a supervisor cancel with its grace of 10 s, and a worker holds one IDE per
 /// launch key.
 const IDE_GC_TIMEOUT: Duration = Duration::from_mins(2);
@@ -34,6 +36,17 @@ pub(crate) enum IdeRetention<'a> {
     StopAll,
     /// Keeps each IDE whose launch record names this product digest, and stops the others.
     KeepProduct(&'a str),
+}
+
+impl<'a> IdeRetention<'a> {
+    /// What a release keeps of the worker of `daemon`: the IDEs of the product of its last iteration. Without a record or
+    /// a product no later run can take an IDE, so each IDE stops.
+    pub(crate) fn after_release(daemon: Option<&'a HostState>) -> Self {
+        match daemon.map(|state| state.last_product_digest.as_str()) {
+            Some(product) if !product.is_empty() => Self::KeepProduct(product),
+            Some(_) | None => Self::StopAll,
+        }
+    }
 }
 
 /// The note of a gc that stopped, kept, killed or abandoned an IDE, or `None` when the worker had no live IDE and no

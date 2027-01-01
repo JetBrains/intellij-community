@@ -3,6 +3,8 @@
 use pretty_assertions::assert_eq;
 
 use super::*;
+#[cfg(unix)]
+use crate::daemon::state::HostState;
 
 // --- show ------------------------------------------------------------------------------------------------------
 
@@ -306,12 +308,46 @@ async fn a_release_succeeds_while_a_warm_daemon_holds_the_slot() {
         "{:#?}",
         fixture.guest.lines()
     );
-    // The warm daemon stays, and its lane IDEs are stopped.
-    let gc = format!("vm-guest-agent ide-gc --root {}/ide --stop-all", fixture.settings.vm_data);
+    // The worker has no daemon record, so no later run can take a lane IDE of it.
+    assert_ide_gc(&fixture, "--stop-all");
+}
+
+/// The next run of the same product takes the live IDE, so a release stops only the IDEs of other products. A record
+/// without a product names no IDE to keep.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_release_keeps_the_ide_of_the_product_of_the_last_iteration() {
+    for (product, retention) in [("product-1", "--keep-product product-1"), ("", "--stop-all")] {
+        let (fixture, held) = held_with_a_warm_daemon().await;
+        let daemon = HostState {
+            run_id: "run-ui-daemon-1".to_owned(),
+            port: 1,
+            token: "token".to_owned(),
+            worker: "air-macos-1".to_owned(),
+            daemon_boot_stamp: "boot".to_owned(),
+            launch_digest: "launch".to_owned(),
+            last_product_digest: product.to_owned(),
+            last_mount_digest: String::new(),
+            last_plugins_digest: String::new(),
+            agent_digest: String::new(),
+        };
+        daemon.write(&fixture.settings, "air-macos-1").unwrap();
+        let probe = FakeProbe::new(Some("run-ui-daemon-1"), Some("run-ui-daemon-1"));
+        release(&fixture, &lease_file(&held), &probe).await.unwrap();
+        assert_ide_gc(&fixture, retention);
+    }
+}
+
+/// Checks that the guest got one `ide-gc`, and that `retention` ends it.
+#[cfg(unix)]
+fn assert_ide_gc(fixture: &Fixture, retention: &str) {
+    let lines = fixture.guest.lines();
+    let gcs: Vec<&String> = lines.iter().filter(|line| line.contains("vm-guest-agent ide-gc")).collect();
+    assert_eq!(gcs.len(), 1, "{lines:#?}");
     assert!(
-        fixture.guest.lines().iter().any(|line| line.contains(&gc)),
-        "{:#?}",
-        fixture.guest.lines()
+        gcs[0].ends_with(&format!("ide-gc --root {}/ide {retention}", fixture.settings.vm_data)),
+        "{}",
+        gcs[0]
     );
 }
 
