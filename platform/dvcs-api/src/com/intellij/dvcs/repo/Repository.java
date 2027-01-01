@@ -69,7 +69,7 @@ public interface Repository extends Disposable {
     REVERTING,
 
     /**
-     * Detached HEAD state, but not during rebase (for example, manual checkout of a commit hash).
+     * HEAD is detached and no operation is in progress (for example, after a manual checkout of a commit hash).
      */
     DETACHED
   }

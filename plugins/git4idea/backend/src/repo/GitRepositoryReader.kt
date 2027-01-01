@@ -159,9 +159,6 @@ internal class GitRepositoryReader(private val project: Project, private val git
     if (isRebaseInProgress()) {
       return Repository.State.REBASING
     }
-    if (!isOnBranch) {
-      return Repository.State.DETACHED
-    }
     if (CHERRY_PICK_HEAD in operationRefs || isCherryPickInProgress()) {
       return Repository.State.GRAFTING
     }
@@ -174,7 +171,7 @@ internal class GitRepositoryReader(private val project: Project, private val git
       return sequencerTodoBasedState
     }
 
-    return Repository.State.NORMAL
+    return if (isOnBranch) Repository.State.NORMAL else Repository.State.DETACHED
   }
 
   private fun findRebaseBranch(): GitLocalBranch? {

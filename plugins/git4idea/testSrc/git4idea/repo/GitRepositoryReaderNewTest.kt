@@ -327,6 +327,34 @@ abstract class GitRepositoryReaderNewTest(private val usingReftable: Boolean) {
     checkSingleConflictEndsAfterAbort("revert", State.REVERTING)
   }
 
+  @Test
+  fun `test cherry-pick state on detached HEAD`(): Unit = with(context) {
+    checkStateOnDetachedHead("cherry-pick", State.GRAFTING)
+  }
+
+  @Test
+  fun `test revert state on detached HEAD`(): Unit = with(context) {
+    checkStateOnDetachedHead("revert", State.REVERTING)
+  }
+
+  private fun GitPlatformTestContext.checkStateOnDetachedHead(command: String, stateInProgress: State) {
+    val file = "file.txt"
+    makeCommit(file)
+    git("checkout --detach")
+    prepareStateForApplyChangesTest(command, file)
+
+    val state = readState()
+    assertThat(state.state).isEqualTo(stateInProgress)
+    assertThat(state.currentBranch).isNull()
+    assertThat(state.currentRevision).isEqualTo(last())
+
+    makeCommit(file)
+    assertThat(readState().state).describedAs("Only the sequencer knows the operation").isEqualTo(stateInProgress)
+
+    git("$command --quit")
+    assertThat(readState().state).isEqualTo(State.DETACHED)
+  }
+
   private fun GitPlatformTestContext.checkSingleConflictEndsAfterContinue(command: String, stateInProgress: State) {
     val file = "file.txt"
     prepareSingleConflict(command, file)
