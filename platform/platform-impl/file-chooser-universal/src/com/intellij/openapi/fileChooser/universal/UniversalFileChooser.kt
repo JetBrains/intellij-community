@@ -1173,6 +1173,7 @@ object UniversalFileChooser {
       private companion object {
         private const val LOADING_CARD = "loading"
         private const val TREE_CARD = "tree"
+        private const val PATH_SELECTION_ATTEMPTS = 3
       }
 
       private val cardLayout = CardLayout()
@@ -1870,6 +1871,9 @@ object UniversalFileChooser {
        * resolution is cancelled, because only the last text matters.
        *
        * The function drops the result when the text of the path field changed or a later navigation started.
+       *
+       * A reload of the tree can interrupt the selection, for example after a change in an expanded directory.
+       * So the navigation selects the path again while the tree does not select it, at most [PATH_SELECTION_ATTEMPTS] times.
        */
       private fun startPathNavigation(text: String, moveFocusToTree: Boolean) {
         pathNavigationJob?.cancel()
@@ -1889,7 +1893,15 @@ object UniversalFileChooser {
                 PropertiesComponent.getInstance().setValue(SHOW_HIDDEN_FILES_KEY, true)
                 topToolbar.updateActionsAsync()
               }
-              fileTree.select(path) { fileTree.expand(path, null) }
+              repeat(PATH_SELECTION_ATTEMPTS) {
+                // A selection by the user replaces the text, and the navigation must not take it away.
+                if (getPathFieldText() != text) return@withContext
+                if (fileTree.selectAndAwait(path)) {
+                  fileTree.expand(path, null)
+                  return@withContext
+                }
+              }
+              fileTree.expand(path, null)
             }
           }
         }

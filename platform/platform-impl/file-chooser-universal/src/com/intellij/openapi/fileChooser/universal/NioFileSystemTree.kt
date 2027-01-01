@@ -38,6 +38,7 @@ import com.intellij.util.ui.tree.TreeUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import java.awt.Color
@@ -61,6 +62,7 @@ import javax.swing.event.TreeExpansionEvent
 import javax.swing.event.TreeExpansionListener
 import javax.swing.tree.TreePath
 import javax.swing.tree.TreeSelectionModel
+import kotlin.coroutines.resume
 
 /**
  * An independent file system tree implementation backed by Java NIO [Path] instead of [VirtualFile].
@@ -416,6 +418,20 @@ class NioFileSystemTree(
           onDone?.run()
         }
       }
+    }
+  }
+
+  /**
+   * Selects [path] in the tree and tells if the tree selected it.
+   *
+   * The tree does not select a path that it does not show. It also drops the selection when a reload
+   * of the tree interrupts it, and a caller cannot tell the two cases apart.
+   */
+  @RequiresEdt
+  suspend fun selectAndAwait(path: Path): Boolean {
+    myTree.clearSelection()
+    return suspendCancellableCoroutine { continuation ->
+      TreeUtil.promiseSelect(myTree, NioFileNode.Visitor(path)).onProcessed { continuation.resume(it != null) }
     }
   }
 
