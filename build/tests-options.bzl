@@ -76,7 +76,8 @@ JUNIT_PARALLEL_JVM_FLAGS = [
 
 JUNIT_PARALLEL_TAG = "junit-parallel"
 
-# The runner of a target with a test plan, and its module. `JUnit5BazelRunner` runs every other `jps_test`.
+# The runner of a target with a test plan, and its module. Every Air target has a plan, and `JUnit5BazelRunner` runs every
+# other `jps_test`.
 PLAN_RUNNER_MAIN_CLASS = "com.intellij.tools.testsPlanRunner.TestPlanRunner"
 PLAN_RUNNER_DEPS = ["@community//platform/testFramework/planRunner:tools-testsPlanRunner"]
 
@@ -86,12 +87,6 @@ def _is_air_package():
 
 def _is_c1_only(tags):
     return _is_air_package() and "jvm-c2" not in tags
-
-# An Air target runs on the plan runner, except a target with the tag `air-integration-ui`, which keeps
-# `JUnit5BazelRunner` and the class durations: `AirPluginUiTests` and `AirPluginGuiChatTests` select by that tag, and they
-# are the only Air builds of TeamCity that pass a runner count of 2 with the duration bucketing.
-def _uses_plan_runner(tags):
-    return _is_air_package() and "air-integration-ui" not in tags
 
 def _runfiles_path(file):
     # the short path of a file of another repository is `../<repository>/<path>`, its runfiles path `<repository>/<path>`
@@ -246,7 +241,7 @@ def jps_test(name, jvm_flags = [], runtime_deps = [], args = [], data = [], tags
     all_jvm_flags = JAVA_TEST_FLAGS + ADD_OPENS_FLAGS + air_jvm_flags + (C1_ONLY_JVM_FLAGS if _is_c1_only(tags) else []) + parallel_jvm_flags + jvm_flags
     all_args = JAVA_TEST_ARGS + args
 
-    plan_runner = _uses_plan_runner(tags)
+    plan_runner = _is_air_package()
     if plan_runner:
         # the plan names `<name>.jar` without a read, so the jar must hold no class of the target itself
         for attribute in ("srcs", "resources", "deps"):
@@ -294,7 +289,7 @@ def jps_test(name, jvm_flags = [], runtime_deps = [], args = [], data = [], tags
         all_env = all_env | {"JB_TEST_PLAN": "$(rlocationpath :{})".format(plan)}
     else:
         if class_weights:
-            fail("{}: class_weights needs the plan runner, which an Air target without the tag air-integration-ui has".format(name))
+            fail("{}: class_weights needs the plan runner, which only an Air target has".format(name))
         if test_jar:
             all_env = all_env | {"JB_TEST_JAR": test_jar}
 

@@ -132,11 +132,11 @@ object TestPlanRunner {
   fun checkNoTeamCitySelection(runnersCount: String?, testGroups: String?) {
     check((runnersCount?.toIntOrNull() ?: 1) <= 1) {
       "$TEST_RUNNERS_COUNT_PROPERTY is $runnersCount, but TestPlanRunner has no TeamCity bucketing. " +
-      "$MACRO keeps a target with the tag air-integration-ui on JUnit5BazelRunner; give the target that tag, or run it in one bucket."
+      "$MACRO gives this target a test plan. Run the build in one bucket, and split the target with `shard_count`."
     }
     check(testGroups.isNullOrBlank()) {
       "$TEST_GROUPS_PROPERTY is `$testGroups`, but TestPlanRunner has no test group filter. " +
-      "$MACRO keeps a target with the tag air-integration-ui on JUnit5BazelRunner."
+      "$MACRO gives this target a test plan. Select the tests by the target or by a filter of the run."
     }
   }
 }
