@@ -8,6 +8,7 @@ import com.intellij.ide.util.treeView.TreeState;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.ActionCallback;
 import com.intellij.openapi.util.Disposer;
@@ -30,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 import javax.swing.JTree;
 import javax.swing.tree.TreePath;
 import java.util.Comparator;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -37,13 +39,20 @@ import java.util.concurrent.CompletableFuture;
 @ApiStatus.Internal
 public final class AsyncProjectViewSupport extends ProjectViewPaneSupport {
   private static final Logger LOG = Logger.getInstance(AsyncProjectViewSupport.class);
-  private final StructureTreeModel myStructureTreeModel;
+  private final @NotNull Project project;
+  private final StructureTreeModel<AbstractTreeStructure> myStructureTreeModel;
   private final AsyncTreeModel myAsyncTreeModel;
+
+  // EDT only. A status change during a pass may affect nodes we have already visited.
+  private boolean myUpdatingPresentations;
+  private boolean myPendingPresentationUpdate;
+  private boolean mySmartRetryScheduled;
 
   public AsyncProjectViewSupport(@NotNull Disposable parent,
                           @NotNull Project project,
                           @NotNull AbstractTreeStructure structure,
                           @NotNull Comparator<NodeDescriptor<?>> comparator) {
+    this.project = project;
     myStructureTreeModel = new StructureTreeModel<>(structure, comparator, parent);
     myAsyncTreeModel = new AsyncTreeModel(myStructureTreeModel, parent);
     myNodeUpdater = new ProjectFileNodeUpdater(project, myStructureTreeModel.getInvoker()) {
@@ -172,6 +181,58 @@ public final class AsyncProjectViewSupport extends ProjectViewPaneSupport {
     if (onDone != null) {
       future.thenRun(() -> myAsyncTreeModel.onValidThread(onDone));
     }
+  }
+
+  @Override
+  protected void updateAllPresentations() {
+    if (myUpdatingPresentations) {
+      myPendingPresentationUpdate = true;
+      return;
+    }
+    new PresentationUpdate(null).updateNextBatch();
+  }
+
+  private final class PresentationUpdate {
+    private static final int BATCH_SIZE = 256;
+    private final Iterator<List<Object>> batches = myAsyncTreeModel.loadedNodes().split(BATCH_SIZE, false).iterator();
+    private final @Nullable Long retryGeneration;
+    private boolean indexNotReady;
+
+    private PresentationUpdate(@Nullable Long retryGeneration) {
+      this.retryGeneration = retryGeneration;
+    }
+
+    private void updateNextBatch() {
+      myUpdatingPresentations = batches.hasNext();
+      if (myUpdatingPresentations) {
+        // Return to the EDT between batches so that tree events cannot pile up behind a slow UI.
+        myStructureTreeModel.updatePresentations(batches.next()).onProcessed(skipped -> myAsyncTreeModel.onValidThread(() -> {
+          indexNotReady |= Boolean.TRUE.equals(skipped);
+          updateNextBatch();
+        }));
+        return;
+      }
+      if (myPendingPresentationUpdate) {
+        myPendingPresentationUpdate = false;
+        updateAllPresentations();
+      }
+      else if (indexNotReady) {
+        retryWhenSmart(retryGeneration);
+      }
+    }
+  }
+
+  private void retryWhenSmart(@Nullable Long retryGeneration) {
+    if (mySmartRetryScheduled) return;
+    DumbService service = DumbService.getInstance(project);
+    // Indexing can start and finish between batches. Retry at most once per smart period.
+    if (retryGeneration != null && retryGeneration == service.getModificationTracker().getModificationCount()) return;
+    mySmartRetryScheduled = true;
+    service.runWhenSmart(() -> {
+      mySmartRetryScheduled = false;
+      if (myAsyncTreeModel.isDisposed() || myUpdatingPresentations) return;
+      new PresentationUpdate(service.getModificationTracker().getModificationCount()).updateNextBatch();
+    });
   }
 
   @Override
