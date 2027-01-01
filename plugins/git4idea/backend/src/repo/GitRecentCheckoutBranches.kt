@@ -14,7 +14,8 @@ import git4idea.commands.GitLineHandler
 import git4idea.config.GitVcsSettings
 
 /**
- * Collect the first "git.recent.checkout.branches.reflog.entries.count" checkout branch entries from reflog.
+ * Collect the first "git.recent.checkout.branches.reflog.entries.count" checkout and rename branch entries from reflog.
+ * A rename of the current branch counts as a checkout of the new name.
  * An initial branch after git clone isn't stored as "checkout" entry in reflog,
  * [GitVcsSettings.getRecentBranchesByRepository] will be used instead.
  */
@@ -26,7 +27,7 @@ internal fun collectRecentCheckoutBranches(project: Project, root: VirtualFile, 
 
   val handler = GitLineHandler(project, root, GitCommand.REF_LOG)
   handler.setSilent(true)
-  handler.addParameters("--max-count", reflogEntriesCount.toString(), "--grep-reflog", "checkout:")
+  handler.addParameters("--max-count", reflogEntriesCount.toString(), "--grep-reflog", "checkout:", "--grep-reflog", "Branch: renamed")
   handler.endOptions()
   handler.isEnableInteractiveCallbacks = false // the method might be called in GitRepository constructor
 
@@ -44,7 +45,7 @@ internal fun collectRecentCheckoutBranches(project: Project, root: VirtualFile, 
 
     val localBranch = GitLocalBranch(branchName)
     if (haveLocalBranch(localBranch)) {
-      if (recentBranchFromSettings?.name == branchName) {
+      if (recentBranchFromSettings?.name == localBranch.name) {
         recentBranchFromSettingsAdded = true
       }
       branches.add(localBranch)

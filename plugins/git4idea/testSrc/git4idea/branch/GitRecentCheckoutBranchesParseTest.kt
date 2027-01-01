@@ -9,6 +9,7 @@ import git4idea.test.gitSingleRepoContextFixture
 import git4idea.test.checkout
 import git4idea.test.checkoutNew
 import git4idea.test.deleteBranch
+import git4idea.test.git
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -56,6 +57,29 @@ class GitRecentCheckoutBranchesParseTest {
 
     branchNames = repo.branches.recentCheckoutBranches.map(GitLocalBranch::name)
     assertThat(branchNames).containsExactlyElementsOf(expected.dropLast(1))
+  }
+
+  @Test
+  fun `test renamed current branch is the most recent`(): Unit = with(context) {
+    repo.checkoutNew("feature1")
+    repo.checkoutNew("old")
+    repo.git("branch -m new")
+    waitForRepoUpdate()
+
+    val branchNames = repo.branches.recentCheckoutBranches.map(GitLocalBranch::name)
+    assertThat(branchNames).containsExactly("new", "feature1")
+  }
+
+  @Test
+  fun `test renamed branch stays recent after checkout of another branch`(): Unit = with(context) {
+    repo.checkoutNew("feature1")
+    repo.checkoutNew("old")
+    repo.git("branch -m new")
+    repo.checkoutNew("other")
+    waitForRepoUpdate()
+
+    val branchNames = repo.branches.recentCheckoutBranches.map(GitLocalBranch::name)
+    assertThat(branchNames).containsExactly("other", "new", "feature1")
   }
 
   private fun waitForRepoUpdate(): Unit = with(context) {
