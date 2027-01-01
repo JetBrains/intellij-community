@@ -8,6 +8,7 @@ import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceOrNull
+import com.intellij.openapi.util.Disposer
 import com.intellij.platform.settings.v2.BooleanSerializer
 import com.intellij.platform.settings.v2.FloatSerializer
 import com.intellij.platform.settings.v2.KeyLocality
@@ -20,7 +21,7 @@ import com.intellij.platform.settings.v2.StringSerializer
 import com.intellij.platform.settings.v2.enumSerializer
 import com.intellij.platform.settings.v2.getValue
 import com.intellij.platform.settings.v2.nullable
-import com.intellij.util.asDisposable
+import com.intellij.util.disposeOnCompletion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -174,7 +175,7 @@ internal class UISettingsKeysScope(val coroutineScope: CoroutineScope) {
       }
     }
     val component = service<NotRoamableUiSettings>()
-    val listenersDisposable = coroutineScope.asDisposable()
+    val listenersDisposable = Disposer.newDisposable("UISettingsKeysScope listeners")
     for (key in UISettingsKeys.ALL_KEYS) {
       key.addListener(listenersDisposable, SettingsContext.app()) { _, _ ->
         // IJPL-262873 removes this copy into the component.
@@ -182,6 +183,9 @@ internal class UISettingsKeysScope(val coroutineScope: CoroutineScope) {
         keyChanges.trySend(Unit)
       }
     }
+    // During the shutdown, the scope can be complete already, and then this call disposes the listeners at once.
+    // So it must follow their registration.
+    listenersDisposable.disposeOnCompletion(coroutineScope)
   }
 }
 
