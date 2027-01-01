@@ -208,3 +208,57 @@ fn an_unknown_path_answers_501_and_the_clear_answers_the_record_it_cleared() {
     let record = testing::control(address, "GET", "/_lane/cloud/record", "").json();
     assert_eq!(record, json!({ "discoveries": 0, "served": [], "unexpected": [] }));
 }
+
+#[test]
+fn the_repository_access_answers_the_armed_state_until_the_clear() {
+    let service = start_cloud(Organization::CloudWorkspace);
+    let address = service.address();
+    let answer = || testing::get(address, "/jcp/repo-connections/tokens/state/meta?repositoryUrl=x");
+    let check = || answer().json();
+    let arm = |body: &str| testing::control(address, "POST", "/_lane/cloud/repository-access", body);
+
+    assert_eq!(check()["type"], "VALID");
+    let armed = arm(r#"{"access":"authorizationRequired"}"#);
+    assert_eq!(armed.json(), json!({ "access": "authorizationRequired" }));
+    let required = check();
+    assert_eq!(required["type"], "AUTH_REQUIRED");
+    assert_eq!(required["provider"], "github");
+    assert_eq!(required["authorizeUrl"], format!("http://{address}/jcp/repo-connections/authorize"));
+    arm(r#"{"access":"checkFailed"}"#);
+    assert_eq!(answer().status, 500);
+    assert_eq!(arm(r#"{"access":"granted"}"#).status, 200);
+    assert_eq!(check()["type"], "VALID");
+
+    arm(r#"{"access":"authorizationRequired"}"#);
+    service.handler().clear();
+    assert_eq!(check()["type"], "VALID", "the reset of a scenario grants the access again");
+
+    assert_eq!(arm(r#"{"access":"other"}"#).status, 400);
+    assert_eq!(testing::control(address, "GET", "/_lane/cloud/repository-access", "").status, 405);
+}
+
+#[test]
+fn the_page_of_the_provider_grants_the_access_and_returns_to_the_ide() {
+    let service = start_cloud(Organization::CloudWorkspace);
+    let address = service.address();
+    testing::control(
+        address,
+        "POST",
+        "/_lane/cloud/repository-access",
+        r#"{"access":"authorizationRequired"}"#,
+    );
+
+    let callback = "http%3A%2F%2Flocalhost%3A63342%2Freturn%3Fstate%3Da";
+    let started = testing::get(address, &format!("/jcp/repo-connections/authorize?redirectUri={callback}"));
+    let page = started.json()["authorizationUrl"].as_str().unwrap().to_owned();
+    let path = page.strip_prefix(&format!("http://{address}")).unwrap();
+    let returned = testing::get(address, path);
+
+    assert_eq!(returned.status, 302);
+    assert_eq!(
+        returned.header("Location"),
+        Some("http://localhost:63342/return?state=a&status=success")
+    );
+    let access = testing::get(address, "/jcp/repo-connections/tokens/state/meta?repositoryUrl=x");
+    assert_eq!(access.json()["type"], "VALID");
+}

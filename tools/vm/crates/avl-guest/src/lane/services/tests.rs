@@ -104,6 +104,13 @@ const SCRIPT: &[(&str, Side, &str, &str, &str)] = &[
     ("cloud", Side::Control, "DELETE", "/_lane/cloud/record", ""),
     ("cloud", Side::Control, "GET", "/_lane/cloud/record", ""),
     ("cloud", Side::Control, "POST", "/_lane/cloud/record", ""),
+    (
+        "cloud",
+        Side::Control,
+        "POST",
+        "/_lane/cloud/repository-access",
+        r#"{"access":"authorizationRequired"}"#,
+    ),
     ("feedback", Side::Control, "GET", "/_lane/feedback/submissions", ""),
     ("feedback", Side::Ide, "POST", "/feedback", "first submission"),
     ("feedback", Side::Control, "GET", "/_lane/feedback/submissions", ""),

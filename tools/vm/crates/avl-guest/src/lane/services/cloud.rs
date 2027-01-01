@@ -50,6 +50,10 @@ const AGENTS_PROVISIONING_PATH: &str = "/ai-management/api/provisioning/v1/agent
 const ACP_PROVISIONING_PATH: &str = "/ai-management/api/provisioning/v1/acp";
 const MCP_PROVISIONING_PATH: &str = "/ai-management/api/provisioning/v1/mcp";
 const REPOSITORY_ACCESS_PATH: &str = "/repo-connections/tokens/state/meta";
+/// The start of an authorization of the JetBrains VCS App. It answers the page that the browser opens.
+const REPOSITORY_AUTHORIZE_PATH: &str = "/repo-connections/authorize";
+/// The page of the provider, outside JCP. The emulated user authorizes the App at once.
+const REPOSITORY_PROVIDER_PATH: &str = "/vcs-provider/authorize";
 /// The read of an agreement document: the AI terms of Air, and the privacy policy that the IDE updates on its own.
 const OBTAIN_AGREEMENT_PATH: &str = "/lservice/rpc/obtainAgreement.action";
 /// The read of the revocation and block lists, which the IDE updates with its privacy policy.
@@ -73,8 +77,7 @@ const AGENTS_PROVISIONING_BODY: &str = r#"{"items":[]}"#;
 /// The built-in ACP registry, and custom ACP agents allowed. A lane agent is a custom agent, so a session of it keeps
 /// running after the sign-in to the workspace.
 const ACP_PROVISIONING_BODY: &str = r#"{"registry":"","allowAcpAgentManagement":true}"#;
-/// The JetBrains VCS App of the emulated user can read every repository, so no launch stops at the access check.
-const REPOSITORY_ACCESS_BODY: &str =
+const GRANTED_REPOSITORY_ACCESS_BODY: &str =
     r#"{"type":"VALID","provider":"github","username":"air-lane","repositoryPermissions":{"read":true,"write":true}}"#;
 
 /// What the emulated account belongs to, as the AI access discovery states it.
@@ -84,6 +87,26 @@ pub(crate) enum Organization {
     None,
     /// One organization workspace with AI access that permits cloud runs.
     CloudWorkspace,
+}
+
+/// The access of the JetBrains VCS App of the emulated user to every repository.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum RepositoryAccess {
+    /// The App can read and write, so no launch stops at the access check.
+    #[default]
+    Granted,
+    /// The user did not authorize the App, so a cloud launch is blocked.
+    AuthorizationRequired,
+    /// The service fails, so the IDE does not know the access and offers a new check.
+    CheckFailed,
+}
+
+/// The body and the answer of the control route `repository-access`.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct RepositoryAccessState {
+    access: RepositoryAccess,
 }
 
 /// What the emulator saw since the last clear, as the control route states it.
@@ -102,6 +125,7 @@ pub(crate) struct Cloud {
     base_url: String,
     organization: Organization,
     record: Mutex<Record>,
+    repository_access: Mutex<RepositoryAccess>,
     spawner: Spawner,
 }
 
@@ -120,6 +144,7 @@ pub(crate) fn start(port: u16, token: &str, organization: Organization) -> Resul
         base_url: format!("http://{address}"),
         organization,
         record: Mutex::new(Record::default()),
+        repository_access: Mutex::default(),
         spawner: Spawner::default(),
     })
 }
@@ -132,8 +157,9 @@ impl Handler for Cloud {
             ("spawner", "GET") => control::answer(&self.spawner.record()),
             ("spawner", "DELETE") => control::answer(&self.spawner.clear()),
             ("record" | "spawner", _) => control::method_not_allowed(request, "GET or DELETE"),
+            ("repository-access", "POST") => self.set_repository_access(request),
+            ("repository-access" | "spawner/fail", method) if method != "POST" => control::method_not_allowed(request, "POST"),
             ("spawner/fail", "POST") => self.fail_dials(request),
-            ("spawner/fail", _) => control::method_not_allowed(request, "POST"),
             _ => control::unknown_route(request),
         }
     }
@@ -148,6 +174,7 @@ impl Handler for Cloud {
             CONFIGURATION_PATH => Some(Response::with_body(200, XML, self.configuration())),
             RESOURCE_MAPPING_PATH => Some(Response::with_body(200, JSON, "[]")),
             AUTHORIZATION_PATH => Some(Self::approve_login(request)),
+            REPOSITORY_PROVIDER_PATH => Some(self.authorize_repository(request)),
             TOKEN_PATH => Some(Response::with_body(200, JSON, self.token_answer(request))),
             ORGS_USER_INFO_PATH => Some(Response::with_body(
                 200,
@@ -177,6 +204,10 @@ impl Cloud {
         self.record.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
+    fn lock_repository_access(&self) -> MutexGuard<'_, RepositoryAccess> {
+        self.repository_access.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
     /// The base URL of the emulator, the runner value `jetBrainsCloudUrl`.
     pub(crate) fn base_url(&self) -> &str {
         &self.base_url
@@ -187,9 +218,10 @@ impl Cloud {
         &self.spawner
     }
 
-    /// Empties the record and the record of the spawner, as the state reset of a scenario does. The attach of the
-    /// spawner stays.
+    /// Empties the record and the record of the spawner, and grants the repository access again, as the state reset of a
+    /// scenario does. The attach of the spawner stays.
     pub(crate) fn clear(&self) {
+        *self.lock_repository_access() = RepositoryAccess::default();
         self.clear_record();
         self.spawner.clear();
     }
@@ -282,6 +314,16 @@ impl Cloud {
         if let Some(answer) = self.spawner.handle(request, path) {
             return Some(answer);
         }
+        if path == REPOSITORY_ACCESS_PATH {
+            self.lock().served.push(format!("{} {}", request.method, request.target()));
+            return Some(self.repository_access_answer());
+        }
+        if path == REPOSITORY_AUTHORIZE_PATH {
+            self.lock().served.push(format!("{} {}", request.method, request.target()));
+            let redirect = http::form_encode(&request.query_param("redirectUri").unwrap_or_default());
+            let page = format!("{}{REPOSITORY_PROVIDER_PATH}?redirectUri={redirect}", self.base_url);
+            return Some(Response::with_body(200, JSON, format!(r#"{{"authorizationUrl":"{page}"}}"#)));
+        }
         let body = match path {
             AI_ACCESS_OPTIONS_PATH => Some(match self.organization {
                 Organization::None => NO_AI_ACCESS_OPTIONS_BODY,
@@ -292,7 +334,6 @@ impl Cloud {
             GATEWAYS_PROVISIONING_PATH => Some(GATEWAYS_PROVISIONING_BODY),
             AGENTS_PROVISIONING_PATH => Some(AGENTS_PROVISIONING_BODY),
             ACP_PROVISIONING_PATH => Some(ACP_PROVISIONING_BODY),
-            REPOSITORY_ACCESS_PATH => Some(REPOSITORY_ACCESS_BODY),
             // The organization provisions no MCP server. Air reads 404 as "not configured".
             MCP_PROVISIONING_PATH => None,
             _ => return None,
@@ -303,6 +344,38 @@ impl Cloud {
         }
         record.served.push(format!("{} {}", request.method, request.target()));
         Some(body.map_or_else(|| Response::empty(404), |body| Response::with_body(200, JSON, body)))
+    }
+
+    fn repository_access_answer(&self) -> Response {
+        let access = *self.lock_repository_access();
+        match access {
+            RepositoryAccess::Granted => Response::with_body(200, JSON, GRANTED_REPOSITORY_ACCESS_BODY),
+            RepositoryAccess::AuthorizationRequired => {
+                let authorize_url = format!("{}{JCP_PATH}{REPOSITORY_AUTHORIZE_PATH}", self.base_url);
+                let body = format!(r#"{{"type":"AUTH_REQUIRED","provider":"github","authorizeUrl":"{authorize_url}"}}"#);
+                Response::with_body(200, JSON, body)
+            }
+            RepositoryAccess::CheckFailed => Response::empty(500),
+        }
+    }
+
+    /// Grants the access, and redirects the browser to the return address of the IDE. This address already has the state.
+    fn authorize_repository(&self, request: &Request) -> Response {
+        let Some(redirect) = request.query_param("redirectUri") else {
+            return Response::with_body(500, TEXT, format!("the authorization names no redirectUri: {}", request.target()));
+        };
+        *self.lock_repository_access() = RepositoryAccess::Granted;
+        Response::empty(302).header("Location", &format!("{redirect}&status=success"))
+    }
+
+    /// The route `repository-access`: each later access check answers the state of the body.
+    fn set_repository_access(&self, request: &Request) -> Response {
+        let state: RepositoryAccessState = match control::body(request) {
+            Ok(state) => state,
+            Err(refusal) => return refusal,
+        };
+        *self.lock_repository_access() = state.access;
+        control::answer(&state)
     }
 
     /// The route `spawner/fail`: the next dials answer a status instead of the upgrade.

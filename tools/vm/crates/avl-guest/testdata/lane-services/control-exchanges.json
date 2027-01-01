@@ -204,6 +204,15 @@
       "answer": "{\"error\":{\"code\":\"method_not_allowed\",\"message\":\"the control route /_lane/cloud/record takes GET or DELETE, not POST\"}}"
     },
     {
+      "service": "cloud",
+      "side": "control",
+      "method": "POST",
+      "target": "/_lane/cloud/repository-access",
+      "body": "{\"access\":\"authorizationRequired\"}",
+      "status": 200,
+      "answer": "{\"access\":\"authorizationRequired\"}"
+    },
+    {
       "service": "feedback",
       "side": "control",
       "method": "GET",

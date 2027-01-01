@@ -85,7 +85,9 @@ The emulator serves one account user with the id `air-lane-user`. A path with a 
 | `/jcp/ai-management/api/provisioning/v1/agents` | no agent |
 | `/jcp/ai-management/api/provisioning/v1/acp` | the built-in registry, and custom ACP agents allowed |
 | `/jcp/ai-management/api/provisioning/v1/mcp` | 404 |
-| `/jcp/repo-connections/tokens/state/meta` | the JetBrains VCS App can read and write every repository |
+| `/jcp/repo-connections/tokens/state/meta` | the repository access, by default read and write for every repository |
+| `/jcp/repo-connections/authorize` | the address of the page of the provider |
+| `/vcs-provider/authorize` | the page of the provider, which grants the access and redirects to the IDE |
 | `/lservice/rpc/obtainAgreement.action` | 404: the account has no agreement document |
 | `/lservice/rpc/fetchData.action` | 404: the account has no revocation list and no block list |
 The control routes of the emulator are these:
@@ -96,6 +98,7 @@ The control routes of the emulator are these:
 | `spawner` | GET | none | the spawner record |
 | `spawner` | DELETE | none | the spawner record, then the spawner record is cleared |
 | `spawner/fail` | POST | `{"count": n, "status": n}` | the spawner record |
+| `repository-access` | POST | `{"access": "granted"}`, or `authorizationRequired`, or `checkFailed` | the access |
 The record is `{"discoveries": n, "served": [request], "unexpected": [request]}`, and a request is `METHOD target`. The
 spawner record is `{"agentKey", "dials": [dial], "deleted": [id], "failNext": [status]}`. A dial is
 `{"index", "authorization", "outcome"}`.
@@ -487,6 +490,19 @@ Any other path MUST get 501.
 - **WHEN** the IDE asks for an unserved path
 - **THEN** any other path gets 501 with the text `the Air lane emulates no <target>`
   [@test] community/tools/vm/crates/avl-guest/src/lane/services/cloud/tests.rs
+
+### Requirement: The JetBrains Cloud emulator: A scenario blocks the repository access
+
+The route `repository-access` MUST set the answer of each later access check.
+
+#### Scenario: A scenario arms the access
+- **WHEN** a scenario sets the access to `authorizationRequired`
+- **THEN** each access check answers `AUTH_REQUIRED` of the provider `github`, until the next change
+- **AND** the access `checkFailed` gives each access check 500
+- **AND** the page of the provider grants the access and redirects to the return address of the IDE
+- **AND** the state reset of a scenario grants the access again
+  [@test] community/tools/vm/crates/avl-guest/src/lane/services/cloud/tests.rs (`the_repository_access_answers_the_armed_state_until_the_clear`)
+  [@test] community/tools/vm/crates/avl-guest/src/lane/services/cloud/tests.rs (`the_page_of_the_provider_grants_the_access_and_returns_to_the_ide`)
 
 ### Requirement: The JetBrains Cloud emulator: A record keeps the arrival order
 
