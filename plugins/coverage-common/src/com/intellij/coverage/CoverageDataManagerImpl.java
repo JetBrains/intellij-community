@@ -68,12 +68,14 @@ public class CoverageDataManagerImpl extends CoverageDataManager implements Disp
   }
 
   private void setUpOnSchemeChangeCallback(@NotNull Project project) {
-    MessageBusConnection connection = project.getMessageBus().connect();
+    MessageBusConnection connection = project.getMessageBus().connect(this);
     connection.subscribe(EditorColorsManager.TOPIC, new EditorColorsListener() {
       @Override
       public void globalSchemeChange(EditorColorsScheme scheme) {
-        for (CoverageSuitesBundle bundle : myActiveBundles.values()) {
-          chooseSuitesBundle(bundle);
+        if (!myActiveBundles.isEmpty()) {
+          CoverageDataAnnotationsManager annotationsManager = CoverageDataAnnotationsManager.getInstance(myProject);
+          annotationsManager.clearAnnotations();
+          annotationsManager.update();
         }
       }
     });
