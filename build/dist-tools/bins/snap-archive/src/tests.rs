@@ -263,6 +263,24 @@ fn the_bytes_do_not_depend_on_the_other_snaps_of_the_command() {
     }
 }
 
+/// `mksquashfs` keeps the start of a large file only in the snap, and it compares two equal files before it writes the second one.
+/// The second snap takes each block from the block store, so the write is slower than the compression.
+#[test]
+fn a_snap_can_hold_two_equal_large_files_with_zero_blocks() {
+    let mut fixture = Fixture::new();
+    let mut content = incompressible(48 << 20);
+    content.resize(content.len() + (96 << 20), 0);
+    fixture.file("lib/first.bin", 0o644, &content);
+    fixture.file("lib/second.bin", 0o644, &content);
+    let layout = fixture.write_layout("resolved-layout.json");
+
+    let snaps = [("amd64", "rider", "a.snap"), ("amd64", "a-rider", "b.snap")];
+    fixture.write_snaps(&[("amd64", &layout)], &snaps, 8).assert_success();
+    fixture.check("a.snap").assert_success();
+    let size = fs::metadata(fixture.path("b.snap")).unwrap().len();
+    assert!(size < 2 * (48 << 20), "the snap holds the equal files twice: {size}");
+}
+
 #[test]
 fn a_snap_without_a_layout_or_a_description_is_an_error() {
     let fixture = Fixture::new();

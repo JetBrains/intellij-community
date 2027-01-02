@@ -25,6 +25,9 @@ squashfs_archive(
     patches = [
         # Our option `-Xblock-store`, with which the snaps of a product compress each block once. It changes no byte of a snap.
         "//build/squashfs:lzo-block-store.patch",
+        # The upstream commit 58f659e, which is not in a release yet. Without it, `mksquashfs` can read a block of a large file
+        # with zero blocks from the snap before it writes the block.
+        "//build/squashfs:duplicate-check-race.patch",
         # The upstream commit fa910ae, which is not in a release yet: the macOS name of the access time.
         "//build/squashfs:macos-access-time.patch",
     ],
