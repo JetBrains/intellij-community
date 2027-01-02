@@ -140,6 +140,8 @@ class JBToxPlugin:
 
     @impl
     def tox_before_run_commands(self, tox_env: VirtualEnvRunner):
+        # A runner that does not install "deps", such as the lock runner of tox-uv, never calls tox_on_install
+        self._start_the_env(tox_env)
         tox_env.environment_variables["_jb_do_not_call_enter_matrix"] = "1"
         commands: List[Command] = tox_env.conf["commands"]
         if "_jb_do_not_patch_test_runners" not in os.environ or isinstance(commands,

@@ -9,4 +9,5 @@ dependencies = [
     "django",
     "pytest",
     "pytest-xdist",
+    "tox",
 ]
