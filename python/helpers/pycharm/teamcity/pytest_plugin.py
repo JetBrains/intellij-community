@@ -117,6 +117,8 @@ class EchoTeamCityMessages(object):
         output_handler = TeamCityMessagesPrinter(context_manager=context_manager)
         self.teamcity = TeamcityServiceMessages(output_handler=output_handler)
         self.test_start_reported_mark = set()
+        self.durations = {}  # test id to the time of its setup, call and teardown
+        self.waiting_for_teardown = set()  # ids of tests that have an outcome, but are not reported as finished
         self.rootdir = rootdir
         self.current_test_item = None
 
@@ -196,10 +198,16 @@ class EchoTeamCityMessages(object):
         return str(location)
 
     def pytest_sessionfinish(self, session, exitstatus):
+        # There is no report of a teardown that was interrupted
+        for test_id in list(self.waiting_for_teardown):
+            self.finish_waiting_test(test_id)
+
         if sys.version_info[0] == 2:
             return
         if exitstatus > pytest.ExitCode.TESTS_FAILED and self.current_test_item:
             test_id = self.format_test_id(self.current_test_item.nodeid, self.current_test_item.location)
+            if test_id not in self.test_start_reported_mark:
+                return  # The test has an outcome already
             self.teamcity.testStopped(
                 test_id,
                 message=exitstatus.name if hasattr(exitstatus, 'name') else str(exitstatus),
@@ -275,12 +283,19 @@ class EchoTeamCityMessages(object):
         self.teamcity.testFinished(test_id, testDuration=duration, flowId=test_id)
         self.test_start_reported_mark.remove(test_id)
 
-    def report_test_failure(self, test_id, report, message=None, report_output=True):
-        if hasattr(report, 'duration'):
-            duration = timedelta(seconds=report.duration)
+    def finish_after_teardown(self, test_id, report):
+        if report.when == 'teardown' or hasattr(report, 'context'):
+            # This is the last report of a test, or a subtest, which has one report and no teardown
+            self.report_test_finished(test_id, timedelta(seconds=report.duration))
         else:
-            duration = None
+            self.waiting_for_teardown.add(test_id)
 
+    def finish_waiting_test(self, test_id):
+        if test_id in self.waiting_for_teardown:
+            self.waiting_for_teardown.remove(test_id)
+            self.report_test_finished(test_id, self.durations.pop(test_id, None))
+
+    def report_test_failure(self, test_id, report, message=None, report_output=True):
         if message is None:
             message = self.format_location(report.location)
 
@@ -332,7 +347,6 @@ class EchoTeamCityMessages(object):
                                      )
         else:
             self.teamcity.testFailed(test_id, message, str(report.longrepr), flowId=test_id)
-        self.report_test_finished(test_id, duration)
 
     def report_test_skip(self, test_id, report):
         if type(report.longrepr) is tuple and len(report.longrepr) == 3:
@@ -340,15 +354,9 @@ class EchoTeamCityMessages(object):
         else:
             reason = str(report.longrepr)
 
-        if hasattr(report, 'duration'):
-            duration = timedelta(seconds=report.duration)
-        else:
-            duration = None
-
         self.ensure_test_start_reported(test_id)
         self.report_test_output(report, test_id)
         self.teamcity.testIgnored(test_id, reason, flowId=test_id)
-        self.report_test_finished(test_id, duration)
 
     def pytest_assertrepr_compare(self, config, op, left, right):
         setattr(self.current_test_item, _ASSERTION_FAILURE_KEY, (op, left, right))
@@ -360,7 +368,13 @@ class EchoTeamCityMessages(object):
         """
         test_id = self.format_test_id(report.nodeid, report.location)
 
-        duration = timedelta(seconds=report.duration)
+        if report.when == 'teardown' and not report.passed:
+            # This outcome does not belong to the test itself, so finish the test before it is reported
+            self.finish_waiting_test(test_id)
+        elif not hasattr(report, 'context'):
+            # A test that runs again starts from zero
+            previous = self.durations.get(test_id) if report.when != 'setup' else None
+            self.durations[test_id] = (previous or timedelta()) + timedelta(seconds=report.duration)
 
         if report.passed:
             # Do not report passed setup/teardown if no output
@@ -368,16 +382,19 @@ class EchoTeamCityMessages(object):
                 self.ensure_test_start_reported(test_id)
                 if not self.skip_passed_output:
                     self.report_test_output(report, test_id)
-                self.report_test_finished(test_id, duration)
+                self.finish_after_teardown(test_id, report)
             else:
                 if self.report_has_output(report) and not self.skip_passed_output:
                     block_name = "test " + report.when
                     self.teamcity.blockOpened(block_name, flowId=test_id)
                     self.report_test_output(report, test_id)
                     self.teamcity.blockClosed(block_name, flowId=test_id)
+                if report.when == 'teardown':
+                    self.finish_waiting_test(test_id)
         elif report.failed:
             if report.when == 'call':
                 self.report_test_failure(test_id, report)
+                self.finish_after_teardown(test_id, report)
             elif report.when == 'setup':
                 if self.report_has_output(report):
                     self.teamcity.blockOpened("test setup", flowId=test_id)
@@ -385,19 +402,24 @@ class EchoTeamCityMessages(object):
                     self.teamcity.blockClosed("test setup", flowId=test_id)
 
                 self.report_test_failure(test_id, report, message="test setup failed", report_output=False)
+                self.finish_after_teardown(test_id, report)
             elif report.when == 'teardown':
                 # Report failed teardown as a separate test as original test is already finished
                 self.report_test_failure(test_id + "_teardown", report)
+                self.finish_after_teardown(test_id + "_teardown", report)
         elif report.skipped:
             self.report_test_skip(test_id, report)
+            self.finish_after_teardown(test_id, report)
 
     def pytest_collectreport(self, report):
         test_id = self.format_test_id(report.nodeid, report.location) + "_collect"
 
         if report.failed:
             self.report_test_failure(test_id, report)
+            self.report_test_finished(test_id)
         elif report.skipped:
             self.report_test_skip(test_id, report)
+            self.report_test_finished(test_id)
 
     def pytest_terminal_summary(self):
         if self.coverage_controller is not None:
