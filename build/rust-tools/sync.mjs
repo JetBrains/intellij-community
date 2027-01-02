@@ -82,6 +82,7 @@ export const clippyCrateCopies = {
       "shared/air-agent-routing",
       "shared/air-chat-model",
       "shared/air-chat-read",
+      "shared/air-code-notes",
       "shared/air-cron",
       "shared/air-event-log",
       "shared/air-git-patch",
