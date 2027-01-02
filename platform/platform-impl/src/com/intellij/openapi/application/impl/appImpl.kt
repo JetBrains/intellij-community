@@ -299,6 +299,22 @@ object InternalThreading {
     backgroundWriteActionCounter.decrementAndGet()
   }
 
+  /**
+   * Runs [action] in a background write action if [shouldProceed] holds under the write-intent lock, and counts that write action.
+   * [com.intellij.openapi.application.ex.ApplicationEx.isBackgroundWriteActionRunningOrPending] reports only a counted one.
+   * An uncounted one looks like a write action of the EDT, and then the IDE drops a shortcut that comes at that time.
+   */
+  @RequiresBackgroundThread(generateAssertion = false)
+  suspend fun <T : Any> runBackgroundWriteActionWithCheckInWriteIntent(shouldProceed: () -> Boolean, action: () -> T): T? {
+    incrementBackgroundWriteActionCount()
+    try {
+      return application.threadingSupport.runWriteActionWithCheckInWriteIntent(shouldProceed, action)
+    }
+    finally {
+      decrementBackgroundWriteActionCount()
+    }
+  }
+
   @RequiresBackgroundThread(generateAssertion = false)
   @RequiresWriteLock(generateAssertion = false)
   @Throws(Throwable::class)

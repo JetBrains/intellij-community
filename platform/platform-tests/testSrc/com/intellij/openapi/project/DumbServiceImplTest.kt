@@ -4,8 +4,10 @@ package com.intellij.openapi.project
 import com.intellij.ide.plugins.DynamicPluginListener
 import com.intellij.ide.plugins.cl.PluginAwareClassLoader
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runInEdt
@@ -1038,6 +1040,39 @@ class DumbServiceImplTest {
     finally {
       releaseDumbTask.countDown()
     }
+  }
+
+  @Test
+  fun `a shortcut works while the project enters dumb mode`(): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
+    Registry.get("ide.dumb.service.use.background.write.action").setValue(true, testDisposable)
+    val writeActionStarted = Job(coroutineContext.job)
+    val releaseWriteAction = CountDownLatch(1)
+    project.messageBus.connect(testDisposable).subscribe(DumbModeListenerBackgroundable.TOPIC, object : DumbModeListenerBackgroundable {
+      // The listener runs inside the write action that enters dumb mode.
+      override fun enteredDumbMode() {
+        writeActionStarted.complete()
+        releaseWriteAction.awaitOrThrow(10, "The write action of dumb mode was not released")
+      }
+    })
+    val performed = AtomicBoolean()
+    val action = DumbAwareAction.create { performed.set(true) }
+    try {
+      dumbService.queue {}
+      writeActionStarted.join()
+      // The update of the action needs the read lock, so it waits for the end of the write action.
+      launch {
+        delay(200)
+        releaseWriteAction.countDown()
+      }
+      // The IDE dispatches a key event without the write-intent lock.
+      withContext(Dispatchers.UiWithModelAccess) {
+        ActionManager.getInstance().tryToExecute(action, null, null, null, true)
+      }
+    }
+    finally {
+      releaseWriteAction.countDown()
+    }
+    assertTrue(performed.get(), "The shortcut was dropped")
   }
 
   @Test

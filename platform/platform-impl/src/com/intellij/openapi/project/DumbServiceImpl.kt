@@ -12,6 +12,7 @@ import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.contextModality
 import com.intellij.openapi.application.impl.ApplicationImpl
+import com.intellij.openapi.application.impl.InternalThreading
 import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceOrNull
@@ -444,8 +445,8 @@ open class DumbServiceImpl @NonInjectable @VisibleForTesting constructor(
    */
   private suspend fun incrementDumbCounterSuspending(trace: Throwable, onCounterIncremented: () -> Unit = {}) {
     withContext(dispatcher) {
-      // `runWriteActionWithCheckInWriteIntent` is a glorified 'if' statement that provides atomic transition to background write action if the condition is true
-      application.threadingSupport.runWriteActionWithCheckInWriteIntent({
+      // `runBackgroundWriteActionWithCheckInWriteIntent` is a glorified 'if' statement that provides atomic transition to background write action if the condition is true
+      InternalThreading.runBackgroundWriteActionWithCheckInWriteIntent({
         val enterDumbMode = tryIncrementStateCounter()
         if (!enterDumbMode) {
           onCounterIncremented()
@@ -522,8 +523,8 @@ open class DumbServiceImpl @NonInjectable @VisibleForTesting constructor(
   private suspend fun decrementDumbCounterSuspending() {
     LOG.assertTrue(state.value.isDumb, "Should be dumb")
     withContext(dispatcher) {
-      // `runWriteActionWithCheckInWriteIntent` is a glorified 'if' statement that provides atomic transition to background write action if the condition is true
-      application.threadingSupport.runWriteActionWithCheckInWriteIntent(::tryDecrementDumbCounter) {
+      // `runBackgroundWriteActionWithCheckInWriteIntent` is a glorified 'if' statement that provides atomic transition to background write action if the condition is true
+      InternalThreading.runBackgroundWriteActionWithCheckInWriteIntent(::tryDecrementDumbCounter) {
         val isNowSmart = doDecrementDumbCounter()
         if (isNowSmart) {
           application.invokeLater {
