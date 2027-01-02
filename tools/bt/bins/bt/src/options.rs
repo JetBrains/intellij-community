@@ -15,7 +15,7 @@ const USAGE: &str = r"Agent-friendly wrapper over `bazel test`. The digest is bo
 Usage:
   bt <selector>... [options] [-- <raw bazel args>...]
   bt --lane <name> [--affected [--base <rev>]] [options]
-  bt --changed [--base <rev>] [options]              the test classes that reach the local change
+  bt --changed [--base <rev>] [options]              the tests of the local change
   bt --module <jps module> [--filter <value>] [options]
   bt build <pattern>... [options]                    (bt build --help)
   bt lanes                                           the lanes of each area, with their descriptions
@@ -32,7 +32,8 @@ Options:
                            runs of each test (FLAKY when a failed test also passed)
   --affected               with --lane, patterns or directories: only the test targets that the changed
                            paths reach, by one bazel query; the gate before a commit
-  --changed                the test classes that the changed declarations reach, by accio; the edit loop
+  --changed                the edit loop: the test classes that the changed Kotlin and Java declarations reach, by
+                           accio, and the Rust tests of the changed crates
   --base <rev>             with --affected or --changed: the merge base of HEAD and <rev> (default master)
   --filter <value>         with one label or --module: a class, FQN#method, package or libtest filter
   --no-cache               --cache_test_results=no

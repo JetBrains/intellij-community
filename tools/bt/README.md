@@ -163,8 +163,9 @@ checkout. It is an ancestor of HEAD, so the host has it.
 
 ## Changed runs
 
-`--changed [--base <rev>]` runs the test classes that reach the change, for the edit loop. `--affected` is the gate
-before a commit: it runs each test target that reads a changed path, whole, by a bazel query. `--changed` asks
+`--changed [--base <rev>]` runs the JVM test classes that reach the change and the Rust tests of the changed crates, for
+the edit loop. `--affected` is the gate before a commit: it runs each test target that reads a changed path, whole, by a
+bazel query. For the classes, `--changed` asks
 `accio tests --changed --base <merge base>` which tests call a changed declaration, and runs those classes alone, in
 the test target of each, as `bt <fqn> <fqn>...` does. `crates/bt-core/src/changed_tests.rs` holds the rules. The
 change and the merge base are the ones of `--affected`.
@@ -174,9 +175,19 @@ gives the FQN of the class of each file, and the FQN resolves as a class selecto
 targets of one module run goes to the main one. accio names an abstract test class and not its subclasses, so
 `accio implementations` gives the subclasses that run in its place.
 
-The run has only JVM tests, so accio reads only the changes of `.kt` and `.java` files. A change of another file is
-counted in a `note` line, and nothing checks it: run the test target of that file by its label. A change without a `.kt`
-or `.java` file does not ask accio. `accio tests` has no option for the languages of the changes, and without one it
+For a changed `.rs` file, each test target of its crate runs whole. The crate is the nearest package above the file, when
+that package has a Rust test. One `bazel query` over these packages, without `--keep_going`, names the targets and their
+tags, and a package that does not load is exit 6 with the error of Bazel. Clippy and rustfmt targets do not run. The
+tests of a crate that depends on a changed crate do not run either, and a `note` line says so: `--affected` runs them. The
+Rust targets have a bazel run of their own, before the classes. The class list of the other run is an input of each test
+action, so in one run each new list would take the Rust tests out of the cache. `crates/bt-core/src/crate_tests.rs` holds
+the rules.
+
+A change of another file, or of a `.rs` file without such a crate, is counted in a `note` line, and nothing checks it: run
+the test target of that file by its label.
+
+accio names only the JVM tests, so it reads only the changes of `.kt` and `.java` files. A change without one does not ask
+accio. `accio tests` has no option for the languages of the changes, and without one it
 walks the callers of each Rust, Starlark and JavaScript change too (JetBrains/accio#5279). So for a change of several
 languages, bt gives `--base` a commit of its own: the `.kt` and `.java` files of the real base, and each other file as
 in the work tree. It writes that commit as it writes the one of a green run, and no ref names it. The report and the
@@ -197,11 +208,11 @@ takes the whole change.
 The edit loop leaves out a slow target: one with a tag that a lane table excludes from broad runs, or with the tag
 `manual`. These are the targets that `--lane fast` leaves out. A class that `bt <fqn>` refuses with exit 2, such as a class
 of a module outside the migrated list, is left out too, and the other classes run. A `note` line names both. When the
-run leaves out every class, the answer is `NOTHING RUN` with exit 0. The answer of accio is structural and can be partial: a change outside a
+run leaves out every test, the answer is `NOTHING RUN` with exit 0. The answer of accio is structural and can be partial: a change outside a
 declaration is not analysed, and a walk stops at its depth. A partial answer is one `note` line with the first clauses
-of the reason of accio. A change that no test class reaches is `NOTHING CHANGED` with exit 0. `--dry-run` prints the
+of the reason of accio. A change without a test is `NOTHING CHANGED` with exit 0. `--dry-run` prints the
 classes of each target and the commands. The `--json` payload has `changed`: the base, the merge base, `green` for a run since the last green one, the count of
-the changed paths, the classes, the `skipped` targets, the `refused` classes, and the reason of a partial list. `--changed` stands alone: a selector, `--lane`,
+the changed paths, the classes, the Rust `targets`, the `skipped` targets, the `refused` classes, and the reason of a partial list. `--changed` stands alone: a selector, `--lane`,
 `--module`, `--filter` and `--affected` beside it are refused. On a host, `bt --host` gives `--base <merge base>` as it
 does for `--affected`.
 

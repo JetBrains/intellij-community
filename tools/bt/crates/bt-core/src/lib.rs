@@ -27,6 +27,7 @@ pub mod bazel_query;
 pub mod bep;
 pub mod changed_tests;
 pub mod class_time_budget;
+pub mod crate_tests;
 pub mod details;
 pub mod evidence;
 pub mod exit;

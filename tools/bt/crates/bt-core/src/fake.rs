@@ -876,6 +876,26 @@ pub fn answer_affected_query(fake: &FakeRuntime, exit_code: i32, stderr: &str, l
     ));
 }
 
+/// Scripts the answer of the `bazel query` of `--changed` for the Rust tests of the changed crates: the rule class, the
+/// label and the tags of each.
+pub fn answer_crate_query(fake: &FakeRuntime, rules: &[(&str, &str, &[&str])]) {
+    let lines: Vec<String> = rules
+        .iter()
+        .map(|(class, label, tags)| {
+            let tags = serde_json::json!({"name": "tags", "type": "STRING_LIST", "stringListValue": tags});
+            serde_json::json!({"type": "RULE", "rule": {"name": label, "ruleClass": class, "attribute": [tags]}}).to_string()
+        })
+        .collect();
+    fake.put_absolute(QUERY_OUTPUT, &lines.join("\n"));
+    fake.state().spawn_rules.push((
+        "--output=streamed_jsonproto".to_owned(),
+        SpawnResult {
+            exit_code: 0,
+            output: String::new(),
+        },
+    ));
+}
+
 /// The labels answered by the `--affected` fixture for [`AFFECTED_LEAF`]: the test target that depends on the leaf,
 /// [`AFFECTED_READER`], and [`AFFECTED_UNDECLARED_READER`].
 pub fn affected_labels() -> Vec<&'static str> {

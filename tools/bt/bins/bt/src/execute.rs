@@ -35,9 +35,13 @@ use bt_core::selector::{
 };
 use bt_core::shard_advice::{ShardAdvice, shard_advice};
 
-/// The labels of the last `--affected` run, one a line, relative to the checkout root. The test command reads them
-/// through `--target_pattern_file`.
+/// The labels of the last `--affected` run, or of a run whose labels do not fit the command line, one a line, relative to
+/// the checkout root. The test command reads them through `--target_pattern_file`.
 const AFFECTED_TARGETS_FILE: &str = "out/bt/affected-targets.txt";
+
+/// The flag of a run whose labels bt selects. Such a label can be incompatible with the host, such as a clippy test of a
+/// community crate from the ultimate root. A pattern skips it, and a named label fails without the flag.
+const SKIP_INCOMPATIBLE_TARGETS: &str = "--skip_incompatible_explicit_targets";
 
 /// How many changed paths the text of an `--affected` run names one by one.
 const AFFECTED_PATH_LINES: usize = 40;
@@ -124,6 +128,9 @@ pub(crate) struct ChangedPayload {
     pub(crate) changed_paths: usize,
     /// The FQN of each test class that the run takes.
     pub(crate) classes: Vec<String>,
+    /// The label of each Rust test target that the run takes.
+    #[serde(default)]
+    pub(crate) targets: Vec<String>,
     /// The targets that the run leaves out, because they are slow or manual.
     #[serde(default)]
     pub(crate) skipped: Vec<SkippedTarget>,
@@ -142,6 +149,7 @@ impl ChangedPayload {
             green: changed.green.clone(),
             changed_paths: changed.change.paths.len(),
             classes: changed.classes.clone(),
+            targets: changed.targets.clone(),
             skipped: changed.skipped.clone(),
             refused: changed.refused.clone(),
             partial: changed.partial.clone(),
@@ -333,19 +341,23 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         return Err(fail_usage("--base needs --affected or --changed"));
     }
     let inputs = ResolutionInputs::new(runtime, areas);
-    // The classes of `--changed` are the selectors of the run, as `bt <fqn> <fqn>...` would take them.
+    // The labels and the classes of `--changed` are the selectors of the run, as `bt <label> <fqn>...` would take them.
     let changed = args
         .changed
         .then(|| changed_tests(runtime, args.base.as_deref(), &inputs))
         .transpose()?;
     if let Some(changed) = &changed
-        && changed.classes.is_empty()
+        && changed.is_empty()
     {
         return Ok(nothing_changed(args, changed));
     }
     let selectors: Vec<Selector> = match (&args.module, &changed) {
         (Some(module), _) => vec![Selector::new(SelectorKind::Module, module)],
-        (None, Some(changed)) => changed.classes.iter().map(|fqn| Selector::new(SelectorKind::Fqn, fqn)).collect(),
+        (None, Some(changed)) => {
+            let labels = changed.targets.iter().map(|label| Selector::new(SelectorKind::Label, label));
+            let classes = changed.classes.iter().map(|fqn| Selector::new(SelectorKind::Fqn, fqn));
+            labels.chain(classes).collect()
+        }
         (None, None) => args.selectors.iter().map(|raw| Selector::classify(raw)).collect::<Result<_, _>>()?,
     };
     let lane_name = args.lane.as_deref();
@@ -499,6 +511,9 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
     if let Some(changed) = &changed {
         resolution.notes.push(changed.summary());
         resolution.notes.extend(changed.notes());
+        if !changed.targets.is_empty() {
+            extra.push(SKIP_INCOMPATIBLE_TARGETS.to_owned());
+        }
     }
 
     let affected = if args.affected {
@@ -522,9 +537,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         if let Some(labels) = selection.labels() {
             resolution.labels = labels.to_vec();
             extra = admitted;
-            // A label of the selection can be incompatible with the host, such as a clippy test of a community crate
-            // from the ultimate root. A pattern skips it, and a named label fails without the flag.
-            extra.push("--skip_incompatible_explicit_targets".to_owned());
+            extra.push(SKIP_INCOMPATIBLE_TARGETS.to_owned());
         }
         Some(selection)
     } else {
@@ -558,11 +571,12 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
             .chain(resolution.classes_by_target.iter().flat_map(|target| &target.classes))
             .any(|class| class.contains('#'));
     let no_tests_hint = no_tests_hint(explicit_filter);
-    let target_pattern_file = affected
+    let selects_targets = affected
         .as_ref()
         .and_then(Selection::labels)
-        .filter(|labels| !labels.is_empty())
-        .map(|_| repo_file(runtime, AFFECTED_TARGETS_FILE).to_string_lossy().into_owned());
+        .is_some_and(|labels| !labels.is_empty());
+    let target_pattern_file = (selects_targets || !fits_one_command(runtime.platform(), &resolution))
+        .then(|| repo_file(runtime, AFFECTED_TARGETS_FILE).to_string_lossy().into_owned());
     let local_test_jobs = if runtime.is_ci() {
         None
     } else {
@@ -591,7 +605,7 @@ pub(crate) fn execute_args(args: &Args, runtime: &dyn Runtime, areas: &Areas) ->
         text.push('\n');
         runtime
             .write_text_file(Path::new(file), &text)
-            .map_err(|error| bt_core::fail_infra(format!("cannot write the labels of --affected to {file}: {error}")))?;
+            .map_err(|error| bt_core::fail_infra(format!("cannot write the labels of the run to {file}: {error}")))?;
     }
 
     // The plan of one further class run: the flags of the run, no guards of a pattern, one shard for each target.
@@ -1045,16 +1059,15 @@ fn affected_text(selection: &Selection, is_lane: bool) -> String {
     text
 }
 
-/// The answer of a `--changed` run without a class to run: no class reaches the change, or the run leaves out every
-/// one.
+/// The answer of a `--changed` run without a test to run: the change has none, or the run leaves out every one.
 fn nothing_changed(args: &Args, changed: &ChangedTests) -> Outcome {
     let since = format!("the {} changed path(s) since {}", changed.change.paths.len(), changed.since());
     let mut lines = vec![match changed.left_out() {
-        0 if !changed.has_jvm_source() && !changed.change.paths.is_empty() => {
-            format!("NOTHING CHANGED  no Kotlin or Java file is among {since}, so no test ran.")
+        Some(tests) => format!("NOTHING RUN  the run leaves out every test of {since}: {tests}. So no test ran."),
+        None if !changed.has_jvm_source() && !changed.change.paths.is_empty() => {
+            format!("NOTHING CHANGED  no Kotlin or Java file and no Rust file of a crate with tests is among {since}, so no test ran.")
         }
-        0 => format!("NOTHING CHANGED  no test class reaches {since}, so no test ran."),
-        classes => format!("NOTHING RUN  {classes} test class(es) reach {since}, and the run leaves out every one, so no test ran."),
+        None => format!("NOTHING CHANGED  no test class reaches {since}, so no test ran."),
     }];
     lines.extend(changed.notes().iter().map(|note| format!("note   {note}")));
     let json = args.shared.json.then(|| {

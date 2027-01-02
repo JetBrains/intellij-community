@@ -1,7 +1,7 @@
 use pretty_assertions::assert_eq;
 
 use super::*;
-use crate::fake::{FakeRuntime, SNAPSHOT, areas, build_bazel_text, fake_sample_tree};
+use crate::fake::{FakeRuntime, SNAPSHOT, affected_tree, answer_crate_query, areas, build_bazel_text, fake_sample_tree};
 use crate::modules::MODULE_WITHOUT_TEST_TARGET;
 use crate::runtime::Snapshot;
 
@@ -153,7 +153,7 @@ fn a_slow_or_manual_target_is_skipped_and_named() {
         assert_eq!(
             changed.notes(),
             [format!(
-                "--changed leaves out 1 class(es) of slow or manual targets; pass the label of one to run it: //plugins/sample/backend/vcs:sample-backend-vcs-tests_test ({tag}, 1 class(es))"
+                "--changed leaves out 1 test class(es), slow or manual; pass the label of a target to run it: //plugins/sample/backend/vcs:sample-backend-vcs-tests_test ({tag}, 1 class(es))"
             )]
         );
     }
@@ -374,7 +374,7 @@ fn accio_reads_only_the_kotlin_and_java_files_of_a_change() {
         assert_eq!(
             changed.notes().last().map(String::as_str),
             Some(
-                "--changed checks only Kotlin and Java files; pass the label of a test target to check the 2 other changed file(s): c.rs; d.mjs"
+                "--changed checks only Kotlin and Java files and the Rust files of a crate with tests; pass the label of a test target to check the 2 other changed file(s): c.rs; d.mjs"
             )
         );
         assert_eq!(changed.green_candidate().is_some(), base.is_none());
@@ -419,5 +419,49 @@ fn a_base_of_the_caller_and_a_failed_snapshot_take_the_whole_change() {
     assert_eq!(
         changed.notes()[0],
         "the next --changed run takes the whole change again, because git cannot write the work tree: disk full"
+    );
+}
+
+const CRATE: &str = "@community//tools/bt/crates/bt-core";
+
+/// A changed Rust file runs each test target of its crate, without accio. A slow or manual target is skipped and named,
+/// and the file counts as checked. A Rust file of no crate does not.
+#[test]
+fn a_changed_rust_file_runs_the_tests_of_its_crate() {
+    let fake = affected_tree();
+    fake.set_changed(
+        "master",
+        "base0123456789",
+        &["README.md", "community/tools/bt/crates/bt-core/src/lanes.rs", "testData/sample.rs"],
+    );
+    let label = |name: &str| format!("{CRATE}:{name}");
+    answer_crate_query(
+        &fake,
+        &[
+            ("_rust_test_junit_test", &label("bt-core_cli_test"), &["sample-unit"]),
+            ("_rust_test_junit_test", &label("bt-core_docker_test"), &["manual"]),
+            ("_rust_test_junit_test", &label("bt-core_slow_test"), &["sample-integration-ui"]),
+            ("_rust_test_junit_test", &label("bt-core_test"), &[]),
+        ],
+    );
+    let changed = changed_tests(&fake, None, &ResolutionInputs::new(&fake, areas())).expect("the change reads");
+    assert_eq!(fake.accio_calls(), Vec::<String>::new());
+    assert_eq!(changed.targets, [label("bt-core_cli_test"), label("bt-core_test")]);
+    assert_eq!(changed.classes, Vec::<String>::new());
+    assert_eq!(changed.unchecked, ["README.md", "testData/sample.rs"]);
+    assert_eq!(changed.green_candidate(), Some(SNAPSHOT));
+    assert_eq!(
+        changed.summary(),
+        "--changed runs 2 Rust test target(s) of the changed crates since base01234567 (the merge base of HEAD and master)"
+    );
+    assert_eq!(
+        changed.notes(),
+        [
+            "--changed checks only Kotlin and Java files and the Rust files of a crate with tests; pass the label of a test target to check the 2 other changed file(s): README.md; testData/sample.rs".to_owned(),
+            "--changed does not run the tests of a crate that depends on a changed crate; --affected runs them".to_owned(),
+            format!(
+                "--changed leaves out 2 Rust test target(s), slow or manual; pass the label of a target to run it: {CRATE}:bt-core_docker_test (manual); {CRATE}:bt-core_slow_test (sample-integration-ui)"
+            ),
+        ]
     );
 }

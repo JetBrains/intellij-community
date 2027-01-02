@@ -90,8 +90,8 @@ fn a_change_of_other_languages_runs_nothing_and_names_its_files() {
     assert!(fake.spawned().is_empty(), "{:?}", fake.spawned());
     assert_eq!(
         outcome.text,
-        "NOTHING CHANGED  no Kotlin or Java file is among the 4 changed path(s) since base01234567 (the merge base of HEAD and master), so no test ran.\n\
-         note   --changed checks only Kotlin and Java files; pass the label of a test target to check the 4 other changed file(s): a.rs; b.rs; c.mjs; … (+1 more)"
+        "NOTHING CHANGED  no Kotlin or Java file and no Rust file of a crate with tests is among the 4 changed path(s) since base01234567 (the merge base of HEAD and master), so no test ran.\n\
+         note   --changed checks only Kotlin and Java files and the Rust files of a crate with tests; pass the label of a test target to check the 4 other changed file(s): a.rs; b.rs; c.mjs; … (+1 more)"
     );
     let changed = outcome.json.expect("--json answers a payload").changed.expect("the selection");
     assert_eq!((changed.merge_base.as_str(), changed.changed_paths), (CHANGED_MERGE_BASE, 4));
@@ -119,9 +119,9 @@ fn a_change_whose_every_class_is_left_out_says_that_no_test_ran() {
     assert_mentions(
         &outcome.text,
         &[
-            "NOTHING RUN  2 test class(es) reach the 1 changed path(s) since base01234567 (the merge base of HEAD and master), and the run leaves out every one, so no test ran.",
+            "NOTHING RUN  the run leaves out every test of the 1 changed path(s) since base01234567 (the merge base of HEAD and master): 2 test class(es). So no test ran.",
             &format!(
-                "note   --changed leaves out 1 class(es) of slow or manual targets; pass the label of one to run it: {CORE_LABEL} (manual, 1 class(es))"
+                "note   --changed leaves out 1 test class(es), slow or manual; pass the label of a target to run it: {CORE_LABEL} (manual, 1 class(es))"
             ),
             "note   --changed cannot run 1 class(es): module intellij.sample.notest.tests of",
         ],
@@ -165,6 +165,69 @@ fn a_changed_run_answers_the_digest_of_its_classes_and_names_them_in_the_payload
         "{:?}",
         fake.state().stderr
     );
+}
+
+/// The Rust tests run before the classes, in a bazel run of their own: the class list of the other run is an input of
+/// each test action, so it would take the Rust tests out of the cache.
+#[test]
+fn the_rust_tests_of_a_change_run_apart_from_its_classes() {
+    let crate_test = "@community//tools/bt/crates/bt-core:bt-core_test";
+    for (argv, green) in [(&["--changed", "--dry-run"][..], false), (&["--changed"][..], true)] {
+        let fake = bt_core::fake::affected_tree();
+        let paths = [
+            "community/tools/bt/crates/bt-core/src/lanes.rs",
+            "plugins/sample/shared/core/src/Thread.kt",
+        ];
+        fake.set_changed("master", CHANGED_MERGE_BASE, &paths);
+        fake.answer_accio(&ACCIO_CALL.replace("789 ", "789:.kt.java "), Ok(two_targets()));
+        bt_core::fake::answer_crate_query(&fake, &[("_rust_test_junit_test", crate_test, &[])]);
+        one_attempt(&fake, "PASSED", &suite_xml(&suite("AgentThreadIdentityTest", vec![case("a")])));
+        let events = fake.state().files[BEP_PATH].clone();
+        fake.put_absolute("/tmp/bt-test-bep-2.json", &events);
+        let outcome = run(argv, &fake);
+        assert_eq!(outcome.exit_code, exit::GREEN, "{}", outcome.text);
+        let commands: Vec<String> = if green {
+            test_commands(&fake)
+        } else {
+            outcome
+                .text
+                .lines()
+                .filter(|line| line.starts_with("argv "))
+                .map(str::to_owned)
+                .collect()
+        };
+        assert_eq!(commands.len(), 2, "{commands:?}");
+        assert_mentions(&commands[0], &["--skip_incompatible_explicit_targets", crate_test]);
+        assert!(!commands[0].contains("JB_TEST_FILTER"), "{}", commands[0]);
+        assert_mentions(&commands[1], &["--test_env=JB_TEST_FILTER_BY_TARGET=", CORE_LABEL]);
+        assert!(!commands[1].contains(crate_test), "{}", commands[1]);
+        assert_eq!(fake.state().green_snapshot.is_some(), green);
+    }
+}
+
+/// The labels that do not fit the command line go through a file.
+#[test]
+fn many_rust_tests_go_through_a_target_pattern_file() {
+    let fake = bt_core::fake::affected_tree();
+    fake.set_changed("master", CHANGED_MERGE_BASE, &["community/tools/bt/crates/bt-core/src/lanes.rs"]);
+    let labels: Vec<String> = (0..2000)
+        .map(|index| format!("@community//tools/bt/crates/bt-core:bt-core_{index:04}_{}_test", "x".repeat(40)))
+        .collect();
+    let rules: Vec<(&str, &str, &[&str])> = labels
+        .iter()
+        .map(|label| ("_rust_test_junit_test", label.as_str(), &[][..]))
+        .collect();
+    bt_core::fake::answer_crate_query(&fake, &rules);
+    let outcome = run(&["--changed", "--dry-run"], &fake);
+    assert_mentions(&outcome.text, &["--target_pattern_file=", "(+1999 more)"]);
+    assert!(outcome.text.len() < 2000, "{}", outcome.text.len());
+    let file = fake
+        .state()
+        .files
+        .iter()
+        .find(|(path, _)| path.ends_with("out/bt/affected-targets.txt"))
+        .map(|(_, text)| text.lines().count());
+    assert_eq!(file, Some(2000));
 }
 
 /// Only a run whose every test passed is the base of the next one. A failed run keeps the earlier base, so its tests run

@@ -1,4 +1,5 @@
-//! `bt --changed`: the test classes that reach the local change, by `accio tests --changed`.
+//! `bt --changed`: the tests of the local change. They are the JVM test classes that reach it, by `accio tests
+//! --changed`, and the Rust test targets of the crates that it edits, by `bazel query`.
 //!
 //! `--affected` asks `bazel query` which test targets read a changed path and runs each whole: the gate before a
 //! commit. `--changed` asks accio which tests call a changed declaration and runs those classes alone, in the test
@@ -23,16 +24,20 @@
 //! accio names an abstract test class and not its subclasses, and no runner finds a test in an abstract class. So its
 //! subclasses, from `accio implementations`, take its place.
 //!
-//! The run has only JVM tests, so accio reads only the changes of Kotlin and Java files. A change of another language
+//! accio names only JVM tests here, so it reads only the changes of Kotlin and Java files. A change of another language
 //! costs the same walk of its callers and seldom leads to a JVM test. `accio tests` has no option for the languages of
 //! the changes (JetBrains/accio#5279). So bt gives it a base that differs from the work tree only in Kotlin and Java
 //! files, see [`Runtime::narrow_base`]. The option will replace that base.
+//!
+//! A changed Rust file needs no walk: each test target of its crate runs whole, see [`crate::crate_tests`]. The crates
+//! that depend on it do not run. `--affected` runs them.
 
 use refusal::Refusal;
 use serde::{Deserialize, Serialize};
 
 use crate::accio::{SymbolHit, accio_failed, parse_implementations};
 use crate::affected_targets::{Change, read_change, read_merge_base};
+use crate::crate_tests::{CrateTests, crate_tests};
 use crate::exit::{self, fail_infra};
 use crate::lanes::broad_run_excluded_tags;
 use crate::regex;
@@ -45,8 +50,11 @@ const TEST_LIMIT: &str = "2000";
 /// The seconds that the walk of accio may take.
 const BUDGET: &str = "120";
 
-/// The endings of the files whose changes accio reads and whose tests the run takes.
+/// The endings of the files whose changes accio reads, and whose test classes the run takes.
 const JVM_SOURCES: [&str; 2] = [".kt", ".java"];
+
+/// The ending of the files whose crates the run tests.
+const RUST_SOURCE: &str = ".rs";
 
 fn is_jvm_source(path: &str) -> bool {
     JVM_SOURCES.iter().any(|ending| path.ends_with(ending))
@@ -55,7 +63,7 @@ fn is_jvm_source(path: &str) -> bool {
 /// The name of the flag, for its refusals.
 pub const FLAG: &str = "--changed";
 
-/// The test classes that reach the change.
+/// The tests of the change.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChangedTests {
     /// The change of the run. With [`Self::green`], the paths are the ones that changed since that snapshot.
@@ -73,11 +81,14 @@ pub struct ChangedTests {
     /// The FQN of each class that the run takes: a class of a JVM test that reaches the change and that is neither
     /// skipped nor refused. In the order of accio, each once.
     pub classes: Vec<String>,
+    /// The label of each Rust test target that the run takes: one of a changed crate that is not skipped.
+    pub targets: Vec<String>,
     /// The targets that the edit loop leaves out.
     pub skipped: Vec<SkippedTarget>,
     /// The classes that `bt <fqn>` refuses.
     pub refused: Vec<RefusedClass>,
-    /// The changed paths that are no Kotlin or Java file. No test of the run checks them.
+    /// The changed paths that are no Kotlin or Java file and no Rust file of a crate with tests. No test of the run
+    /// checks them.
     pub unchecked: Vec<String>,
     /// The JVM test files whose class `accio symbol` does not name, each once.
     pub unresolved: Vec<String>,
@@ -85,12 +96,13 @@ pub struct ChangedTests {
     pub partial: Option<String>,
 }
 
-/// A test target that the edit loop leaves out, and its classes that reach the change.
+/// A test target that the edit loop leaves out.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkippedTarget {
     pub label: String,
     /// The tag that excludes the target.
     pub tag: String,
+    /// The classes that reach the change. Empty for a Rust target, which runs whole.
     pub classes: Vec<String>,
 }
 
@@ -122,17 +134,26 @@ impl ChangedTests {
     }
 
     /// Whether the change has a file whose callers accio can walk to a test of the run.
-    pub const fn has_jvm_source(&self) -> bool {
-        self.unchecked.len() < self.change.paths.len()
+    pub fn has_jvm_source(&self) -> bool {
+        self.change.paths.iter().any(|path| is_jvm_source(path))
     }
 
-    /// How many classes reach the change and are left out of the run.
-    pub fn left_out(&self) -> usize {
-        self.refused.len() + self.skipped_classes()
+    /// Whether the run has no test.
+    pub const fn is_empty(&self) -> bool {
+        self.classes.is_empty() && self.targets.is_empty()
+    }
+
+    /// The count of the tests of the change that the run leaves out. `None` when it leaves out none.
+    pub fn left_out(&self) -> Option<String> {
+        counted(self.refused.len() + self.skipped_classes(), self.skipped_rust_targets())
     }
 
     fn skipped_classes(&self) -> usize {
         self.skipped.iter().map(|target| target.classes.len()).sum()
+    }
+
+    fn skipped_rust_targets(&self) -> usize {
+        self.skipped.iter().filter(|target| target.classes.is_empty()).count()
     }
 
     /// What the run leaves out and what accio does not know, one line each.
@@ -151,19 +172,23 @@ impl ChangedTests {
         }
         if !self.unchecked.is_empty() {
             notes.push(format!(
-                "{FLAG} checks only Kotlin and Java files; pass the label of a test target to check the {} other changed file(s): {}",
+                "{FLAG} checks only Kotlin and Java files and the Rust files of a crate with tests; pass the label of a test target to check the {} other changed file(s): {}",
                 self.unchecked.len(),
                 listed(self.unchecked.iter().cloned(), UNCHECKED_PATHS)
             ));
         }
-        if !self.skipped.is_empty() {
-            let targets = self
-                .skipped
-                .iter()
-                .map(|target| format!("{} ({}, {} class(es))", target.label, target.tag, target.classes.len()));
+        if !self.targets.is_empty() {
             notes.push(format!(
-                "{FLAG} leaves out {} class(es) of slow or manual targets; pass the label of one to run it: {}",
-                self.skipped_classes(),
+                "{FLAG} does not run the tests of a crate that depends on a changed crate; --affected runs them"
+            ));
+        }
+        if let Some(tests) = counted(self.skipped_classes(), self.skipped_rust_targets()) {
+            let targets = self.skipped.iter().map(|target| match target.classes.len() {
+                0 => format!("{} ({})", target.label, target.tag),
+                classes => format!("{} ({}, {classes} class(es))", target.label, target.tag),
+            });
+            notes.push(format!(
+                "{FLAG} leaves out {tests}, slow or manual; pass the label of a target to run it: {}",
                 listed(targets, SKIPPED_TARGETS)
             ));
         }
@@ -193,14 +218,21 @@ impl ChangedTests {
         notes
     }
 
-    /// One sentence on the selection: the classes, and since which commit.
+    /// One sentence on the selection: the targets, the classes, and since which commit.
     pub fn summary(&self) -> String {
-        format!(
-            "{FLAG} runs {} test class(es) that reach the change since {}",
-            self.classes.len(),
-            self.since()
-        )
+        let targets = (!self.targets.is_empty()).then(|| format!("{} Rust test target(s) of the changed crates", self.targets.len()));
+        let classes = (!self.classes.is_empty()).then(|| format!("{} test class(es) that reach the change", self.classes.len()));
+        let tests: Vec<String> = targets.into_iter().chain(classes).collect();
+        format!("{FLAG} runs {} since {}", tests.join(" and "), self.since())
     }
+}
+
+/// The counts of some tests in words. `None` when both are zero.
+fn counted(classes: usize, rust_targets: usize) -> Option<String> {
+    let classes = (classes > 0).then(|| format!("{classes} test class(es)"));
+    let targets = (rust_targets > 0).then(|| format!("{rust_targets} Rust test target(s)"));
+    let counts: Vec<String> = classes.into_iter().chain(targets).collect();
+    (!counts.is_empty()).then(|| counts.join(" and "))
 }
 
 /// How many unchecked paths a note names.
@@ -237,6 +269,7 @@ fn read_changed(runtime: &dyn Runtime, base: Option<&str>) -> Result<ChangedTest
         cut: false,
         snapshot_error: None,
         classes: Vec::new(),
+        targets: Vec::new(),
         skipped: Vec::new(),
         refused: Vec::new(),
         unresolved: Vec::new(),
@@ -288,23 +321,59 @@ fn accio_base(runtime: &dyn Runtime, changed: &ChangedTests) -> String {
     changed
         .snapshot
         .as_deref()
-        .filter(|_| !changed.unchecked.is_empty())
+        .filter(|_| !changed.change.paths.iter().all(|path| is_jvm_source(path)))
         .and_then(|snapshot| runtime.narrow_base(base, snapshot, &JVM_SOURCES).ok())
         .unwrap_or_else(|| base.to_owned())
 }
 
-/// Reads the change, asks accio for the tests that reach it, and names the class of each JVM test. A change without a
-/// Kotlin or Java file asks nothing.
+/// Reads the change and the tests of it. A change without a Rust file asks Bazel nothing, and one without a Kotlin or
+/// Java file asks accio nothing.
 pub fn changed_tests(runtime: &dyn Runtime, base: Option<&str>, inputs: &ResolutionInputs<'_>) -> Result<ChangedTests, Refusal> {
     let mut changed = read_changed(runtime, base)?;
-    if !changed.has_jvm_source() {
-        return Ok(changed);
+    add_rust_targets(runtime, inputs, &mut changed)?;
+    if changed.has_jvm_source() {
+        add_jvm_classes(runtime, inputs, &mut changed)?;
     }
+    Ok(changed)
+}
+
+/// Sorts each Rust test target of the changed crates into the run or the skipped targets, and takes the files of these
+/// crates out of the unchecked ones.
+fn add_rust_targets(runtime: &dyn Runtime, inputs: &ResolutionInputs<'_>, changed: &mut ChangedTests) -> Result<(), Refusal> {
+    let (rust, mut unchecked): (Vec<String>, Vec<String>) = std::mem::take(&mut changed.unchecked)
+        .into_iter()
+        .partition(|path| path.ends_with(RUST_SOURCE));
+    let files: Vec<&str> = rust.iter().map(String::as_str).collect();
+    let CrateTests { tests, untested } = crate_tests(runtime, &files, FLAG)?;
+    unchecked.extend(untested);
+    unchecked.sort_unstable();
+    changed.unchecked = unchecked;
+    let excluded = broad_run_excluded_tags(inputs.areas());
+    for test in tests {
+        match excluding_tag(&excluded, &test.tags) {
+            None => changed.targets.push(test.label),
+            Some(tag) => changed.skipped.push(SkippedTarget {
+                label: test.label,
+                tag: tag.to_owned(),
+                classes: Vec::new(),
+            }),
+        }
+    }
+    Ok(())
+}
+
+/// The first of the `excluded` tags that a target with `tags` has.
+fn excluding_tag<'a>(excluded: &[&'a str], tags: &[String]) -> Option<&'a str> {
+    excluded.iter().copied().find(|tag| tags.iter().any(|known| known == tag))
+}
+
+/// Asks accio for the tests that reach the change, and sorts the class of each JVM test.
+fn add_jvm_classes(runtime: &dyn Runtime, inputs: &ResolutionInputs<'_>, changed: &mut ChangedTests) -> Result<(), Refusal> {
     let answer = runtime.accio(&[
         "tests",
         "--changed",
         "--base",
-        &accio_base(runtime, &changed),
+        &accio_base(runtime, changed),
         "--limit",
         TEST_LIMIT,
         "--budget",
@@ -338,9 +407,8 @@ pub fn changed_tests(runtime: &dyn Runtime, base: Option<&str>, inputs: &Resolut
     changed.cut = parsed.cut;
     changed.unresolved = unresolved;
     changed.partial = parsed.partial;
-    let concrete = concrete_classes(runtime, named, &mut changed)?;
-    sort_classes(runtime, inputs, &concrete, &mut changed)?;
-    Ok(changed)
+    let concrete = concrete_classes(runtime, named, changed)?;
+    sort_classes(runtime, inputs, &concrete, changed)
 }
 
 /// A class that accio names: where it is declared, and its FQN.
@@ -440,7 +508,7 @@ fn sort_classes(
             Err(refusal) => return Err(refusal),
         };
         let tags = resolution.rule.as_ref().map_or_else(|| Ok(Vec::new()), |rule| rule.tags(runtime))?;
-        let Some(tag) = excluded.iter().find(|tag| tags.iter().any(|known| known == *tag)) else {
+        let Some(tag) = excluding_tag(&excluded, &tags) else {
             changed.classes.push(fqn.to_owned());
             continue;
         };
@@ -449,7 +517,7 @@ fn sort_classes(
                 Some(target) => target.classes.push(fqn.to_owned()),
                 None => changed.skipped.push(SkippedTarget {
                     label,
-                    tag: (*tag).to_owned(),
+                    tag: tag.to_owned(),
                     classes: vec![fqn.to_owned()],
                 }),
             }
