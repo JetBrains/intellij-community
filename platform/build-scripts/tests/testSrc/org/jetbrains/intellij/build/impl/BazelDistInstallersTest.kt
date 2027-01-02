@@ -92,6 +92,27 @@ class BazelDistInstallersTest {
   }
 
   @Test
+  fun `the published archives are links and the other files are copies`(@TempDir tempDir: Path) {
+    val source = tempDir.resolve("bazel").createDirectories()
+    source.resolve("auto-uploading").createDirectories()
+    val names = listOf("a-1.zip", "a-1.zip.blockmap.zip", "auto-uploading/b-1.zip", "plugins.xml", "auto-uploading/plugins.xml")
+    for (name in names) {
+      source.resolve(name).writeText(name)
+    }
+    val runfile = Files.createSymbolicLink(tempDir.resolve("runfile"), source)
+    val target = tempDir.resolve("artifacts/IU-plugins")
+
+    publishPluginRepository(sourceDir = runfile, targetDir = target)
+
+    for (name in names) {
+      assertThat(target.resolve(name)).hasContent(name)
+      assertThat(Files.isSymbolicLink(target.resolve(name))).describedAs(name).isFalse()
+      // two hard links of one file are the same file
+      assertThat(Files.isSameFile(source.resolve(name), target.resolve(name))).describedAs(name).isEqualTo(name.endsWith(".zip"))
+    }
+  }
+
+  @Test
   fun `resolving published plugin zips verifies repository indexes, zip existence, and path traversal`(@TempDir tempDir: Path) {
     val repo = tempDir.resolve("repository").createDirectories()
     repo.resolve("plugins.xml").writeText("<plugin-repository/>")

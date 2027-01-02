@@ -272,8 +272,7 @@ fun buildDistributionsFromBazelDist(
             }
             val zipFileName = context.productProperties.getCrossPlatformZipFileName(context.applicationInfo, context.buildNumber)
             val targetFile = context.paths.artifactDir.resolve(zipFileName)
-            Files.createDirectories(targetFile.parent)
-            Files.copy(sourceZip, targetFile, StandardCopyOption.REPLACE_EXISTING)
+            linkOrCopy(sourceZip, targetFile)
             validateProductJson(targetFile, pathInArchive = "", context)
             context.notifyArtifactBuilt(targetFile)
           }
@@ -430,7 +429,7 @@ private fun buildPublishedPlugins(context: BuildContext, inputs: BazelDistInstal
 
     NioFiles.deleteRecursively(context.nonBundledPlugins)
     Files.createDirectories(context.nonBundledPlugins.parent)
-    copyDir(sourceDir = sourceDir, targetDir = context.nonBundledPlugins)
+    publishPluginRepository(sourceDir = sourceDir, targetDir = context.nonBundledPlugins)
 
     resolvePublishedPluginZips(repositoryDir = context.nonBundledPlugins, zips = zips)
     if (!context.isStepSkipped(BuildOptions.VALIDATE_PLUGINS_TO_BE_PUBLISHED)) {
@@ -439,6 +438,22 @@ private fun buildPublishedPlugins(context: BuildContext, inputs: BazelDistInstal
         "in '${BuildOptions.BUILD_STEPS_TO_SKIP_PROPERTY}' too"
       }
       reportPublishedPluginProblems(file = problems, messages = context.messages)
+    }
+  }
+}
+
+/**
+ * Puts the plugin repository [sourceDir] of Bazel at [targetDir]. The archives are links, because they have gigabytes. So no
+ * later step can write to an archive in place. The other files are copies.
+ */
+internal fun publishPluginRepository(sourceDir: Path, targetDir: Path) {
+  // the runfiles hold a symbolic link to the directory
+  val root = sourceDir.toRealPath()
+  val isArchive = { file: Path -> file.name.endsWith(".zip") }
+  copyDir(sourceDir = root, targetDir = targetDir, fileFilter = { !isArchive(it) })
+  Files.walk(root).use { files ->
+    for (file in files.filter { isArchive(it) && Files.isRegularFile(it) }) {
+      linkOrCopy(file, targetDir.resolve(root.relativize(file)))
     }
   }
 }
