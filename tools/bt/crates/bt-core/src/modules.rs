@@ -5,7 +5,7 @@
 //! - `.idea/modules.xml` at the checkout root gives the directory of the module's `.iml`.
 //! - `accio modules --paths <dir>` gives the JPS modules of that directory and the targets of its `BUILD.bazel`, and
 //!   [`module_test_target`] picks the test target that runs the module. The text of the `BUILD.bazel` gives the value
-//!   of [`JUNIT5_FILTERS`], and the source of the class of `--filter` gives its JUnit tags.
+//!   of [`JUNIT5_FILTERS`] or [`CLASS_LIST_ENV`], and the source of the class of `--filter` gives its JUnit tags.
 //! - The migrated list gives the modules whose tests run under Bazel. It is the list that `tests.cmd` reads, and
 //!   [`MigratedList`] reads it with the rules of `BazelMigratedTestModules.kt`.
 //!
@@ -22,6 +22,7 @@ use crate::areas::Areas;
 use crate::details::WithDetails;
 use crate::exit::{USAGE, fail_infra};
 use crate::junit_tags::{JUNIT5_FILTERS, Junit5Filters, declared_tags};
+use crate::lanes::CLASS_LIST_ENV;
 use crate::regex;
 use crate::rule_calls::rule_calls;
 use crate::runtime::{Runtime, read_text, repo_file};
@@ -194,17 +195,17 @@ fn file_in(dir: &str, file: &str) -> String {
     if dir.is_empty() { file.to_owned() } else { format!("{dir}/{file}") }
 }
 
-/// A module root of `accio modules`, with the text of its `BUILD.bazel` when a test target pins
-/// [`JUNIT5_FILTERS`]. accio answers only the keys of `env`, and only the text gives the value.
+/// A module root of `accio modules`, with the text of its `BUILD.bazel` when a test target pins a filter
+/// ([`BazelTarget::pins_filter`]). accio answers only the keys of `env`, and only the text gives the value.
 pub struct ModuleRoot<'e> {
     pub entry: &'e ModuleEntry,
     build_text: Option<String>,
 }
 
 impl<'e> ModuleRoot<'e> {
-    /// Reads the `BUILD.bazel` of the root only when one of its test targets pins [`JUNIT5_FILTERS`].
+    /// Reads the `BUILD.bazel` of the root only when one of its test targets pins a filter.
     pub fn read(runtime: &dyn Runtime, entry: &'e ModuleEntry) -> Result<Self, Refusal> {
-        let build_text = if test_targets(entry).any(BazelTarget::pins_junit5_filters) {
+        let build_text = if test_targets(entry).any(BazelTarget::pins_filter) {
             Some(read_text(runtime, &file_in(&entry.root, "BUILD.bazel"))?)
         } else {
             None
@@ -214,15 +215,18 @@ impl<'e> ModuleRoot<'e> {
 
     /// What a test target of the root runs of its test library.
     fn scope_of(&self, target: &BazelTarget) -> Scope {
-        if !target.pins_junit5_filters() {
+        if !target.pins_filter() {
             return Scope::Whole(Junit5Filters::default());
         }
-        let value = self.build_text.as_deref().and_then(|text| {
-            rule_calls(text)
-                .find(|call| call.name().is_some() && call.name() == target.name.as_deref())
-                .and_then(|call| call.env_value(JUNIT5_FILTERS))
-        });
-        match value.map(|value| Junit5Filters::parse(&value)) {
+        let call = self
+            .build_text
+            .as_deref()
+            .and_then(|text| rule_calls(text).find(|call| call.name().is_some() && call.name() == target.name.as_deref()));
+        let value = |variable| call.as_ref().and_then(|call| call.env_value(variable));
+        if let Some(classes) = value(CLASS_LIST_ENV) {
+            return Scope::Subset(Junit5Filters::of_class_list(&classes));
+        }
+        match value(JUNIT5_FILTERS).map(|value| Junit5Filters::parse(&value)) {
             Some(filters) if !filters.narrows() => Scope::Whole(filters),
             Some(filters) => Scope::Subset(filters),
             None => Scope::Subset(Junit5Filters::default()),
@@ -232,9 +236,9 @@ impl<'e> ModuleRoot<'e> {
 
 /// What a test target runs of its test library.
 enum Scope {
-    /// Every class, less the classes of the `exclude-` options: no [`JUNIT5_FILTERS`], or only `exclude-` options.
+    /// Every class, less the classes of the `exclude-` options: no pinned filter, or only `exclude-` options.
     Whole(Junit5Filters),
-    /// A named subset: another option, or a value that bt cannot read from the text of the call.
+    /// A named subset: another option, a class list, or a value that bt cannot read from the text of the call.
     Subset(Junit5Filters),
 }
 
@@ -291,10 +295,11 @@ impl TestRule {
 /// `BUILD.bazel` then declares a target for each of them, or none.
 ///
 /// A target whose [`JUNIT5_FILTERS`] holds only `exclude-` options runs the whole test library less those classes. It is
-/// the main target of the module, as a target without the variable is. A target with another option runs a named
-/// subset of its test library. `class` is the FQN of the class of the run, if any. The choice, in this order:
+/// the main target of the module, as a target without the variable is. A target with another option or with
+/// [`CLASS_LIST_ENV`] runs a named subset of its test library. `class` is the FQN of the class of the run, if any. The
+/// choice, in this order:
 ///
-/// 1. A subset target whose `include-classname` matches the class. The class runs only there.
+/// 1. A subset target whose `include-classname` or class list matches the class. The class runs only there.
 /// 2. A subset target whose `include-tag` names a tag of the class ([`ClassTags`]). The class runs only there.
 /// 3. The main target.
 /// 4. A subset target, because for some modules it is the only target.

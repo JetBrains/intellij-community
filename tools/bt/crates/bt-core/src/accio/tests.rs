@@ -72,7 +72,7 @@ fn a_modules_answer_names_the_test_module_of_a_file_among_several_iml_files() {
         test_target.deps_of("runtime_deps").map(|dep| dep.name.as_str()).collect::<Vec<_>>(),
         ["util-tests_test_lib"]
     );
-    assert!(!test_target.pins_junit5_filters());
+    assert!(!test_target.pins_filter());
 }
 
 /// Without `paths`, the longest module root above the path holds it.
@@ -108,7 +108,7 @@ fn a_target_that_names_the_junit5_filters_in_its_env_pins_them() {
         &["x-tests_test_lib"],
     ))
     .expect("a target");
-    assert!(target.pins_junit5_filters());
+    assert!(target.pins_filter());
 }
 
 #[test]

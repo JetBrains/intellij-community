@@ -27,6 +27,17 @@ impl Junit5Filters {
         Self { entries }
     }
 
+    /// The filters that include only the classes of a [`crate::lanes::CLASS_LIST_ENV`] value.
+    pub fn of_class_list(value: &str) -> Self {
+        let class = |token: &str| token.split([':', '#']).next().map_or_else(String::new, regex::escape);
+        let entries = value
+            .split(';')
+            .filter(|token| !token.is_empty())
+            .map(|token| ("include-classname".to_owned(), class(token)))
+            .collect();
+        Self { entries }
+    }
+
     /// Whether an option other than an `exclude-` option narrows the run to a named subset of the test library. A
     /// target with only `exclude-` options runs the whole library less the excluded classes, so it stays the main
     /// target of its library.

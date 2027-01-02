@@ -10,6 +10,7 @@ use serde::Deserialize;
 
 use crate::exit::INFRA;
 use crate::junit_tags::JUNIT5_FILTERS;
+use crate::lanes::CLASS_LIST_ENV;
 
 /// The refusal code for an accio call that failed, or for an answer of accio that bt cannot use.
 pub const ACCIO_FAILED: &str = "accio_failed";
@@ -211,10 +212,11 @@ pub struct BazelTarget {
 }
 
 impl BazelTarget {
-    /// Whether the `env` of the target names [`JUNIT5_FILTERS`]. Only the text of the call gives the value, which
-    /// says whether the target runs a named subset of its test library ([`crate::modules::module_test_target`]).
-    pub fn pins_junit5_filters(&self) -> bool {
-        self.env_keys.iter().any(|key| key == JUNIT5_FILTERS)
+    /// Whether the `env` of the target names a variable that narrows its test library: [`JUNIT5_FILTERS`] or
+    /// [`CLASS_LIST_ENV`]. Only the text of the call gives the value, which says what the target runs
+    /// ([`crate::modules::module_test_target`]).
+    pub fn pins_filter(&self) -> bool {
+        self.env_keys.iter().any(|key| key == JUNIT5_FILTERS || key == CLASS_LIST_ENV)
     }
 
     /// The targets that one attribute of the rule names.

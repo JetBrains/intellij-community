@@ -325,15 +325,16 @@ fn a_missing_module_list_or_migrated_list_is_an_infra_refusal() {
 }
 
 /// The module root `plugins/m` with the main module `intellij.m`, its library `m`, the test library `m_test_lib` of the
-/// main module, and the test targets `targets`, each a name and the `JB_TEST_JUNIT5_FILTERS` value of its call. The
-/// fake holds the `BUILD.bazel` text of the targets. The value [`COMPUTED`] is an `env` that is no literal.
+/// main module, and the test targets `targets`, each a name and the value of its filter variable. That is
+/// `JB_TEST_JUNIT5_FILTERS`, or `JB_TEST_FILTER` for a value without an option. The fake holds the `BUILD.bazel` text of
+/// the targets. The value [`COMPUTED`] is an `env` that is no literal.
 fn module_root(fake: &FakeRuntime, targets: &[(&str, Option<&str>)]) -> ModuleEntry {
     let root = "plugins/m";
     let mut rules: Vec<String> = targets
         .iter()
         .map(|(name, filters)| {
-            let env: &[&str] = if filters.is_some() { &[JUNIT5_FILTERS] } else { &[] };
-            target_json(root, "jps_test", name, None, env, &["m_test_lib"])
+            let env: Vec<&str> = filters.iter().map(|value| filter_variable(value)).collect();
+            target_json(root, "jps_test", name, None, &env, &["m_test_lib"])
         })
         .collect();
     rules.push(target_json(root, "jvm_library", "m", Some("intellij.m"), &[], &[]));
@@ -344,13 +345,22 @@ fn module_root(fake: &FakeRuntime, targets: &[(&str, Option<&str>)]) -> ModuleEn
             let env = match filters {
                 None => String::new(),
                 Some(COMPUTED) => "    env = FILTERS,\n".to_owned(),
-                Some(value) => format!("    env = {{\"{JUNIT5_FILTERS}\": \"{value}\"}},\n"),
+                Some(value) => format!("    env = {{\"{}\": \"{value}\"}},\n", filter_variable(value)),
             };
             format!("jps_test(\n    name = \"{name}\",\n{env}    runtime_deps = [\":m_test_lib\"],\n)\n\n")
         })
         .collect();
     fake.put("plugins/m/BUILD.bazel", &calls);
     serde_json::from_str(&module_entry_json(root, None, &[], Some(&rules))).expect("an entry")
+}
+
+/// The variable of a value of [`module_root`].
+fn filter_variable(value: &str) -> &'static str {
+    if value.contains('=') || value == COMPUTED {
+        JUNIT5_FILTERS
+    } else {
+        CLASS_LIST_ENV
+    }
 }
 
 /// The test target of `module` among `targets` for a class with the JUnit tags `tags`.
@@ -402,6 +412,23 @@ fn the_test_target_of_a_module_follows_its_test_library_and_prefers_the_unfilter
             "Expected one test target of module intellij.m in plugins/m/BUILD.bazel, found 2: m_test, m-again_test"
         )
     );
+}
+
+/// A target with a class list in `JB_TEST_FILTER` runs only these classes, so it is no second main target. A class of the
+/// list runs there, and its name must match whole.
+#[test]
+fn a_class_of_the_class_list_of_a_target_runs_in_that_target() {
+    let targets = [("m_test", None), ("m-alone_test", Some("com.m.LoadingTest;com.m.OtherTest:method"))];
+    assert_eq!(pick(&targets, "intellij.m", &[]).as_deref(), Some("m_test"));
+    for (class, want) in [
+        ("com.m.LoadingTest", "m-alone_test"),
+        ("com.m.OtherTest", "m-alone_test"),
+        ("com.m.LoadingTestCase", "m_test"),
+        ("comXm.LoadingTest", "m_test"),
+    ] {
+        let target = chosen_for(&targets, "intellij.m", Some(class), &[]).unwrap_or_else(|failure| panic!("{failure:?}"));
+        assert_eq!(target.as_deref(), Some(want), "{class}");
+    }
 }
 
 /// A target that only excludes a tag runs the whole library less those classes, so it is the main target and not a

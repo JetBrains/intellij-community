@@ -232,8 +232,9 @@ Starter test. accio reads the rule kind from the text of the `BUILD.bazel`, not 
    gives it the module: its `module_name`, or the `build <module>` section that the BUILD generator writes. One
    directory can hold several modules, so each module gets its own target, or none. accio gives only the keys of
    `env`, so bt reads the value of `JB_TEST_JUNIT5_FILTERS` from the text of the `BUILD.bazel`. A target without the
-   variable, or with only `exclude-` options, is the main target. A target with another option runs a named subset,
-   and it runs only when the module has no main target. A class whose declaration carries a JUnit `@Tag` runs in the
+   variable, or with only `exclude-` options, is the main target. A target with another option, or with a class list in
+   `JB_TEST_FILTER`, runs a named subset. It takes its own classes, and the other ones only when the module has no main
+   target. A class whose declaration carries a JUnit `@Tag` runs in the
    target whose `include-tag` names that tag. A class whose tag only an `exclude-tag` of the main target names is
    refused with exit 6.
 3. The label is `//<dir>:<name>`. In an ultimate root, a directory under `community/` gives
