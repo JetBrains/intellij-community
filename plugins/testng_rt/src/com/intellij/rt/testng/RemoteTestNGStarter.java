@@ -2,9 +2,7 @@
 
 package com.intellij.rt.testng;
 
-import com.beust.jcommander.JCommander;
 import com.intellij.rt.execution.testFrameworks.ForkedDebuggerHelper;
-import org.testng.CommandLineArgs;
 
 import java.io.BufferedReader;
 import java.io.DataInputStream;
@@ -14,7 +12,6 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.Socket;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 public final class RemoteTestNGStarter {
@@ -114,9 +111,7 @@ public final class RemoteTestNGStarter {
       }
     }
     final IDEARemoteTestNG testNG = new IDEARemoteTestNG(param);
-    CommandLineArgs cla = new CommandLineArgs();
-    new JCommander(Collections.singletonList(cla), resultArgs.toArray(new String[0]));
-    testNG.configure(cla);
+    testNG.configure(TestNGCommandLineParser.parse(resultArgs.toArray(new String[0])));
     testNG.run();
   }
 }

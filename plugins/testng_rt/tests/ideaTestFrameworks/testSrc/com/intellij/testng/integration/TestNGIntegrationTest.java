@@ -75,7 +75,8 @@ public class TestNGIntegrationTest {
       createParams("6.10"),
       createParams("6.13.1"),
       createParams("6.14.3"), // the last version of 6.x branch (Apr 09, 2018), still used in some projects
-      createParams("7.12.0")
+      createParams("7.12.0"),
+      createParams("8.0.0-beta1") // early access of 8.x
     );
   }
 
