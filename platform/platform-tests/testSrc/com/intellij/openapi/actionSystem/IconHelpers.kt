@@ -7,6 +7,7 @@ import com.intellij.platform.icons.imageIconDescriptor
 import com.intellij.platform.icons.modifiers.IconModifier
 import com.intellij.platform.icons.swing.createSwingIcon
 import com.intellij.ui.JBColor
+import com.intellij.util.ui.GrayFilter
 import java.awt.Color
 import java.awt.Component
 import java.awt.image.BufferedImage
@@ -54,7 +55,7 @@ internal fun <T> withDarkTheme(action: () -> T): T {
   val wasBright = JBColor.isBright()
   JBColor.setDark(true)
   try {
-    return action()
+    return withGrayFilter(GrayFilter(-70, -70, 100), action)
   } finally {
     JBColor.setDark(!wasBright)
   }
@@ -75,6 +76,17 @@ internal fun darkAwareDescriptor(modifier: IconModifier = IconModifier): IconDes
   imageIconDescriptor("expui/codeInsight/inlaySettings.svg", AllIcons::class.java.classLoader, modifier)
 
 private const val MENU_BACKGROUND_KEY = "MenuItem.background"
+
+/** Runs [action] while the look and feel has [filter] as its `grayFilter`, which [com.intellij.util.ui.UIUtil.getGrayFilter] reads. */
+internal fun <T> withGrayFilter(filter: GrayFilter, action: () -> T): T {
+  val old = UIManager.get("grayFilter")
+  UIManager.put("grayFilter", filter)
+  try {
+    return action()
+  } finally {
+    UIManager.put("grayFilter", old)
+  }
+}
 
 /** The pixels of the Unknown marker. An action with no descriptor and no icon paints exactly these. */
 internal fun unknownMarkerPixels(): List<Int> {

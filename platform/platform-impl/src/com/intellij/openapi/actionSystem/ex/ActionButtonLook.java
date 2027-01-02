@@ -5,6 +5,7 @@ import com.intellij.openapi.actionSystem.ActionButtonComponent;
 import com.intellij.openapi.actionSystem.impl.ActionButton;
 import com.intellij.openapi.actionSystem.impl.IdeaActionButtonLook;
 import com.intellij.openapi.util.IconLoader;
+import com.intellij.util.ui.GrayFilter;
 import com.intellij.util.ui.JBInsets;
 import com.intellij.util.ui.JBUI;
 import org.jetbrains.annotations.ApiStatus;
@@ -140,6 +141,11 @@ public abstract class ActionButtonLook {
 
   public @NotNull Icon getDisabledIcon(@NotNull Icon icon) {
     return IconLoader.getDisabledIcon(icon);
+  }
+
+  @ApiStatus.Internal
+  public @NotNull GrayFilter getDisabledIconGrayFilter() {
+    return ActionIconDescriptors.grayFilter();
   }
 
   public void paintIcon(Graphics g, ActionButtonComponent actionButton, Icon icon) {

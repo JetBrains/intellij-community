@@ -29,11 +29,11 @@ import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.UIManager
 
+private val headerDisabledGrayFilter = GrayFilter(0, 0, 30)
+
 @ApiStatus.Internal
 val lightThemeDarkHeaderDisableFilter: RgbImageFilterSupplier = object : RgbImageFilterSupplier {
-  private val filter = GrayFilter(0, 0, 30)
-
-  override fun getFilter() = filter
+  override fun getFilter() = headerDisabledGrayFilter
 }
 
 fun getHeaderBackgroundColor(component: JComponent, state: Int): Color? {
@@ -78,6 +78,9 @@ open class HeaderToolbarButtonLook(
   override fun getDisabledIcon(icon: Icon): Icon {
     return getDisabledIcon(icon = icon, disableFilter = lightThemeDarkHeaderDisableFilter)
   }
+
+  @ApiStatus.Internal
+  override fun getDisabledIconGrayFilter(): GrayFilter = headerDisabledGrayFilter
 
   override fun paintIcon(g: Graphics?, actionButton: ActionButtonComponent?, icon: Icon) {
     val scaledIcon = scaleAndAdjustIcon(icon)

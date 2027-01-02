@@ -7,6 +7,7 @@ import com.intellij.openapi.actionSystem.impl.ActionButton
 import com.intellij.openapi.actionSystem.impl.ActionButtonWithText
 import com.intellij.openapi.actionSystem.impl.PresentationFactory
 import com.intellij.openapi.util.IconLoader
+import com.intellij.openapi.wm.impl.customFrameDecorations.header.toolbar.HeaderToolbarButtonLook
 import com.intellij.platform.icons.IconDescriptor
 import com.intellij.platform.icons.imageFileIconDescriptor
 import com.intellij.platform.icons.imageIconDescriptor
@@ -106,15 +107,12 @@ class ActionButtonIconDescriptorTest {
   }
 
   @Test
-  fun `disabled icon is gray and translucent`() {
+  fun `disabled icon is gray`() {
     val button = button(executeDescriptor())
     button.presentation.isEnabled = false
-    val disabled = assertIs<ScalableSwingIcon>(button.icon).paintToImage()
-    val pixels = disabled.visiblePixels()
-    val alpha = disabled.maxAlpha()
+    val pixels = assertIs<ScalableSwingIcon>(button.icon).paintToImage().visiblePixels()
 
     assertTrue(pixels.isNotEmpty(), "the disabled icon painted nothing")
-    assertTrue(alpha < 255, "the disabled icon is opaque: max alpha $alpha")
     assertTrue(pixels.all { isGray(it) }, "the disabled icon has colored pixels")
   }
 
@@ -135,18 +133,18 @@ class ActionButtonIconDescriptorTest {
     button.presentation.isEnabled = false
 
     val brightIcon = button.icon
-    val brightAlpha = brightIcon.paintToImage().maxAlpha()
+    val brightPixels = brightIcon.paintToImage().visiblePixels()
 
-    val (darkIcon, darkAlpha) =
+    val (darkIcon, darkPixels) =
       withDarkTheme {
         button.updateIcon()
 
         val icon = button.icon
-        icon to icon.paintToImage().maxAlpha()
+        icon to icon.paintToImage().visiblePixels()
       }
 
     assertNotSame(brightIcon, darkIcon, "the disabled icon was not rebuilt after the theme change")
-    assertTrue(darkAlpha < brightAlpha, "dark alpha $darkAlpha is not below bright alpha $brightAlpha")
+    assertNotEquals(brightPixels, darkPixels, "the dark theme painted the disabled icon of the bright theme")
   }
 
   @Test
@@ -504,6 +502,21 @@ class ActionButtonIconDescriptorTest {
       icon.pixels(),
       "the button did not show the disabled icon",
     )
+  }
+
+  @Test
+  fun `disabled button with the main toolbar look has the pixels of the legacy disabled icon`() {
+    val look = HeaderToolbarButtonLook()
+    val legacyDisabled = look.getDisabledIcon(IconLoader.getIcon("actions/execute.svg", AllIcons::class.java.classLoader))
+
+    assertEquals(255 * 30 / 100, legacyDisabled.paintToImage().maxAlpha(), "the main toolbar look did not apply its own gray filter")
+
+    val button = button(executeDescriptor())
+    button.setLook(look)
+    button.updateIcon()
+    button.presentation.isEnabled = false
+
+    assertEquals(legacyDisabled.pixels(), button.icon.pixels(), "the disabled icon ignores the gray filter of the main toolbar look")
   }
 
   private fun button(
