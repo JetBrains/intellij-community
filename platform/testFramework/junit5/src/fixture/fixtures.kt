@@ -57,7 +57,6 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.testFramework.common.EditorCaretTestUtil
 import com.intellij.testFramework.common.checkEditorsReleased
-import com.intellij.testFramework.common.runAll
 import com.intellij.testFramework.common.runAllSuspend
 import com.intellij.testFramework.common.testWorkspaceModelLeak
 import com.intellij.testFramework.replaceService
@@ -69,7 +68,6 @@ import com.intellij.util.application
 import com.intellij.util.io.createDirectories
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.annotations.TestOnly
@@ -503,52 +501,42 @@ fun TestFixture<Project>.fileEditorManagerFixture(): TestFixture<FileEditorManag
     val disposable = Disposer.newDisposable()
     project.replaceService(FileEditorManager::class.java, manager, disposable)
     val providerManager = FileEditorProviderManager.getInstance() as FileEditorProviderManagerImpl
-    runBlocking {
-      withContext(Dispatchers.UiWithModelAccess) {
-        providerManager.clearSelectedProviders()
-        val dockContainerCount = DockManager.getInstance(project).containers.size
-        check(dockContainerCount == 1) {
-          "The previous test didn't clear the state (containers: $dockContainerCount)"
-        }
+    withContext(Dispatchers.UiWithModelAccess) {
+      providerManager.clearSelectedProviders()
+      val dockContainerCount = DockManager.getInstance(project).containers.size
+      check(dockContainerCount == 1) {
+        "The previous test didn't clear the state (containers: $dockContainerCount)"
       }
     }
 
     initialized(manager) {
-      runAll(
+      runAllSuspend(
         {
-          runBlocking {
-            withContext(Dispatchers.UiWithModelAccess) {
-              edtWriteAction {
-                manager.closeAllFiles()
-              }
+          withContext(Dispatchers.UiWithModelAccess) {
+            edtWriteAction {
+              manager.closeAllFiles()
             }
           }
         },
         {
-          runBlocking {
-            withContext(Dispatchers.UiWithModelAccess) {
-              project.serviceIfCreated<EditorHistoryManager>()?.removeAllFiles()
-            }
+          withContext(Dispatchers.UiWithModelAccess) {
+            project.serviceIfCreated<EditorHistoryManager>()?.removeAllFiles()
           }
         },
         {
-          runBlocking {
-            withContext(Dispatchers.UiWithModelAccess) {
-              providerManager.clearSelectedProviders()
-            }
+          withContext(Dispatchers.UiWithModelAccess) {
+            providerManager.clearSelectedProviders()
           }
         },
         { Disposer.dispose(disposable) },
         {
-          runBlocking {
-            withContext(Dispatchers.UiWithModelAccess) {
-              // the dock manager is a service of the workspace, so its containers hold the main container of the one tree too
-              val mainDockContainer = WorkspaceFileEditorManager.getInstance(project).dockContainer
-              val dockContainers = dockManagerIfCreated(project)?.containers.orEmpty().filter { it !== mainDockContainer }
-              val dockContainerCount = dockContainers.size
-              check(dockContainerCount <= 1) {
-                "The previous test didn't clear the state (containers: $dockContainerCount)"
-              }
+          withContext(Dispatchers.UiWithModelAccess) {
+            // the dock manager is a service of the workspace, so its containers hold the main container of the one tree too
+            val mainDockContainer = WorkspaceFileEditorManager.getInstance(project).dockContainer
+            val dockContainers = dockManagerIfCreated(project)?.containers.orEmpty().filter { it !== mainDockContainer }
+            val dockContainerCount = dockContainers.size
+            check(dockContainerCount <= 1) {
+              "The previous test didn't clear the state (containers: $dockContainerCount)"
             }
           }
         },
