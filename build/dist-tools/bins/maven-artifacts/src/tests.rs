@@ -85,9 +85,46 @@ fn dependencies(pom: &str) -> Vec<String> {
         .collect()
 }
 
+/// `MavenArtifactsBuilderTest` checks the same names, as the build scripts give the coordinates to some products.
 #[test]
 fn a_module_name_gives_the_coordinates() {
     for (name, expected) in [
+        ("intellij.xml.impl", "com.jetbrains.intellij.xml:xml-impl"),
+        ("intellij.java.debugger", "com.jetbrains.intellij.java:java-debugger"),
+        ("intellij.platform.util", "com.jetbrains.intellij.platform:util"),
+        ("intellij.platform.testFramework", "com.jetbrains.intellij.platform:test-framework"),
+        (
+            "intellij.platform.testFramework.common",
+            "com.jetbrains.intellij.platform:test-framework-common",
+        ),
+        (
+            "intellij.platform.testFramework.teamCity",
+            "com.jetbrains.intellij.platform:test-framework-team-city",
+        ),
+        (
+            "intellij.platform.testFramework.structureView",
+            "com.jetbrains.intellij.platform:test-framework-structure-view",
+        ),
+        (
+            "intellij.platform.testFramework.buildView",
+            "com.jetbrains.intellij.platform:test-framework-build-view",
+        ),
+        (
+            "intellij.java.compiler.antTasks",
+            "com.jetbrains.intellij.java:java-compiler-ant-tasks",
+        ),
+        ("intellij.platform.vcs.log", "com.jetbrains.intellij.platform:vcs-log"),
+        ("intellij.spring", "com.jetbrains.intellij.spring:spring"),
+        ("intellij.spring.boot", "com.jetbrains.intellij.spring:spring-boot"),
+        ("intellij.junit.v5.rt", "com.jetbrains.intellij.junit:junit-v5-rt"),
+        (
+            "intellij.standaloneAnalysis.platform",
+            "com.jetbrains.intellij.standaloneAnalysis:platform",
+        ),
+        (
+            "intellij.standaloneAnalysis.java.impl",
+            "com.jetbrains.intellij.standaloneAnalysis:java-impl",
+        ),
         ("intellij.platform.util.base", "com.jetbrains.intellij.platform:util-base"),
         ("intellij.java.rt", "com.jetbrains.intellij.java:java-rt"),
         ("intellij.platform", "com.jetbrains.intellij.platform:platform"),

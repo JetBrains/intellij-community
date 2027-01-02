@@ -2,6 +2,7 @@
 package org.jetbrains.intellij.build.impl.maven
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -18,7 +19,7 @@ class IntellijModulesPublicationTest {
 
   @Test
   fun `a published artifact brings each artifact of the build that its POM files name`() {
-    writePom(app, core, coordinates("library"))
+    writePom(app, core, MavenCoordinates(groupId = "org.sample", artifactId = "library", version = "271.1"), coordinates("library", version = "1.0"))
     writePom(core, util)
     writePom(util, core)
     writePom(other)
@@ -29,6 +30,14 @@ class IntellijModulesPublicationTest {
   @Test
   fun `a published artifact without a POM file stays, so the upload reports it`() {
     assertThat(withArtifactDependencies(listOf(app), repository)).containsExactly(app)
+  }
+
+  @Test
+  fun `a lost artifact of the build fails the publication`() {
+    writePom(app, core)
+    writePom(core, util)
+
+    assertThatThrownBy { withArtifactDependencies(listOf(app), repository) }.hasMessage("$core depends on $util, and $repository has no POM file of it")
   }
 
   @Test
@@ -47,5 +56,7 @@ class IntellijModulesPublicationTest {
     })
   }
 
-  private fun coordinates(name: String) = MavenCoordinates(groupId = "com.jetbrains.intellij.platform", artifactId = name, version = "271.1")
+  private fun coordinates(name: String, version: String = "271.1"): MavenCoordinates {
+    return MavenCoordinates(groupId = "com.jetbrains.intellij.platform", artifactId = name, version = version)
+  }
 }

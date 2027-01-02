@@ -74,8 +74,6 @@ class IntellijModulesPublication(
      * Check [artifactExists] for the details.
      */
     var checkArtifactExistsUrl: String = property("intellij.modules.publication.repository.existsUrl").trimEnd('/')
-
-    var modulesToExclude: List<String> = listProperty("intellij.modules.publication.excluded")
   }
 
   /**
@@ -84,13 +82,12 @@ class IntellijModulesPublication(
    */
   fun publish() {
     val builder = MavenArtifactsBuilder(context)
-    val excluded = options.modulesToExclude.mapTo(HashSet()) { builder.generateMavenCoordinates(it, options.version) }
     val artifacts = if (options.modulesToPublish == listOf("*")) {
       listMavenArtifacts(options.outputDir)
     }
     else {
       withArtifactDependencies(options.modulesToPublish.map { builder.generateMavenCoordinates(it, options.version) }, options.outputDir)
-    }.filter { it !in excluded }
+    }
     if (artifacts.isEmpty() && options.aggregatorPomsToPublish.isEmpty()) {
       context.messages.warning("Nothing to publish")
     }
@@ -255,27 +252,38 @@ class IntellijModulesPublication(
 
 /**
  * Returns [roots] with each artifact that their POM files name directly or through another POM file of [repository].
- * A dependency without a POM file in [repository] is a library, and its own repository has it.
+ * A dependency without a POM file in [repository] is a library, and its own repository has it. It fails for such a dependency
+ * with the group and the version of this build, because no repository has it.
  */
 internal fun withArtifactDependencies(roots: List<MavenCoordinates>, repository: Path): Set<MavenCoordinates> {
   val result = LinkedHashSet<MavenCoordinates>()
   val queue = ArrayDeque(roots)
   while (true) {
     val coordinates = queue.removeFirstOrNull() ?: return result
-    val pomFile = repository.resolve(coordinates.directoryPath).resolve(coordinates.getFileName(packaging = "pom"))
-    if (!pomFile.exists()) {
-      // The upload reports a root without files.
-      if (coordinates in roots) {
-        result.add(coordinates)
+    // The upload reports a root without files.
+    if (!result.add(coordinates) || !pomFile(coordinates, repository).exists()) {
+      continue
+    }
+    val model = Files.newInputStream(pomFile(coordinates, repository)).use { MavenXpp3Reader().read(it) }
+    for (dependency in model.dependencies) {
+      val artifact = MavenCoordinates(groupId = dependency.groupId, artifactId = dependency.artifactId, version = dependency.version)
+      if (pomFile(artifact, repository).exists()) {
+        queue.add(artifact)
       }
-      continue
+      else {
+        check(!artifact.groupId.startsWith(INTELLIJ_GROUP) || artifact.version != coordinates.version) {
+          "$coordinates depends on $artifact, and $repository has no POM file of it"
+        }
+      }
     }
-    if (!result.add(coordinates)) {
-      continue
-    }
-    val model = Files.newInputStream(pomFile).use { MavenXpp3Reader().read(it) }
-    model.dependencies.mapTo(queue) { MavenCoordinates(groupId = it.groupId, artifactId = it.artifactId, version = it.version) }
   }
+}
+
+/** The start of the group of each artifact of an IntelliJ module, see [MavenArtifactsBuilder.generateMavenCoordinates]. */
+private const val INTELLIJ_GROUP = "com.jetbrains.intellij"
+
+private fun pomFile(coordinates: MavenCoordinates, repository: Path): Path {
+  return repository.resolve(coordinates.directoryPath).resolve(coordinates.getFileName(packaging = "pom"))
 }
 
 /** Returns each artifact of [repository], a directory in the layout of a Maven repository. */
