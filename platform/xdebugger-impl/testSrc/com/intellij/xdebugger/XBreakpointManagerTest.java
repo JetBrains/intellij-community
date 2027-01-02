@@ -38,6 +38,7 @@ import com.intellij.xdebugger.evaluation.EvaluationMode;
 import com.intellij.xdebugger.evaluation.XDebuggerEditorsProvider;
 import com.intellij.xdebugger.frame.XSuspendContext;
 import com.intellij.xdebugger.impl.BreakpointManagerState;
+import com.intellij.xdebugger.impl.XDebugSessionImpl;
 import com.intellij.xdebugger.impl.breakpoints.BreakpointState;
 import com.intellij.xdebugger.impl.breakpoints.LineBreakpointState;
 import com.intellij.xdebugger.impl.breakpoints.ThreadDumpCapturePolicy;
@@ -46,6 +47,8 @@ import com.intellij.xdebugger.impl.breakpoints.XBreakpointDependencyState;
 import com.intellij.xdebugger.impl.breakpoints.XBreakpointManagerImpl;
 import com.intellij.xdebugger.impl.breakpoints.XDependentBreakpointListener;
 import com.intellij.xdebugger.impl.breakpoints.XLineBreakpointImpl;
+import kotlin.Unit;
+import kotlinx.coroutines.flow.MutableSharedFlow;
 import org.jdom.Element;
 import org.jdom.JDOMException;
 import org.jetbrains.annotations.NotNull;
@@ -759,6 +762,32 @@ public class XBreakpointManagerTest {
     assertEquals(condition, breakpoint.getConditionExpression().getExpression());
     assertEquals(logExpression, breakpoint.getLogExpressionObject().getExpression());
     assertTrue(breakpoint.isTemporary());
+  }
+
+  @Test
+  public void testInvalidBreakpointShowsMessageInDescription() throws ExecutionException {
+    var calls = new ArrayList<String>();
+    var breakpoint = (XLineBreakpointImpl<?>)breakpointsFixture.get().addLineBreakpoint("url", 239, new MyBreakpointProperties("line"));
+    var session = (XDebugSessionImpl)startSession(calls, new RecordingBreakpointHandler<>(calls, MyLineBreakpointType.class));
+    try {
+      assertThat(calls).containsExactly("register line");
+      session.activateSession(false);
+      assertNull(breakpoint.getErrorMessage());
+      assertThat(ReadAction.computeBlocking(breakpoint::getDescription)).doesNotContain("Cannot set the breakpoint");
+      @SuppressWarnings("unchecked")
+      var changedFlow = (MutableSharedFlow<Unit>)breakpoint.breakpointChangedFlow();
+      changedFlow.resetReplayCache();
+
+      session.setBreakpointInvalid(breakpoint, "Cannot set the breakpoint");
+
+      assertEquals("Cannot set the breakpoint", breakpoint.getErrorMessage());
+      assertThat(ReadAction.computeBlocking(breakpoint::getDescription)).contains("Cannot set the breakpoint");
+      // The editor shows a copy of the description. The backend sends a new copy only when this flow emits.
+      assertThat(changedFlow.getReplayCache()).isNotEmpty();
+    }
+    finally {
+      session.stop();
+    }
   }
 
   @Test
