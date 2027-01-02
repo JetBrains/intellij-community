@@ -24,10 +24,10 @@ fn answer(complete: bool) -> String {
     .to_string()
 }
 
-/// A JVM test is one per file and outer class, a test of another framework is its file, and an incomplete answer
-/// keeps the note of accio as the reason.
+/// A JVM test is one per file and outer class, a test of another framework is no part of the run, and an incomplete
+/// answer keeps the note of accio as the reason.
 #[test]
-fn the_answer_gives_each_jvm_class_once_by_its_file_and_the_other_tests_by_their_files() {
+fn the_answer_gives_each_jvm_class_once_by_its_file() {
     let parsed = parse_answer(&answer(false)).expect("the answer reads");
     let jvm: Vec<(&str, &str)> = parsed.jvm.iter().map(|test| (test.file.as_str(), test.class.as_str())).collect();
     assert_eq!(
@@ -47,7 +47,6 @@ fn the_answer_gives_each_jvm_class_once_by_its_file_and_the_other_tests_by_their
             ),
         ]
     );
-    assert_eq!(parsed.other, ["tools/x/src/a.rs"]);
     assert_eq!(
         parsed.partial.as_deref(),
         Some("Declaration changes only; incomplete: callers 3 calls away were not walked further")
@@ -92,7 +91,7 @@ fn changed_tests_ask_accio_since_the_merge_base_and_name_the_class_of_each_file(
     assert_eq!(changed.change.base, "master");
     assert_eq!(
         changed.summary(),
-        "--changed runs 3 test class(es) that reach the change since base01234567 (the merge base of HEAD and master), and 1 test file(s) of another framework that it does not run"
+        "--changed runs 3 test class(es) that reach the change since base01234567 (the merge base of HEAD and master)"
     );
 }
 
@@ -346,6 +345,62 @@ fn an_answer_that_accio_cut_short_gives_no_green_run() {
     }
 }
 
+/// A change of several languages gives accio a base that differs from the work tree only in Kotlin and Java files. The
+/// report keeps the real base and every path. It works from the last green run and with `--base` too.
+#[test]
+fn accio_reads_only_the_kotlin_and_java_files_of_a_change() {
+    for (base, green, from) in [
+        (None, None, "base0123456789"),
+        (None, Some(green_since("base0123456789")), "green0123456789"),
+        (Some("master"), Some(green_since("base0123456789")), "base0123456789"),
+    ] {
+        let fake = fake_sample_tree();
+        let paths = ["a.kt", "b.java", "c.rs", "d.mjs"];
+        fake.set_changed("master", "base0123456789", &paths);
+        fake.state()
+            .changed_paths
+            .insert("green0123456789".to_owned(), paths.map(str::to_owned).to_vec());
+        fake.state().green_snapshot = green;
+        let call = tests_call(&format!("{from}:.kt.java"));
+        fake.answer_accio(&call, Ok(core_answer(&serde_json::json!({"complete": true}))));
+        let changed = changed_tests(&fake, base, &ResolutionInputs::new(&fake, areas())).expect("the change reads");
+        assert_eq!(fake.accio_calls()[0], call);
+        assert_eq!(changed.classes, ["com.intellij.sample.shared.core.AgentThreadIdentityTest"]);
+        assert_eq!(
+            (changed.change.merge_base.as_str(), &changed.change.paths[..]),
+            ("base0123456789", &paths.map(str::to_owned)[..])
+        );
+        assert_eq!(changed.unchecked, ["c.rs", "d.mjs"]);
+        assert_eq!(
+            changed.notes().last().map(String::as_str),
+            Some(
+                "--changed checks only Kotlin and Java files; pass the label of a test target to check the 2 other changed file(s): c.rs; d.mjs"
+            )
+        );
+        assert_eq!(changed.green_candidate().is_some(), base.is_none());
+    }
+}
+
+/// Without the base of its own, accio reads the whole change since the real one.
+#[test]
+fn a_base_that_git_cannot_write_asks_accio_about_the_whole_change() {
+    for snapshot_fails in [false, true] {
+        let fake = fake_sample_tree();
+        fake.set_changed("master", "base0123456789", &["a.kt", "c.rs"]);
+        fake.answer_accio(&tests_call("base0123456789"), Ok(core_answer(&serde_json::json!({}))));
+        let error = Some("disk full".to_owned());
+        if snapshot_fails {
+            fake.state().snapshot_error = error;
+        } else {
+            fake.state().narrow_base_error = error;
+        }
+        let changed = changed_tests(&fake, Some("master"), &ResolutionInputs::new(&fake, areas())).expect("the change reads");
+        assert_eq!(fake.accio_calls()[0], tests_call("base0123456789"));
+        assert_eq!(changed.classes, ["com.intellij.sample.shared.core.AgentThreadIdentityTest"]);
+        assert_eq!(changed.unchecked, ["c.rs"]);
+    }
+}
+
 /// `--base` names the change of the caller, so the green run neither shortens it nor moves. A snapshot that git cannot
 /// write leaves the whole change and a note.
 #[test]
@@ -356,7 +411,6 @@ fn a_base_of_the_caller_and_a_failed_snapshot_take_the_whole_change() {
     fake.state().green_snapshot = Some(green_since("base0123456789"));
     let changed = changed_tests(&fake, Some("master"), &ResolutionInputs::new(&fake, areas())).expect("the change reads");
     assert_eq!((changed.green.as_deref(), changed.green_candidate()), (None, None));
-    assert_eq!(fake.state().snapshot_parents, Vec::<String>::new());
 
     fake.state().snapshot_error = Some("disk full".to_owned());
     let changed = changed_tests(&fake, None, &ResolutionInputs::new(&fake, areas())).expect("the change reads");

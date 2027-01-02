@@ -22,6 +22,11 @@
 //!
 //! accio names an abstract test class and not its subclasses, and no runner finds a test in an abstract class. So its
 //! subclasses, from `accio implementations`, take its place.
+//!
+//! The run has only JVM tests, so accio reads only the changes of Kotlin and Java files. A change of another language
+//! costs the same walk of its callers and seldom leads to a JVM test. `accio tests` has no option for the languages of
+//! the changes (JetBrains/accio#5279). So bt gives it a base that differs from the work tree only in Kotlin and Java
+//! files, see [`Runtime::narrow_base`]. The option will replace that base.
 
 use refusal::Refusal;
 use serde::{Deserialize, Serialize};
@@ -40,6 +45,13 @@ const TEST_LIMIT: &str = "2000";
 /// The seconds that the walk of accio may take.
 const BUDGET: &str = "120";
 
+/// The endings of the files whose changes accio reads and whose tests the run takes.
+const JVM_SOURCES: [&str; 2] = [".kt", ".java"];
+
+fn is_jvm_source(path: &str) -> bool {
+    JVM_SOURCES.iter().any(|ending| path.ends_with(ending))
+}
+
 /// The name of the flag, for its refusals.
 pub const FLAG: &str = "--changed";
 
@@ -50,8 +62,10 @@ pub struct ChangedTests {
     pub change: Change,
     /// The snapshot of the last green run, when the run takes only what changed since.
     pub green: Option<String>,
-    /// The snapshot of the work tree that a green run records, see [`Self::green_candidate`].
+    /// The snapshot of the work tree, when git can write it.
     snapshot: Option<String>,
+    /// Whether the caller named the base. The change is then not the whole one.
+    base_named: bool,
     /// Whether accio cut its answer short, by the time or by a limit.
     cut: bool,
     /// Why no later run can count from this one, when git cannot write the work tree.
@@ -63,9 +77,8 @@ pub struct ChangedTests {
     pub skipped: Vec<SkippedTarget>,
     /// The classes that `bt <fqn>` refuses.
     pub refused: Vec<RefusedClass>,
-    /// The tests of accio that are no JVM test, such as the Rust tests of a crate: the files, each once. bt does not
-    /// run them through this flag.
-    pub other: Vec<String>,
+    /// The changed paths that are no Kotlin or Java file. No test of the run checks them.
+    pub unchecked: Vec<String>,
     /// The JVM test files whose class `accio symbol` does not name, each once.
     pub unresolved: Vec<String>,
     /// Why the list of accio is not complete, when it is not.
@@ -93,7 +106,7 @@ impl ChangedTests {
     /// The snapshot that [`Runtime::set_green_snapshot`] keeps when every test of the run passed. `None` for a run with
     /// `--base`, whose change is not the whole one, and for an answer that accio cut short.
     pub fn green_candidate(&self) -> Option<&str> {
-        self.snapshot.as_deref().filter(|_| !self.cut)
+        self.snapshot.as_deref().filter(|_| !self.cut && !self.base_named)
     }
 
     /// The state that the change is counted from.
@@ -106,6 +119,11 @@ impl ChangedTests {
                 self.change.base
             ),
         }
+    }
+
+    /// Whether the change has a file whose callers accio can walk to a test of the run.
+    pub const fn has_jvm_source(&self) -> bool {
+        self.unchecked.len() < self.change.paths.len()
     }
 
     /// How many classes reach the change and are left out of the run.
@@ -129,6 +147,13 @@ impl ChangedTests {
         if let Some(error) = &self.snapshot_error {
             notes.push(format!(
                 "the next {FLAG} run takes the whole change again, because git cannot write the work tree: {error}"
+            ));
+        }
+        if !self.unchecked.is_empty() {
+            notes.push(format!(
+                "{FLAG} checks only Kotlin and Java files; pass the label of a test target to check the {} other changed file(s): {}",
+                self.unchecked.len(),
+                listed(self.unchecked.iter().cloned(), UNCHECKED_PATHS)
             ));
         }
         if !self.skipped.is_empty() {
@@ -168,22 +193,18 @@ impl ChangedTests {
         notes
     }
 
-    /// One sentence on the selection: the classes, since which commit, and what the flag does not run.
+    /// One sentence on the selection: the classes, and since which commit.
     pub fn summary(&self) -> String {
-        let mut text = format!(
+        format!(
             "{FLAG} runs {} test class(es) that reach the change since {}",
             self.classes.len(),
             self.since()
-        );
-        if !self.other.is_empty() {
-            text.push_str(&format!(
-                ", and {} test file(s) of another framework that it does not run",
-                self.other.len()
-            ));
-        }
-        text
+        )
     }
 }
+
+/// How many unchecked paths a note names.
+const UNCHECKED_PATHS: usize = 3;
 
 /// How many skipped targets a note names.
 const SKIPPED_TARGETS: usize = 8;
@@ -206,37 +227,38 @@ fn listed(items: impl ExactSizeIterator<Item = String>, limit: usize) -> String 
 /// Two snapshots compare as trees. A diff of a snapshot with the work tree would read an untracked file of the
 /// snapshot as deleted.
 fn read_changed(runtime: &dyn Runtime, base: Option<&str>) -> Result<ChangedTests, Refusal> {
+    let base_named = base.is_some();
     let of = |change: Change| ChangedTests {
+        unchecked: change.paths.iter().filter(|path| !is_jvm_source(path)).cloned().collect(),
         change,
         green: None,
         snapshot: None,
+        base_named,
         cut: false,
         snapshot_error: None,
         classes: Vec::new(),
         skipped: Vec::new(),
         refused: Vec::new(),
-        other: Vec::new(),
         unresolved: Vec::new(),
         partial: None,
     };
-    if base.is_some() {
-        return Ok(of(read_change(runtime, base, FLAG)?));
-    }
-    let (base, merge_base) = read_merge_base(runtime, None, FLAG)?;
+    let (revision, merge_base) = read_merge_base(runtime, base, FLAG)?;
     let snapshot = match runtime.snapshot(&merge_base) {
         Ok(snapshot) => snapshot,
         Err(error) => {
             return Ok(ChangedTests {
-                snapshot_error: Some(error.to_string()),
-                ..of(read_change(runtime, None, FLAG)?)
+                snapshot_error: (!base_named).then(|| error.to_string()),
+                ..of(read_change(runtime, base, FLAG)?)
             });
         }
     };
     // A green run that git cannot read any more only costs its tests once more.
-    let since_green = runtime
-        .green_snapshot()
-        .ok()
-        .flatten()
+    let last_green = if base_named {
+        None
+    } else {
+        runtime.green_snapshot().ok().flatten()
+    };
+    let since_green = last_green
         .filter(|green| green.parent == merge_base)
         .and_then(|green| Some((runtime.paths_between(&green.commit, &snapshot).ok()?, green.commit)));
     let (paths, green) = if let Some((paths, green)) = since_green {
@@ -250,22 +272,39 @@ fn read_changed(runtime: &dyn Runtime, base: Option<&str>) -> Result<ChangedTest
     Ok(ChangedTests {
         green,
         snapshot: Some(snapshot),
-        ..of(Change { base, merge_base, paths })
+        ..of(Change {
+            base: revision,
+            merge_base,
+            paths,
+        })
     })
 }
 
+/// The commit that accio compares with the work tree: the state that the change is counted from, or, when a file of
+/// another language changed too, the base of [`Runtime::narrow_base`]. When git cannot write it, accio walks each
+/// change, which only costs more time.
+fn accio_base(runtime: &dyn Runtime, changed: &ChangedTests) -> String {
+    let base = changed.green.as_deref().unwrap_or(&changed.change.merge_base);
+    changed
+        .snapshot
+        .as_deref()
+        .filter(|_| !changed.unchecked.is_empty())
+        .and_then(|snapshot| runtime.narrow_base(base, snapshot, &JVM_SOURCES).ok())
+        .unwrap_or_else(|| base.to_owned())
+}
+
 /// Reads the change, asks accio for the tests that reach it, and names the class of each JVM test. A change without a
-/// path asks nothing.
+/// Kotlin or Java file asks nothing.
 pub fn changed_tests(runtime: &dyn Runtime, base: Option<&str>, inputs: &ResolutionInputs<'_>) -> Result<ChangedTests, Refusal> {
     let mut changed = read_changed(runtime, base)?;
-    if changed.change.paths.is_empty() {
+    if !changed.has_jvm_source() {
         return Ok(changed);
     }
     let answer = runtime.accio(&[
         "tests",
         "--changed",
         "--base",
-        changed.green.as_deref().unwrap_or(&changed.change.merge_base),
+        &accio_base(runtime, &changed),
         "--limit",
         TEST_LIMIT,
         "--budget",
@@ -297,7 +336,6 @@ pub fn changed_tests(runtime: &dyn Runtime, base: Option<&str>, inputs: &Resolut
         }
     }
     changed.cut = parsed.cut;
-    changed.other = parsed.other;
     changed.unresolved = unresolved;
     changed.partial = parsed.partial;
     let concrete = concrete_classes(runtime, named, &mut changed)?;
@@ -432,8 +470,6 @@ pub struct JvmTest {
 pub struct ParsedAnswer {
     /// The JVM tests, one per file and outer class, in the order of accio.
     pub jvm: Vec<JvmTest>,
-    /// The files of the other tests, each once.
-    pub other: Vec<String>,
     pub partial: Option<String>,
     /// Whether the time or a limit cut the answer short. Another call can then name more tests.
     pub cut: bool,
@@ -466,7 +502,7 @@ struct ListedTest {
     declaration: String,
 }
 
-/// Reads the tests and the completeness out of the answer of accio. A Kotlin or a Java file holds a JVM test; its
+/// Reads the JVM tests and the completeness out of the answer of accio. A Kotlin or a Java file holds a JVM test; its
 /// class is the first segment of the declaration, which is its outer class, the one a runner filter names.
 pub fn parse_answer(text: &str) -> Result<ParsedAnswer, Refusal> {
     let answer: Answer =
@@ -490,14 +526,13 @@ pub fn parse_answer(text: &str) -> Result<ParsedAnswer, Refusal> {
         ..ParsedAnswer::default()
     };
     for test in answer.tests {
-        if test.file.ends_with(".kt") || test.file.ends_with(".java") {
-            let class = test.declaration.split('.').next().unwrap_or_default().to_owned();
-            let jvm = JvmTest { file: test.file, class };
-            if !parsed.jvm.contains(&jvm) {
-                parsed.jvm.push(jvm);
-            }
-        } else if !parsed.other.contains(&test.file) {
-            parsed.other.push(test.file);
+        if !is_jvm_source(&test.file) {
+            continue;
+        }
+        let class = test.declaration.split('.').next().unwrap_or_default().to_owned();
+        let jvm = JvmTest { file: test.file, class };
+        if !parsed.jvm.contains(&jvm) {
+            parsed.jvm.push(jvm);
         }
     }
     Ok(parsed)

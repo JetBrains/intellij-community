@@ -736,38 +736,111 @@ fn git_dir(root: &Path) -> io::Result<PathBuf> {
     git_text(root, &["rev-parse", "--absolute-git-dir"], &Git::default()).map(PathBuf::from)
 }
 
-/// The tree of the work tree, through a copy of the index: the index of the checkout stays as it is, also for a commit
-/// that runs at the same time.
+/// A copy of the index of the checkout, to write a tree with: the index of the checkout stays as it is, also for a
+/// commit that runs at the same time. The copy goes away with the value.
+struct IndexCopy<'a> {
+    root: &'a Path,
+    dir: tempfile::TempDir,
+}
+
+impl<'a> IndexCopy<'a> {
+    fn new(root: &'a Path) -> io::Result<Self> {
+        let git_dir = git_dir(root)?;
+        let index = git_dir.join("index");
+        // In the directory of the index, so the file system can clone it: the index of the monorepo has over 100 MB.
+        let dir = tempfile::Builder::new().prefix("bt-snapshot-").tempdir_in(&git_dir)?;
+        let copy = Self { root, dir };
+        std::fs::copy(&index, copy.path())?;
+        // Git compares the time of the index with the times of its files to find a file that changed right after the index.
+        File::options()
+            .write(true)
+            .open(copy.path())?
+            .set_modified(std::fs::metadata(&index)?.modified()?)?;
+        Ok(copy)
+    }
+
+    fn path(&self) -> PathBuf {
+        self.dir.path().join("index")
+    }
+
+    /// Runs one git command on the copy. The file system monitor belongs to the index of the checkout.
+    fn git(&self, args: &[&str], input: Option<&[u8]>) -> io::Result<Vec<u8>> {
+        let index = self.path();
+        let with = Git {
+            input,
+            index: Some(&index),
+        };
+        git(self.root, &[&["-c", "core.fsmonitor=false"], args].concat(), &with)
+    }
+
+    fn write_tree(&self) -> io::Result<String> {
+        Ok(String::from_utf8_lossy(&self.git(&["write-tree"], None)?).trim_end().to_owned())
+    }
+}
+
+/// The tree of the work tree.
 fn work_tree(root: &Path) -> io::Result<String> {
-    let git_dir = git_dir(root)?;
-    let index = git_dir.join("index");
-    // In the directory of the index, so the file system can clone it: the index of the monorepo has over 100 MB.
-    let dir = tempfile::Builder::new().prefix("bt-snapshot-").tempdir_in(&git_dir)?;
-    let copy = dir.path().join("index");
-    std::fs::copy(&index, &copy)?;
-    // Git compares the time of the index with the times of its files to find a file that changed right after the index.
-    File::options()
-        .write(true)
-        .open(&copy)?
-        .set_modified(std::fs::metadata(&index)?.modified()?)?;
+    let index = IndexCopy::new(root)?;
     let mut paths = Vec::new();
     for path in local_change_paths(root)? {
         paths.extend(path);
         paths.push(0);
     }
-    let with = Git {
-        input: Some(&paths),
-        index: Some(&copy),
-    };
-    // The file system monitor belongs to the index of the checkout.
-    let no_monitor = ["-c", "core.fsmonitor=false"];
-    let update = ["update-index", "--add", "--remove", "--replace", "-z", "--stdin"];
-    git(root, &[&no_monitor[..], &update[..]].concat(), &with)?;
-    let with = Git {
-        index: Some(&copy),
-        ..Git::default()
-    };
-    git_text(root, &[&no_monitor[..], &["write-tree"]].concat(), &with)
+    index.git(&["update-index", "--add", "--remove", "--replace", "-z", "--stdin"], Some(&paths))?;
+    index.write_tree()
+}
+
+/// The `git diff` that [`RawChange::parse`] reads, without the commits.
+const RAW_DIFF: [&str; 6] = ["diff", "--raw", "-z", "--no-abbrev", "--no-renames", "--no-ext-diff"];
+
+/// One changed path of a raw diff.
+struct RawChange<'a> {
+    /// The mode and the object before the change. Both are zero for an added file.
+    old_mode: &'a [u8],
+    old_object: &'a [u8],
+    /// Whether the index holds a merge conflict of the path. The diff then names no object.
+    unmerged: bool,
+    path: &'a [u8],
+}
+
+impl<'a> RawChange<'a> {
+    /// The changes of an answer. Each is `:<old mode> <new mode> <old object> <new object> <status>`, a NUL, the path and
+    /// a NUL.
+    fn parse(answer: &'a [u8]) -> io::Result<Vec<Self>> {
+        let mut parts = answer.split(|byte| *byte == 0).filter(|part| !part.is_empty());
+        let mut changes = Vec::new();
+        while let Some(header) = parts.next() {
+            let unknown = || io::Error::other(format!("git printed an unknown raw diff: {}", String::from_utf8_lossy(header)));
+            let fields: Vec<&[u8]> = header.strip_prefix(b":").ok_or_else(unknown)?.split(|byte| *byte == b' ').collect();
+            let (&[old_mode, _, old_object, _, status], Some(path)) = (fields.as_slice(), parts.next()) else {
+                return Err(unknown());
+            };
+            changes.push(Self {
+                old_mode,
+                old_object,
+                unmerged: status == b"U",
+                path,
+            });
+        }
+        Ok(changes)
+    }
+
+    /// Adds the line of `git update-index --index-info` that undoes the change. The mode 0 removes the path.
+    fn undo(&self, lines: &mut Vec<u8>) {
+        lines.extend_from_slice(self.old_mode);
+        lines.push(b' ');
+        lines.extend_from_slice(self.old_object);
+        lines.push(b'\t');
+        lines.extend_from_slice(self.path);
+        lines.push(0);
+    }
+}
+
+/// Writes a commit of `tree` with the one parent `parent`, and answers it.
+fn commit_tree(root: &Path, tree: &str, parent: &str, message: &str) -> io::Result<String> {
+    let author = ["-c", "user.name=bt", "-c", "user.email=bt@localhost"];
+    let commit = ["commit-tree", "-p", parent, "-m", message, tree];
+    git_text(root, &[&author[..], &commit[..]].concat(), &Git::default())
 }
 
 /// The NUL-separated paths of a git answer.
@@ -894,25 +967,38 @@ impl Runtime for OsRuntime {
     }
 
     fn snapshot(&self, parent: &str) -> io::Result<String> {
-        let tree = work_tree(&self.repo_root)?;
-        let commit = self.git(&[
-            "-c",
-            "user.name=bt",
-            "-c",
-            "user.email=bt@localhost",
-            "commit-tree",
-            "-p",
-            parent,
-            "-m",
-            "bt --changed: the work tree of a run",
-            &tree,
-        ])?;
-        Ok(commit.trim().to_owned())
+        let root = &self.repo_root;
+        commit_tree(root, &work_tree(root)?, parent, "bt --changed: the work tree of a run")
     }
 
     fn paths_between(&self, from: &str, to: &str) -> io::Result<Vec<String>> {
         let diff = ["diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", from, to, "--"];
         Ok(nul_paths(&git(&self.repo_root, &diff, &Git::default())?))
+    }
+
+    /// The index of the checkout is near `snapshot`, so a diff and an update of the copy are faster than a
+    /// `git read-tree`. The diff names no object for a path with a merge conflict, so the copy then reads the tree.
+    fn narrow_base(&self, base: &str, snapshot: &str, endings: &[&str]) -> io::Result<String> {
+        let root = &self.repo_root;
+        let index = IndexCopy::new(root)?;
+        let to_snapshot = index.git(&[&RAW_DIFF[..], &["--cached", snapshot, "--"]].concat(), None)?;
+        let to_snapshot = RawChange::parse(&to_snapshot)?;
+        let mut lines = Vec::new();
+        if to_snapshot.iter().any(|change| change.unmerged) {
+            index.git(&["read-tree", snapshot], None)?;
+        } else {
+            for change in &to_snapshot {
+                change.undo(&mut lines);
+            }
+        }
+        let since_base = git(root, &[&RAW_DIFF[..], &[base, snapshot, "--"]].concat(), &Git::default())?;
+        for change in RawChange::parse(&since_base)? {
+            if endings.iter().any(|ending| change.path.ends_with(ending.as_bytes())) {
+                change.undo(&mut lines);
+            }
+        }
+        index.git(&["update-index", "-z", "--index-info"], Some(&lines))?;
+        commit_tree(root, &index.write_tree()?, base, "bt --changed: the base for accio")
     }
 
     /// A commit that a garbage collection removed is no snapshot.

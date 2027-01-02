@@ -1050,16 +1050,12 @@ fn affected_text(selection: &Selection, is_lane: bool) -> String {
 fn nothing_changed(args: &Args, changed: &ChangedTests) -> Outcome {
     let since = format!("the {} changed path(s) since {}", changed.change.paths.len(), changed.since());
     let mut lines = vec![match changed.left_out() {
+        0 if !changed.has_jvm_source() && !changed.change.paths.is_empty() => {
+            format!("NOTHING CHANGED  no Kotlin or Java file is among {since}, so no test ran.")
+        }
         0 => format!("NOTHING CHANGED  no test class reaches {since}, so no test ran."),
         classes => format!("NOTHING RUN  {classes} test class(es) reach {since}, and the run leaves out every one, so no test ran."),
     }];
-    if !changed.other.is_empty() {
-        lines.push(format!(
-            "note   {} test file(s) of another framework reach the change, which --changed does not run: {}",
-            changed.other.len(),
-            changed.other.join(", ")
-        ));
-    }
     lines.extend(changed.notes().iter().map(|note| format!("note   {note}")));
     let json = args.shared.json.then(|| {
         let mut payload = infra_payload("");

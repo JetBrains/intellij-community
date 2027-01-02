@@ -236,6 +236,9 @@ fn the_bep_file_is_deleted_even_when_the_run_blows_up() {
         fn paths_between(&self, from: &str, to: &str) -> std::io::Result<Vec<String>> {
             self.0.paths_between(from, to)
         }
+        fn narrow_base(&self, base: &str, snapshot: &str, endings: &[&str]) -> std::io::Result<String> {
+            self.0.narrow_base(base, snapshot, endings)
+        }
         fn green_snapshot(&self) -> std::io::Result<Option<bt_core::runtime::Snapshot>> {
             self.0.green_snapshot()
         }

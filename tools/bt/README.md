@@ -172,8 +172,16 @@ change and the merge base are the ones of `--affected`.
 accio names each test by its file and its declaration, without the FQN. One `accio symbol` call for the class names
 gives the FQN of the class of each file, and the FQN resolves as a class selector does, so a class that several test
 targets of one module run goes to the main one. accio names an abstract test class and not its subclasses, so
-`accio implementations` gives the subclasses that run in its place. A test of another framework, such as a Rust test of
-a crate, is counted in the `note` line and not run.
+`accio implementations` gives the subclasses that run in its place.
+
+The run has only JVM tests, so accio reads only the changes of `.kt` and `.java` files. A change of another file is
+counted in a `note` line, and nothing checks it: run the test target of that file by its label. A change without a `.kt`
+or `.java` file does not ask accio. `accio tests` has no option for the languages of the changes, and without one it
+walks the callers of each Rust, Starlark and JavaScript change too (JetBrains/accio#5279). So for a change of several
+languages, bt gives `--base` a commit of its own: the `.kt` and `.java` files of the real base, and each other file as
+in the work tree. It writes that commit as it writes the one of a green run, and no ref names it. The report and the
+`--json` payload keep the real base. When git cannot write the commit, accio gets the real base and the run takes
+longer.
 
 After a green run, the next `--changed` takes only what changed since, and its `note` line says so. bt writes the work
 tree as a commit before accio selects the tests, through a copy of the index, and untracked files are a part of it. An edit

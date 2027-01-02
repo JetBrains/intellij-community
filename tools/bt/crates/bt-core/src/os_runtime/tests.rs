@@ -472,6 +472,96 @@ fn a_snapshot_holds_the_work_tree_and_leaves_the_checkout_as_it_is() {
     assert_eq!(leftovers, Vec::<String>::new());
 }
 
+/// The narrow base has the Kotlin and Java files of the base and every other file of the snapshot, and it changes nothing
+/// of the checkout. The index of the checkout can be away from both commits, also by a merge conflict.
+#[test]
+fn a_narrow_base_differs_from_the_snapshot_only_in_the_files_with_its_endings() {
+    let Some(dir) = repository_dir() else {
+        return;
+    };
+    let repo = dir.path().join("main");
+    for path in [
+        "Edited.kt",
+        "Deleted.kt",
+        "Old.java",
+        "edited.rs",
+        "deleted.rs",
+        "undone.rs",
+        "same.rs",
+        "conflict.rs",
+        "Conflict.kt",
+    ] {
+        write_in(&repo, &format!("a/{path}"), "first\n");
+    }
+    commit_everything(&repo);
+    let base = git_in(&repo, &["rev-parse", "HEAD"]);
+    git_in(&repo, &["checkout", "-q", "-b", "theirs"]);
+    for path in ["conflict.rs", "Conflict.kt"] {
+        write_in(&repo, &format!("a/{path}"), "theirs\n");
+    }
+    git_in(&repo, &["commit", "-q", "-am", "theirs"]);
+    git_in(&repo, &["checkout", "-q", "-b", "ours", &base]);
+    for path in ["Edited.kt", "edited.rs", "undone.rs", "conflict.rs", "Conflict.kt"] {
+        write_in(&repo, &format!("a/{path}"), "second\n");
+    }
+    git_in(&repo, &["commit", "-q", "-am", "ours"]);
+    write_in(&repo, "a/undone.rs", "first\n");
+    write_in(&repo, "a/Staged.java", "new\n");
+    write_in(&repo, "a/staged.rs", "new\n");
+    git_in(&repo, &["add", "a/Staged.java", "a/staged.rs"]);
+    for path in ["Deleted.kt", "deleted.rs"] {
+        std::fs::remove_file(repo.join("a").join(path)).expect("delete");
+    }
+    write_in(&repo, "b/Untracked.kt", "new\n");
+    write_in(&repo, "b/untracked.rs", "new\n");
+
+    let host = OsRuntime::builder(&repo).build();
+    let state = || {
+        (
+            git_in(&repo, &["status", "--porcelain", "--untracked-files=all"]),
+            git_in(&repo, &["rev-parse", "HEAD"]),
+            git_in(&repo, &["ls-files", "--stage"]),
+        )
+    };
+    let check = |conflict: bool| {
+        let before = state();
+        let snapshot = host.snapshot(&base).expect("git writes the work tree");
+        let narrow = host.narrow_base(&base, &snapshot, &[".kt", ".java"]).expect("git writes the base");
+        assert_eq!(state(), before, "conflict {conflict}");
+        assert_eq!(git_in(&repo, &["rev-parse", &format!("{narrow}^")]), base);
+        let jvm = ["a/Conflict.kt", "a/Deleted.kt", "a/Edited.kt", "a/Staged.java", "b/Untracked.kt"];
+        let other = ["a/conflict.rs", "a/deleted.rs", "a/edited.rs", "a/staged.rs", "b/untracked.rs"];
+        assert_eq!(
+            host.paths_between(&narrow, &snapshot).expect("git compares"),
+            jvm,
+            "conflict {conflict}"
+        );
+        assert_eq!(
+            host.paths_between(&base, &narrow).expect("git compares"),
+            other,
+            "conflict {conflict}"
+        );
+    };
+    check(false);
+
+    git_in(&repo, &["commit", "-q", "-m", "staged"]);
+    for path in ["a/Deleted.kt", "a/deleted.rs"] {
+        git_in(&repo, &["rm", "-q", "--cached", path]);
+    }
+    git_in(&repo, &["commit", "-q", "-m", "deleted"]);
+    git_in(&repo, &["add", "a/undone.rs"]);
+    git_in(&repo, &["commit", "-q", "-m", "undone"]);
+    let merged = git_command()
+        .arg("-C")
+        .arg(&repo)
+        .args(["merge", "-q", "theirs"])
+        .output()
+        .expect("git runs");
+    assert!(!merged.status.success(), "both sides changed the same line");
+    assert!(git_in(&repo, &["status", "--porcelain"]).contains("UU a/conflict.rs"));
+    check(true);
+}
+
 /// Each work tree keeps its own last green snapshot. A garbage collection that removed the commit leaves no snapshot
 /// and no broken checkout.
 #[test]

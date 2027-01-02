@@ -110,6 +110,11 @@ pub trait Runtime: Sync {
     /// Every repo-relative path, with `/`, whose file differs between two commits, sorted.
     fn paths_between(&self, from: &str, to: &str) -> io::Result<Vec<String>>;
 
+    /// Writes a commit with the one parent `base`, and answers it. Its tree is the one of `snapshot`, but each file whose
+    /// path ends with one of `endings` is as in `base`. So it differs from `snapshot` only in files with these endings. No
+    /// branch, index or file of the checkout changes.
+    fn narrow_base(&self, base: &str, snapshot: &str, endings: &[&str]) -> io::Result<String>;
+
     /// The snapshot that [`Runtime::set_green_snapshot`] kept last in this checkout, or `None`.
     fn green_snapshot(&self) -> io::Result<Option<Snapshot>>;
 

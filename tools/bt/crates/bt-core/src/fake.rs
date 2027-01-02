@@ -145,6 +145,8 @@ pub struct State {
     pub snapshot_parents: Vec<String>,
     /// The error of each [`Runtime::snapshot`], when a test scripts one.
     pub snapshot_error: Option<String>,
+    /// The error of each [`Runtime::narrow_base`], when a test scripts one.
+    pub narrow_base_error: Option<String>,
     /// The answer of [`Runtime::host_slot`].
     pub host_slot: bool,
     /// The answer of [`Runtime::host_cpus`].
@@ -560,6 +562,15 @@ impl Runtime for FakeRuntime {
     fn paths_between(&self, from: &str, to: &str) -> io::Result<Vec<String>> {
         assert_eq!(to, SNAPSHOT, "a change goes up to the snapshot of the work tree");
         self.changed_paths(from)
+    }
+
+    /// `<base>:` and the endings, or the scripted error.
+    fn narrow_base(&self, base: &str, snapshot: &str, endings: &[&str]) -> io::Result<String> {
+        assert_eq!(snapshot, SNAPSHOT, "a change goes up to the snapshot of the work tree");
+        match &self.state().narrow_base_error {
+            Some(error) => Err(io::Error::other(error.clone())),
+            None => Ok(format!("{base}:{}", endings.concat())),
+        }
     }
 
     fn green_snapshot(&self) -> io::Result<Option<Snapshot>> {

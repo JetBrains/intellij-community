@@ -57,15 +57,11 @@ fn a_changed_dry_run_runs_the_classes_of_accio_by_their_targets_and_notes_a_part
     );
 }
 
-/// A change that no test class reaches runs nothing and is green. A test of another framework is named, not run.
+/// A change that no test class reaches runs nothing and is green.
 #[test]
 fn a_change_that_no_test_class_reaches_runs_nothing() {
-    let answer = serde_json::json!({
-        "complete": true,
-        "tests": [{"file": "tools/x/src/a.rs", "declaration": "a_test", "framework": "rust"}],
-    })
-    .to_string();
-    let fake = changed_checkout(&["tools/x/src/lib.rs"], &answer);
+    let answer = serde_json::json!({"complete": true, "tests": []}).to_string();
+    let fake = changed_checkout(&["plugins/sample/shared/core/src/Thread.kt"], &answer);
     let outcome = run(&["--changed", "--json"], &fake);
     assert_eq!(outcome.exit_code, exit::GREEN, "{}", outcome.text);
     assert!(fake.spawned().is_empty(), "{:?}", fake.spawned());
@@ -73,7 +69,6 @@ fn a_change_that_no_test_class_reaches_runs_nothing() {
         &outcome.text,
         &[
             "NOTHING CHANGED  no test class reaches the 1 changed path(s) since base01234567 (the merge base of HEAD and master), so no test ran.",
-            "note   1 test file(s) of another framework reach the change, which --changed does not run: tools/x/src/a.rs",
         ],
     );
     let payload = outcome.json.expect("--json answers a payload");
@@ -82,6 +77,24 @@ fn a_change_that_no_test_class_reaches_runs_nothing() {
     assert_eq!(changed.merge_base, CHANGED_MERGE_BASE);
     assert_eq!(changed.classes, Vec::<String>::new());
     assert_eq!(changed.partial, None);
+}
+
+/// accio is not asked about a change without a Kotlin or Java file. The answer names the files that nothing checked.
+#[test]
+fn a_change_of_other_languages_runs_nothing_and_names_its_files() {
+    let fake = fake_sample_tree();
+    fake.set_changed("master", CHANGED_MERGE_BASE, &["a.rs", "b.rs", "c.mjs", "d.md"]);
+    let outcome = run(&["--changed", "--json"], &fake);
+    assert_eq!(outcome.exit_code, exit::GREEN, "{}", outcome.text);
+    assert_eq!(fake.accio_calls(), Vec::<String>::new());
+    assert!(fake.spawned().is_empty(), "{:?}", fake.spawned());
+    assert_eq!(
+        outcome.text,
+        "NOTHING CHANGED  no Kotlin or Java file is among the 4 changed path(s) since base01234567 (the merge base of HEAD and master), so no test ran.\n\
+         note   --changed checks only Kotlin and Java files; pass the label of a test target to check the 4 other changed file(s): a.rs; b.rs; c.mjs; … (+1 more)"
+    );
+    let changed = outcome.json.expect("--json answers a payload").changed.expect("the selection");
+    assert_eq!((changed.merge_base.as_str(), changed.changed_paths), (CHANGED_MERGE_BASE, 4));
 }
 
 /// A change that reaches only classes which the run leaves out says so: no test ran, and the answer is not the one of a
