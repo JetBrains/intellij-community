@@ -124,5 +124,28 @@ sealed interface ModPlanInlineRename {
       }
       return Accepted(occurrences, commentOccurrences, searchInComments, searchTextOccurrences)
     }
+
+    /**
+     * Keeps the search options that the user chose in the inline rename, so that the next [find] and the rename form start with them.
+     * The settings keep them for the kind of the element, such as a class or a method.
+     *
+     * @param renamed the element that the rename renames, see [find]
+     * @param searchInComments the value of [ModPlanRenameOptions.SEARCH_IN_COMMENTS]; null to keep the old one
+     * @param searchTextOccurrences the value of [ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES]; null to keep the old one
+     */
+    @JvmStatic
+    @RequiresReadLock
+    fun rememberSearchOptions(renamed: PsiElement, searchInComments: Boolean?, searchTextOccurrences: Boolean?) {
+      val subject = SymbolPointer.of(renamed)
+      val storage = ModPlanRenameRefactoring.findOwner(subject)?.searchStorage(subject) ?: return
+      var searchValues = storage.load(ModPlanOptionValues.EMPTY)
+      if (searchInComments != null) {
+        searchValues = searchValues.with(ModPlanRenameOptions.SEARCH_IN_COMMENTS, searchInComments)
+      }
+      if (searchTextOccurrences != null) {
+        searchValues = searchValues.with(ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES, searchTextOccurrences)
+      }
+      storage.store(searchValues)
+    }
   }
 }

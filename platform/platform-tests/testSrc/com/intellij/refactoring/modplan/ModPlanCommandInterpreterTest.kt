@@ -110,7 +110,7 @@ class ModPlanCommandInterpreterTest {
     val storage = object : ModPlanQuestion.Storage {
       override fun load(optionValues: ModPlanOptionValues): ModPlanOptionValues = optionValues.with(flag, true)
 
-      override fun store(answers: ModPlanOptionValues) = fail("A command must not store the answers")
+      override fun store(answers: ModPlanOptionValues) = fail("Batch execution must not store the start values")
     }
     val command = command(requestOf(file), storage)
 
@@ -122,12 +122,46 @@ class ModPlanCommandInterpreterTest {
   }
 
   @Test
+  fun `test a changed answer goes to the storage`() {
+    val file = myFixture.addFileToProject("a.txt", "a")
+    val storedAnswers = ArrayList<ModPlanOptionValues>()
+    val storage = object : ModPlanQuestion.Storage {
+      override fun load(optionValues: ModPlanOptionValues): ModPlanOptionValues = optionValues.with(flag, true)
+
+      override fun store(answers: ModPlanOptionValues) {
+        storedAnswers.add(answers)
+      }
+    }
+    val command = command(requestOf(file), storage) as ModEditOptions<*>
+
+    inBackground { command.applyOptions(mapOf("flag" to false)) }
+
+    assertEquals(listOf(ModPlanOptionValues.EMPTY.with(flag, false)), storedAnswers)
+    assertEquals(listOf(false), collectedFlags)
+  }
+
+  @Test
+  fun `test a run without the remembered values does not store a changed answer`() {
+    val file = myFixture.addFileToProject("a.txt", "a")
+    val storage = object : ModPlanQuestion.Storage {
+      override fun load(optionValues: ModPlanOptionValues): ModPlanOptionValues = optionValues
+
+      override fun store(answers: ModPlanOptionValues) = fail("A run without the remembered values must not store the answers")
+    }
+    val command = command(requestOf(file), storage, loadsRememberedValues = false) as ModEditOptions<*>
+
+    inBackground { command.applyOptions(mapOf("flag" to true)) }
+
+    assertEquals(listOf(true), collectedFlags)
+  }
+
+  @Test
   fun `test a run without the remembered values takes the values of the request`(): Unit = timeoutRunBlocking {
     val file = myFixture.addFileToProject("a.txt", "a")
     val storage = object : ModPlanQuestion.Storage {
       override fun load(optionValues: ModPlanOptionValues): ModPlanOptionValues = optionValues.with(flag, true)
 
-      override fun store(answers: ModPlanOptionValues) = fail("A command must not store the answers")
+      override fun store(answers: ModPlanOptionValues) = fail("A run without the remembered values must not store the answers")
     }
     val command = command(requestOf(file), storage, loadsRememberedValues = false)
 

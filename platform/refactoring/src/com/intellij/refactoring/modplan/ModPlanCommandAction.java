@@ -54,7 +54,7 @@ public class ModPlanCommandAction implements ModCommandAction {
   private final boolean myLoadsRememberedValues;
 
   /**
-   * An action whose questions start with the values that their storages remember.
+   * An action whose questions start with the values that their storages remember. The storages keep the answers.
    *
    * @param request the request of the refactoring; its options are the answers known up front
    * @param anchor  the element the action is invoked on; a conflict with no place of its own is shown at it
@@ -69,8 +69,9 @@ public class ModPlanCommandAction implements ModCommandAction {
   }
 
   /**
-   * @param loadsRememberedValues whether the questions start with the values that their storages remember; false starts them with the
-   *                              option values of the request, or the defaults of the options, as LSP needs
+   * @param loadsRememberedValues whether the questions start with the values that their storages remember, and the storages keep the
+   *                              answers; false starts them with the option values of the request, or the defaults of the options, and
+   *                              keeps nothing, as LSP needs
    * @see #ModPlanCommandAction(ModPlanRefactoring, ModPlanRequest, PsiElement, String)
    */
   @RequiresReadLock

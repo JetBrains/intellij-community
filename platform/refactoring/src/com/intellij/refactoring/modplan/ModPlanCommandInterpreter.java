@@ -23,10 +23,10 @@ import java.util.function.Function;
  * <p>
  * Use it everywhere except IDE code on the EDT.
  * <p>
- * The questions start with the values that the storages of the forms remember, if the run loads them; otherwise with the option
- * values of the request, or the defaults of the options. Batch execution and a client without the dialogs take these values. In the
- * unit-test mode, the chain runs headless and nothing is asked, as the legacy refactorings behave in it. Set {@link #ASKS_IN_TESTS} to
- * ask the questions.
+ * The questions start with the values that the storages of the forms remember, and the storages keep the answers, if the run loads
+ * them; otherwise the questions start with the option values of the request, or the defaults of the options. Batch execution and a
+ * client without the dialogs take these values. In the unit-test mode, the chain runs headless and nothing is asked, as the legacy
+ * refactorings behave in it. Set {@link #ASKS_IN_TESTS} to ask the questions.
  *
  * @see ModPlanUiInterpreter
  */
@@ -66,8 +66,8 @@ public final class ModPlanCommandInterpreter {
    * chain.
    *
    * @param title                 the title of the dialogs of the questions
-   * @param loadsRememberedValues whether the questions start with the values that the storages of the forms remember. LSP passes false,
-   *                              so that a client gets the defaults
+   * @param loadsRememberedValues whether the questions start with the values that the storages of the forms remember, and the storages
+   *                              keep the answers, as the dialog of the IDE does. LSP passes false, so that a client gets the defaults
    * @param chain                 the call that gives the chain of {@code request}; called again if PSI changed after the questions
    * @return the result of the chain, after the questions; the cancel of a question cancels the command
    */
@@ -99,7 +99,12 @@ public final class ModPlanCommandInterpreter {
         if (loadsRememberedValues && storage != null) {
           initialValues = storage.load(initialValues);
         }
-        yield ModPlanQuestion.askCommand(title, askingResult.question(), initialValues, answers -> {
+        ModPlanOptionValues startValues = initialValues;
+        yield ModPlanQuestion.askCommand(title, askingResult.question(), startValues, answers -> {
+          // Batch execution answers with the start values, so a storage keeps only a change.
+          if (loadsRememberedValues && storage != null && !answers.equals(startValues)) {
+            storage.store(answers);
+          }
           // The next command of a ModEditOptions runs in a background read action, but executeInBatch runs on the EDT and calls it at once
           // with the default answers, such as in Code Cleanup. There the chain goes on in a background read action under a modal progress.
           ModPlanChain.ChainResult<ModCommand> nextResult = ApplicationManager.getApplication().isDispatchThread()
