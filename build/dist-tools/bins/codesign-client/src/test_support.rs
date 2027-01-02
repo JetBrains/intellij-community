@@ -67,7 +67,7 @@ impl Fake {
             let links = if script.link.is_empty() { &vec![ok(&link)] } else { &script.link };
             let (kind, answers) = match request.path.as_str() {
                 "/auth" => (0, &script.login),
-                "/api/v1/put-task" => (1, &script.upload),
+                "/api/v1/put-task" | "/api/v1/gpg/put-task" => (1, &script.upload),
                 "/api/v1/get-task/task-1" => (2, &script.poll),
                 "/api/v1/get-artifact-url/task-1" => (3, links),
                 "/storage/file" => (4, &script.download),

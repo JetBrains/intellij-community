@@ -152,7 +152,7 @@ class BazelDistInstallersTest {
         "artifacts": "_main/build/light_installer_artifacts",
         "crossPlatformZip": "_main/build/light_installer_cross_platform_zip.zip",
         "exports": [
-          {"platform": "darwin_aarch64", "content": "_main/build/darwin.json", "productInfo": "_main/build/darwin-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macArchive": ${installerEntry("darwin.sit", sbom = true)}, "macNotarizationSubmission": "_main/build/darwin.notarization.json", "macDmgSbom": "_main/build/darwin.dmg-sbom", "macArchiveWithoutRuntime": ${installerEntry("darwin-no-jdk.mac.zip")}},
+          {"platform": "darwin_aarch64", "content": "_main/build/darwin.json", "productInfo": "_main/build/darwin-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/darwin-product-info.json", "macArchive": ${installerEntry("darwin.sit", sbom = true, signed = true)}, "macNotarizationSubmission": "_main/build/darwin.notarization.json", "macDmgSbom": "_main/build/darwin.dmg-sbom", "macArchiveWithoutRuntime": ${installerEntry("darwin-no-jdk.mac.zip")}},
           {"platform": "linux_x64", "content": "_main/build/linux.json", "productInfo": "_main/build/linux-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/linux-product-info.json", "linuxArchive": ${installerEntry("linux.tar.gz")}, "snaps": {"ide": ${installerEntry("ide.snap")}, "ide-ultimate": ${installerEntry("ide-ultimate.snap")}}},
           {"platform": "windows_x64", "content": "_main/build/win.json", "productInfo": "_main/build/win-product-info-with-runtime.json", "productInfoWithoutRuntime": "_main/build/win-product-info.json", "windowsZip": ${installerEntry("win.zip")}, "windowsZipWithoutRuntime": ${installerEntry("win-no-jbr.zip")}, "windowsExe": ${installerEntry("win.exe")}, "windowsUninstaller": "_main/build/win.Uninstall.exe"}
         ],
@@ -176,6 +176,8 @@ class BazelDistInstallersTest {
     assertThat(signed.installer.checksums).isEqualTo(runfiles.resolve("_main/build/darwin.sit.checksums.json"))
     assertThat(signed.installer.sha256).isEqualTo(runfiles.resolve("_main/build/darwin.sit.sha256"))
     assertThat(signed.installer.sha512).isEqualTo(runfiles.resolve("_main/build/darwin.sit.sha512"))
+    assertThat(signed.installer.sha256Signature).isEqualTo(runfiles.resolve("_main/build/darwin.sit.sha256.asc"))
+    assertThat(signed.installer.sha512Signature).isEqualTo(runfiles.resolve("_main/build/darwin.sit.sha512.asc"))
     assertThat(signed.installer.sbom).isEqualTo(runfiles.resolve("_main/build/darwin.sit.spdx.json"))
     assertThat(signed.isSigned).isTrue()
     assertThat(signed.notarySubmission).isEqualTo(runfiles.resolve("_main/build/darwin.notarization.json"))
@@ -183,6 +185,8 @@ class BazelDistInstallersTest {
     val unsigned = mac.macArchiveWithoutRuntime!!
     assertThat(unsigned.installer.file).isEqualTo(runfiles.resolve("_main/build/darwin-no-jdk.mac.zip"))
     assertThat(unsigned.installer.sbom).isNull()
+    assertThat(unsigned.installer.sha256Signature).isNull()
+    assertThat(unsigned.installer.sha512Signature).isNull()
     assertThat(unsigned.isSigned).isFalse()
     assertThat(unsigned.notarySubmission).isNull()
     assertThat(unsigned.dmgSbom).isNull()
@@ -218,10 +222,11 @@ class BazelDistInstallersTest {
     assertThat(readBazelDistInstallerInputs(manifest) { runfiles.resolve(it) }.publishedPlugins).isEqualTo(runfiles.resolve("_main/published"))
   }
 
-  private fun installerEntry(name: String, sbom: Boolean = false): String {
+  private fun installerEntry(name: String, sbom: Boolean = false, signed: Boolean = false): String {
     val file = "_main/build/$name"
     val sbomEntry = if (sbom) """, "sbom": "$file.spdx.json"""" else ""
-    return """{"file": "$file", "checksums": "$file.checksums.json", "sha256": "$file.sha256", "sha512": "$file.sha512"$sbomEntry}"""
+    val signatures = if (signed) """, "sha256Signature": "$file.sha256.asc", "sha512Signature": "$file.sha512.asc"""" else ""
+    return """{"file": "$file", "checksums": "$file.checksums.json", "sha256": "$file.sha256", "sha512": "$file.sha512"$sbomEntry$signatures}"""
   }
 
   @Test

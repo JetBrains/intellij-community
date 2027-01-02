@@ -11,7 +11,7 @@ use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
 use crate::entries::check_signed;
-use crate::{Arguments, parse};
+use crate::{Arguments, check_signature, parse};
 
 fn arguments(args: &[String]) -> anyhow::Result<Arguments> {
     parse(args.iter().map(OsString::from))
@@ -57,8 +57,8 @@ fn a_file_extension_states_the_content_of_the_file() {
 #[test]
 fn other_arguments_are_refused() {
     for (extra, message) in [
-        (vec![], "expected one archive to sign"),
-        (vec!["a.zip", "b.zip"], "expected one archive to sign"),
+        (vec![], "expected one file to sign"),
+        (vec!["a.zip", "b.zip"], "expected one file to sign"),
         (vec!["--extension=a", "a.zip"], "extension \"a\" must have the form name=value"),
         (vec!["--file-extension=e=absent.xml", "a.zip"], "cannot read absent.xml"),
         (vec!["--in-place", "a.zip"], "unknown option: --in-place"),
@@ -153,4 +153,19 @@ fn a_damaged_file_of_a_signed_archive_is_named() {
              A.app/copied is not a link\n{PRODUCT_INFO} has another content"
         ),
     );
+}
+
+#[test]
+fn a_gpg_signature_starts_with_its_packet() {
+    let dir = testkit::TempDir::new();
+    let file = dir.path().join("a.sha256.asc");
+    for (content, is_signature) in [
+        (b"\x89\x01\x9c\x04".as_slice(), true),
+        (b"\xc2\xc0\x04", true),
+        (b"84d2b307 *a.tar.gz", false),
+        (b"", false),
+    ] {
+        testkit::write_file(&file, content);
+        assert_eq!(check_signature(&file).is_ok(), is_signature, "{content:?}");
+    }
 }

@@ -834,8 +834,13 @@ def _installer_entry(ctx, installer):
         "sha256": rlocation_path(ctx, installer.sha256),
         "sha512": rlocation_path(ctx, installer.sha512),
     }
-    if installer.sbom:
-        entry["sbom"] = rlocation_path(ctx, installer.sbom)
+    for key, file in [
+        ("sbom", installer.sbom),
+        ("sha256Signature", installer.sha256_signature),
+        ("sha512Signature", installer.sha512_signature),
+    ]:
+        if file:
+            entry[key] = rlocation_path(ctx, file)
     return entry
 
 def _ide_installer_inputs_impl(ctx):

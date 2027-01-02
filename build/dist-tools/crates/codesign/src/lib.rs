@@ -26,6 +26,9 @@ pub const RETRY_BASE_DELAYS: [Duration; MAX_ATTEMPTS - 1] = [
 ];
 pub const MAX_RETRY_JITTER_MS: u64 = 500;
 
+/// The extension with the GPG key. With it, the service gives a detached signature in place of a signed file.
+pub const GPG_KEY_IDENTITY: &str = "gpg-key-identity";
+
 const TRANSIENT_PHRASES: &[&str] = &[
     "internal server error",
     "bad gateway",

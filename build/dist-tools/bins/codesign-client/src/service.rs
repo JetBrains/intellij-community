@@ -22,6 +22,9 @@ const WRITE_TIMEOUT: Duration = Duration::from_mins(2);
 /// The service answers an upload after it stored the file, so the first read of an answer takes the longest.
 const READ_TIMEOUT: Duration = Duration::from_mins(5);
 
+/// The extension with the GPG key. The service makes a detached GPG signature at an address of its own.
+const GPG_KEY_IDENTITY: &str = "gpg-key-identity";
+
 /// The longest text of an unknown error body that an error states.
 const MAX_ERROR_TEXT: usize = 300;
 
@@ -131,9 +134,11 @@ impl Service {
             .map_err(Failure::Permanent)?;
         // Rounded up, because the service reads 0 as no limit.
         let max_wait_seconds = max_wait.as_millis().div_ceil(1000).to_string();
+        let is_gpg = request.extensions.iter().any(|(name, _)| name == GPG_KEY_IDENTITY);
+        let path = if is_gpg { "api/v1/gpg/put-task" } else { "api/v1/put-task" };
         let mut upload = self
             .agent
-            .post(format!("{}/api/v1/put-task", self.url))
+            .post(format!("{}/{path}", self.url))
             .header("Authorization", self.bearer())
             .content_type(&request.content_type)
             .query("name", &request.name)

@@ -11,6 +11,7 @@ import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.NativeBinaryDownloader
 import org.jetbrains.intellij.build.OsFamily
+import org.jetbrains.intellij.build.SignNativeFileMode
 import org.jetbrains.intellij.build.dependencies.TeamCityHelper
 import org.jetbrains.intellij.build.executeStep
 import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
@@ -224,7 +225,7 @@ interface OsSpecificDistributionBuilder {
 
   /**
    * Publishes [installer] of Bazel as [target], with [productInfo], the signed checksums and the software bill of materials
-   * beside it. Bazel wrote each of these files, and only the signatures are new.
+   * beside it. Bazel wrote each of these files.
    *
    * [target] has the name that the build scripts give to the installer. The method fails when Bazel gives another name, because
    * the checksums and the software bill of materials state it.
@@ -247,10 +248,21 @@ interface OsSpecificDistributionBuilder {
       }
 
       publishBeside(productInfo, target.resolveProductInfoJsonSibling())
-      for ((source, extension) in listOf(installer.sha256 to "sha256", installer.sha512 to "sha512")) {
-        val checksumFile = target.resolveSibling("${target.name}.$extension")
-        publishBeside(source, checksumFile)
-        sign(context, checksumFile)
+      for ((source, signature, extension) in listOf(
+        Triple(installer.sha256, installer.sha256Signature, "sha256"),
+        Triple(installer.sha512, installer.sha512Signature, "sha512"),
+      )) {
+        publishBeside(source, target.resolveSibling("${target.name}.$extension"))
+        if (signature != null) {
+          publishBeside(signature, target.resolveSibling("${target.name}.$extension.asc"))
+        }
+        else {
+          check(!isChecksumSignatureRequired(context)) {
+            "Bazel did not sign the checksums of ${installer.file}. " +
+            "Pass --@community//platform/build-scripts/bazel-rules:native_files_signing to Bazel, " +
+            "or skip the step '${BuildOptions.CHECKSUM_SIGN_STEP}'"
+          }
+        }
       }
 
       if (installer.sbom != null && !context.isStepSkipped(SoftwareBillOfMaterials.STEP_ID)) {
@@ -266,6 +278,13 @@ interface OsSpecificDistributionBuilder {
       )
     }
   }
+}
+
+/** A build in the development mode has no signing account, and a product can have no signing tool. */
+private fun isChecksumSignatureRequired(context: BuildContext): Boolean {
+  return !context.isStepSkipped(BuildOptions.CHECKSUM_SIGN_STEP) &&
+         !context.options.isInDevelopmentMode &&
+         context.proprietaryBuildTools.signTool.signNativeFileMode != SignNativeFileMode.DISABLED
 }
 
 /** The directory of the bundled runtime in an IDE home. */

@@ -7,6 +7,8 @@ replaces them, and each later reader takes the name from the result. The build s
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("//platform/build-scripts/bazel-rules:dist_build_date.bzl", "DIST_PINNED_BUILD_DATE_IN_SECONDS", "IDE_BUILD_DATE_ATTR", "ide_build_date_in_seconds")
+load("//platform/build-scripts/bazel-rules:dist_tool_info.bzl", "dist_tool_inputs")
+load("//platform/build-scripts/bazel-rules:native_files_signing.bzl", "NATIVE_FILES_SIGNING_ATTRS", "SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS", "native_files_signing_for")
 
 # The creator that the plan generator requires, see `installerDownloadUrl` of `distPlanGenerator.kt`.
 _CREATOR = "Organization: JetBrains s.r.o."
@@ -24,7 +26,10 @@ _EXECUTION_REQUIREMENTS = {
     "no-remote-exec": "1",
 }
 
-PUBLISHED_FILE_ATTRS = {
+# The step id of the build scripts that signs the checksums.
+_CHECKSUM_SIGN_STEP = "checksum_sign"
+
+PUBLISHED_FILE_ATTRS = NATIVE_FILES_SIGNING_ATTRS | {
     "application_info": attr.label(
         allow_single_file = True,
         doc = "`ApplicationInfo.xml` of the product, with the version in a published name and the EAP state.",
@@ -42,6 +47,11 @@ PUBLISHED_FILE_ATTRS = {
         doc = "`ApplicationInfo.xml` of the host product of a frontend.",
     ),
     "product_code": attr.string(mandatory = True),
+    "_archive_signer": attr.label(
+        default = Label("//platform/build-scripts/bazel-rules:archive_signer"),
+        executable = True,
+        cfg = "exec",
+    ),
     "_artifact_directory": attr.label(
         default = Label("//build/dist-tools/bins/artifact-directory:artifact-directory_opt"),
         executable = True,
@@ -126,6 +136,37 @@ def _sbom_options(ctx, inputs, with_runtime):
 def _has_sbom(ctx):
     return bool(ctx.attr.download_url) and _SBOM_STEP not in ctx.attr._skip_steps[BuildSettingInfo].value
 
+def _waiting_resources(_os, _inputs):
+    """The tool waits for a service, so it reserves no CPU."""
+    return {"cpu": 0, "memory": 64}
+
+def _gpg_signature(ctx, file):
+    """Declares the detached GPG signature of a checksum file, or returns `None` when the build does not sign."""
+    signing = native_files_signing_for(ctx, "all", "")
+    if not signing or not signing.gpg_key_identity or _CHECKSUM_SIGN_STEP in ctx.attr._skip_steps[BuildSettingInfo].value:
+        return None
+    signature = ctx.actions.declare_file(file.basename + ".asc")
+    ctx.actions.run(
+        executable = ctx.executable._archive_signer,
+        tools = dist_tool_inputs(ctx.attr._archive_signer),
+        arguments = [
+            "--client=" + signing.client.path,
+            "--credentials=" + signing.credentials,
+            "--content-type=application/x-binary",
+            "--extension=gpg-key-identity=" + signing.gpg_key_identity,
+            "--extension=gpg_armor=false",
+            "--out=" + signature.path,
+            file.path,
+        ],
+        inputs = [file, signing.client],
+        outputs = [signature],
+        execution_requirements = SIGN_NATIVE_FILES_EXECUTION_REQUIREMENTS | {"no-cache": "1"},
+        resource_set = _waiting_resources,
+        mnemonic = "DistChecksumSign",
+        progress_message = "Signing the checksums %s" % file.short_path,
+    )
+    return signature
+
 def published_file(ctx, file, key, name_end, inputs, with_runtime = True):
     """Declares the actions of one installer. The rule has the attributes `PUBLISHED_FILE_ATTRS`.
 
@@ -137,8 +178,9 @@ def published_file(ctx, file, key, name_end, inputs, with_runtime = True):
         inputs: the result of `sbom_inputs`.
         with_runtime: whether the installer bundles the runtime.
     Returns:
-        A struct with the `file`, the `checksums` with the published name, the `sha256`, the `sha512`, and the `sbom`, which is
-        `None` when the build skips it. The result is `None` without a `file`.
+        A struct with the `file`, the `checksums` with the published name, the `sha256`, the `sha512`, their GPG signatures
+        `sha256_signature` and `sha512_signature`, and the `sbom`. A signature or the `sbom` is `None` when the build skips it.
+        The result is `None` without a `file`.
     """
     if file == None:
         return None
@@ -180,7 +222,15 @@ def published_file(ctx, file, key, name_end, inputs, with_runtime = True):
             mnemonic = "DistSbom",
             progress_message = "Writing the software bill of materials of %s" % file.short_path,
         )
-    return struct(file = file, checksums = checksums, sha256 = sha256, sha512 = sha512, sbom = sbom)
+    return struct(
+        file = file,
+        checksums = checksums,
+        sha256 = sha256,
+        sha256_signature = _gpg_signature(ctx, sha256),
+        sha512 = sha512,
+        sha512_signature = _gpg_signature(ctx, sha512),
+        sbom = sbom,
+    )
 
 def dmg_sbom(ctx, key, inputs, with_runtime):
     """Declares the directory with which a macOS agent writes the software bill of materials of a `.dmg`.
@@ -226,4 +276,12 @@ def dmg_sbom(ctx, key, inputs, with_runtime):
 
 def published_file_outputs(published):
     """Every file of a result of `published_file`."""
-    return [file for file in [published.file, published.checksums, published.sha256, published.sha512, published.sbom] if file]
+    return [file for file in [
+        published.file,
+        published.checksums,
+        published.sha256,
+        published.sha256_signature,
+        published.sha512,
+        published.sha512_signature,
+        published.sbom,
+    ] if file]

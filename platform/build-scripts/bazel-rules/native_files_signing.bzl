@@ -43,6 +43,7 @@ NativeFilesSigningInfo = provider(
         "inputs": "depset of File: the client, the options file and the files that the options name.",
         "credentials": "string: the path of the credentials file, which the tool reads at run time without a declaration, or empty.",
         "entitlements": "File: the entitlements of a macOS binary, or `None`. The rule of a macOS archive passes them itself.",
+        "gpg_key_identity": "string: the fingerprint of the GPG key that signs the checksums of an installer, or empty.",
         "mac_extensions": "list of string: the other extensions of a macOS file, each as `name=value`, for the same rule.",
     },
 )
@@ -71,7 +72,7 @@ _FLAG = "//platform/build-scripts/bazel-rules:native_files_signing"
 def _native_files_signing_impl(ctx):
     client = ctx.file.client
     if not client:
-        return [NativeFilesSigningInfo(client = None, options = None, inputs = depset(), credentials = "", entitlements = None, mac_extensions = [])]
+        return [NativeFilesSigningInfo(client = None, options = None, inputs = depset(), credentials = "", entitlements = None, gpg_key_identity = "", mac_extensions = [])]
     mac_extensions = ["%s=%s" % extension for extension in _MAC_EXTENSIONS]
     mac_extensions.insert(1, "mac_codesign_identity=" + ctx.attr.mac_identity)
     lines = ["client-version=" + ctx.attr.client_version, "mac-content-type=" + _MAC_CONTENT_TYPE]
@@ -95,6 +96,7 @@ def _native_files_signing_impl(ctx):
         inputs = depset([client, options, ctx.file.entitlements]),
         credentials = ctx.attr._credentials[BuildSettingInfo].value,
         entitlements = ctx.file.entitlements,
+        gpg_key_identity = ctx.attr.gpg_key_identity,
         mac_extensions = mac_extensions,
     )]
 
@@ -116,6 +118,9 @@ certificates, so a new revision or a new pin re-signs every native file. A chang
             doc = "The entitlements of a macOS binary, as `macSigningOptions` passes them.",
             allow_single_file = True,
             default = "//platform/build-scripts:tools/mac/scripts/entitlements.xml",
+        ),
+        "gpg_key_identity": attr.string(
+            doc = "The fingerprint of the GPG key of the checksums. The options do not hold it, so a new key re-signs no native file.",
         ),
         "mac_certificate": attr.string(doc = "The SHA-256 fingerprint of the macOS signing certificate, in lowercase hex."),
         "mac_certificate_property": attr.string(doc = "The name of the pin of `mac_certificate`, for the error text."),

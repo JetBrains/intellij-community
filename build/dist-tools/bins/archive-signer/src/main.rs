@@ -13,6 +13,9 @@
 //!
 //! The service writes the archive again, so the tool then checks that the signed archive still has each file of the
 //! application, see [`entries`].
+//!
+//! With `--extension=gpg-key-identity=<key>`, the service makes a detached GPG signature of a file of any type. The tool
+//! then writes the signature to `--out`, and it checks that the answer is a signature.
 
 mod entries;
 
@@ -25,7 +28,7 @@ use std::process::ExitCode;
 use anyhow::{Context as _, Result, bail};
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use codesign::{ClientOptions, Credentials, SignFileRequest, reset_directory, sign_file};
+use codesign::{ClientOptions, Credentials, GPG_KEY_IDENTITY, SignFileRequest, reset_directory, sign_file};
 use flate2::Compression;
 use flate2::write::GzEncoder;
 
@@ -65,7 +68,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Arguments> {
     let mut files = options.positionals();
     options.finish()?;
     let (Some(file), true) = (files.pop(), files.is_empty()) else {
-        bail!("expected one archive to sign");
+        bail!("expected one file to sign");
     };
     Ok(Arguments {
         client,
@@ -102,7 +105,7 @@ fn sign(arguments: &Arguments) -> Result<()> {
 fn sign_in(arguments: &Arguments, credentials: &Credentials, work_dir: &Path, staged: &Path) -> Result<()> {
     // An archive has gigabytes, so a copy is only for a volume that has no hard links.
     if fs::hard_link(&arguments.file, staged).is_err() {
-        fs::copy(&arguments.file, staged).context("cannot read the archive to sign")?;
+        fs::copy(&arguments.file, staged).context("cannot read the file to sign")?;
     }
     let signed = sign_file(&SignFileRequest {
         client: &arguments.client,
@@ -111,8 +114,21 @@ fn sign_in(arguments: &Arguments, credentials: &Credentials, work_dir: &Path, st
         work_dir,
         file: staged,
     })?;
-    entries::check_signed(&arguments.file, &signed)?;
+    if arguments.options.extensions.iter().any(|(name, _)| name == GPG_KEY_IDENTITY) {
+        check_signature(&signed)?;
+    } else {
+        entries::check_signed(&arguments.file, &signed)?;
+    }
     fs::rename(&signed, &arguments.out).with_context(|| format!("cannot write {}", arguments.out.display()))
+}
+
+/// Checks that the file starts with a signature packet of `OpenPGP`, whose tag is 2, see RFC 9580, section 4.2.
+fn check_signature(path: &Path) -> Result<()> {
+    let content = fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
+    match content.first() {
+        Some(0x88..=0x8b | 0xc2) => Ok(()),
+        _ => bail!("the signing service returned no GPG signature"),
+    }
 }
 
 #[cfg(test)]

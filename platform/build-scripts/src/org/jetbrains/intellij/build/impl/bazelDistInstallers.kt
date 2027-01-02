@@ -62,7 +62,8 @@ class BazelDistExport(
  * An installer of Bazel with the files that the build publishes beside it, see `published_file` of
  * `community/build/ide_published_file_rules.bzl`.
  *
- * [checksums] is the JSON file with the published name. [sha256] and [sha512] are ready for the publication. [sbom] is the
+ * [checksums] is the JSON file with the published name. [sha256] and [sha512] are ready for the publication.
+ * [sha256Signature] and [sha512Signature] are their GPG signatures, or `null` when Bazel signed none. [sbom] is the
  * software bill of materials, or `null` when Bazel wrote none.
  */
 @ApiStatus.Internal
@@ -72,6 +73,8 @@ class BazelInstaller(
   @JvmField val sha256: Path,
   @JvmField val sha512: Path,
   @JvmField val sbom: Path?,
+  @JvmField val sha256Signature: Path? = null,
+  @JvmField val sha512Signature: Path? = null,
 )
 
 /** Checks that Bazel gives [installer] the name of [target]. */
@@ -165,6 +168,8 @@ internal fun readBazelDistInstallerInputs(manifest: Path, resolve: (String) -> P
     sha256 = resolve(required(entry, "sha256", owner)),
     sha512 = resolve(required(entry, "sha512", owner)),
     sbom = optional(entry, "sbom")?.let(resolve),
+    sha256Signature = optional(entry, "sha256Signature")?.let(resolve),
+    sha512Signature = optional(entry, "sha512Signature")?.let(resolve),
   )
   fun installer(export: Map<*, *>, key: String): BazelInstaller? = (export.get(key) as Map<*, *>?)?.let { readInstaller(it, "The installer '$key'") }
   fun macArchive(export: Map<*, *>, suffix: String): BazelMacArchive? = installer(export, "macArchive$suffix")?.let {
@@ -234,7 +239,8 @@ private class PreparedExport(
  * Bazel builds all platform archives, Windows NSIS installers and the cross-platform portable zip, and runs all validations
  * (junk files, class files, native signatures) directly from zero-copy `resolved-layout.json` manifests. It also signs and
  * notarizes the macOS `.sit` archives, and writes the checksums and the software bill of materials of each installer.
- * This entry point checks the names and runs only the thin agent publishing steps: macOS `.dmg`, GPG signatures, the
+ * Bazel signs the checksums with GPG too.
+ * This entry point checks the names and runs only the thin agent publishing steps: macOS `.dmg`, the
  * Maven artifacts of a product with `mavenArtifacts`, and TeamCity artifact notifications. Bazel writes the Maven artifacts
  * of a product with `maven_artifacts_attrs` in its `ide_installer_targets`.
  */
@@ -497,8 +503,7 @@ internal fun resolvePublishedPluginZips(repositoryDir: Path, zips: List<Publishe
 }
 
 /**
- * Publishes the pre-built Bazel artifacts of each platform and runs agent-bound OS steps (macOS `.dmg`,
- * GPG signatures).
+ * Publishes the pre-built Bazel artifacts of each platform and builds the macOS `.dmg` on an agent.
  */
 private fun buildArtifactsFromExports(context: BuildContext, exports: List<PreparedExport>): List<DistributionForOsTaskResult> {
   return context.executeStep(spanBuilder("build OS-specific distributions from the Bazel exports"), BuildOptions.OS_SPECIFIC_DISTRIBUTIONS_STEP) {

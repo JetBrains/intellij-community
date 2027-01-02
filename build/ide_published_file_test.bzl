@@ -1,8 +1,12 @@
 """Checks the actions of `ide_published_file_rules.bzl` and the published name of an installer."""
 
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
+load("//platform/build-scripts/bazel-rules:native_files_signing.bzl", "native_files_signing")
 load(":ide_installer_declarations.bzl", "installer_base_name")
 load(":ide_published_file_rules.bzl", "DMG_SBOM_ATTRS", "PUBLISHED_FILE_ATTRS", "dmg_sbom", "published_file", "published_file_outputs", "sbom_inputs")
+
+_RULES = "//platform/build-scripts/bazel-rules:"
+_SIGNING_FIXTURE = "ide_published_file_test_signing"
 
 # Any source file: the tests read only the declared actions.
 _FILE = "ide_published_file_rules.bzl"
@@ -29,6 +33,18 @@ def _published_file_test_impl(ctx):
     asserts.equals(env, ctx.attr.mnemonics, sorted([mnemonic for mnemonic in actions if mnemonic.startswith("Dist")]), "actions")
     checksums = actions["DistArtifactChecksums"].argv
     asserts.true(env, "--name=" + ctx.attr.published_name in checksums, "The name must be %s: %s" % (ctx.attr.published_name, checksums))
+    if "DistChecksumSign" in actions:
+        # The two signatures have one mnemonic, and the map keeps the last one.
+        argv = actions["DistChecksumSign"].argv
+        for argument in ["--credentials=/agent/sign", "--content-type=application/x-binary", "--extension=gpg-key-identity=B46D"]:
+            asserts.true(env, argument in argv, "DistChecksumSign has no argument %s: %s" % (argument, argv))
+        signatures = [
+            file.basename.removeprefix(ctx.attr.target_name)
+            for action in analysistest.target_actions(env)
+            if action.mnemonic == "DistChecksumSign"
+            for file in action.outputs.to_list()
+        ]
+        asserts.equals(env, [".linux.sha256.asc", ".linux.sha512.asc"], signatures, "signatures")
     if "DistSbom" in actions:
         argv = actions["DistSbom"].argv
         inputs = [file.basename for file in actions["DistSbom"].inputs.to_list()]
@@ -53,7 +69,7 @@ def _published_file_test_impl(ctx):
             asserts.true(env, name in names, "The directory has no %s: %s" % (name, names))
     return analysistest.end(env)
 
-def _make_published_file_test(skip_steps = []):
+def _make_published_file_test(skip_steps = [], signing = False):
     return analysistest.make(
         _published_file_test_impl,
         attrs = {
@@ -62,12 +78,18 @@ def _make_published_file_test(skip_steps = []):
             "target_name": attr.string(mandatory = True),
             "with_runtime": attr.bool(default = True),
         },
-        config_settings = {str(Label("//build:installer_skip_steps")): skip_steps},
+        config_settings = {
+            str(Label("//build:installer_skip_steps")): skip_steps,
+            str(Label(_RULES + "native_files_signing")): str(Label("//build:" + _SIGNING_FIXTURE if signing else _RULES + "native_files_signing_off")),
+            str(Label(_RULES + "native_files_signing_credentials")): "/agent/sign",
+        },
     )
 
 _published_file_test = _make_published_file_test()
 _sbom_step_test = _make_published_file_test(skip_steps = ["sbom"])
 _dmg_step_test = _make_published_file_test(skip_steps = ["mac_dmg"])
+_signed_test = _make_published_file_test(signing = True)
+_checksum_sign_step_test = _make_published_file_test(signing = True, skip_steps = ["checksum_sign"])
 
 def _base_name_fixture_impl(ctx):
     file = ctx.actions.declare_file(ctx.label.name)
@@ -101,6 +123,18 @@ _release_test = _make_base_name_test(checked = False, eap = "false")
 
 def ide_published_file_test_suite(name):
     """Registers the tests of `ide_published_file_rules.bzl`."""
+    native_files_signing(
+        name = _SIGNING_FIXTURE,
+        client = _FILE,
+        client_version = "1",
+        gpg_key_identity = "B46D",
+        mac_certificate = "00",
+        mac_certificate_property = "mac",
+        mac_identity = "Test Identity",
+        tags = ["manual"],
+        windows_certificate = "00",
+        windows_certificate_property = "windows",
+    )
     tests = []
     all_actions = ["DistArtifactChecksums", "DistDmgSbomInputs", "DistSbom"]
     for suffix, test, mnemonics, attributes in [
@@ -109,6 +143,8 @@ def ide_published_file_test_suite(name):
         ("_without_runtime", _published_file_test, all_actions, {"with_runtime": False}),
         ("_without_download_url", _published_file_test, ["DistArtifactChecksums"], {"download_url": None}),
         ("_without_sbom_step", _sbom_step_test, ["DistArtifactChecksums"], {}),
+        ("_signed", _signed_test, sorted(all_actions + ["DistChecksumSign"]), {}),
+        ("_without_checksum_sign_step", _checksum_sign_step_test, all_actions, {}),
         ("_without_dmg_step", _dmg_step_test, ["DistArtifactChecksums", "DistSbom"], {}),
     ]:
         fixture = name + suffix + "_fixture"

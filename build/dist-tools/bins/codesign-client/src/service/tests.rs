@@ -57,6 +57,25 @@ fn an_upload_encodes_its_parameters() {
 }
 
 #[test]
+fn a_gpg_key_selects_the_address_of_the_gpg_signatures() {
+    let fake = Fake::start(Script::default());
+    let mut request = fake.upload_request(b"content");
+    let mut service = fake.service();
+    service.login().unwrap();
+    service.put_task(&request, Duration::from_mins(1)).unwrap();
+    request.extensions = vec![("gpg-key-identity".to_owned(), "B46D".to_owned())];
+    service.put_task(&request, Duration::from_mins(1)).unwrap();
+
+    let requests = fake.server.requests();
+    let uploads: Vec<_> = requests
+        .iter()
+        .filter(|request| request.method == "POST")
+        .map(|request| request.path.as_str())
+        .collect();
+    assert_eq!(uploads, ["/api/v1/put-task", "/api/v1/gpg/put-task"]);
+}
+
+#[test]
 fn an_expired_access_token_is_renewed_once() {
     let fake = Fake::start(Script {
         poll: vec![(401, "token is expired".to_owned())],
