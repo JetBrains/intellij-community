@@ -123,6 +123,21 @@ class KotlinJUnitMixedFrameworkInspectionTest {
   }
 
   @Test
+  fun `test junit 4 runner takes precedence over junit 3 base class`() {
+    myFixture.testHighlighting(
+      JvmLanguage.KOTLIN, """
+      @org.junit.runner.RunWith(org.junit.runners.JUnit4::class)
+      class MyTest : junit.framework.TestCase() {
+        @org.junit.jupiter.api.BeforeEach
+        fun <warning descr="Method 'prepare()' annotated with '@BeforeEach' inside class extending JUnit 4 TestCase">prepare</warning>() {}
+
+        @org.junit.Test
+        fun testFoo() {}
+      }
+    """.trimIndent(), fileName = "MyTest")
+  }
+
+  @Test
   fun `test highlighting junit 4 test case with junit 5 test`() {
     myFixture.testHighlighting(
       JvmLanguage.KOTLIN, """

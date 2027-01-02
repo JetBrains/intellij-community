@@ -50,6 +50,7 @@ import com.siyeh.ig.junit.JUnitCommonClassNames.ORG_JUNIT_JUPITER_PARAMS_PARAMET
 import com.siyeh.ig.junit.JUnitCommonClassNames.ORG_JUNIT_TEST
 import com.siyeh.ig.psiutils.TestUtils
 import org.jetbrains.uast.UAnnotation
+import org.jetbrains.uast.UClassLiteralExpression
 import org.jetbrains.uast.UMethod
 import org.jetbrains.uast.getParentOfType
 import org.jetbrains.uast.toUElementOfType
@@ -77,8 +78,16 @@ class JUnitMixedFrameworkInspection : JvmLocalInspection() {
 private class JUnitMixedAnnotationVisitor(private val sink: JvmLocalInspection.HighlightSink) : DefaultJvmElementVisitor<Boolean> {
   override fun visitMethod(method: JvmMethod): Boolean {
     val containingClass = method.containingClass?.asSafely<PsiClass>() ?: return true
-    if (AnnotationUtil.isAnnotated(containingClass, TestUtils.RUN_WITH, AnnotationUtil.CHECK_HIERARCHY)) return true
-    val preferedTestFramework = getPreferedTestFramework(containingClass) ?: return true
+    val runWith = AnnotationUtil.findAnnotationInHierarchy(containingClass, setOf(TestUtils.RUN_WITH))
+    val preferedTestFramework = if (runWith == null) {
+      getPreferedTestFramework(containingClass) ?: return true
+    }
+    else {
+      val runner = runWith.findAttributeValue(PsiAnnotation.DEFAULT_REFERENCED_METHOD_NAME)
+                     .toUElementOfType<UClassLiteralExpression>()?.type ?: return true
+      if (!runner.equalsToText("org.junit.runners.JUnit4") && !runner.equalsToText("org.junit.runners.BlockJUnit4ClassRunner")) return true
+      JUnitVersion.V_4_X
+    }
     when (preferedTestFramework) {
       JUnitVersion.V_3_X -> {
         prefixAnnotationHighlight(method, ORG_JUNIT_TEST, "test", true)
