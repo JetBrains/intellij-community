@@ -2,7 +2,7 @@ use pretty_assertions::assert_eq;
 
 use super::*;
 use crate::fake::{
-    AFFECTED_LEAF, AFFECTED_LEAF_LABEL, AFFECTED_QUERY_EXPRESSION, AFFECTED_READER, AFFECTED_TEST, AFFECTED_UNDECLARED_READER, FakeRuntime,
+    AFFECTED_LEAF, AFFECTED_LEAF_LABEL, AFFECTED_READER, AFFECTED_TEST, AFFECTED_UNDECLARED_READER, FakeRuntime, QUERY_EXPRESSION,
     affected_labels, affected_tree, answer_affected_query, area, lanes, refusal,
 };
 use crate::lanes::LaneSpec;
@@ -37,7 +37,7 @@ fn selected_labels(selection: &Selection) -> Vec<String> {
 fn expression(fake: &FakeRuntime) -> String {
     fake.state()
         .files
-        .get(AFFECTED_QUERY_EXPRESSION)
+        .get(QUERY_EXPRESSION)
         .cloned()
         .unwrap_or_else(|| panic!("no query expression was written"))
 }
@@ -430,24 +430,4 @@ fn the_bazel_configuration_is_named_by_its_files() {
     ] {
         assert!(!is_bazel_configuration(path), "{path}");
     }
-}
-
-#[test]
-fn the_local_repositories_come_from_module_bazel() {
-    let text = "local_path_override(\n    module_name = \"community\",\n    path = \"community\",\n)\n\
-                local_path_override(path = \"community/lib\", module_name = \"lib\")\n\
-                local_path_override(module_name = \"far\", path = \"../far\")\n";
-    assert_eq!(
-        local_repositories(text),
-        vec![
-            Repository {
-                dir: "community".to_owned(),
-                label: "@community".to_owned(),
-            },
-            Repository {
-                dir: "community/lib".to_owned(),
-                label: "@lib".to_owned(),
-            },
-        ]
-    );
 }

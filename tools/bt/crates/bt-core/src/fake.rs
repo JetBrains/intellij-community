@@ -843,11 +843,11 @@ pub fn fake_sample_tree() -> FakeRuntime {
     fake
 }
 
-/// Where the query of `--affected` writes its answer in the fake: the [`Runtime::temp_file`] of the fake.
-pub const AFFECTED_QUERY_OUTPUT: &str = "/tmp/bt-affected-query.json";
+/// Where a `bazel query` writes its answer in the fake: the [`Runtime::temp_file`] of the fake.
+pub const QUERY_OUTPUT: &str = "/tmp/bt-query-answer.json";
 
-/// Where the query of `--affected` reads its expression in the fake.
-pub const AFFECTED_QUERY_EXPRESSION: &str = "/tmp/bt-affected-expression.json";
+/// Where a `bazel query` reads its expression in the fake.
+pub const QUERY_EXPRESSION: &str = "/tmp/bt-query-expression.json";
 
 /// The changed leaf file of the `--affected` fixture, and its source file label.
 pub const AFFECTED_LEAF: &str = "plugins/sample/frontend/prompt/ui/src/Footer.kt";
@@ -866,7 +866,7 @@ pub const AFFECTED_UNDECLARED_READER: &str = "//plugins/sample/tests/scan:sample
 /// Scripts the answer of the `bazel query --output=label` of `--affected`: its exit code, its stderr, and the labels
 /// of its output file.
 pub fn answer_affected_query(fake: &FakeRuntime, exit_code: i32, stderr: &str, labels: &[&str]) {
-    fake.put_absolute(AFFECTED_QUERY_OUTPUT, &labels.join("\n"));
+    fake.put_absolute(QUERY_OUTPUT, &labels.join("\n"));
     fake.state().spawn_rules.push((
         "--output=label".to_owned(),
         SpawnResult {

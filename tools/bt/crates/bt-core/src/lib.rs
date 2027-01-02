@@ -23,6 +23,7 @@
 pub mod accio;
 pub mod affected_targets;
 pub mod areas;
+pub mod bazel_query;
 pub mod bep;
 pub mod changed_tests;
 pub mod class_time_budget;
@@ -34,6 +35,7 @@ pub mod junit_tags;
 pub mod lanes;
 pub mod modules;
 pub mod os_runtime;
+pub mod packages;
 pub mod paths;
 pub mod result;
 pub mod rule_calls;

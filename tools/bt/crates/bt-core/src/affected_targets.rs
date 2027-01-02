@@ -26,17 +26,16 @@
 //!
 //! A target with a tag of [`TargetScope::own_package_tags`] joins only when a changed path is in its own package.
 
-use std::cell::RefCell;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 use std::ffi::OsString;
-use std::path::Path;
 
 use refusal::Refusal;
 
 use crate::areas::Area;
+use crate::bazel_query::{Query, run_query};
 use crate::exit::{fail_infra, fail_usage};
-use crate::lanes::bazel_command;
-use crate::runtime::{Heartbeat, Runtime, SpawnResult, read_text_or_none, repo_file};
+use crate::packages::{BUILD_FILE, Packages, Place, holds};
+use crate::runtime::{Heartbeat, Runtime, repo_file};
 
 /// The revision whose merge base with `HEAD` is the base of a run without `--base`.
 pub const DEFAULT_BASE: &str = "master";
@@ -69,15 +68,6 @@ const BAZEL_CONFIGURATION_FILES: [&str; 16] = [
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
 ];
-
-/// The file name of a package.
-const BUILD_FILE: &str = "BUILD.bazel";
-
-/// The exit code of a `--keep_going` query that answered in part.
-const QUERY_PARTIAL: i32 = 3;
-
-/// How many lines of the output of a failed query a refusal shows.
-const QUERY_TAIL_LINES: usize = 20;
 
 /// Whether a repo-relative path is a file of the Bazel configuration, see [`BAZEL_CONFIGURATION_FILES`]. A `.bzl` file,
 /// a `*.bazelrc` file and a `*.MODULE.bazel` file that `include` names are configuration too.
@@ -241,7 +231,15 @@ pub fn select(
         target_scope.own_package_tags,
         &inputs,
     );
-    let query = run_query(runtime, &expression, heartbeat)?;
+    let query = run_query(
+        runtime,
+        &Query {
+            flag: "--affected",
+            expression: &expression,
+            options: &["--keep_going", "--output=label"],
+        },
+        heartbeat,
+    )?;
     let known: BTreeSet<&str> = inputs.iter().copied().chain(all_readers.iter().copied()).collect();
     if let Some(error) = query.errors.iter().find(|error| !skips_a_known_label(error, &known)) {
         return Ok(Selection {
@@ -255,7 +253,7 @@ pub fn select(
     }
     Ok(Selection {
         change,
-        scope: Scope::Targets(query.labels),
+        scope: Scope::Targets(query.lines),
         query: Some(query.command),
     })
 }
@@ -432,80 +430,6 @@ fn own_package_expression(expression: &str, universe: &[String], own_package_tag
     )
 }
 
-/// The answer of one `bazel query --output=label`.
-struct QueryAnswer {
-    command: Vec<OsString>,
-    labels: Vec<String>,
-    /// The `ERROR:` lines of a `--keep_going` query that answered in part.
-    errors: Vec<String>,
-}
-
-/// Runs the query through the files of `--query_file` and `--output_file`, so neither a long expression nor the answer
-/// passes the command line or the captured output.
-fn run_query(runtime: &dyn Runtime, expression: &str, heartbeat: Option<Heartbeat<'_>>) -> Result<QueryAnswer, Refusal> {
-    let expression_file = runtime.temp_file("bt-affected-expression");
-    let output_file = runtime.temp_file("bt-affected-query");
-    let answer = (|| {
-        runtime.write_text_file(&expression_file, expression).map_err(|error| {
-            fail_infra(format!(
-                "cannot write the query of --affected to {}: {error}",
-                expression_file.display()
-            ))
-        })?;
-        let args = query_args(&expression_file, &output_file);
-        let command = bazel_command(runtime.repo_root(), runtime.platform(), &args);
-        let SpawnResult { exit_code, output } = runtime.spawn(&command, heartbeat);
-        if exit_code != 0 && exit_code != QUERY_PARTIAL {
-            return Err(fail_infra(format!(
-                "the bazel query of --affected exited with {exit_code}:\n{}",
-                last_lines(&output, QUERY_TAIL_LINES)
-            )));
-        }
-        let errors: Vec<String> = output
-            .lines()
-            .filter(|line| line.starts_with("ERROR: "))
-            .map(str::to_owned)
-            .collect();
-        let labels: Vec<String> = runtime
-            .read_lines(&output_file)
-            .map(|line| line.trim().to_owned())
-            .filter(|line| !line.is_empty())
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect();
-        Ok(QueryAnswer { command, labels, errors })
-    })();
-    // The files are ours, whatever the answer.
-    let _ = runtime.remove(&expression_file);
-    let _ = runtime.remove(&output_file);
-    answer
-}
-
-/// The last `count` lines of a text.
-fn last_lines(text: &str, count: usize) -> String {
-    let lines: Vec<&str> = text.lines().collect();
-    lines[lines.len().saturating_sub(count)..].join("\n")
-}
-
-/// The arguments of the query: one target label per line.
-fn query_args(expression_file: &Path, output_file: &Path) -> Vec<String> {
-    [
-        "query",
-        "--keep_going",
-        "--noshow_progress",
-        "--curses=no",
-        "--color=no",
-        "--output=label",
-    ]
-    .into_iter()
-    .map(str::to_owned)
-    .chain([
-        format!("--output_file={}", output_file.display()),
-        format!("--query_file={}", expression_file.display()),
-    ])
-    .collect()
-}
-
 /// Whether a glob matches a repo-relative path: `**` matches any number of segments, `*` any characters inside one
 /// segment, and each other character itself.
 pub fn glob_matches(glob: &str, path: &str) -> bool {
@@ -534,33 +458,19 @@ fn segment_matches(glob: &[u8], segment: &[u8]) -> bool {
     }
 }
 
-/// One repository of the checkout: its directory, repo-relative, and its apparent name in a label.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Repository {
-    dir: String,
-    /// `@name`, or empty for the main repository.
-    label: String,
-}
-
-/// The rules of [`select`] for one path, with the repositories of the root `MODULE.bazel` and the packages that it
-/// found, so each directory is probed once.
+/// The rules of [`select`] for one path.
 struct Classifier<'a> {
     runtime: &'a dyn Runtime,
     area: Option<&'a Area>,
-    repositories: Vec<Repository>,
-    ignored: RefCell<HashMap<String, Vec<String>>>,
-    packages: RefCell<HashMap<String, Option<String>>>,
+    packages: Packages<'a>,
 }
 
 impl<'a> Classifier<'a> {
     fn new(runtime: &'a dyn Runtime, area: Option<&'a Area>) -> Self {
-        let text = read_text_or_none(runtime, "MODULE.bazel").unwrap_or_default();
         Self {
             runtime,
             area,
-            repositories: local_repositories(&text),
-            ignored: RefCell::default(),
-            packages: RefCell::default(),
+            packages: Packages::new(runtime),
         }
     }
 
@@ -585,124 +495,28 @@ impl<'a> Classifier<'a> {
                 return PathClass::WholeScope(format!("affected.toolchainPaths of {lanes_file} names {toolchain}"));
             }
         }
-        let repository = self
-            .repositories
-            .iter()
-            .filter(|repository| holds(&repository.dir, path))
-            .max_by_key(|repository| repository.dir.len());
-        let (repository_dir, repository_label) =
-            repository.map_or(("", ""), |repository| (repository.dir.as_str(), repository.label.as_str()));
-        let relative = if repository_dir.is_empty() {
-            path
-        } else {
-            &path[repository_dir.len() + 1..]
-        };
-        if self.ignored_dir(repository_dir, relative).is_some() {
+        let place = self.packages.place(path);
+        if place == Place::Ignored {
             return PathClass::Ignored;
         }
-        let (dir, name) = relative.rsplit_once('/').unwrap_or(("", relative));
         let exists = self.runtime.exists(&repo_file(self.runtime, path));
-        if name == BUILD_FILE {
+        let is_build_file = path.rsplit('/').next() == Some(BUILD_FILE);
+        if is_build_file {
             let existed = self.runtime.revision_text(merge_base, path).ok().flatten().is_some();
             if !exists || !existed {
                 return PathClass::WholeScope(format!("{path} adds or removes a package, so files move between packages"));
             }
-            let package = format!("{repository_label}//{dir}");
-            return PathClass::Inputs(vec![format!("{package}:all"), format!("{package}:{BUILD_FILE}")]);
         }
-        let Some(package) = self.package_of(repository_dir, dir) else {
+        let Place::Package { label, name } = place else {
             return PathClass::WholeScope(format!("{path} is in no package: no {BUILD_FILE} is above it"));
         };
-        let package_label = format!("{repository_label}//{package}");
-        if !exists {
-            return PathClass::Inputs(vec![format!("{package_label}:all")]);
-        }
-        let name = if package.is_empty() {
-            relative
-        } else {
-            &relative[package.len() + 1..]
-        };
-        PathClass::Inputs(vec![format!("{package_label}:{name}")])
-    }
-
-    /// The directory of the `.bazelignore` of a repository that holds a path relative to it, as the line names it.
-    fn ignored_dir(&self, repository_dir: &str, relative: &str) -> Option<String> {
-        let mut ignored = self.ignored.borrow_mut();
-        let entries = ignored.entry(repository_dir.to_owned()).or_insert_with(|| {
-            let file = if repository_dir.is_empty() {
-                ".bazelignore".to_owned()
-            } else {
-                format!("{repository_dir}/.bazelignore")
-            };
-            read_text_or_none(self.runtime, &file)
-                .unwrap_or_default()
-                .lines()
-                .map(str::trim)
-                .filter(|line| !line.is_empty() && !line.starts_with('#'))
-                .map(|line| line.trim_end_matches('/').to_owned())
-                .collect()
-        });
-        entries.iter().find(|entry| holds(entry, relative)).cloned()
-    }
-
-    /// The package of a directory relative to a repository: the directory itself or the nearest one above it with a
-    /// `BUILD.bazel`, relative to the repository. `None` when no directory up to the repository root has one.
-    fn package_of(&self, repository_dir: &str, dir: &str) -> Option<String> {
-        let key = format!("{repository_dir}\n{dir}");
-        if let Some(known) = self.packages.borrow().get(&key) {
-            return known.clone();
-        }
-        let in_repository = |dir: &str| match (repository_dir.is_empty(), dir.is_empty()) {
-            (true, _) => dir.to_owned(),
-            (false, true) => repository_dir.to_owned(),
-            (false, false) => format!("{repository_dir}/{dir}"),
-        };
-        let build_file = |dir: &str| {
-            let dir = in_repository(dir);
-            if dir.is_empty() {
-                BUILD_FILE.to_owned()
-            } else {
-                format!("{dir}/{BUILD_FILE}")
-            }
-        };
-        let package = if self.runtime.exists(&repo_file(self.runtime, &build_file(dir))) {
-            Some(dir.to_owned())
-        } else if dir.is_empty() {
-            None
-        } else {
-            self.package_of(repository_dir, dir.rsplit_once('/').map_or("", |(parent, _)| parent))
-        };
-        self.packages.borrow_mut().insert(key, package.clone());
-        package
-    }
-}
-
-/// Whether a repo-relative directory or file holds a path: the path itself, or a path under it.
-fn holds(dir: &str, path: &str) -> bool {
-    path.strip_prefix(dir).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-}
-
-/// The repositories of the `local_path_override` calls of a `MODULE.bazel`, each with the module name as its apparent
-/// name, as a `bazel_dep` without `repo_name` gives it.
-fn local_repositories(text: &str) -> Vec<Repository> {
-    crate::regex!(r"local_path_override\(([^)]*)\)")
-        .captures_iter(text)
-        .filter_map(|call| {
-            let arguments = call.get(1)?.as_str();
-            let value = |name: &str| {
-                arguments.split(',').find_map(|argument| {
-                    let (key, value) = argument.split_once('=')?;
-                    (key.trim() == name).then(|| value.trim().trim_matches('"').to_owned())
-                })
-            };
-            let dir = value("path")?.trim_end_matches('/').to_owned();
-            Some(Repository {
-                label: format!("@{}", value("module_name")?),
-                dir,
-            })
+        let whole_package = format!("{label}:all");
+        PathClass::Inputs(match (is_build_file, exists) {
+            (true, _) => vec![whole_package, format!("{label}:{BUILD_FILE}")],
+            (false, false) => vec![whole_package],
+            (false, true) => vec![format!("{label}:{name}")],
         })
-        .filter(|repository| !repository.dir.is_empty() && !repository.dir.starts_with('/') && !repository.dir.starts_with(".."))
-        .collect()
+    }
 }
 
 #[cfg(test)]

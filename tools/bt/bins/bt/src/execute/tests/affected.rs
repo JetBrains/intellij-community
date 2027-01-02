@@ -37,7 +37,7 @@ fn query_commands(fake: &FakeRuntime) -> Vec<String> {
 fn query_expression(fake: &FakeRuntime) -> String {
     fake.state()
         .files
-        .get(bt_core::fake::AFFECTED_QUERY_EXPRESSION)
+        .get(bt_core::fake::QUERY_EXPRESSION)
         .cloned()
         .unwrap_or_else(|| panic!("no query expression was written"))
 }
@@ -56,7 +56,7 @@ fn an_affected_dry_run_names_changed_paths_targets_and_query() {
             "target    //plugins/sample/frontend/prompt/ui:sample-frontend-prompt-ui-tests_test",
             "target    //plugins/sample/tests/architecture-gate:sample-source-gates_test",
             "target    //plugins/sample/tests/scan:sample-scan_test",
-            "query     /bin/sh /repo/bazel.cmd query --keep_going --noshow_progress --curses=no --color=no --output=label",
+            "query     /bin/sh /repo/bazel.cmd query --noshow_progress --curses=no --color=no --keep_going --output=label",
             "--skip_incompatible_explicit_targets",
             "--target_pattern_file=/repo/out/bt/affected-targets.txt",
         ],
